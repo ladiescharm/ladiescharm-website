@@ -1,0 +1,41 @@
+import Link from "next/link";
+import type { Category } from "@/lib/types";
+
+interface CategoryCardProps {
+  category: Category;
+}
+
+export function CategoryCard({ category }: CategoryCardProps) {
+  return (
+    <Link
+      href={`/category/${category.slug}`}
+      className="group block relative overflow-hidden rounded-2xl aspect-3/4 cursor-pointer"
+      id={`category-card-${category.slug}`}
+    >
+      {/* Gradient background */}
+      <div className="absolute inset-0 bg-linear-to-b from-champagne via-blush to-rose-petal/40 transition-all duration-500 group-hover:scale-105" />
+
+      {/* Decorative pattern */}
+      <div className="absolute inset-0 opacity-10">
+        <div className="absolute top-6 right-6 w-24 h-24 border-2 border-velvet/30 rounded-full" />
+        <div className="absolute top-10 right-10 w-16 h-16 border border-velvet/20 rounded-full" />
+        <div className="absolute bottom-16 left-6 w-12 h-12 border border-velvet/20 rounded-full" />
+      </div>
+
+      {/* Content overlay */}
+      <div className="absolute inset-0 flex flex-col justify-end p-6">
+        <div className="bg-white/80 backdrop-blur-sm rounded-xl p-4 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300 group-hover:bg-white/90 group-hover:shadow-lg">
+          <h3 className="font-heading text-lg text-charcoal font-semibold">
+            {category.name}
+          </h3>
+          <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
+            {category.description}
+          </p>
+          <span className="inline-block mt-2 text-xs font-medium text-rose-petal group-hover:text-velvet transition-colors">
+            Explore →
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+}

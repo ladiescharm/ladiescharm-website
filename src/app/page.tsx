@@ -1,65 +1,302 @@
-import Image from "next/image";
+import Link from "next/link";
+import { ShimmerButton } from "@/components/ui/ShimmerButton";
+import { ProductCard } from "@/components/ui/ProductCard";
+import { CategoryCard } from "@/components/ui/CategoryCard";
+import { getTopCategories } from "@/lib/data/categories";
+import {
+  getFeaturedProducts,
+  getNewArrivals,
+  formatPrice,
+  testimonials,
+} from "@/lib/data/products";
+import { Star, ArrowRight, Sparkles } from "lucide-react";
+
+const topCategories = getTopCategories();
+const featuredProducts = getFeaturedProducts();
+const newArrivals = getNewArrivals();
 
 export default function Home() {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+    <>
+      {/* ───── Hero Section ───── */}
+      <section className="relative overflow-hidden bg-linear-to-br from-ivory via-blush to-champagne">
+        {/* Decorative elements */}
+        <div className="absolute top-20 left-10 w-72 h-72 bg-rose-petal/5 rounded-full blur-3xl" />
+        <div className="absolute bottom-10 right-10 w-96 h-96 bg-velvet/5 rounded-full blur-3xl" />
+        <div className="absolute top-1/4 right-1/4 w-4 h-4 bg-rose-petal/20 rounded-full" />
+        <div className="absolute top-1/3 left-1/3 w-3 h-3 bg-velvet/15 rounded-full" />
+        <div className="absolute bottom-1/4 left-1/4 w-5 h-5 bg-rose-petal/10 rounded-full" />
+
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-20 lg:py-32">
+          <div className="grid lg:grid-cols-2 gap-12 items-center">
+            {/* Left: Text */}
+            <div className="text-center lg:text-left animate-fade-in-up">
+              <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/60 backdrop-blur-sm text-xs font-medium text-velvet mb-6">
+                <Sparkles className="w-3.5 h-3.5" />
+                New Collection Available
+              </div>
+              <h2 className="font-heading text-4xl sm:text-5xl lg:text-6xl font-bold text-charcoal leading-[1.1] tracking-tight">
+                Adorn Your
+                <span className="block text-rose-petal">Story</span>
+              </h2>
+              <p className="mt-6 text-base lg:text-lg text-charcoal/70 max-w-lg mx-auto lg:mx-0 leading-relaxed">
+                Discover handcrafted jewelry, premium beads, and unique
+                accessories. Every piece tells a story — let yours shine.
+              </p>
+              <div className="mt-8 flex flex-col sm:flex-row items-center gap-4 justify-center lg:justify-start">
+                <Link href="/category/jewelry">
+                  <ShimmerButton size="lg">
+                    Shop Collection
+                    <ArrowRight className="w-4 h-4 ml-2" />
+                  </ShimmerButton>
+                </Link>
+                <Link
+                  href="/category/beads"
+                  className="text-sm font-medium text-charcoal hover:text-rose-petal transition-colors underline underline-offset-4 decoration-rose-petal/30"
+                >
+                  Explore Beads
+                </Link>
+              </div>
+              {/* Mini stats */}
+              <div className="mt-12 flex items-center gap-8 justify-center lg:justify-start">
+                <div>
+                  <p className="font-heading text-2xl font-bold text-charcoal">
+                    500+
+                  </p>
+                  <p className="text-xs text-muted-foreground">Products</p>
+                </div>
+                <div className="w-px h-10 bg-border" />
+                <div>
+                  <p className="font-heading text-2xl font-bold text-charcoal">
+                    10k+
+                  </p>
+                  <p className="text-xs text-muted-foreground">Happy Customers</p>
+                </div>
+                <div className="w-px h-10 bg-border" />
+                <div>
+                  <p className="font-heading text-2xl font-bold text-charcoal">
+                    50+
+                  </p>
+                  <p className="text-xs text-muted-foreground">Cities</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Decorative composition */}
+            <div className="relative hidden lg:block">
+              <div className="relative w-full aspect-square max-w-md mx-auto">
+                {/* Main circle */}
+                <div className="absolute inset-8 rounded-full bg-linear-to-br from-rose-petal/20 via-champagne to-blush border border-rose-petal/10" />
+                {/* Inner ring */}
+                <div className="absolute inset-16 rounded-full bg-linear-to-tl from-blush via-white to-champagne border border-white/50 shadow-xl" />
+                {/* Center icon */}
+                <div className="absolute inset-0 flex items-center justify-center">
+                  <div className="text-center">
+                    <span className="font-heading text-7xl text-rose-petal/20">
+                      ✦
+                    </span>
+                    <p className="font-heading text-sm text-velvet/50 tracking-[0.3em] uppercase mt-2">
+                      Since 2020
+                    </p>
+                  </div>
+                </div>
+                {/* Floating decorative dots */}
+                <div className="absolute top-4 right-16 w-8 h-8 rounded-full bg-rose-petal/15" />
+                <div className="absolute bottom-12 left-4 w-6 h-6 rounded-full bg-velvet/10" />
+                <div className="absolute top-1/3 -left-2 w-4 h-4 rounded-full bg-rose-petal/20" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ───── Shop by Category ───── */}
+      <section className="py-16 lg:py-24 bg-ivory">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12">
+            <p className="text-xs font-medium tracking-[0.2em] uppercase text-rose-petal mb-2">
+              Browse
+            </p>
+            <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+              Shop by Category
+            </h2>
+            <p className="mt-3 text-muted-foreground max-w-md mx-auto">
+              From dazzling beads to ready-to-wear jewelry — find everything you
+              need in one place.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
+            {topCategories.map((category) => (
+              <CategoryCard key={category.id} category={category} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ───── Featured Products ───── */}
+      <section className="py-16 lg:py-24 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-end justify-between mb-10">
+            <div>
+              <p className="text-xs font-medium tracking-[0.2em] uppercase text-rose-petal mb-2">
+                Handpicked
+              </p>
+              <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+                Featured Products
+              </h2>
+            </div>
+            <Link
+              href="/category/jewelry"
+              className="hidden sm:flex items-center gap-1 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
             >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
+              View all
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
+            {featuredProducts.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+
+          <div className="sm:hidden mt-8 text-center">
+            <Link
+              href="/category/jewelry"
+              className="inline-flex items-center gap-1 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
             >
-              Learning
-            </a>{" "}
-            center.
+              View all products
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ───── Banner / CTA ───── */}
+      <section className="py-16 lg:py-24 bg-linear-to-r from-velvet via-rose-petal to-velvet relative overflow-hidden">
+        <div className="absolute inset-0 opacity-10">
+          <div className="absolute top-0 left-1/4 w-64 h-64 bg-white rounded-full blur-3xl" />
+          <div className="absolute bottom-0 right-1/4 w-48 h-48 bg-white rounded-full blur-3xl" />
+        </div>
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative">
+          <h2 className="font-heading text-3xl lg:text-4xl font-bold text-white">
+            Craft Your Own Jewelry
+          </h2>
+          <p className="mt-4 text-white/80 max-w-lg mx-auto">
+            Browse our collection of beads, findings, and tools. Choose your
+            colours, sizes, and materials — and we&apos;ll help bring your vision to life.
+          </p>
+          <div className="mt-8">
+            <Link href="/category/findings">
+              <ShimmerButton
+                size="lg"
+                className="bg-white text-velvet hover:bg-blush hover:text-charcoal"
+              >
+                Shop Findings & Supplies
+              </ShimmerButton>
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* ───── New Arrivals ───── */}
+      <section className="py-16 lg:py-24 bg-ivory">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-end justify-between mb-10">
+            <div>
+              <p className="text-xs font-medium tracking-[0.2em] uppercase text-rose-petal mb-2">
+                Just In
+              </p>
+              <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+                New Arrivals
+              </h2>
+            </div>
+            <Link
+              href="/category/beads"
+              className="hidden sm:flex items-center gap-1 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
+            >
+              View all
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
+            {newArrivals.slice(0, 8).map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ───── Testimonials ───── */}
+      <section className="py-16 lg:py-24 bg-white">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="text-center mb-12">
+            <p className="text-xs font-medium tracking-[0.2em] uppercase text-rose-petal mb-2">
+              Loved by thousands
+            </p>
+            <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+              What Our Customers Say
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+            {testimonials.map((t) => (
+              <div
+                key={t.id}
+                className="p-6 rounded-2xl bg-champagne/40 border border-border/50 hover:border-rose-petal/30 hover:shadow-lg hover:shadow-rose-petal/5 transition-all duration-300"
+              >
+                <div className="flex items-center gap-0.5 mb-3">
+                  {Array.from({ length: 5 }).map((_, i) => (
+                    <Star
+                      key={i}
+                      className={`w-4 h-4 ${
+                        i < t.rating
+                          ? "text-rose-petal fill-rose-petal"
+                          : "text-border"
+                      }`}
+                    />
+                  ))}
+                </div>
+                <p className="text-sm text-charcoal/80 leading-relaxed mb-4">
+                  &ldquo;{t.comment}&rdquo;
+                </p>
+                <div>
+                  <p className="text-sm font-semibold text-charcoal">
+                    {t.name}
+                  </p>
+                  <p className="text-xs text-muted-foreground">{t.location}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ───── Newsletter ───── */}
+      <section className="py-16 lg:py-24 bg-linear-to-br from-blush via-champagne to-blush">
+        <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
+          <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+            Stay in the Loop
+          </h2>
+          <p className="mt-3 text-charcoal/70">
+            Be the first to know about new arrivals, exclusive offers, and
+            styling tips.
+          </p>
+          <div className="mt-8 flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
+            <input
+              type="email"
+              placeholder="Enter your email"
+              className="flex-1 px-5 py-3 rounded-full border border-border bg-white/80 text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal"
+            />
+            <ShimmerButton>Subscribe</ShimmerButton>
+          </div>
+          <p className="mt-3 text-xs text-charcoal/50">
+            No spam, unsubscribe anytime.
           </p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
-      </main>
-    </div>
+      </section>
+    </>
   );
 }

@@ -1,26 +1,246 @@
 @import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+@custom-variant dark (&:is(.dark *));
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
+  --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-heading);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+
+  /* ─── Ladies Charm brand colours ─── */
+  --color-blush: #F9E8E0;
+  --color-rose-petal: #D4728C;
+  --color-champagne: #F5EBE0;
+  --color-velvet: #8B3A62;
+  --color-ivory: #FFFBF7;
+  --color-charcoal: #2D2A2E;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+:root {
+  /* Ladies Charm — Light theme palette */
+  --background: #FFFBF7;
+  --foreground: #2D2A2E;
+  --card: #FFFFFF;
+  --card-foreground: #2D2A2E;
+  --popover: #FFFFFF;
+  --popover-foreground: #2D2A2E;
+  --primary: #D4728C;
+  --primary-foreground: #FFFFFF;
+  --secondary: #F5EBE0;
+  --secondary-foreground: #2D2A2E;
+  --muted: #F9E8E0;
+  --muted-foreground: #6B5E5E;
+  --accent: #F5EBE0;
+  --accent-foreground: #8B3A62;
+  --destructive: oklch(0.577 0.245 27.325);
+  --border: #E8D5CC;
+  --input: #E8D5CC;
+  --ring: #D4728C;
+  --chart-1: #D4728C;
+  --chart-2: #8B3A62;
+  --chart-3: #F5EBE0;
+  --chart-4: #E8D5CC;
+  --chart-5: #2D2A2E;
+  --radius: 0.625rem;
+  --sidebar: #FFFBF7;
+  --sidebar-foreground: #2D2A2E;
+  --sidebar-primary: #D4728C;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #F5EBE0;
+  --sidebar-accent-foreground: #8B3A62;
+  --sidebar-border: #E8D5CC;
+  --sidebar-ring: #D4728C;
+}
+
+.dark {
+  --background: #1A1517;
+  --foreground: #F5EBE0;
+  --card: #231E20;
+  --card-foreground: #F5EBE0;
+  --popover: #231E20;
+  --popover-foreground: #F5EBE0;
+  --primary: #D4728C;
+  --primary-foreground: #FFFFFF;
+  --secondary: #2D2528;
+  --secondary-foreground: #F5EBE0;
+  --muted: #2D2528;
+  --muted-foreground: #A8969A;
+  --accent: #2D2528;
+  --accent-foreground: #F9E8E0;
+  --destructive: oklch(0.704 0.191 22.216);
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 15%);
+  --ring: #D4728C;
+  --chart-1: #D4728C;
+  --chart-2: #A8969A;
+  --chart-3: #6B5E5E;
+  --chart-4: #4A3F42;
+  --chart-5: #2D2528;
+  --sidebar: #231E20;
+  --sidebar-foreground: #F5EBE0;
+  --sidebar-primary: #D4728C;
+  --sidebar-primary-foreground: #FFFFFF;
+  --sidebar-accent: #2D2528;
+  --sidebar-accent-foreground: #F5EBE0;
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: #D4728C;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
   }
 }
 
-body {
+/* ─── Shimmer button animation ─── */
+@keyframes shimmer {
+  0% {
+    background-position: -200% center;
+  }
+  100% {
+    background-position: 200% center;
+  }
+}
+
+.shimmer-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.shimmer-btn::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    110deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.3) 50%,
+    transparent 80%
+  );
+  background-size: 200% 100%;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+
+.shimmer-btn:hover::after {
+  opacity: 1;
+  animation: shimmer 1.2s ease-in-out;
+}
+
+/* ─── Marquee for announcement bar ─── */
+@keyframes marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  animation: marquee 30s linear infinite;
+}
+
+/* ─── Product card image zoom ─── */
+.product-card-image {
+  transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.group:hover .product-card-image {
+  transform: scale(1.08);
+}
+
+/* ─── Fade in animation ─── */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fadeInUp 0.6s ease-out forwards;
+}
+
+/* ─── Stagger children ─── */
+.stagger-children > * {
+  opacity: 0;
+  animation: fadeInUp 0.5s ease-out forwards;
+}
+
+.stagger-children > *:nth-child(1) { animation-delay: 0.1s; }
+.stagger-children > *:nth-child(2) { animation-delay: 0.2s; }
+.stagger-children > *:nth-child(3) { animation-delay: 0.3s; }
+.stagger-children > *:nth-child(4) { animation-delay: 0.4s; }
+.stagger-children > *:nth-child(5) { animation-delay: 0.5s; }
+.stagger-children > *:nth-child(6) { animation-delay: 0.6s; }
+.stagger-children > *:nth-child(7) { animation-delay: 0.7s; }
+.stagger-children > *:nth-child(8) { animation-delay: 0.8s; }
+
+/* ─── Custom scrollbar ─── */
+::-webkit-scrollbar {
+  width: 8px;
+}
+
+::-webkit-scrollbar-track {
   background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary);
 }

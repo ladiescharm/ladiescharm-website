@@ -1,0 +1,75 @@
+import Link from "next/link";
+import type { Product } from "@/lib/types";
+import { formatPrice } from "@/lib/data/products";
+import { Badge } from "@/components/ui/badge";
+import { ShoppingBag } from "lucide-react";
+
+interface ProductCardProps {
+  product: Product;
+}
+
+export function ProductCard({ product }: ProductCardProps) {
+  const hasDiscount =
+    product.compareAtPrice && product.compareAtPrice > product.price;
+  const discountPercent = hasDiscount
+    ? Math.round(
+        ((product.compareAtPrice! - product.price) / product.compareAtPrice!) *
+          100
+      )
+    : 0;
+
+  return (
+    <Link
+      href={`/product/${product.slug}`}
+      className="group block"
+      id={`product-card-${product.slug}`}
+    >
+      <div className="relative overflow-hidden rounded-2xl bg-champagne/50 aspect-square mb-3">
+        {/* Placeholder coloured background with product initial */}
+        <div className="absolute inset-0 bg-linear-to-br from-blush via-champagne to-blush/60 flex items-center justify-center product-card-image">
+          <span className="text-5xl font-heading text-rose-petal/30 select-none">
+            {product.name.charAt(0)}
+          </span>
+        </div>
+
+        {/* Badges */}
+        <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
+          {product.isNew && (
+            <Badge className="bg-velvet text-white text-[10px] px-2 py-0.5 rounded-full border-0">
+              New
+            </Badge>
+          )}
+          {hasDiscount && (
+            <Badge className="bg-rose-petal text-white text-[10px] px-2 py-0.5 rounded-full border-0">
+              -{discountPercent}%
+            </Badge>
+          )}
+        </div>
+
+        {/* Quick add overlay */}
+        <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out p-3 z-10">
+          <div className="bg-white/90 backdrop-blur-sm rounded-xl py-2.5 px-4 flex items-center justify-center gap-2 text-sm font-medium text-charcoal shadow-lg">
+            <ShoppingBag className="w-4 h-4" />
+            View Product
+          </div>
+        </div>
+      </div>
+
+      <div className="px-1">
+        <h3 className="text-sm font-medium text-charcoal line-clamp-1 group-hover:text-rose-petal transition-colors">
+          {product.name}
+        </h3>
+        <div className="flex items-center gap-2 mt-1">
+          <span className="text-sm font-semibold text-rose-petal">
+            {formatPrice(product.price)}
+          </span>
+          {hasDiscount && (
+            <span className="text-xs text-muted-foreground line-through">
+              {formatPrice(product.compareAtPrice!)}
+            </span>
+          )}
+        </div>
+      </div>
+    </Link>
+  );
+}
