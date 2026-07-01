@@ -93,6 +93,7 @@ CREATE TABLE products (
   in_stock BOOLEAN DEFAULT true,
   stock_quantity INT DEFAULT 0,
   sku TEXT,
+  daraz_id TEXT,
   tags TEXT[] DEFAULT '{}',
   created_at TIMESTAMPTZ DEFAULT now()
 );
@@ -203,7 +204,7 @@ CREATE TABLE reviews (
 ### 3. Shared Components
 
 #### [NEW] [src/components/layout/Header.tsx](file:///home/abd/Documents/abd-codespace/React/ladiescharm-store/src/components/layout/Header.tsx)
-- Announcement bar with sliding text ("Free shipping on orders over Rs. 3000")
+- Announcement bar with sliding text ("Free shiLeaguepping on orders over Rs. 3000")
 - Logo centered, navigation links, search icon, cart icon with badge
 - Mobile hamburger menu with slide-out drawer
 - Sticky on scroll with backdrop blur
