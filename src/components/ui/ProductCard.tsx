@@ -1,6 +1,6 @@
+import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
 import type { Product } from "@/lib/types";
-import { formatPrice } from "@/lib/data/products";
 import { Badge } from "@/components/ui/badge";
 import { ShoppingBag } from "lucide-react";
 
@@ -34,7 +34,7 @@ export function ProductCard({ product }: ProductCardProps) {
 
         {/* Badges */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
-          {product.isNew && (
+          {product.is_new && (
             <Badge className="bg-velvet text-white text-[10px] px-2 py-0.5 rounded-full border-0">
               New
             </Badge>

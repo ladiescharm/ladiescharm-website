@@ -4,6 +4,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Mail, Phone, MapPin, Clock } from "lucide-react";
+import { FaInstagram, FaFacebook } from "react-icons/fa";
+import { DarazIcon } from "@/components/svg/DarazIcon";
 
 export const metadata: Metadata = {
   title: "Contact Us",
@@ -15,21 +17,23 @@ const contactInfo = [
   {
     icon: Mail,
     title: "Email",
-    detail: "hello@ladiescharm.pk",
+    detail: "contact@ladiescharm.com",
     desc: "We reply within 24 hours",
+    link: "mailto:contact@ladiescharm.com",
   },
   {
     icon: Phone,
-    title: "Phone / WhatsApp",
-    detail: "+92 300 1234567",
+    title: "WhatsApp",
+    detail: "+92 321 8865127",
     desc: "Mon — Sat, 10am — 8pm",
+    link: "https://wa.me/c/923218865127",
   },
-  {
-    icon: MapPin,
-    title: "Location",
-    detail: "Karachi, Pakistan",
-    desc: "Online store — nationwide delivery",
-  },
+  // {
+  //   icon: MapPin,
+  //   title: "Location",
+  //   detail: "Karachi, Pakistan",
+  //   desc: "Online store — nationwide delivery",
+  // },
   {
     icon: Clock,
     title: "Business Hours",
@@ -62,25 +66,76 @@ export default function ContactPage() {
               Contact Details
             </h2>
             <div className="space-y-4">
-              {contactInfo.map((info) => (
-                <div
-                  key={info.title}
-                  className="flex items-start gap-4 p-4 bg-white rounded-xl border border-border/50"
+              {contactInfo.map((info) => {
+                const inner = (
+                  <>
+                    <div className="w-10 h-10 rounded-full bg-rose-petal/10 flex items-center justify-center shrink-0">
+                      <info.icon className="w-5 h-5 text-rose-petal" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-semibold text-charcoal">
+                        {info.title}
+                      </h3>
+                      <p className="text-sm text-charcoal/80">{info.detail}</p>
+                      <p className="text-xs text-muted-foreground mt-0.5">
+                        {info.desc}
+                      </p>
+                    </div>
+                  </>
+                );
+
+                const baseClass = "flex items-start gap-4 p-4 bg-white rounded-xl border border-border/50";
+
+                return info.link ? (
+                  <a
+                    key={info.title}
+                    href={info.link}
+                    target={info.link.startsWith("http") ? "_blank" : undefined}
+                    rel={info.link.startsWith("http") ? "noopener noreferrer" : undefined}
+                    className={`${baseClass} hover:border-rose-petal hover:shadow-sm transition-all group`}
+                  >
+                    {inner}
+                  </a>
+                ) : (
+                  <div key={info.title} className={baseClass}>
+                    {inner}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Social links */}
+            <div className="mt-6">
+              <h3 className="font-heading text-lg font-semibold text-charcoal mb-3">Find Us On</h3>
+              <div className="flex flex-wrap gap-3">
+                <a
+                  href="https://www.instagram.com/ladiescharm.pk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
                 >
-                  <div className="w-10 h-10 rounded-full bg-rose-petal/10 flex items-center justify-center shrink-0">
-                    <info.icon className="w-5 h-5 text-rose-petal" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-semibold text-charcoal">
-                      {info.title}
-                    </h3>
-                    <p className="text-sm text-charcoal/80">{info.detail}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">
-                      {info.desc}
-                    </p>
-                  </div>
-                </div>
-              ))}
+                  <FaInstagram className="w-4 h-4" />
+                  Instagram
+                </a>
+                <a
+                  href="https://www.facebook.com/ladiescharm.pk"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
+                >
+                  <FaFacebook className="w-4 h-4" />
+                  Facebook
+                </a>
+                <a
+                  href="https://www.daraz.pk/shop/ladiescharm"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
+                >
+                  <DarazIcon className="w-4 h-4" />
+                  Daraz
+                </a>
+              </div>
             </div>
           </div>
 

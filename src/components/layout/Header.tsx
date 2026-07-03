@@ -12,12 +12,25 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ShoppingBag, Menu, Search, Heart, X } from "lucide-react";
-import { getTopCategories, getSubcategories } from "@/lib/data/categories";
+import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard } from "lucide-react";
+import { Category } from "@/lib/types";
+import { User } from "@supabase/supabase-js";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import { logout } from "@/app/(auth)/actions";
+import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 
-const topCategories = getTopCategories();
+interface CategoryWithSubs extends Category {
+  subs: Category[];
+}
 
-export function Header() {
+export function Header({ categories, user }: { categories: CategoryWithSubs[], user: User | null }) {
   const { totalItems, openCart } = useCart();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -25,14 +38,14 @@ export function Header() {
 
   return (
     <>
-      <AnnouncementBar />
+      {/* <AnnouncementBar /> */}
 
       {/* Main header */}
       <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16 lg:h-20">
+          <div className="relative flex items-center justify-between h-16 lg:h-20">
             {/* Left: Hamburger + Search */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 z-10">
               <button
                 onClick={() => setMobileOpen(true)}
                 className="lg:hidden p-2 -ml-2 text-charcoal hover:text-rose-petal transition-colors"
@@ -50,20 +63,24 @@ export function Header() {
             </div>
 
             {/* Center: Logo */}
-            <Link href="/" className="shrink-0 text-center">
-              <h1 className="font-heading text-2xl lg:text-3xl font-bold text-charcoal tracking-tight">
-                Ladies<span className="text-rose-petal"> Charm</span>
-              </h1>
-            </Link>
+            <div className="absolute inset-x-0 flex justify-center pointer-events-none">
+              <Link href="/" className="pointer-events-auto flex items-center gap-2">
+                {/* <LadiesCharmLogo className="w-8 h-8 lg:w-10 lg:h-10 text-rose-petal" /> */}
+                <span className="font-logo text-3xl lg:text-4xl font-semibold text-charcoal">
+                  Ladies<span className="text-rose-petal"> Charm</span>
+                </span>
+              </Link>
+            </div>
 
             {/* Right: Wishlist + Cart */}
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 z-10">
               <button
                 className="p-2 text-charcoal hover:text-rose-petal transition-colors hidden sm:block"
                 aria-label="Wishlist"
               >
                 <Heart className="w-5 h-5" />
               </button>
+
               <button
                 onClick={openCart}
                 className="p-2 text-charcoal hover:text-rose-petal transition-colors relative"
@@ -77,6 +94,63 @@ export function Header() {
                   </span>
                 )}
               </button>
+
+              {/* User Menu */}
+              {user ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <button className="p-1 rounded-full text-charcoal hover:text-rose-petal transition-colors outline-none focus:ring-2 focus:ring-rose-petal/30">
+                      <Avatar className="h-7 w-7 border border-border">
+                        <AvatarImage src={user.user_metadata?.avatar_url} />
+                        <AvatarFallback className="bg-blush text-rose-petal text-xs">
+                          {user.user_metadata?.full_name?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || "U"}
+                        </AvatarFallback>
+                      </Avatar>
+                    </button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-56">
+                    <div className="flex items-center justify-start gap-2 p-2">
+                      <div className="flex flex-col space-y-1 leading-none">
+                        {user.user_metadata?.full_name && (
+                          <p className="font-medium">{user.user_metadata.full_name}</p>
+                        )}
+                        <p className="w-50 truncate text-sm text-muted-foreground">
+                          {user.email}
+                        </p>
+                      </div>
+                    </div>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <Link href="/profile" className="cursor-pointer flex items-center">
+                        <LayoutDashboard className="mr-2 h-4 w-4" />
+                        <span>Profile Dashboard</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/profile/edit" className="cursor-pointer flex items-center">
+                        <Settings className="mr-2 h-4 w-4" />
+                        <span>Settings</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem asChild>
+                      <button onClick={() => logout()} className="cursor-pointer flex w-full items-center text-red-600 focus:text-red-600">
+                        <LogOut className="mr-2 h-4 w-4" />
+                        <span>Log out</span>
+                      </button>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Link
+                  href="/login"
+                  className="p-2 text-charcoal hover:text-rose-petal transition-colors"
+                  aria-label="Login"
+                >
+                  <UserIcon className="w-5 h-5" />
+                </Link>
+              )}
+
             </div>
           </div>
 
@@ -88,8 +162,8 @@ export function Header() {
             >
               Home
             </Link>
-            {topCategories.map((cat) => {
-              const subs = getSubcategories(cat.id);
+            {categories.map((cat) => {
+              const subs = cat.subs || [];
               return (
                 <div key={cat.id} className="relative group">
                   <Link
@@ -165,8 +239,11 @@ export function Header() {
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="w-75 bg-white p-0">
           <SheetHeader className="p-6 border-b border-border">
-            <SheetTitle className="font-heading text-xl text-charcoal">
-              Ladies<span className="text-rose-petal"> Charm</span>
+            <SheetTitle className="font-logo text-2xl text-charcoal flex items-center gap-2">
+              <LadiesCharmLogo className="w-16 h-16 text-rose-petal" />
+              {/* <span>
+                Ladies<span className="text-rose-petal"> Charm</span>
+              </span> */}
             </SheetTitle>
           </SheetHeader>
 
@@ -180,10 +257,10 @@ export function Header() {
             </Link>
 
             <Accordion type="single" collapsible className="w-full">
-              {topCategories.map((cat) => {
-                const subs = getSubcategories(cat.id);
+              {categories.map((cat) => {
+                const subs = cat.subs || [];
                 return (
-                  <AccordionItem key={cat.id} value={cat.id} className="border-0">
+                  <AccordionItem key={cat.id} value={cat.id.toString()} className="border-0">
                     <AccordionTrigger className="py-3 px-3 text-sm font-medium text-charcoal hover:text-rose-petal hover:no-underline">
                       {cat.name}
                     </AccordionTrigger>

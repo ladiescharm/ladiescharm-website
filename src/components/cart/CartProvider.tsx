@@ -24,7 +24,7 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 function generateCartItemId(
-  productId: string,
+  productId: number,
   customizations: SelectedCustomizations
 ): string {
   const customStr = Object.entries(customizations)

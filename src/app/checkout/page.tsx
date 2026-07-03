@@ -1,14 +1,17 @@
 "use client";
+import { formatPrice } from "@/lib/utils";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useCart } from "@/components/cart/CartProvider";
+import { createClient } from "@/utils/supabase/client";
+import { User } from "@supabase/supabase-js";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
-import { formatPrice } from "@/lib/data/products";
+;
 import {
   ArrowLeft,
   CheckCircle,
@@ -75,6 +78,28 @@ export default function CheckoutPage() {
     city: "",
     notes: "",
   });
+
+  const [user, setUser] = useState<User | null>(null);
+  const supabase = createClient();
+
+  useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) {
+        setUser(data.user);
+
+        // Load data from profile if it exists
+        supabase.from('profiles').select('*').eq('id', data.user.id).single()
+          .then(({ data: profileData }) => {
+            setFormData(prev => ({
+              ...prev,
+              name: data.user!.user_metadata?.full_name || prev.name,
+              email: data.user!.email || prev.email,
+              phone: profileData?.phone_number || prev.phone,
+            }));
+          });
+      }
+    });
+  }, [supabase]);
 
   const shippingCost = subtotal >= 3000 ? 0 : 200;
   const total = subtotal + shippingCost;
@@ -169,6 +194,20 @@ export default function CheckoutPage() {
         <h1 className="font-heading text-3xl font-bold text-charcoal mb-8">
           Checkout
         </h1>
+
+        {!user && (
+          <div className="bg-blush/20 border border-rose-petal/20 rounded-xl p-4 mb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+            <div>
+              <h3 className="font-bold text-charcoal font-heading">Have an account?</h3>
+              <p className="text-sm text-muted-foreground">Log in for a faster checkout experience and to track your order.</p>
+            </div>
+            <Link href="/login?redirect=/checkout" className="shrink-0">
+              <ShimmerButton className="!py-2 !px-4 text-sm">
+                Log in
+              </ShimmerButton>
+            </Link>
+          </div>
+        )}
 
         <form onSubmit={handleSubmit}>
           <div className="grid lg:grid-cols-3 gap-8">
@@ -283,25 +322,22 @@ export default function CheckoutPage() {
                       key={method.id}
                       type="button"
                       onClick={() => setPaymentMethod(method.id)}
-                      className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${
-                        paymentMethod === method.id
+                      className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${paymentMethod === method.id
                           ? "border-rose-petal bg-rose-petal/5 ring-1 ring-rose-petal/20"
                           : "border-border hover:border-rose-petal/30"
-                      }`}
+                        }`}
                     >
                       <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                          paymentMethod === method.id
+                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${paymentMethod === method.id
                             ? "bg-rose-petal/10"
                             : "bg-blush/50"
-                        }`}
+                          }`}
                       >
                         <method.icon
-                          className={`w-5 h-5 ${
-                            paymentMethod === method.id
+                          className={`w-5 h-5 ${paymentMethod === method.id
                               ? "text-rose-petal"
                               : "text-muted-foreground"
-                          }`}
+                            }`}
                         />
                       </div>
                       <div>

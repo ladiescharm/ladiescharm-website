@@ -345,3 +345,41 @@ pnpm lint      # Check for linting issues
   - Checkout form validation
   - Responsive on mobile viewport (375px)
   - All links in footer navigate correctly
+
+---
+
+## Phase 2: Supabase Data Integration (Proposed)
+
+### Goal
+Replace the local mock data (in `src/lib/data/`) with real database fetching using the `supabase_schema.sql` schema. This requires mapping the complex product variant database schema to the simpler frontend data models, or updating the frontend components to handle variants.
+
+### Open Questions
+> [!IMPORTANT]
+> **Category Schema:** The current `supabase_schema.sql` lacks fields required by the frontend layout (e.g., `parent_id` for subcategories, `image_url` for category cards, `description`, and `sort_order`). Should I update the `supabase_schema.sql` to include these fields so the UI works as intended?
+> 
+> **Product Variants on UI:** The new schema stores price, stock, and SKU inside `product_variants`, whereas the frontend `ProductCard` expects a single base price. I propose displaying the lowest variant price (or default variant price) on the Product Card, and building a variant selector on the Product Page. Does that sound good?
+
+### Proposed Changes
+
+#### 1. Schema Updates
+- **[MODIFY] `supabase_schema.sql`**: Add `parent_id`, `image_url`, `description`, and `sort_order` to the `categories` table.
+
+#### 2. Data Access Layer
+- **[MODIFY] `src/lib/data/categories.ts`**: Replace mock array with async functions that use `createClient()` from `src/utils/supabase/server` to query the `categories` table.
+- **[MODIFY] `src/lib/data/products.ts`**: Replace mock array with async functions. 
+  - `getProducts()`: Fetch products joined with their minimum variant price, total stock, and a primary image.
+  - `getProductBySlug(slug)`: Fetch the product with all its `product_options`, `product_option_values`, `product_variants`, and `option_value_images` to reconstruct the `Product` type the UI expects.
+
+#### 3. Frontend Component Adaptations
+- **[MODIFY] `src/components/layout/Header.tsx`**: Since this is a client component, we cannot directly await server functions inside the render body. I will convert it to receive `categories` as a prop from `src/app/layout.tsx`.
+- **[MODIFY] `src/app/layout.tsx`**: Fetch `categories` here and pass them to the `Header`.
+- **[MODIFY] `src/app/page.tsx`**: Update to await async functions for categories and featured products.
+- **[MODIFY] `src/app/category/[slug]/page.tsx`**: Await the data fetching functions.
+- **[MODIFY] `src/app/product/[slug]/page.tsx`**: Update to await data and handle the new dynamic prices and stock limits based on the selected variant.
+- **[MODIFY] `src/lib/types.ts`**: Update `Product` interface to reflect variant data correctly (e.g. adding a `variants` array so the client can find prices when options change).
+
+### Verification Plan
+- Run `pnpm dev` and ensure no TypeScript errors exist due to the async nature of the new data layer.
+- Verify the header still displays the categories correctly.
+- Ensure the product card displays the correct default price.
+- Ensure the product detail page correctly swaps prices when different variants are selected.

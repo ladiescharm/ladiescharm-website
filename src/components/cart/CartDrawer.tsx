@@ -1,7 +1,8 @@
 "use client";
+import { formatPrice } from "@/lib/utils";
 
 import { useCart } from "@/components/cart/CartProvider";
-import { formatPrice } from "@/lib/data/products";
+;
 import {
   Sheet,
   SheetContent,

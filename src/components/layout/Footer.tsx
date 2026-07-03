@@ -10,6 +10,9 @@ import {
   Package,
   Star,
 } from "lucide-react";
+import { FaInstagram, FaFacebook } from "react-icons/fa";
+import { DarazIcon } from "@/components/svg/DarazIcon";
+import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 
 const trustBadges = [
   {
@@ -106,14 +109,47 @@ export function Footer() {
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
           {/* About */}
           <div>
-            <h3 className="font-heading text-xl font-semibold text-white mb-4">
-              Ladies<span className="text-rose-petal"> Charm</span>
-            </h3>
+            <div className="flex items-center gap-2 mb-4">
+              {/* <LadiesCharmLogo className="w-8 h-8 text-rose-petal" /> */}
+              <h3 className="font-logo text-3xl font-semibold text-white">
+                Ladies<span className="text-rose-petal"> Charm</span>
+              </h3>
+            </div>
             <p className="text-sm leading-relaxed text-white/60">
               Your destination for premium beads, handcrafted jewelry,
               accessories, and jewelry making supplies. We bring quality and
               elegance to your doorstep across Pakistan.
             </p>
+            {/* Social links */}
+            <div className="flex items-center gap-3 mt-5">
+              <a
+                href="https://www.instagram.com/ladies_charm__"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Instagram"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-petal flex items-center justify-center transition-colors"
+              >
+                <FaInstagram className="w-4 h-4 text-white" />
+              </a>
+              <a
+                href="https://www.facebook.com/ladiescharmofficial"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Facebook"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-petal flex items-center justify-center transition-colors"
+              >
+                <FaFacebook className="w-4 h-4 text-white" />
+              </a>
+              <a
+                href="https://www.daraz.pk/shop/3ygcfhc6"
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="Daraz"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-petal flex items-center justify-center transition-colors"
+              >
+                <DarazIcon className="w-4 h-4 text-white" />
+              </a>
+            </div>
           </div>
 
           {/* Useful Links */}
@@ -202,6 +238,10 @@ export function Footer() {
             <Link href="/policies/shipping" className="hover:text-rose-petal transition-colors">
               Shipping
             </Link>
+            <span className="text-white/20">|</span>
+            <a href="https://www.instagram.com/ladiescharm.pk" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Instagram</a>
+            <a href="https://www.facebook.com/ladiescharm.pk" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Facebook</a>
+            <a href="https://www.daraz.pk/shop/ladiescharm" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Daraz</a>
           </div>
         </div>
       </div>

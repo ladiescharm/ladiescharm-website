@@ -1,9 +1,16 @@
 import type { Metadata } from "next";
-import { Playfair_Display, DM_Sans } from "next/font/google";
+import { Playfair_Display, DM_Sans, WindSong } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CartProvider } from "@/components/cart/CartProvider";
+import { getTopCategories, getSubcategories } from "@/lib/data/categories";
+import { Toaster } from "@/components/ui/sonner";
+import { createClient } from "@/utils/supabase/server";
+import { cookies } from "next/headers";
+import { Suspense } from "react";
+import { AuthErrorHandler } from "@/components/AuthErrorHandler";
+import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
 
 const playfair = Playfair_Display({
   variable: "--font-heading",
@@ -13,6 +20,13 @@ const playfair = Playfair_Display({
 
 const dmSans = DM_Sans({
   variable: "--font-sans",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const windsong = WindSong({
+  variable: "--font-logo",
+  weight: ["400", "500"],
   subsets: ["latin"],
   display: "swap",
 });
@@ -44,22 +58,42 @@ export const metadata: Metadata = {
   },
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  // Fetch categories for the Header on the server
+  const topCategories = await getTopCategories();
+  
+  // Fetch subcategories for each top category
+  // We can do this in parallel
+  const categoriesWithSubs = await Promise.all(
+    topCategories.map(async (cat) => {
+      const subs = await getSubcategories(cat.id);
+      return { ...cat, subs };
+    })
+  );
+
+  const cookieStore = await cookies();
+  const supabase = createClient(cookieStore);
+  const { data: { user } } = await supabase.auth.getUser();
+
   return (
     <html
       lang="en"
-      className={`${playfair.variable} ${dmSans.variable} h-full antialiased`}
+      className={`${playfair.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <CartProvider>
-          <Header />
-          <main className="flex-1">{children}</main>
-          <Footer />
+          <SiteLayoutWrapper categories={categoriesWithSubs} user={user}>
+            {children}
+          </SiteLayoutWrapper>
         </CartProvider>
+        <Toaster />
+        <Suspense fallback={null}>
+          <AuthErrorHandler />
+        </Suspense>
       </body>
     </html>
   );

@@ -1,0 +1,28 @@
+"use client";
+
+import { usePathname } from "next/navigation";
+import { Header } from "./Header";
+import { Footer } from "./Footer";
+
+interface SiteLayoutWrapperProps {
+  children: React.ReactNode;
+  categories: any[];
+  user: any;
+}
+
+export function SiteLayoutWrapper({ children, categories, user }: SiteLayoutWrapperProps) {
+  const pathname = usePathname();
+  const isAdmin = pathname?.startsWith("/admin");
+
+  if (isAdmin) {
+    return <>{children}</>;
+  }
+
+  return (
+    <>
+      <Header categories={categories} user={user} />
+      <main className="flex-1">{children}</main>
+      <Footer />
+    </>
+  );
+}

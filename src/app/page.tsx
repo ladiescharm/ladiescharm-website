@@ -1,21 +1,51 @@
+import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { CategoryCard } from "@/components/ui/CategoryCard";
 import { getTopCategories } from "@/lib/data/categories";
-import {
-  getFeaturedProducts,
-  getNewArrivals,
-  formatPrice,
-  testimonials,
-} from "@/lib/data/products";
+import { getFeaturedProducts, getNewArrivals } from "@/lib/data/products";;
 import { Star, ArrowRight, Sparkles } from "lucide-react";
+import { Testimonial } from "@/lib/types";
+import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 
-const topCategories = getTopCategories();
-const featuredProducts = getFeaturedProducts();
-const newArrivals = getNewArrivals();
+const testimonials: Testimonial[] = [
+  {
+    id: "1",
+    name: "Ayesha K.",
+    location: "Lahore",
+    rating: 5,
+    comment: "The quality of the beads is exceptional. My jewelry designs look so much more professional now!"
+  },
+  {
+    id: "2",
+    name: "Sara M.",
+    location: "Karachi",
+    rating: 5,
+    comment: "I ordered a bridal set and it was even more beautiful in person. Fast shipping and gorgeous packaging."
+  },
+  {
+    id: "3",
+    name: "Zainab R.",
+    location: "Islamabad",
+    rating: 4,
+    comment: "Great variety of findings. Finally found the specific clasps I was looking for locally."
+  },
+  {
+    id: "4",
+    name: "Fatima A.",
+    location: "Rawalpindi",
+    rating: 5,
+    comment: "The charm bracelet I bought is my new favourite piece. I wear it every day!"
+  }
+];
 
-export default function Home() {
+export default async function Home() {
+  const [topCategories, featuredProducts, newArrivals] = await Promise.all([
+    getTopCategories(),
+    getFeaturedProducts(),
+    getNewArrivals(),
+  ]);
   return (
     <>
       {/* ───── Hero Section ───── */}

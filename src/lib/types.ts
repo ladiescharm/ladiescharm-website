@@ -1,11 +1,11 @@
 export interface Category {
-  id: string;
+  id: number;
   name: string;
   slug: string;
-  description: string;
-  image: string;
-  parentId: string | null;
-  sortOrder: number;
+  description: string | null;
+  image_url: string | null;
+  parent_id: number | null;
+  sort_order: number;
 }
 
 export interface CustomizationOption {
@@ -19,23 +19,36 @@ export interface CustomizationOption {
   isRequired: boolean;
 }
 
+export interface ProductVariant {
+  id: number;
+  product_id: number;
+  price: number;
+  special_price: number | null;
+  stock: number;
+  sku: string;
+  availability: boolean;
+  options: Record<string, string>; // e.g. { "Color": "Red", "Size": "XL" }
+}
+
 export interface Product {
-  id: string;
+  id: number;
   name: string;
   slug: string;
-  description: string;
-  price: number;
+  main_description: string | null;
+  product_description: string | null;
+  price: number; // Lowest variant price for display
   compareAtPrice?: number;
-  categoryId: string;
-  categorySlug: string;
-  images: string[];
-  isFeatured: boolean;
-  isNew: boolean;
-  inStock: boolean;
-  stockQuantity: number;
-  sku: string;
+  category_id: number | null;
+  categorySlug?: string;
+  images: string[]; // From option_value_images
+  is_featured: boolean;
+  is_new: boolean;
+  inStock: boolean; // Based on variants stock > 0
+  stockQuantity: number; // Sum of variants stock
+  sku: string; // Base SKU or first variant SKU
   tags: string[];
   customizations: CustomizationOption[];
+  variants: ProductVariant[];
 }
 
 export interface SelectedCustomizations {

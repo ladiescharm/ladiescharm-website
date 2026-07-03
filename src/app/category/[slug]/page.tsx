@@ -2,7 +2,6 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ProductCard } from "@/components/ui/ProductCard";
 import {
-  categories,
   getCategoryBySlug,
   getSubcategories,
   getTopCategories,
@@ -19,7 +18,7 @@ export async function generateMetadata({
   params,
 }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
-  const category = getCategoryBySlug(slug);
+  const category = await getCategoryBySlug(slug);
   if (!category) return { title: "Category Not Found" };
   return {
     title: category.name,
@@ -27,39 +26,41 @@ export async function generateMetadata({
   };
 }
 
-export function generateStaticParams() {
-  return categories.map((c) => ({ slug: c.slug }));
-}
-
 export default async function CategoryPage({ params }: CategoryPageProps) {
   const { slug } = await params;
-  const category = getCategoryBySlug(slug);
+  const category = await getCategoryBySlug(slug);
 
   if (!category) {
     notFound();
   }
 
   // Get products: for top-level categories, get products from all subcategories too
-  const isTopLevel = category.parentId === null;
+  const isTopLevel = category.parent_id === null;
   let products;
   if (isTopLevel) {
-    const subcats = getSubcategories(category.id);
+    const subcats = await getSubcategories(category.id);
     const allCategoryIds = [category.id, ...subcats.map((s) => s.id)];
-    products = allCategoryIds.flatMap((id) => getProductsByCategory(id));
+    const productPromises = allCategoryIds.map((id) => getProductsByCategory(id));
+    const productsArrays = await Promise.all(productPromises);
+    products = productsArrays.flat();
   } else {
-    products = getProductsByCategory(category.id);
+    products = await getProductsByCategory(category.id);
   }
 
   // For breadcrumb
-  const parentCategory = category.parentId
-    ? categories.find((c) => c.id === category.parentId)
-    : null;
+  let parentCategory = null;
+  if (category.parent_id) {
+    const topCats = await getTopCategories();
+    parentCategory = topCats.find((c) => c.id === category.parent_id) || null;
+  }
 
   // Subcategories for sidebar/filter
-  const subcategories = isTopLevel ? getSubcategories(category.id) : [];
-  const siblingCategories = category.parentId
-    ? getSubcategories(category.parentId)
+  const subcategories = isTopLevel ? await getSubcategories(category.id) : [];
+  const siblingCategories = category.parent_id
+    ? await getSubcategories(category.parent_id)
     : [];
+  
+  const allTopCategories = await getTopCategories();
 
   return (
     <div className="min-h-screen bg-ivory">
@@ -144,13 +145,13 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
                   All Categories
                 </h3>
                 <div className="space-y-1">
-                  {getTopCategories().map((cat) => (
+                  {allTopCategories.map((cat) => (
                     <Link
                       key={cat.id}
                       href={`/category/${cat.slug}`}
                       className={`block py-2 px-3 text-sm rounded-lg transition-colors ${
                         cat.slug === slug ||
-                        cat.id === category.parentId
+                        cat.id === category.parent_id
                           ? "bg-rose-petal/10 text-rose-petal font-medium"
                           : "text-charcoal/70 hover:bg-blush/50 hover:text-charcoal"
                       }`}

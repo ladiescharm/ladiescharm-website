@@ -1,10 +1,11 @@
 "use client";
+import { formatPrice } from "@/lib/utils";
 
 import Link from "next/link";
 import Image from "next/image";
 import { useCart } from "@/components/cart/CartProvider";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
-import { formatPrice } from "@/lib/data/products";
+;
 import { Separator } from "@/components/ui/separator";
 import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft } from "lucide-react";
 
