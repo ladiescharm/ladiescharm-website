@@ -20,7 +20,6 @@ const RESPONSE_SCHEMA = {
     name: { type: "string" },
     slug: { type: "string", description: "Lowercase kebab-case slug derived from the name" },
     category: { type: "string", description: "Best matching category name" },
-    mainDescription: { type: "string", description: "One short sentence for product cards" },
     productDescription: { type: "string", description: "2-4 sentence detailed description" },
     highlights: {
       type: "array",
@@ -91,7 +90,7 @@ const RESPONSE_SCHEMA = {
       },
     },
   },
-  required: ["name", "slug", "category", "mainDescription", "productDescription", "tags", "options", "productDefaults", "variants"],
+  required: ["name", "slug", "category", "productDescription", "tags", "options", "productDefaults", "variants"],
 };
 
 function buildSystemPrompt(categoryNames: string[]) {
@@ -155,7 +154,6 @@ function normalizeGeneratedProduct(parsed: any) {
     name: String(parsed?.name ?? ""),
     slug: String(parsed?.slug ?? ""),
     category: String(parsed?.category ?? ""),
-    mainDescription: String(parsed?.mainDescription ?? ""),
     productDescription: String(parsed?.productDescription ?? ""),
     highlights: Array.isArray(parsed?.highlights) ? parsed.highlights.map(String) : [],
     tags: Array.isArray(parsed?.tags) ? parsed.tags.map(String) : [],

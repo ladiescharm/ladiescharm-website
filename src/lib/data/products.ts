@@ -47,9 +47,11 @@ interface DbProductVariant {
   price: number;
   special_price: number | null;
   weight: number | null;
+  weight_unit: 'kg' | 'g';
   length: number | null;
   width: number | null;
   height: number | null;
+  dimension_unit: 'cm' | 'm' | 'mm';
   stock: number;
   sku: string;
   availability: boolean;
@@ -66,9 +68,12 @@ interface DbProduct {
   price: number | null;
   special_price: number | null;
   weight: number | null;
+  weight_unit: 'kg' | 'g';
   length: number | null;
   width: number | null;
   height: number | null;
+  dimension_unit: 'cm' | 'm' | 'mm';
+  dimensions_at_variant_level: boolean;
   stock: number | null;
   sku: string | null;
   is_featured: boolean;
@@ -95,6 +100,9 @@ const PRODUCT_SELECT = [
   "length",
   "width",
   "height",
+  "weight_unit",
+  "dimension_unit",
+  "dimensions_at_variant_level",
   "stock",
   "sku",
   "is_featured",
@@ -102,7 +110,7 @@ const PRODUCT_SELECT = [
   "tags",
   "categories ( slug )",
   "product_images ( id, product_id, image_url, sort_order )",
-  "product_variants ( id, product_id, price, special_price, weight, length, width, height, stock, sku, availability, variant_options ( product_option_values ( option_id, value ) ) )",
+  "product_variants ( id, product_id, price, special_price, weight, length, width, height, weight_unit, dimension_unit, stock, sku, availability, variant_options ( product_option_values ( option_id, value ) ) )",
   "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value, option_value_images ( id, option_value_id, image_url, sort_order ) ) )",
 ].join(", ");
 
@@ -150,9 +158,11 @@ function mapProduct(row: DbProduct): Product {
       price: v.price,
       special_price: v.special_price,
       weight: v.weight,
+      weight_unit: v.weight_unit,
       length: v.length,
       width: v.width,
       height: v.height,
+      dimension_unit: v.dimension_unit,
       stock: v.stock,
       sku: v.sku,
       availability: v.availability,
@@ -190,10 +200,16 @@ function mapProduct(row: DbProduct): Product {
     product_description: row.product_description,
     price: minPrice,
     special_price: row.special_price ?? null,
+    // Weight/dimensions live on the product row when they're shared across
+    // every variant. When dimensions_at_variant_level is true, look at each
+    // entry in `variants` instead — these product-level values are null.
     weight: row.weight ?? null,
+    weight_unit: row.weight_unit,
     length: row.length ?? null,
     width: row.width ?? null,
     height: row.height ?? null,
+    dimension_unit: row.dimension_unit,
+    dimensions_at_variant_level: row.dimensions_at_variant_level,
     compareAtPrice: undefined,
     category_id: row.category_id,
     categorySlug: row.categories?.slug,

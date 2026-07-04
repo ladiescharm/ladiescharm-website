@@ -25,9 +25,11 @@ export interface VariantInput {
   price: ProductVariant["price"];
   specialPrice: ProductVariant["special_price"];
   weight: ProductVariant["weight"];
+  weight_unit: 'kg' | 'g';
   length: ProductVariant["length"];
   width: ProductVariant["width"];
   height: ProductVariant["height"];
+  dimension_unit: 'cm' | 'm' | 'mm';
   stock: ProductVariant["stock"];
   sku: ProductVariant["sku"];
 }
@@ -36,7 +38,6 @@ export interface CreateProductInput {
   name: Product["name"];
   slug?: Product["slug"];
   categoryId: Product["category_id"];
-  mainDescription: Product["main_description"];
   productDescription: Product["product_description"];
   highlights: string;
   tags: string[];
@@ -53,6 +54,12 @@ export interface CreateProductInput {
   height: number | null;
   stock: number;
   sku: string;
+  // Shared unit for every weight/dimension value on this product.
+  weightUnit: 'kg' | 'g';
+  dimensionUnit: 'cm' | 'm' | 'mm';
+  // true  = weight/length/width/height are captured per variant (product-level values are null)
+  // false = weight/length/width/height are shared across all variants (stored on the product)
+  dimensionsAtVariantLevel: boolean;
 }
 
 // ── Auth guard ────────────────────────────────────────────────────────────────
@@ -85,7 +92,6 @@ export async function createProduct(input: CreateProductInput) {
       name: input.name,
       slug,
       category_id: input.categoryId,
-      main_description: input.mainDescription || null,
       product_description: input.productDescription || null,
       highlights: input.highlights || null,
       tags: input.tags.length ? input.tags : null,
@@ -99,6 +105,9 @@ export async function createProduct(input: CreateProductInput) {
       height: input.height ?? null,
       stock: input.stock ?? 0,
       sku: input.sku?.trim() || null,
+      weight_unit: input.weightUnit,
+      dimension_unit: input.dimensionUnit,
+      dimensions_at_variant_level: input.dimensionsAtVariantLevel,
     })
     .select("id")
     .single();
@@ -182,6 +191,8 @@ export async function createProduct(input: CreateProductInput) {
         stock: variant.stock ?? input.stock ?? 0,
         sku: variant.sku || input.sku || "",
         availability: (variant.stock ?? input.stock ?? 0) > 0,
+        weight_unit: variant.weight_unit ?? input.weightUnit,
+        dimension_unit: variant.dimension_unit ?? input.dimensionUnit,
       })
       .select("id")
       .single();

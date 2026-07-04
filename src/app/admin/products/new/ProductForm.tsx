@@ -3,7 +3,20 @@
 import { useState, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Plus, Trash2, Upload, Image as ImageIcon, Sparkles, Loader2 } from "lucide-react";
+import {
+  Plus,
+  Trash2,
+  Upload,
+  Image as ImageIcon,
+  Sparkles,
+  Loader2,
+  Info,
+  Layers,
+  Ruler,
+  Boxes,
+  Save,
+  Settings2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -21,6 +34,9 @@ import { Switch } from "@/components/ui/switch";
 import type { Category, ProductVariant } from "@/lib/types";
 import { createProduct, OptionInput, OptionValueInput, VariantInput, uploadImage } from "../../actions";
 
+type WeightUnit = "kg" | "g";
+type DimensionUnit = "cm" | "m" | "mm";
+
 function generateCombinations(options: OptionInput[]): Record<string, string>[] {
   if (options.length === 0) return [{}];
   const [first, ...rest] = options;
@@ -37,11 +53,84 @@ function generateCombinations(options: OptionInput[]): Record<string, string>[] 
 
 // ── Reusable section heading ────────────────────────────────────────────────
 
-function SectionHeading({ title, action }: { title: string; action?: React.ReactNode }) {
+function SectionHeading({
+  title,
+  icon: Icon,
+  action,
+}: {
+  title: string;
+  icon?: React.ComponentType<{ className?: string }>;
+  action?: React.ReactNode;
+}) {
   return (
     <div className="flex items-center justify-between py-4 border-b border-border mb-6">
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
+      <div className="flex items-center gap-2.5">
+        {Icon && (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+        )}
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
+      </div>
       {action}
+    </div>
+  );
+}
+
+// ── Reusable segmented toggle ────────────────────────────────────────────────
+
+function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+}: {
+  value: T;
+  onChange: (value: T) => void;
+  options: { value: T; label: string }[];
+}) {
+  return (
+    <div className="inline-flex items-center gap-0.5 rounded-md border border-border bg-muted/30 p-0.5">
+      {options.map(opt => (
+        <button
+          key={opt.value}
+          type="button"
+          onClick={() => onChange(opt.value)}
+          className={
+            "rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors " +
+            (value === opt.value
+              ? "bg-background text-foreground shadow-sm"
+              : "text-muted-foreground hover:text-foreground")
+          }
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ── Empty state ──────────────────────────────────────────────────────────────
+
+function EmptyState({
+  icon: Icon,
+  message,
+  actionLabel,
+  onAction,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/10 py-8 text-center">
+      <Icon className="h-5 w-5 text-muted-foreground/60" />
+      <p className="max-w-xs text-sm text-muted-foreground">{message}</p>
+      {actionLabel && onAction && (
+        <button type="button" onClick={onAction} className="text-xs font-medium text-primary hover:text-primary/80">
+          {actionLabel}
+        </button>
+      )}
     </div>
   );
 }
@@ -80,7 +169,6 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
   const [name, setName] = useState<string>("");
   const [slug, setSlug] = useState<string>("");
   const [categoryId, setCategoryId] = useState<string>("");
-  const [mainDescription, setMainDescription] = useState<string>("");
   const [productDescription, setProductDescription] = useState<string>("");
   const [highlights, setHighlights] = useState<string>("");
   const [tags, setTags] = useState<string>("");
@@ -96,6 +184,12 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
   const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
   const [isAiGenerating, setIsAiGenerating] = useState(false);
 
+  // Weight & dimensions: shared units, and whether they're set once for the
+  // whole product or individually for every variant.
+  const [weightUnit, setWeightUnit] = useState<WeightUnit>("kg");
+  const [dimensionUnit, setDimensionUnit] = useState<DimensionUnit>("cm");
+  const [dimensionsAtVariantLevel, setDimensionsAtVariantLevel] = useState<boolean>(false);
+
   const combinations = useMemo(
     () => generateCombinations(options.filter(o => o.name && o.values.some(v => v.value))),
     [options]
@@ -105,10 +199,15 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
 
   const shouldShowDefaultValues = !hasRealVariantCombinations;
 
+  // Weight & dimensions live on the variant table only when there is more
+  // than one real variant AND the person has opted into per-variant values.
+  const dimensionsOnVariantTable = hasRealVariantCombinations && dimensionsAtVariantLevel;
+
   const getComboKey = (combo: Record<string, string>) => JSON.stringify(combo);
   const visibleCombinations = useMemo(() => {
     return combinations.filter(combo => !hiddenComboKeys[getComboKey(combo)]);
   }, [combinations, hiddenComboKeys]);
+  const hiddenCount = Object.values(hiddenComboKeys).filter(Boolean).length;
 
   const buildVariantSku = (combo: Record<string, string>, prefix?: string | number | null): string => {
     const suffix = Object.values(combo)
@@ -124,16 +223,37 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
 
   const getAutoGeneratedSku = (combo: Record<string, string>): string => buildVariantSku(combo, bulkVariantValues.sku);
 
-  const bulkVariantFieldConfig = [
-    ["price", "Price *", "number", "0.01"],
-    ["specialPrice", "Sale Price", "number", "0.01"],
-    ["weight", "Weight", "number", "0.01"],
-    ["length", "Length", "number", "0.01"],
-    ["width", "Width", "number", "0.01"],
-    ["height", "Height", "number", "0.01"],
-    ["stock", "Stock *", "number", undefined],
-    ["sku", "SKU *", "text", undefined],
-  ] as const;
+  // Columns shown in the variant table. Weight/length/width/height only
+  // appear here when dimensions are set per variant.
+  const variantTableFields = useMemo(
+    () =>
+      (dimensionsOnVariantTable
+        ? ["price", "specialPrice", "weight", "length", "width", "height", "stock", "sku"]
+        : ["price", "specialPrice", "stock", "sku"]) as (keyof VariantRowData)[],
+    [dimensionsOnVariantTable]
+  );
+
+  const variantFieldLabels: Record<keyof VariantRowData, string> = {
+    price: "Price *",
+    specialPrice: "Sale Price",
+    weight: `Weight (${weightUnit})`,
+    length: `Length (${dimensionUnit})`,
+    width: `Width (${dimensionUnit})`,
+    height: `Height (${dimensionUnit})`,
+    stock: "Stock *",
+    sku: "SKU *",
+  };
+
+  const requiredVariantFields: (keyof VariantRowData)[] = ["price", "stock", "sku"];
+
+  const bulkVariantFieldConfig = useMemo(() => {
+    return variantTableFields.map(field => [
+      field,
+      variantFieldLabels[field],
+      field === "sku" ? "text" : "number",
+      field === "sku" || field === "stock" ? undefined : "0.01",
+    ] as [keyof VariantRowData, string, "number" | "text", string | undefined]);
+  }, [variantTableFields, weightUnit, dimensionUnit]);
 
   const updateVariantField = (key: string, field: keyof VariantRowData, value: string) => {
     setVariantDataMap(prev => ({
@@ -219,7 +339,6 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
     name?: string;
     slug?: string;
     category?: string;
-    mainDescription?: string;
     productDescription?: string;
     highlights?: string[] | string;
     tags?: string[];
@@ -227,6 +346,9 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
     isNew?: boolean;
     productImages?: string[];
     productDefaults?: VariantRowData;
+    weightUnit?: WeightUnit;
+    dimensionUnit?: DimensionUnit;
+    dimensionsAtVariantLevel?: boolean;
     options?: OptionInput[];
     variants?: Array<{
       optionValues?: Record<string, string>;
@@ -245,7 +367,6 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
     setName(payload.name ?? "");
     setSlug(payload.slug ?? "");
     setCategoryId(matchedCategory ? String(matchedCategory.id) : "");
-    setMainDescription(payload.mainDescription ?? "");
     setProductDescription(payload.productDescription ?? "");
     setHighlights(Array.isArray(payload.highlights) ? payload.highlights.join("\n") : (payload.highlights ?? ""));
     setTags((payload.tags ?? []).join(", "));
@@ -253,6 +374,9 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
     setIsNew(Boolean(payload.isNew));
     setProductImages(payload.productImages ?? []);
     setProductDefaults(payload.productDefaults ?? {});
+    if (payload.weightUnit) setWeightUnit(payload.weightUnit);
+    if (payload.dimensionUnit) setDimensionUnit(payload.dimensionUnit);
+    if (typeof payload.dimensionsAtVariantLevel === "boolean") setDimensionsAtVariantLevel(payload.dimensionsAtVariantLevel);
 
     const normalizedOptions = (payload.options ?? []).map(option => ({
       ...option,
@@ -350,13 +474,18 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
     try {
       if (!name) throw new Error("Product name is required");
 
+      // Weight & dimensions belong on the product row only when they are not
+      // being captured per variant — otherwise leave them null so a stray
+      // leftover value can't leak in as a false "shared" value.
+      const dimsAtProductLevel = !dimensionsOnVariantTable;
+
       const productDefaultsValues = {
         price: Number(productDefaults.price) || 0,
         specialPrice: productDefaults.specialPrice ? Number(productDefaults.specialPrice) : null,
-        weight: productDefaults.weight == null ? null : Number(productDefaults.weight),
-        length: productDefaults.length == null ? null : Number(productDefaults.length),
-        width: productDefaults.width == null ? null : Number(productDefaults.width),
-        height: productDefaults.height == null ? null : Number(productDefaults.height),
+        weight: dimsAtProductLevel ? (productDefaults.weight == null ? null : Number(productDefaults.weight)) : null,
+        length: dimsAtProductLevel ? (productDefaults.length == null ? null : Number(productDefaults.length)) : null,
+        width: dimsAtProductLevel ? (productDefaults.width == null ? null : Number(productDefaults.width)) : null,
+        height: dimsAtProductLevel ? (productDefaults.height == null ? null : Number(productDefaults.height)) : null,
         stock: Number(productDefaults.stock) || 0,
         sku: String(productDefaults.sku ?? ""),
       };
@@ -369,9 +498,11 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
           price: data.price ?? productDefaultsValues.price,
           specialPrice: data.specialPrice ?? productDefaultsValues.specialPrice,
           weight: data.weight ?? productDefaultsValues.weight,
+          weight_unit: weightUnit,
           length: data.length ?? productDefaultsValues.length,
           width: data.width ?? productDefaultsValues.width,
           height: data.height ?? productDefaultsValues.height,
+          dimension_unit: dimensionUnit,
           stock: data.stock ?? productDefaultsValues.stock,
           sku: String(data.sku ?? productDefaultsValues.sku),
         };
@@ -380,7 +511,7 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
       const result = await createProduct({
         name, slug,
         categoryId: categoryId ? Number(categoryId) : null,
-        mainDescription, productDescription, highlights,
+        productDescription, highlights,
         tags: tags.split(",").map(t => t.trim()).filter(Boolean),
         isFeatured, isNew, options, variants,
         productImages: productImages.filter(Boolean),
@@ -392,6 +523,9 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
         height: productDefaultsValues.height,
         stock: productDefaultsValues.stock,
         sku: productDefaultsValues.sku,
+        weightUnit,
+        dimensionUnit,
+        dimensionsAtVariantLevel: dimensionsOnVariantTable,
       });
       if (result.error) throw new Error(result.error);
       toast.success("Product created successfully!");
@@ -405,15 +539,11 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
     }
   };
 
-  const renderDefaultVariantFields = () => (
+  const renderPricingStockFields = () => (
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-4">
       {([
         ["Price *", "price", "number", "0.01"],
         ["Special Price", "specialPrice", "number", "0.01"],
-        ["Weight", "weight", "number", "0.01"],
-        ["Length", "length", "number", "0.01"],
-        ["Width", "width", "number", "0.01"],
-        ["Height", "height", "number", "0.01"],
         ["Stock *", "stock", "number", undefined],
         ["SKU *", "sku", "text", undefined],
       ] as const).map(([lbl, key, type, step]) => (
@@ -425,6 +555,28 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
             step={step}
             required={lbl.endsWith("*")}
             value={key === "sku" ? String(productDefaults.sku ?? "") : ((productDefaults[key] as number | string | null | undefined) ?? "")}
+            onChange={e => updateProductDefaultField(key, e.target.value)}
+          />
+        </div>
+      ))}
+    </div>
+  );
+
+  const renderWeightDimensionFields = () => (
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
+      {([
+        ["weight", `Weight (${weightUnit})`],
+        ["length", `Length (${dimensionUnit})`],
+        ["width", `Width (${dimensionUnit})`],
+        ["height", `Height (${dimensionUnit})`],
+      ] as const).map(([key, lbl]) => (
+        <div key={key} className="space-y-2">
+          <Label className="text-sm">{lbl}</Label>
+          <Input
+            type="number"
+            min="0"
+            step="0.01"
+            value={(productDefaults[key] as number | string | null | undefined) ?? ""}
             onChange={e => updateProductDefaultField(key, e.target.value)}
           />
         </div>
@@ -448,7 +600,10 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
           </DialogTrigger>
           <DialogContent className="sm:max-w-2xl">
             <DialogHeader>
-              <DialogTitle>Describe the product</DialogTitle>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-primary" />
+                Describe the product
+              </DialogTitle>
               <DialogDescription>
                 Tell Gemini what the product is, what options it has, and the variant details. The form will be populated for you.
               </DialogDescription>
@@ -473,7 +628,7 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
 
       {/* ── Basic Info ─────────────────────────────────────────────────────── */}
       <div>
-        <SectionHeading title="Basic Information" />
+        <SectionHeading title="Basic Information" icon={Info} />
         <div className="space-y-0">
           <Field label="Product Name" hint="Required">
             <Input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Silk Evening Gown" required />
@@ -493,9 +648,6 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
           </Field>
           <Field label="Tags" hint="Comma separated">
             <Input value={tags} onChange={e => setTags(e.target.value)} placeholder="summer, dress, elegant" />
-          </Field>
-          <Field label="Short Description" hint="For product cards">
-            <Input value={mainDescription} onChange={e => setMainDescription(e.target.value)} placeholder="Brief description..." />
           </Field>
           <Field label="Full Description">
             <Textarea value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Detailed description..." className="min-h-30" />
@@ -520,7 +672,7 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
 
       {/* ── Product Images ──────────────────────────────────────────────── */}
       <div>
-        <SectionHeading title="Product Images" />
+        <SectionHeading title="Product Images" icon={ImageIcon} />
         <div className="space-y-0">
           <Field label="Images" hint="Stored at the product level and shown first">
             <div className="space-y-3">
@@ -548,7 +700,7 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
                   </Button>
                 </div>
               </div>
-              {productImages.length > 0 && (
+              {productImages.length > 0 ? (
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                   {productImages.map((imageUrl, index) => (
                     <div key={`${imageUrl}-${index}`} className="group relative overflow-hidden rounded-lg border border-border bg-muted/20">
@@ -564,6 +716,8 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
                     </div>
                   ))}
                 </div>
+              ) : (
+                <EmptyState icon={ImageIcon} message="No images yet — add a few photos so shoppers can see this product." />
               )}
             </div>
           </Field>
@@ -574,6 +728,7 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
       <div>
         <SectionHeading
           title="Options"
+          icon={Layers}
           action={
             <button
               type="button"
@@ -589,10 +744,15 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
           <Field label="Option Groups" hint="Create selectable choices such as color or size" stacked>
             <div className="space-y-5">
               {options.length === 0 ? (
-                <p className="text-sm text-muted-foreground">No options — the product will use a single default variant.</p>
+                <EmptyState
+                  icon={Layers}
+                  message="No options yet — this product will use a single default variant."
+                  actionLabel="Add your first option"
+                  onAction={() => setOptions([...options, { name: "", hasImages: false, values: [] }])}
+                />
               ) : (
                 options.map((opt, oi) => (
-                  <div key={oi} className="space-y-4 rounded-lg border border-border/60 bg-background p-4">
+                  <div key={oi} className="space-y-4 rounded-lg border border-border/60 bg-background p-4 transition-colors hover:border-border">
                     <div className="flex flex-wrap items-center gap-4">
                       <Input
                         value={opt.name}
@@ -711,55 +871,103 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
         </div>
       </div>
 
+      {/* ── Weight & Dimensions ────────────────────────────────────────────── */}
+      <div>
+        <SectionHeading
+          title="Weight & Dimensions"
+          icon={Ruler}
+          action={
+            <div className="flex items-center gap-2">
+              <Segmented value={weightUnit} onChange={setWeightUnit} options={[{ value: "kg", label: "kg" }, { value: "g", label: "g" }]} />
+              <Segmented value={dimensionUnit} onChange={setDimensionUnit} options={[{ value: "cm", label: "cm" }, { value: "m", label: "m" }, { value: "mm", label: "mm" }]} />
+            </div>
+          }
+        />
+        <div className="space-y-0">
+          {hasRealVariantCombinations && (
+            <Field label="Applies to" hint="Use the same weight and size across every variant, or set them individually">
+              <Segmented
+                value={dimensionsAtVariantLevel ? "variant" : "product"}
+                onChange={v => setDimensionsAtVariantLevel(v === "variant")}
+                options={[
+                  { value: "product", label: "Same for all variants" },
+                  { value: "variant", label: "Set per variant" },
+                ]}
+              />
+            </Field>
+          )}
+          <Field
+            label="Values"
+            hint={dimensionsOnVariantTable ? "Edit these per row in the Variants table below" : "Saved once for the whole product"}
+            stacked
+          >
+            {dimensionsOnVariantTable ? (
+              <p className="text-sm text-muted-foreground">Weight and dimensions are set individually for each variant in the table below.</p>
+            ) : (
+              renderWeightDimensionFields()
+            )}
+          </Field>
+        </div>
+      </div>
+
       {/* ── Variants ───────────────────────────────────────────────────────── */}
       <div>
         <SectionHeading
           title="Variants"
+          icon={Boxes}
           action={
-            <Dialog>
-              <DialogTrigger asChild>
-                <Button type="button" variant="outline" size="sm">
-                  Bulk edit
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="sm:max-w-2xl">
-                <DialogHeader>
-                  <DialogTitle>Apply values to all visible variants</DialogTitle>
-                  <DialogDescription>
-                    Set common values once and push them into every visible variant row.
-                  </DialogDescription>
-                </DialogHeader>
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {bulkVariantFieldConfig.map(([field, label, type, step]) => (
-                    <div key={field} className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
-                      <Label className="text-sm">{label}</Label>
-                      <Input
-                        type={type}
-                        min={type === "text" ? undefined : "0"}
-                        step={step}
-                        value={field === "sku" ? (bulkVariantValues.sku ?? "") : ((bulkVariantValues[field] as number | string | null | undefined) ?? "")}
-                        onChange={e => {
-                          if (field === "sku") {
-                            setBulkVariantValues(prev => ({ ...prev, sku: e.target.value }));
-                            return;
-                          }
-                          setBulkVariantValues(prev => ({ ...prev, [field]: e.target.value === "" ? undefined : Number(e.target.value) }));
-                        }}
-                        placeholder={label}
-                      />
-                      <Button type="button" size="sm" className="w-full" onClick={() => handleApplyVariantFieldToAll(field)}>
-                        Apply to all
-                      </Button>
-                    </div>
-                  ))}
-                </div>
-                <DialogFooter>
-                  <Button type="button" variant="outline" onClick={() => setBulkVariantValues({})}>
-                    Clear
+            <div className="flex items-center gap-3">
+              {hasRealVariantCombinations && (
+                <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                  {visibleCombinations.length} variant{visibleCombinations.length !== 1 ? "s" : ""}
+                </span>
+              )}
+              <Dialog>
+                <DialogTrigger asChild>
+                  <Button type="button" variant="outline" size="sm">
+                    <Settings2 className="mr-2 h-3.5 w-3.5" />
+                    Bulk edit
                   </Button>
-                </DialogFooter>
-              </DialogContent>
-            </Dialog>
+                </DialogTrigger>
+                <DialogContent className="sm:max-w-2xl">
+                  <DialogHeader>
+                    <DialogTitle>Apply values to all visible variants</DialogTitle>
+                    <DialogDescription>
+                      Set common values once and push them into every visible variant row.
+                    </DialogDescription>
+                  </DialogHeader>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    {bulkVariantFieldConfig.map(([field, label, type, step]) => (
+                      <div key={field} className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
+                        <Label className="text-sm">{label}</Label>
+                        <Input
+                          type={type}
+                          min={type === "text" ? undefined : "0"}
+                          step={step}
+                          value={field === "sku" ? (bulkVariantValues.sku ?? "") : ((bulkVariantValues[field] as number | string | null | undefined) ?? "")}
+                          onChange={e => {
+                            if (field === "sku") {
+                              setBulkVariantValues(prev => ({ ...prev, sku: e.target.value }));
+                              return;
+                            }
+                            setBulkVariantValues(prev => ({ ...prev, [field]: e.target.value === "" ? undefined : Number(e.target.value) }));
+                          }}
+                          placeholder={label}
+                        />
+                        <Button type="button" size="sm" className="w-full" onClick={() => handleApplyVariantFieldToAll(field)}>
+                          Apply to all
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                  <DialogFooter>
+                    <Button type="button" variant="outline" onClick={() => setBulkVariantValues({})}>
+                      Clear
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
           }
         />
 
@@ -768,12 +976,13 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
             {shouldShowDefaultValues ? (
               <div className="space-y-4">
                 <p className="text-sm text-muted-foreground">These values will be saved on the product itself because no variants were created.</p>
-                {renderDefaultVariantFields()}
+                {renderPricingStockFields()}
               </div>
             ) : (
               <div className="space-y-4">
-                {Object.values(hiddenComboKeys).filter(Boolean).length > 0 && (
-                  <div className="flex justify-end">
+                {hiddenCount > 0 && visibleCombinations.length > 0 && (
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-muted-foreground">{hiddenCount} combination{hiddenCount !== 1 ? "s" : ""} hidden</span>
                     <button
                       type="button"
                       onClick={() => setHiddenComboKeys({})}
@@ -784,59 +993,65 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
                   </div>
                 )}
 
-                <div className="overflow-x-auto rounded-lg border border-border/60">
-                  <table className="w-full min-w-190 text-xs">
-                    <thead>
-                      <tr className="border-b border-border bg-muted/20">
-                        <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Variant</th>
-                        <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Price *</th>
-                        <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Sale Price</th>
-                        <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Weight</th>
-                        <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Length</th>
-                        <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Width</th>
-                        <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Height</th>
-                        <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Stock *</th>
-                        <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">SKU *</th>
-                        <th className="w-10 px-3 py-2" />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {visibleCombinations.map((combo, i) => {
-                        const k = getComboKey(combo);
-                        const data = variantDataMap[k] || {};
-                        return (
-                          <tr key={i} className="border-b border-border last:border-0">
-                            <td className="px-3 py-2 font-medium text-foreground">{Object.values(combo).join(" / ")}</td>
-                            {(["price", "specialPrice", "weight", "length", "width", "height", "stock", "sku"] as const).map(field => (
-                              <td key={field} className="px-3 py-2">
-                                <Input
-                                  type={field === "sku" ? "text" : "number"}
-                                  min={field === "sku" ? undefined : "0"}
-                                  step={field === "price" || field === "specialPrice" || field === "weight" || field === "length" || field === "width" || field === "height" ? "0.01" : undefined}
-                                  required={field !== "specialPrice" && field !== "weight" && field !== "length" && field !== "width" && field !== "height"}
-                                  value={field === "sku" ? (data.sku ?? getAutoGeneratedSku(combo)) : ((data[field] as string | number | null | undefined) ?? "")}
-                                  onChange={e => updateVariantField(k, field, e.target.value)}
-                                  readOnly={field === "sku"}
-                                  className="h-7 w-20"
-                                />
+                {visibleCombinations.length === 0 ? (
+                  <EmptyState
+                    icon={Boxes}
+                    message="All variant combinations are hidden."
+                    actionLabel="Show all combinations"
+                    onAction={() => setHiddenComboKeys({})}
+                  />
+                ) : (
+                  <div className="overflow-x-auto rounded-lg border border-border/60">
+                    <table className="w-full min-w-190 text-xs">
+                      <thead>
+                        <tr className="border-b border-border bg-muted/20">
+                          <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Variant</th>
+                          {variantTableFields.map(field => (
+                            <th key={field} className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                              {variantFieldLabels[field]}
+                            </th>
+                          ))}
+                          <th className="w-10 px-3 py-2" />
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {visibleCombinations.map((combo, i) => {
+                          const k = getComboKey(combo);
+                          const data = variantDataMap[k] || {};
+                          return (
+                            <tr key={i} className="border-b border-border last:border-0">
+                              <td className="px-3 py-2 font-medium text-foreground">{Object.values(combo).join(" / ")}</td>
+                              {variantTableFields.map(field => (
+                                <td key={field} className="px-3 py-2">
+                                  <Input
+                                    type={field === "sku" ? "text" : "number"}
+                                    min={field === "sku" ? undefined : "0"}
+                                    step={field === "sku" || field === "stock" ? undefined : "0.01"}
+                                    required={requiredVariantFields.includes(field)}
+                                    value={field === "sku" ? (data.sku ?? getAutoGeneratedSku(combo)) : ((data[field] as string | number | null | undefined) ?? "")}
+                                    onChange={e => updateVariantField(k, field, e.target.value)}
+                                    readOnly={field === "sku"}
+                                    className="h-7 w-20"
+                                  />
+                                </td>
+                              ))}
+                              <td className="px-3 py-2">
+                                <button
+                                  type="button"
+                                  onClick={() => setHiddenComboKeys(prev => ({ ...prev, [k]: true }))}
+                                  className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                                  aria-label={`Remove ${Object.values(combo).join(" / ")}`}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
                               </td>
-                            ))}
-                            <td className="px-3 py-2">
-                              <button
-                                type="button"
-                                onClick={() => setHiddenComboKeys(prev => ({ ...prev, [k]: true }))}
-                                className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
-                                aria-label={`Remove ${Object.values(combo).join(" / ")}`}
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
           </Field>
@@ -854,7 +1069,17 @@ export function ProductForm({ categories }: { categories: CategoryOption[] }) {
           Cancel
         </button>
         <Button type="submit" disabled={isSubmitting} size="sm">
-          {isSubmitting ? "Saving…" : "Save Product"}
+          {isSubmitting ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Saving…
+            </>
+          ) : (
+            <>
+              <Save className="mr-2 h-4 w-4" />
+              Save Product
+            </>
+          )}
         </Button>
       </div>
     </form>

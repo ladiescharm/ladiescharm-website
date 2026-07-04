@@ -59,6 +59,9 @@ create table public.products (
   height real null,
   stock integer not null default 0,
   sku text null,
+  weight_unit public.weight_unit not null default 'kg',
+  dimension_unit public.dimension_unit not null default 'cm',
+  dimensions_at_variant_level boolean not null default false,
   is_featured boolean not null default false,
   is_new boolean not null default false,
   tags text[] null,
@@ -122,6 +125,8 @@ create table public.product_variants (
   height real null, -- Example: 2.0 (cm)
   stock integer not null, -- Example: 100
   sku text not null, -- Example: 'TSHIRT-RED-XL'
+  weight_unit public.weight_unit not null default 'kg',
+  dimension_unit public.dimension_unit not null default 'cm',
   availability boolean not null default true, -- Example: true
   constraint product_variants_pkey primary key (id),
   constraint product_variants_product_id_fkey foreign KEY (product_id) references products (id) on update CASCADE on delete CASCADE

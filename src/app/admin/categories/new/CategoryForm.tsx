@@ -4,18 +4,57 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Category } from "@/lib/types";
 import { createCategory, CreateCategoryInput, uploadImage } from "../../actions";
-import { Upload } from "lucide-react";
+import { Upload, Image as ImageIcon, Trash2, Sparkles, Loader2, FolderTree, Save } from "lucide-react";
 
 // ── Reusable section heading ────────────────────────────────────────────────
 
-function SectionHeading({ title }: { title: string }) {
+function SectionHeading({
+  title,
+  icon: Icon,
+}: {
+  title: string;
+  icon?: React.ComponentType<{ className?: string }>;
+}) {
   return (
     <div className="flex items-center justify-between py-4 border-b border-border mb-6">
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
+      <div className="flex items-center gap-2.5">
+        {Icon && (
+          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
+            <Icon className="h-3.5 w-3.5" />
+          </span>
+        )}
+        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
+      </div>
+    </div>
+  );
+}
+
+// ── Empty state ──────────────────────────────────────────────────────────────
+
+function EmptyState({
+  icon: Icon,
+  message,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  message: string;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/10 py-8 text-center">
+      <Icon className="h-5 w-5 text-muted-foreground/60" />
+      <p className="max-w-xs text-sm text-muted-foreground">{message}</p>
     </div>
   );
 }
@@ -48,6 +87,10 @@ export function CategoryForm({ parentCategories }: { parentCategories: ParentCat
   const [sortOrder, setSortOrder] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
 
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
+  const [isAiGenerating, setIsAiGenerating] = useState(false);
+
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -69,6 +112,48 @@ export function CategoryForm({ parentCategories }: { parentCategories: ParentCat
       toast.error(message);
     } finally {
       setIsUploading(false);
+      e.currentTarget.value = "";
+    }
+  };
+
+  const applyGeneratedCategoryData = (payload: {
+    name?: string;
+    slug?: string;
+    description?: string;
+    parentCategory?: string;
+  }) => {
+    const matchedParent = parentCategories.find(
+      c => c.name.toLowerCase() === (payload.parentCategory ?? "").toLowerCase()
+    );
+
+    setName(payload.name ?? "");
+    setSlug(payload.slug ?? "");
+    setDescription(payload.description ?? "");
+    setParentId(matchedParent ? String(matchedParent.id) : "");
+    setAiPrompt("");
+    setIsAiDialogOpen(false);
+    toast.success("Category form filled from AI suggestion");
+  };
+
+  const handleAiFill = async () => {
+    if (!aiPrompt.trim()) return;
+
+    setIsAiGenerating(true);
+    try {
+      const response = await fetch("/api/admin/ai-category", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: aiPrompt, parentCategories: parentCategories.map(c => c.name) }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not generate category details");
+      applyGeneratedCategoryData(data);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "Failed to generate category details";
+      toast.error(message);
+    } finally {
+      setIsAiGenerating(false);
     }
   };
 
@@ -88,9 +173,9 @@ export function CategoryForm({ parentCategories }: { parentCategories: ParentCat
       };
 
       const result = await createCategory(payload);
-      
+
       if (result.error) throw new Error(result.error);
-      
+
       toast.success("Category created successfully!");
       router.push("/admin/categories");
       router.refresh();
@@ -104,17 +189,57 @@ export function CategoryForm({ parentCategories }: { parentCategories: ParentCat
 
   return (
     <form onSubmit={handleSubmit} className="space-y-12">
+      <div className="mb-8 flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold text-foreground mb-1">Add Category</h1>
+          <p className="text-muted-foreground text-sm">Create a new product category.</p>
+        </div>
+        <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
+          <DialogTrigger asChild>
+            <Button type="button" variant="outline" size="sm" disabled={isAiGenerating}>
+              {isAiGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
+              AI Fill
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-2xl">
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4 text-primary" />
+                Describe the category
+              </DialogTitle>
+              <DialogDescription>
+                Tell Gemini what the category is about. The form will be populated for you.
+              </DialogDescription>
+            </DialogHeader>
+            <Textarea
+              value={aiPrompt}
+              onChange={e => setAiPrompt(e.target.value)}
+              placeholder="Example: A category for handmade beaded bracelets, nested under Jewelry..."
+              className="min-h-36"
+            />
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setIsAiDialogOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="button" onClick={handleAiFill} disabled={isAiGenerating || !aiPrompt.trim()}>
+                {isAiGenerating ? "Generating..." : "Generate form"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </div>
+
       <div>
-        <SectionHeading title="Category Details" />
+        <SectionHeading title="Category Details" icon={FolderTree} />
         <div className="space-y-0">
           <Field label="Name" hint="Required">
             <Input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Necklaces" required />
           </Field>
-          
+
           <Field label="Slug" hint="Auto-generated if blank">
             <Input value={slug} onChange={e => setSlug(e.target.value)} placeholder="necklaces" />
           </Field>
-          
+
           <Field label="Parent Category" hint="Nest this under an existing category">
             <select
               value={parentId}
@@ -125,29 +250,46 @@ export function CategoryForm({ parentCategories }: { parentCategories: ParentCat
               {parentCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
             </select>
           </Field>
-          
+
           <Field label="Description">
             <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Brief description of this category..." className="min-h-25" />
           </Field>
-          
-          <Field label="Image URL" hint="Provide a link or upload a file">
-            <div className="flex items-center gap-3">
-              <Input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." className="flex-1" />
-              <div className="relative">
-                <Button type="button" variant="outline" disabled={isUploading} className="border-border text-foreground hover:bg-muted relative overflow-hidden">
-                  {isUploading ? "Uploading..." : <><Upload className="w-4 h-4 mr-2" /> Upload</>}
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleImageUpload}
-                    className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
-                    disabled={isUploading}
-                  />
-                </Button>
+
+          <Field label="Image" hint="Provide a link or upload a file">
+            <div className="space-y-3">
+              <div className="flex items-center gap-3">
+                <Input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." className="flex-1" />
+                <div className="relative">
+                  <Button type="button" variant="outline" disabled={isUploading} className="border-border text-foreground hover:bg-muted relative overflow-hidden">
+                    {isUploading ? "Uploading..." : <><Upload className="w-4 h-4 mr-2" /> Upload</>}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleImageUpload}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer disabled:cursor-not-allowed"
+                      disabled={isUploading}
+                    />
+                  </Button>
+                </div>
               </div>
+              {imageUrl ? (
+                <div className="group relative w-40 overflow-hidden rounded-lg border border-border bg-muted/20">
+                  <img src={imageUrl} alt="Category image preview" className="h-28 w-full object-cover" />
+                  <button
+                    type="button"
+                    onClick={() => setImageUrl("")}
+                    className="absolute right-2 top-2 rounded-full bg-background/90 p-1 text-muted-foreground shadow-sm transition-colors hover:text-destructive"
+                    aria-label="Remove image"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : (
+                <EmptyState icon={ImageIcon} message="No image yet — add one so this category looks good in menus and listings." />
+              )}
             </div>
           </Field>
-          
+
           <Field label="Sort Order" hint="Lower numbers appear first">
             <Input type="number" value={sortOrder} onChange={e => setSortOrder(Number(e.target.value))} className="max-w-30" />
           </Field>
@@ -164,7 +306,17 @@ export function CategoryForm({ parentCategories }: { parentCategories: ParentCat
           Cancel
         </button>
         <Button type="submit" disabled={isSubmitting} size="sm">
-          {isSubmitting ? "Saving…" : "Save Category"}
+          {isSubmitting ? (
+            <>
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              Saving…
+            </>
+          ) : (
+            <>
+              <Save className="mr-2 h-4 w-4" />
+              Save Category
+            </>
+          )}
         </Button>
       </div>
     </form>

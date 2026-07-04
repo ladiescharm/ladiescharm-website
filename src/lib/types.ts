@@ -25,9 +25,11 @@ export interface ProductVariant {
   price: number;
   special_price: number | null;
   weight: number | null;
+  weight_unit: 'kg' | 'g';
   length: number | null;
   width: number | null;
   height: number | null;
+  dimension_unit: 'cm' | 'm' | 'mm';
   stock: number;
   sku: string;
   availability: boolean;
@@ -43,9 +45,11 @@ export interface Product {
   price: number; // Lowest variant price for display
   special_price: number | null;
   weight: number | null;
+  weight_unit: 'kg' | 'g';
   length: number | null;
   width: number | null;
   height: number | null;
+  dimension_unit: 'cm' | 'm' | 'mm';
   compareAtPrice?: number;
   category_id: number | null;
   categorySlug?: string;
@@ -56,6 +60,7 @@ export interface Product {
   stockQuantity: number; // Sum of variants stock
   sku: string; // Base SKU or first variant SKU
   tags: string[];
+  dimensions_at_variant_level?: boolean;
   customizations: CustomizationOption[];
   variants: ProductVariant[];
 }
