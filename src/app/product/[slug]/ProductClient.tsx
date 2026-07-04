@@ -1,15 +1,22 @@
 "use client";
 import { formatPrice } from "@/lib/utils";
 
-import { useState, useEffect } from "react";
+import type React from "react";
+import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import Autoplay from "embla-carousel-autoplay";
 import { useCart } from "@/components/cart/CartProvider";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
-;
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  type CarouselApi,
+} from "@/components/ui/carousel";
 import type { Product, Category, SelectedCustomizations, ProductVariant } from "@/lib/types";
 import {
   ChevronRight,
@@ -20,6 +27,10 @@ import {
   Shield,
   RotateCcw,
   Heart,
+  Ruler,
+  Weight,
+  ZoomIn,
+  X,
 } from "lucide-react";
 
 interface ProductClientProps {
@@ -28,6 +39,8 @@ interface ProductClientProps {
   categories: Category[];
 }
 
+type OptionAvailability = "available" | "out-of-stock" | "no-combo";
+
 export function ProductClient({ product, relatedProducts, categories }: ProductClientProps) {
   const { addItem } = useCart();
   const [quantity, setQuantity] = useState(1);
@@ -35,28 +48,106 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
   const [specialNote, setSpecialNote] = useState("");
   const [isWishlisted, setIsWishlisted] = useState(false);
   const [activeVariant, setActiveVariant] = useState<ProductVariant | null>(null);
+  const [hasInitialized, setHasInitialized] = useState(false);
+  const [heroIndex, setHeroIndex] = useState(0);
 
-  // When customizations change, try to find a matching variant
+  // Lightbox: separate open/index/zoom state so it can be opened from any
+  // thumbnail regardless of what's currently the hero.
+  const [lightboxOpen, setLightboxOpen] = useState(false);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [zoomLevel, setZoomLevel] = useState(1);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const isDraggingRef = useRef(false);
+  const dragStartRef = useRef({ x: 0, y: 0 });
+  const panStartRef = useRef({ x: 0, y: 0 });
+
+  const galleryRef = useRef<HTMLDivElement>(null);
+  const variantImagesRef = useRef<HTMLDivElement>(null);
+
+  // ─── Initial selection: cheapest AVAILABLE variant, on mount ───
   useEffect(() => {
+    if (!product.variants || product.variants.length === 0) {
+      setHasInitialized(true);
+      return;
+    }
+
+    const sellable = product.variants.filter((v) => v.availability !== false);
+    const pool = sellable.length > 0 ? sellable : product.variants;
+
+    const cheapest = pool.reduce((best, v) => {
+      const vPrice = v.special_price ?? v.price;
+      const bestPrice = best.special_price ?? best.price;
+      return vPrice < bestPrice ? v : best;
+    }, pool[0]);
+
+    // Derive customizations from the cheapest variant's own options so the
+    // buttons visually reflect a REAL, resolved variant on first paint.
+    const derived: SelectedCustomizations = {};
+    Object.entries(cheapest.options).forEach(([key, value]) => {
+      const typeKey = key.toLowerCase() as keyof SelectedCustomizations;
+      derived[typeKey] = value;
+    });
+
+    setCustomizations(derived);
+    setActiveVariant(cheapest);
+    setHasInitialized(true);
+    // Intentionally run once on mount only — this seeds the default selection,
+    // it should not re-run when `product.variants` reference changes shape later.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // ─── Keep activeVariant in sync whenever customizations change post-init ───
+  useEffect(() => {
+    if (!hasInitialized) return;
     if (!product.variants || product.variants.length === 0) return;
-    
-    // Find variant that matches all selected customizations
-    const matchingVariant = product.variants.find(v => {
-      // Check if this variant's options match the selected ones
+
+    const matchingVariant = product.variants.find((v) => {
       return Object.entries(v.options).every(([key, value]) => {
-         const typeKey = key.toLowerCase();
-         // If a customization is selected for this type, it must match
-         if (customizations[typeKey as keyof SelectedCustomizations]) {
-           return customizations[typeKey as keyof SelectedCustomizations] === value;
-         }
-         return true; // If not selected yet, don't rule it out
+        const typeKey = key.toLowerCase();
+        if (customizations[typeKey as keyof SelectedCustomizations]) {
+          return customizations[typeKey as keyof SelectedCustomizations] === value;
+        }
+        return true;
       });
     });
-    
+
     if (matchingVariant) {
       setActiveVariant(matchingVariant);
     }
-  }, [customizations, product.variants]);
+  }, [customizations, product.variants, hasInitialized]);
+
+  // ─── Cross-option availability: does a combo exist, and if so is it enabled? ───
+  // Recomputed on every render since `customizations` changes on every click —
+  // this is intentionally live, not memoized against a stale selection.
+  const getOptionAvailability = (
+    type: string,
+    value: string
+  ): OptionAvailability => {
+    if (!product.variants || product.variants.length === 0) return "available";
+
+    const typeKey = type.toLowerCase();
+
+    const candidates = product.variants.filter((v) => {
+      return Object.entries(v.options).every(([optKey, optValue]) => {
+        const optTypeKey = optKey.toLowerCase();
+        if (optTypeKey === typeKey) return true; // ignore the type we're testing
+        const selected = customizations[optTypeKey as keyof SelectedCustomizations];
+        if (!selected) return true; // other type not yet chosen, don't constrain
+        return selected === optValue;
+      });
+    });
+
+    const match = candidates.find((v) => {
+      const entry = Object.entries(v.options).find(
+        ([optKey]) => optKey.toLowerCase() === typeKey
+      );
+      return entry?.[1] === value;
+    });
+
+    if (!match) return "no-combo";
+    if (match.availability === false) return "out-of-stock";
+    return "available";
+  };
 
   const parentCategory = categories.find((c) => c.id === product.category_id);
   const topCategory = parentCategory?.parent_id
@@ -66,12 +157,207 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
   const currentPrice = activeVariant ? (activeVariant.special_price ?? activeVariant.price) : product.price;
   const currentComparePrice = activeVariant ? (activeVariant.special_price ? activeVariant.price : undefined) : product.compareAtPrice;
   const currentStock = activeVariant ? activeVariant.stock : product.stockQuantity;
-  const currentSku = activeVariant ? activeVariant.sku : product.sku;
+
+  // Stock count is never shown to the customer directly — the only place a
+  // number appears is the low-stock warning below, and only once stock has
+  // actually dropped to a scarce level.
+  const LOW_STOCK_THRESHOLD = 5;
+  const isOutOfStock = currentStock < 1;
+  const isLowStock = currentStock > 0 && currentStock <= LOW_STOCK_THRESHOLD;
 
   const hasDiscount = currentComparePrice && currentComparePrice > currentPrice;
   const discountPercent = hasDiscount
     ? Math.round(((currentComparePrice! - currentPrice) / currentComparePrice!) * 100)
     : 0;
+
+  // Dimensions/weight: prefer the active variant's own numbers when the product
+  // is flagged as having variant-level dimensions and a variant is selected.
+  const useVariantDimensions = product.dimensions_at_variant_level && activeVariant;
+  const displayWeight = useVariantDimensions ? activeVariant.weight : product.weight;
+  const displayWeightUnit = useVariantDimensions ? activeVariant.weight_unit : product.weight_unit;
+  const displayLength = useVariantDimensions ? activeVariant.length : product.length;
+  const displayWidth = useVariantDimensions ? activeVariant.width : product.width;
+  const displayHeight = useVariantDimensions ? activeVariant.height : product.height;
+  const displayDimensionUnit = useVariantDimensions ? activeVariant.dimension_unit : product.dimension_unit;
+
+  const hasWeight = displayWeight !== null && displayWeight !== undefined;
+  const hasFullDimensions =
+    displayLength !== null && displayLength !== undefined &&
+    displayWidth !== null && displayWidth !== undefined &&
+    displayHeight !== null && displayHeight !== undefined;
+  const hasSpecs = hasWeight || hasFullDimensions;
+
+  const baseImages = product.images && product.images.length > 0 ? product.images : [];
+
+  // Every option value with its own images becomes a "block" the carousel can
+  // walk through, in order. Each block knows its own start index within the
+  // flattened gallery, so entering that index is what triggers the overlay +
+  // customization update. This replaces the old single-selected-variant model:
+  // now ALL variant image sets line up after the base images, not just the
+  // currently chosen one.
+  const variantBlocks = useMemo(() => {
+    if (!product.optionImages) return [];
+    let runningIndex = baseImages.length;
+    const blocks: {
+      value: string;
+      images: string[];
+      startIndex: number;
+      // The customization "type" this value belongs to — inferred by checking
+      // which CustomizationOption list contains this value, so we know whether
+      // to set color/size/material when the carousel enters this block.
+      type: keyof SelectedCustomizations | null;
+    }[] = [];
+
+    for (const [value, images] of Object.entries(product.optionImages)) {
+      if (!images?.length) continue;
+      const owningType = product.customizations.find((c) =>
+        c.options.some((o) => o.value === value)
+      )?.type as keyof SelectedCustomizations | undefined;
+
+      blocks.push({
+        value,
+        images,
+        startIndex: runningIndex,
+        type: owningType ?? null,
+      });
+      runningIndex += images.length;
+    }
+    return blocks;
+  }, [product.optionImages, product.customizations, baseImages.length]);
+
+  const allVariantImages = useMemo(
+    () => variantBlocks.flatMap((b) => b.images),
+    [variantBlocks]
+  );
+
+  const galleryImages = [...baseImages, ...allVariantImages];
+
+  // Which block (if any) the current heroIndex falls inside — used both for
+  // the on-image overlay and to know if we've crossed INTO a new block, since
+  // only crossing the boundary (landing on startIndex) should fire selection.
+  const activeBlock = useMemo(() => {
+    return variantBlocks.find(
+      (b) => heroIndex >= b.startIndex && heroIndex < b.startIndex + b.images.length
+    );
+  }, [variantBlocks, heroIndex]);
+
+  const heroImage = galleryImages[heroIndex] ?? galleryImages[0];
+
+  // ─── Embla-backed hero carousel ───
+  // Replaces the old hand-rolled heroIndex/setInterval pair. `mainApi` is the
+  // single source of truth for which slide is showing — thumbnail clicks,
+  // customization picks, and autoplay all move it via `scrollTo`, and this
+  // component just listens for "select" to keep heroIndex/customizations in
+  // sync, rather than driving the index itself.
+  const [mainApi, setMainApi] = useState<CarouselApi>();
+  const autoplayPlugin = useRef(
+    Autoplay({ delay: 5000, stopOnInteraction: true })
+  );
+
+  const stopAutoScroll = () => {
+    autoplayPlugin.current.stop();
+  };
+
+  useEffect(() => {
+    if (!mainApi) return;
+
+    const onSelect = () => {
+      const newIndex = mainApi.selectedScrollSnap();
+      setHeroIndex(newIndex);
+
+      const enteredBlock = variantBlocks.find((b) => b.startIndex === newIndex);
+      if (enteredBlock && enteredBlock.type) {
+        setCustomizations((prev) => ({ ...prev, [enteredBlock.type as string]: enteredBlock.value }));
+      }
+    };
+
+    mainApi.on("select", onSelect);
+    return () => {
+      mainApi.off("select", onSelect);
+    };
+  }, [mainApi, variantBlocks]);
+
+  const handleSelectCustomization = (type: string, value: string) => {
+    stopAutoScroll();
+    const key = type.toLowerCase() as keyof SelectedCustomizations;
+    setCustomizations((prev) => ({ ...prev, [key]: value }));
+
+    // If this selection has its own image block, jump the hero there and
+    // scroll the thumbnail strip to reveal it — same as before, just now
+    // driven through the carousel api instead of setting heroIndex directly.
+    const block = variantBlocks.find((b) => b.value === value);
+    if (block) {
+      mainApi?.scrollTo(block.startIndex);
+      requestAnimationFrame(() => {
+        variantImagesRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "nearest",
+          inline: "start",
+        });
+      });
+    }
+  };
+
+  // Thumbnail click: moves the main hero image to this index — that hero
+  // box IS the "bigger box." There's no intermediate overlay state anymore,
+  // just the hero on the page and the one true popup (the fullscreen lightbox).
+  const handleThumbnailClick = (index: number) => {
+    stopAutoScroll();
+    mainApi?.scrollTo(index);
+  };
+
+  const openLightbox = (index: number) => {
+    stopAutoScroll();
+    setLightboxIndex(index);
+    setZoomLevel(1);
+    setPanOffset({ x: 0, y: 0 });
+    setLightboxOpen(true);
+  };
+
+  const closeLightbox = () => {
+    setLightboxOpen(false);
+  };
+
+  // Click-to-cycle zoom: 1x -> 2x -> 3x -> back to 1x. Resets pan each time
+  // so zooming back out doesn't leave the image dragged off-center.
+  const handleLightboxImageClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setZoomLevel((prev) => {
+      const next = prev >= 3 ? 1 : prev + 1;
+      if (next === 1) setPanOffset({ x: 0, y: 0 });
+      return next;
+    });
+  };
+
+  const handlePointerDown = (e: React.PointerEvent) => {
+    if (zoomLevel === 1) return;
+    isDraggingRef.current = true;
+    dragStartRef.current = { x: e.clientX, y: e.clientY };
+    panStartRef.current = { ...panOffset };
+  };
+
+  const handlePointerMove = (e: React.PointerEvent) => {
+    if (!isDraggingRef.current || zoomLevel === 1) return;
+    const dx = e.clientX - dragStartRef.current.x;
+    const dy = e.clientY - dragStartRef.current.y;
+    setPanOffset({ x: panStartRef.current.x + dx, y: panStartRef.current.y + dy });
+  };
+
+  const handlePointerUp = () => {
+    isDraggingRef.current = false;
+  };
+
+  const lightboxImages = galleryImages;
+  const goToPrevImage = () => {
+    setZoomLevel(1);
+    setPanOffset({ x: 0, y: 0 });
+    setLightboxIndex((prev) => (prev === 0 ? lightboxImages.length - 1 : prev - 1));
+  };
+  const goToNextImage = () => {
+    setZoomLevel(1);
+    setPanOffset({ x: 0, y: 0 });
+    setLightboxIndex((prev) => (prev === lightboxImages.length - 1 ? 0 : prev + 1));
+  };
 
   const handleAddToCart = () => {
     const missingRequired = product.customizations
@@ -84,11 +370,10 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
     }
 
     if (currentStock < quantity) {
-      alert(`Sorry, only ${currentStock} left in stock for this selection.`);
+      alert("Sorry, we don't have enough stock for that quantity. Please lower the quantity or pick a different option.");
       return;
     }
 
-    // Pass the active variant details if needed, for now we pass the customizations
     addItem(product, quantity, customizations, specialNote);
   };
 
@@ -122,17 +407,76 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
         <div className="grid lg:grid-cols-2 gap-8 lg:gap-16">
-          {/* Left: Product Image */}
+          {/* Left: Product Image Gallery — product images first, variant images appended */}
           <div>
-            <div className="relative aspect-square rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60">
-              {product.images && product.images.length > 0 ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={product.images[0]} alt={product.name} className="w-full h-full object-cover" />
+            <div
+              className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60 aspect-square cursor-zoom-in"
+              onClick={() => {
+                if (!heroImage) return;
+                // One click, straight to the one true popup — the fullscreen
+                // lightbox below. No intermediate overlay state anymore.
+                openLightbox(heroIndex);
+              }}
+              role="button"
+              tabIndex={heroImage ? 0 : -1}
+              aria-label="Click to view full image"
+              onKeyDown={(e) => {
+                if (!heroImage) return;
+                if (e.key === "Enter" || e.key === " ") {
+                  openLightbox(heroIndex);
+                }
+              }}
+            >
+              {galleryImages.length > 0 ? (
+                <Carousel
+                  key={galleryImages.length}
+                  setApi={setMainApi}
+                  opts={{ loop: true }}
+                  plugins={[autoplayPlugin.current]}
+                  // The nested `[&>div]` targets CarouselContent's own inner
+                  // wrapper div, which isn't exposed as a prop — without this
+                  // the height chain breaks and images fall back to their
+                  // natural aspect ratio instead of filling the box.
+                  className="w-full h-full [&>div]:h-full"
+                >
+                  <CarouselContent className="ml-0 h-full">
+                    {galleryImages.map((img, idx) => (
+                      <CarouselItem key={idx} className="pl-0 h-full">
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img
+                          src={img}
+                          alt={product.name}
+                          draggable={false}
+                          className="w-full h-full object-cover"
+                        />
+                      </CarouselItem>
+                    ))}
+                  </CarouselContent>
+                </Carousel>
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center">
                   <span className="font-heading text-8xl text-rose-petal/20 select-none">
                     {product.name.charAt(0)}
                   </span>
+                </div>
+              )}
+
+              {/* Variant-block overlay: shown whenever the current hero image
+                  belongs to a variant's block, per "give a clue so the user
+                  would know which images are of the selected variant." */}
+              {activeBlock && (
+                <div className="absolute bottom-4 left-4 right-4 bg-charcoal/75 backdrop-blur-sm rounded-lg px-3 py-2 flex items-center justify-between">
+                  <span className="text-white text-sm font-medium">{activeBlock.value}</span>
+                  <span className="text-white/90 text-sm">{formatPrice(currentPrice)}</span>
+                </div>
+              )}
+
+              {/* Zoom hint on hover */}
+              {heroImage && (
+                <div className="absolute inset-0 flex items-center justify-center bg-charcoal/0 group-hover:bg-charcoal/10 transition-colors">
+                  <div className="w-10 h-10 rounded-full bg-white/0 group-hover:bg-white/90 flex items-center justify-center transition-all scale-90 group-hover:scale-100 opacity-0 group-hover:opacity-100">
+                    <ZoomIn className="w-5 h-5 text-charcoal" />
+                  </div>
                 </div>
               )}
 
@@ -152,7 +496,10 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
 
               {/* Wishlist */}
               <button
-                onClick={() => setIsWishlisted(!isWishlisted)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setIsWishlisted(!isWishlisted);
+                }}
                 className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
                 aria-label="Add to wishlist"
               >
@@ -165,6 +512,75 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                 />
               </button>
             </div>
+
+            {/* Thumbnail strip: [product images][divider][every variant block, in order] */}
+            {galleryImages.length > 1 && (
+              <div ref={galleryRef} className="flex gap-3 mt-4 overflow-x-auto pb-1">
+                {baseImages.map((img, idx) => (
+                  <button
+                    key={`base-${idx}`}
+                    onClick={() => handleThumbnailClick(idx)}
+                    className={`group relative shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors ${
+                      heroIndex === idx
+                        ? "border-rose-petal"
+                        : "border-border/50 hover:border-rose-petal/50"
+                    }`}
+                    aria-label={`Product image ${idx + 1}`}
+                    aria-current={heroIndex === idx}
+                  >
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={img} alt="" className="w-full h-full object-cover" />
+                  </button>
+                ))}
+
+                {variantBlocks.length > 0 && (
+                  <>
+                    <div className="w-px shrink-0 bg-border/70 mx-1" aria-hidden="true" />
+                    {variantBlocks.map((blockItem, blockIdx) => {
+                      const isFirstBlockInView =
+                        blockIdx === 0; // used only to decide whether this block gets the scroll-anchor ref
+                      return (
+                        <div key={blockItem.value} className="flex flex-col gap-1 shrink-0">
+                          {/* Persistent marker: which variant these thumbnails belong to.
+                              Separate from the blue "selected" border so it reads even
+                              when this block isn't the currently active one. */}
+                          <span className="text-[10px] font-medium text-rose-petal/80 px-1 truncate max-w-full">
+                            {blockItem.value}
+                          </span>
+                          <div
+                            ref={isFirstBlockInView ? variantImagesRef : undefined}
+                            className="flex gap-3"
+                          >
+                            {blockItem.images.map((img, imgIdx) => {
+                              const galleryIdx = blockItem.startIndex + imgIdx;
+                              const isActiveBlock = activeBlock?.value === blockItem.value;
+                              return (
+                                <button
+                                  key={`${blockItem.value}-${imgIdx}`}
+                                  onClick={() => handleThumbnailClick(galleryIdx)}
+                                  className={`group relative shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors ${
+                                    heroIndex === galleryIdx
+                                      ? "border-rose-petal"
+                                      : isActiveBlock
+                                        ? "border-rose-petal/40 hover:border-rose-petal"
+                                        : "border-border/50 hover:border-rose-petal/50"
+                                  }`}
+                                  aria-label={`${blockItem.value} image ${imgIdx + 1}`}
+                                  aria-current={heroIndex === galleryIdx}
+                                >
+                                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                                  <img src={img} alt="" className="w-full h-full object-cover" />
+                                </button>
+                              );
+                            })}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Right: Product Details */}
@@ -207,6 +623,22 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
               <p className="mt-4 text-sm text-charcoal/70 leading-relaxed whitespace-pre-line">
                 {product.main_description || product.product_description}
               </p>
+
+              {/* Highlights */}
+              {product.highlights && (
+                <ul className="mt-4 space-y-1.5">
+                  {product.highlights
+                    .split("\n")
+                    .map((line) => line.trim())
+                    .filter(Boolean)
+                    .map((line, idx) => (
+                      <li key={idx} className="flex items-start gap-2 text-sm text-charcoal/80">
+                        <span className="mt-1.5 w-1 h-1 rounded-full bg-rose-petal shrink-0" />
+                        {line}
+                      </li>
+                    ))}
+                </ul>
+              )}
             </div>
 
             <Separator className="my-6" />
@@ -229,51 +661,70 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
 
                     {custom.type === "color" ? (
                       <div className="flex flex-wrap gap-2 mt-2">
-                        {custom.options.map((opt) => (
-                          <button
-                            key={opt.value}
-                            onClick={() =>
-                              setCustomizations((prev) => ({
-                                ...prev,
-                                color: opt.value,
-                              }))
-                            }
-                            className={`group relative flex items-center gap-2 px-3 py-2 rounded-lg border text-sm transition-all ${
-                              customizations.color === opt.value
-                                ? "border-rose-petal bg-rose-petal/5 text-charcoal"
-                                : "border-border hover:border-rose-petal/50 text-charcoal/70"
-                            }`}
-                          >
-                            {opt.hex && (
-                              <span
-                                className="w-4 h-4 rounded-full border border-border/50 shrink-0"
-                                style={{ backgroundColor: opt.hex }}
-                              />
-                            )}
-                            {opt.label}
-                          </button>
-                        ))}
+                        {custom.options.map((opt) => {
+                          const availability = getOptionAvailability(custom.type, opt.value);
+                          const isDisabled = availability !== "available";
+                          const isSelected = customizations.color === opt.value;
+
+                          return (
+                            <button
+                              key={opt.value}
+                              disabled={isDisabled}
+                              onClick={() => handleSelectCustomization(custom.type, opt.value)}
+                              className={`group relative flex items-center gap-2 px-3 py-2 rounded-lg border text-sm transition-all ${
+                                isDisabled
+                                  ? "border-border/50 text-charcoal/30 cursor-not-allowed opacity-50"
+                                  : isSelected
+                                    ? "border-rose-petal bg-rose-petal/5 text-charcoal"
+                                    : "border-border hover:border-rose-petal/50 text-charcoal/70"
+                              }`}
+                              title={availability === "out-of-stock" ? "Out of stock" : undefined}
+                            >
+                              {opt.hex && (
+                                <span
+                                  className={`w-4 h-4 rounded-full border border-border/50 shrink-0 ${
+                                    isDisabled ? "opacity-40" : ""
+                                  }`}
+                                  style={{ backgroundColor: opt.hex }}
+                                />
+                              )}
+                              {opt.label}
+                              {availability === "out-of-stock" && (
+                                <span className="text-[10px] text-charcoal/40">(Out of stock)</span>
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     ) : (
                       <div className="flex flex-wrap gap-2 mt-2">
-                        {custom.options.map((opt) => (
-                          <button
-                            key={opt.value}
-                            onClick={() =>
-                              setCustomizations((prev) => ({
-                                ...prev,
-                                [custom.type]: opt.value,
-                              }))
-                            }
-                            className={`px-4 py-2 rounded-lg border text-sm transition-all ${
-                              customizations[custom.type as keyof SelectedCustomizations] === opt.value
-                                ? "border-rose-petal bg-rose-petal/5 text-charcoal font-medium"
-                                : "border-border hover:border-rose-petal/50 text-charcoal/70"
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
+                        {custom.options.map((opt) => {
+                          const availability = getOptionAvailability(custom.type, opt.value);
+                          const isDisabled = availability !== "available";
+                          const isSelected =
+                            customizations[custom.type as keyof SelectedCustomizations] === opt.value;
+
+                          return (
+                            <button
+                              key={opt.value}
+                              disabled={isDisabled}
+                              onClick={() => handleSelectCustomization(custom.type, opt.value)}
+                              className={`px-4 py-2 rounded-lg border text-sm transition-all ${
+                                isDisabled
+                                  ? "border-border/50 text-charcoal/30 cursor-not-allowed opacity-50"
+                                  : isSelected
+                                    ? "border-rose-petal bg-rose-petal/5 text-charcoal font-medium"
+                                    : "border-border hover:border-rose-petal/50 text-charcoal/70"
+                              }`}
+                              title={availability === "out-of-stock" ? "Out of stock" : undefined}
+                            >
+                              {opt.label}
+                              {availability === "out-of-stock" && (
+                                <span className="ml-1 text-[10px] text-charcoal/40">(Out of stock)</span>
+                              )}
+                            </button>
+                          );
+                        })}
                       </div>
                     )}
                   </div>
@@ -323,14 +774,23 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                 size="lg"
                 className="flex-1"
                 onClick={handleAddToCart}
-                disabled={currentStock < 1}
+                disabled={isOutOfStock}
               >
                 <ShoppingBag className="w-4 h-4 mr-2" />
-                {currentStock < 1 
-                  ? "Out of Stock" 
+                {isOutOfStock
+                  ? "Out of Stock"
                   : `Add to Bag — ${formatPrice(currentPrice * quantity)}`}
               </ShimmerButton>
             </div>
+
+            {/* Low-stock warning — the only place a stock number is ever shown,
+                and only once it's actually scarce. Full/general stock counts
+                and SKU are never surfaced to the customer. */}
+            {isLowStock && (
+              <p className="mt-2 text-xs font-medium text-rose-petal">
+                Only {currentStock} left in stock — order soon.
+              </p>
+            )}
 
             {/* Trust signals */}
             <div className="grid grid-cols-3 gap-3 mt-8">
@@ -354,30 +814,53 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
               </div>
             </div>
 
-            {/* SKU + Tags */}
-            <div className="mt-6 text-xs text-muted-foreground space-y-1">
-              <p>
-                <span className="font-medium">SKU:</span> {currentSku}
-              </p>
-              {currentStock > 0 && (
-                 <p>
-                 <span className="font-medium">Stock:</span> {currentStock} available
-               </p>
-              )}
-              {product.tags && product.tags.length > 0 && (
-                <div className="flex flex-wrap gap-1 mt-1">
-                  <span className="font-medium">Tags:</span>
-                  {product.tags.map((tag) => (
-                    <span
-                      key={tag}
-                      className="px-2 py-0.5 bg-blush/50 rounded-full text-charcoal/60"
-                    >
-                      {tag}
+            {/* Dimensions & Weight */}
+            {hasSpecs && (
+              <div className="mt-6 p-4 rounded-xl bg-champagne/30 border border-border/50">
+                <h3 className="text-xs font-semibold text-charcoal uppercase tracking-wider mb-3">
+                  Dimensions &amp; Weight
+                  {product.dimensions_at_variant_level && activeVariant && (
+                    <span className="ml-2 text-[10px] font-normal text-muted-foreground normal-case">
+                      (for selected option)
                     </span>
-                  ))}
+                  )}
+                </h3>
+                <div className="flex flex-wrap gap-4">
+                  {hasFullDimensions && (
+                    <div className="flex items-center gap-2 text-sm text-charcoal/80">
+                      <Ruler className="w-4 h-4 text-rose-petal" />
+                      <span>
+                        {displayLength} × {displayWidth} × {displayHeight} {displayDimensionUnit}
+                        <span className="text-muted-foreground"> (L × W × H)</span>
+                      </span>
+                    </div>
+                  )}
+                  {hasWeight && (
+                    <div className="flex items-center gap-2 text-sm text-charcoal/80">
+                      <Weight className="w-4 h-4 text-rose-petal" />
+                      <span>
+                        {displayWeight} {displayWeightUnit}
+                      </span>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
+              </div>
+            )}
+
+            {/* Tags */}
+            {product.tags && product.tags.length > 0 && (
+              <div className="mt-6 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
+                <span className="font-medium">Tags:</span>
+                {product.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="px-2 py-0.5 bg-blush/50 rounded-full text-charcoal/60"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -395,6 +878,95 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
           </div>
         )}
       </div>
+
+      {/* Zoomable image lightbox */}
+      {lightboxOpen && lightboxImages[lightboxIndex] && (
+        <div
+          className="fixed inset-0 z-50 bg-charcoal/95 flex items-center justify-center"
+          onClick={closeLightbox}
+          onKeyDown={(e) => {
+            if (e.key === "Escape") closeLightbox();
+            if (e.key === "ArrowLeft") goToPrevImage();
+            if (e.key === "ArrowRight") goToNextImage();
+          }}
+          tabIndex={-1}
+          ref={(el) => el?.focus()}
+        >
+          {/* Close */}
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              closeLightbox();
+            }}
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+            aria-label="Close zoomed image"
+          >
+            <X className="w-5 h-5 text-white" />
+          </button>
+
+          {/* Index counter */}
+          {lightboxImages.length > 1 && (
+            <div className="absolute top-4 left-4 text-white/70 text-sm z-10">
+              {lightboxIndex + 1} / {lightboxImages.length}
+            </div>
+          )}
+
+          {/* Prev/Next */}
+          {lightboxImages.length > 1 && (
+            <>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goToPrevImage();
+                }}
+                className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+                aria-label="Previous image"
+              >
+                <ChevronRight className="w-5 h-5 text-white rotate-180" />
+              </button>
+              <button
+                onClick={(e) => {
+                  e.stopPropagation();
+                  goToNextImage();
+                }}
+                className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+                aria-label="Next image"
+              >
+                <ChevronRight className="w-5 h-5 text-white" />
+              </button>
+            </>
+          )}
+
+          {/* Image: click to cycle zoom, drag to pan while zoomed */}
+          <div
+            className="w-full h-full flex items-center justify-center overflow-hidden px-16 py-12"
+            onClick={(e) => e.stopPropagation()}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={lightboxImages[lightboxIndex]}
+              alt={product.name}
+              draggable={false}
+              onClick={handleLightboxImageClick}
+              onPointerDown={handlePointerDown}
+              onPointerMove={handlePointerMove}
+              onPointerUp={handlePointerUp}
+              onPointerLeave={handlePointerUp}
+              className={`max-w-full max-h-full object-contain select-none transition-transform ${
+                zoomLevel > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"
+              } ${isDraggingRef.current ? "" : "duration-200"}`}
+              style={{
+                transform: `scale(${zoomLevel}) translate(${panOffset.x / zoomLevel}px, ${panOffset.y / zoomLevel}px)`,
+              }}
+            />
+          </div>
+
+          {/* Zoom hint */}
+          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/50 text-xs">
+            {zoomLevel === 1 ? "Click image to zoom" : `${zoomLevel}× — drag to pan, click to zoom further`}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

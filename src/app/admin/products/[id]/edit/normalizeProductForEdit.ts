@@ -1,0 +1,146 @@
+import type { OptionInput } from "../../../actions";
+import type { ExistingProductData } from "../../ProductFormShared";
+
+// Loose shape matching the nested select() in getAdminProductForEdit — kept
+// intentionally permissive (any-ish) since Supabase's generated types for
+// deep nested joins are unwieldy and this function's only job is a one-time
+// reshape at the edit-page boundary.
+interface RawProductRow {
+  id: number;
+  name: string;
+  slug: string;
+  category_id: number | null;
+  product_description: string | null;
+  highlights: string | null;
+  tags: string[] | null;
+  is_featured: boolean;
+  is_new: boolean;
+  price: number;
+  special_price: number | null;
+  weight: number | null;
+  length: number | null;
+  width: number | null;
+  height: number | null;
+  stock: number;
+  sku: string | null;
+  weight_unit: "kg" | "g";
+  dimension_unit: "cm" | "m" | "mm";
+  dimensions_at_variant_level: boolean;
+  product_images: { image_url: string; sort_order: number }[];
+  product_options: {
+    id: number;
+    name: string;
+    has_images: boolean;
+    product_option_values: {
+      id: number;
+      value: string;
+      option_value_images: { image_url: string; sort_order: number }[];
+    }[];
+  }[];
+  product_variants: {
+    id: number;
+    price: number;
+    special_price: number | null;
+    weight: number | null;
+    length: number | null;
+    width: number | null;
+    height: number | null;
+    stock: number;
+    sku: string | null;
+    weight_unit: "kg" | "g";
+    dimension_unit: "cm" | "m" | "mm";
+    variant_options: {
+      product_option_values: {
+        value: string;
+        product_options: { name: string } | { name: string }[] | null;
+      } | null;
+    }[];
+  }[];
+}
+
+// Supabase's nested-relation typing sometimes returns a to-one relation as
+// an array of length 1 instead of a bare object, depending on how the FK is
+// declared. Normalize both shapes here rather than fighting the generated
+// types at every call site.
+function unwrapOne<T>(value: T | T[] | null | undefined): T | null {
+  if (Array.isArray(value)) return value[0] ?? null;
+  return value ?? null;
+}
+
+export function normalizeProductForEdit(row: RawProductRow): ExistingProductData {
+  const options: OptionInput[] = (row.product_options ?? []).map(opt => ({
+    name: opt.name,
+    hasImages: opt.has_images,
+    values: (opt.product_option_values ?? []).map(val => ({
+      value: val.value,
+      imageUrls: (val.option_value_images ?? [])
+        .slice()
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map(img => img.image_url),
+    })),
+  }));
+
+  const variantDataMap: ExistingProductData["variantDataMap"] = {};
+  for (const variant of row.product_variants ?? []) {
+    const optionValues: Record<string, string> = {};
+    for (const vo of variant.variant_options ?? []) {
+      const optionValue = vo.product_option_values;
+      if (!optionValue) continue;
+      const parentOption = unwrapOne(optionValue.product_options);
+      if (!parentOption) continue;
+      optionValues[parentOption.name] = optionValue.value;
+    }
+
+    const comboKey = JSON.stringify(optionValues);
+    variantDataMap[comboKey] = {
+      id: variant.id,
+      price: variant.price,
+      specialPrice: variant.special_price,
+      weight: variant.weight ?? undefined,
+      length: variant.length ?? undefined,
+      width: variant.width ?? undefined,
+      height: variant.height ?? undefined,
+      stock: variant.stock,
+      sku: variant.sku ?? "",
+    };
+  }
+
+  // Single-variant products (no real option combinations) store their
+  // values on the product row itself; the form's "default values" section
+  // reads from productDefaults rather than variantDataMap in that case.
+  const hasRealOptions = options.some(o => o.name && o.values.some(v => v.value));
+  const productDefaults = hasRealOptions
+    ? {}
+    : {
+        price: row.price,
+        specialPrice: row.special_price,
+        weight: row.weight ?? undefined,
+        length: row.length ?? undefined,
+        width: row.width ?? undefined,
+        height: row.height ?? undefined,
+        stock: row.stock,
+        sku: row.sku ?? "",
+      };
+
+  return {
+    productId: row.id,
+    name: row.name,
+    slug: row.slug,
+    categoryId: row.category_id != null ? String(row.category_id) : "",
+    productDescription: row.product_description ?? "",
+    highlights: row.highlights ?? "",
+    tags: (row.tags ?? []).join(", "),
+    isFeatured: row.is_featured,
+    isNew: row.is_new,
+    productImages: (row.product_images ?? [])
+      .slice()
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map(img => img.image_url),
+    options,
+    variantDataMap,
+    productDefaults,
+    weightUnit: row.weight_unit ?? "kg",
+    dimensionUnit: row.dimension_unit ?? "cm",
+    dimensionsAtVariantLevel: row.dimensions_at_variant_level ?? false,
+  };
+}

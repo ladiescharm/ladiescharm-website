@@ -9,7 +9,6 @@ export default async function ProfileOverviewPage() {
   const { data: { user } } = await supabase.auth.getUser();
 
   const orders: any[] = [];
-
   return (
     <div className="space-y-10">
       {/* Heading */}

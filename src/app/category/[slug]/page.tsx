@@ -6,7 +6,7 @@ import {
   getSubcategories,
   getTopCategories,
 } from "@/lib/data/categories";
-import { getProductsByCategory, getProductsByCategorySlug } from "@/lib/data/products";
+import { getProductsByCategory, getAllProducts } from "@/lib/data/products"; // Assuming getAllProducts exists, or fallback below
 import type { Metadata } from "next";
 import { ChevronRight } from "lucide-react";
 
@@ -18,6 +18,14 @@ export async function generateMetadata({
   params,
 }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
+  
+  if (slug === "all") {
+    return {
+      title: "All Products",
+      description: "Browse our entire collection of products.",
+    };
+  }
+
   const category = await getCategoryBySlug(slug);
   if (!category) return { title: "Category Not Found" };
   return {
@@ -28,35 +36,55 @@ export async function generateMetadata({
 
 export default async function CategoryPage({ params }: CategoryPageProps) {
   const { slug } = await params;
-  const category = await getCategoryBySlug(slug);
+  const isAllProducts = slug === "all";
+
+  // 1. Handle "all" slug virtually or fetch specific category
+  let category = isAllProducts 
+    ? { id: -1, name: "All Products", description: "Browse our entire collection.", parent_id: null, slug: "all" }
+    : await getCategoryBySlug(slug);
 
   if (!category) {
     notFound();
   }
 
-  // Get products: for top-level categories, get products from all subcategories too
-  const isTopLevel = category.parent_id === null;
-  let products;
-  if (isTopLevel) {
-    const subcats = await getSubcategories(category.id);
-    const allCategoryIds = [category.id, ...subcats.map((s) => s.id)];
+  // 2. Fetch Products based on scope
+  let products = [];
+  if (isAllProducts) {
+    // If you don't have a specific getAllProducts(), fetch all via top categories
+    const topCats = await getTopCategories();
+    const subcatsPromises = topCats.map((cat) => getSubcategories(cat.id));
+    const allSubcats = (await Promise.all(subcatsPromises)).flat();
+    const allCategoryIds = [...topCats.map((c) => c.id), ...allSubcats.map((s) => s.id)];
+    
     const productPromises = allCategoryIds.map((id) => getProductsByCategory(id));
     const productsArrays = await Promise.all(productPromises);
-    products = productsArrays.flat();
+    // Deduplicate in case a product is assigned multiple categories
+    const flatProducts = productsArrays.flat();
+    products = Array.from(new Map(flatProducts.map(p => [p.id, p])).values());
   } else {
-    products = await getProductsByCategory(category.id);
+    const isTopLevel = category.parent_id === null;
+    if (isTopLevel) {
+      const subcats = await getSubcategories(category.id);
+      const allCategoryIds = [category.id, ...subcats.map((s) => s.id)];
+      const productPromises = allCategoryIds.map((id) => getProductsByCategory(id));
+      const productsArrays = await Promise.all(productPromises);
+      products = productsArrays.flat();
+    } else {
+      products = await getProductsByCategory(category.id);
+    }
   }
 
-  // For breadcrumb
+  // 3. Handle Sidebar and Breadcrumbs navigation data
+  const isTopLevel = category.parent_id === null;
+  
   let parentCategory = null;
-  if (category.parent_id) {
+  if (!isAllProducts && category.parent_id) {
     const topCats = await getTopCategories();
     parentCategory = topCats.find((c) => c.id === category.parent_id) || null;
   }
 
-  // Subcategories for sidebar/filter
-  const subcategories = isTopLevel ? await getSubcategories(category.id) : [];
-  const siblingCategories = category.parent_id
+  const subcategories = (isTopLevel && !isAllProducts) ? await getSubcategories(category.id) : [];
+  const siblingCategories = (!isTopLevel && category.parent_id)
     ? await getSubcategories(category.parent_id)
     : [];
   
@@ -105,8 +133,8 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           {/* Sidebar */}
           <aside className="lg:w-56 shrink-0">
             <div className="sticky top-24 space-y-6">
-              {/* Subcategories */}
-              {(subcategories.length > 0 || siblingCategories.length > 0) && (
+              {/* Subcategories (Only show if we have them and not on 'all' view) */}
+              {!isAllProducts && (subcategories.length > 0 || siblingCategories.length > 0) && (
                 <div>
                   <h3 className="text-sm font-semibold text-charcoal mb-3 uppercase tracking-wider">
                     {isTopLevel ? "Subcategories" : "Categories"}
@@ -145,13 +173,23 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
                   All Categories
                 </h3>
                 <div className="space-y-1">
+                  {/* Global 'All' link in sidebar */}
+                  <Link
+                    href="/category/all"
+                    className={`block py-2 px-3 text-sm rounded-lg transition-colors ${
+                      isAllProducts
+                        ? "bg-rose-petal/10 text-rose-petal font-medium"
+                        : "text-charcoal/70 hover:bg-blush/50 hover:text-charcoal"
+                    }`}
+                  >
+                    All Products
+                  </Link>
                   {allTopCategories.map((cat) => (
                     <Link
                       key={cat.id}
                       href={`/category/${cat.slug}`}
                       className={`block py-2 px-3 text-sm rounded-lg transition-colors ${
-                        cat.slug === slug ||
-                        cat.id === category.parent_id
+                        !isAllProducts && (cat.slug === slug || cat.id === category.parent_id)
                           ? "bg-rose-petal/10 text-rose-petal font-medium"
                           : "text-charcoal/70 hover:bg-blush/50 hover:text-charcoal"
                       }`}

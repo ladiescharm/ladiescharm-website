@@ -1,7 +1,9 @@
 import { getAdminCategoriesDetailed } from "../actions";
 import Link from "next/link";
-import { Plus, Edit, Trash2 } from "lucide-react";
+import { Plus, FolderTree } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CategoryRowActions } from "./CategoryRowActions";
 
 export default async function AdminCategoriesPage() {
   const { categories, error } = await getAdminCategoriesDetailed();
@@ -29,9 +31,10 @@ export default async function AdminCategoriesPage() {
       <Table>
         <TableHeader>
           <TableRow>
-            <TableHead>Name</TableHead>
+            <TableHead>Category</TableHead>
             <TableHead>Slug</TableHead>
             <TableHead>Parent Category</TableHead>
+            <TableHead>Products</TableHead>
             <TableHead>Sort Order</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
@@ -39,28 +42,46 @@ export default async function AdminCategoriesPage() {
         <TableBody>
           {categories?.length === 0 && (
             <TableRow>
-              <TableCell colSpan={5} className="text-center text-muted-foreground py-16 text-sm">
+              <TableCell colSpan={6} className="text-center text-muted-foreground py-16 text-sm">
                 No categories yet. <Link href="/admin/categories/new" className="text-primary underline underline-offset-2">Add your first one.</Link>
               </TableCell>
             </TableRow>
           )}
           {categories?.map((category: any) => (
             <TableRow key={category.id}>
-              <TableCell className="font-medium text-foreground">{category.name}</TableCell>
+              <TableCell>
+                <div className="flex items-center gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted/20">
+                    {category.image_url ? (
+                      <img src={category.image_url} alt={category.name} className="h-full w-full object-cover" />
+                    ) : (
+                      <FolderTree className="h-4 w-4 text-muted-foreground/50" />
+                    )}
+                  </div>
+                  <div>
+                    <p className="font-medium text-foreground leading-tight">{category.name}</p>
+                    {category.description && (
+                      <p className="text-xs text-muted-foreground mt-0.5 max-w-xs truncate">{category.description}</p>
+                    )}
+                  </div>
+                </div>
+              </TableCell>
               <TableCell className="text-muted-foreground text-xs font-mono">{category.slug}</TableCell>
               <TableCell className="text-muted-foreground">
                 {category.parent?.name || "—"}
               </TableCell>
+              <TableCell>
+                <Badge variant={category.product_count > 0 ? "secondary" : "outline"} className="text-[11px]">
+                  {category.product_count} product{category.product_count !== 1 ? "s" : ""}
+                </Badge>
+              </TableCell>
               <TableCell className="text-muted-foreground">{category.sort_order}</TableCell>
               <TableCell className="text-right">
-                <div className="flex items-center justify-end gap-3">
-                  <button className="text-muted-foreground hover:text-foreground transition-colors">
-                    <Edit className="w-4 h-4" />
-                  </button>
-                  <button className="text-muted-foreground hover:text-destructive transition-colors">
-                    <Trash2 className="w-4 h-4" />
-                  </button>
-                </div>
+                <CategoryRowActions
+                  categoryId={category.id}
+                  categoryName={category.name}
+                  productCount={category.product_count}
+                />
               </TableCell>
             </TableRow>
           ))}

@@ -74,17 +74,17 @@ export default async function Home() {
                 accessories. Every piece tells a story — let yours shine.
               </p>
               <div className="mt-8 flex flex-col sm:flex-row items-center gap-4 justify-center lg:justify-start">
-                <Link href="/category/jewelry">
+                <Link href="/category/all">
                   <ShimmerButton size="lg">
                     Shop Collection
                     <ArrowRight className="w-4 h-4 ml-2" />
                   </ShimmerButton>
                 </Link>
                 <Link
-                  href="/category/beads"
+                  href="#categories"
                   className="text-sm font-medium text-charcoal hover:text-rose-petal transition-colors underline underline-offset-4 decoration-rose-petal/30"
                 >
-                  Explore Beads
+                  Explore Categories
                 </Link>
               </div>
               {/* Mini stats */}
@@ -147,7 +147,7 @@ export default async function Home() {
             <p className="text-xs font-medium tracking-[0.2em] uppercase text-rose-petal mb-2">
               Browse
             </p>
-            <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+            <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal" id="categories">
               Shop by Category
             </h2>
             <p className="mt-3 text-muted-foreground max-w-md mx-auto">
