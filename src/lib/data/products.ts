@@ -26,6 +26,13 @@ interface DbProductOption {
   product_option_values: DbProductOptionValue[];
 }
 
+interface DbProductImage {
+  id: number;
+  product_id: number;
+  image_url: string;
+  sort_order: number;
+}
+
 interface DbVariantOption {
   // join table: variant_options(variant_id, option_value_id)
   product_option_values: {
@@ -39,6 +46,10 @@ interface DbProductVariant {
   product_id: number;
   price: number;
   special_price: number | null;
+  weight: number | null;
+  length: number | null;
+  width: number | null;
+  height: number | null;
   stock: number;
   sku: string;
   availability: boolean;
@@ -52,10 +63,19 @@ interface DbProduct {
   category_id: number | null;
   main_description: string | null;
   product_description: string | null;
+  price: number | null;
+  special_price: number | null;
+  weight: number | null;
+  length: number | null;
+  width: number | null;
+  height: number | null;
+  stock: number | null;
+  sku: string | null;
   is_featured: boolean;
   is_new: boolean;
   tags: string[] | null;
   categories: { slug: string } | null;
+  product_images: DbProductImage[];
   product_variants: DbProductVariant[];
   product_options: DbProductOption[];
 }
@@ -69,11 +89,20 @@ const PRODUCT_SELECT = [
   "category_id",
   "main_description",
   "product_description",
+  "price",
+  "special_price",
+  "weight",
+  "length",
+  "width",
+  "height",
+  "stock",
+  "sku",
   "is_featured",
   "is_new",
   "tags",
   "categories ( slug )",
-  "product_variants ( id, product_id, price, special_price, stock, sku, availability, variant_options ( product_option_values ( option_id, value ) ) )",
+  "product_images ( id, product_id, image_url, sort_order )",
+  "product_variants ( id, product_id, price, special_price, weight, length, width, height, stock, sku, availability, variant_options ( product_option_values ( option_id, value ) ) )",
   "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value, option_value_images ( id, option_value_id, image_url, sort_order ) ) )",
 ].join(", ");
 
@@ -86,6 +115,18 @@ function mapProduct(row: DbProduct): Product {
   let baseSku = "";
 
   const variants: ProductVariant[] = [];
+
+  if (row.product_variants.length === 0) {
+    const fallbackPrice = row.price ?? 0;
+    const fallbackSpecialPrice = row.special_price ?? null;
+    const fallbackStock = row.stock ?? 0;
+    const fallbackSku = row.sku ?? "";
+
+    minPrice = fallbackSpecialPrice ?? fallbackPrice;
+    totalStock = fallbackStock;
+    if (fallbackStock > 0) inStock = true;
+    baseSku = fallbackSku;
+  }
 
   for (const v of row.product_variants) {
     const effectivePrice = v.special_price ?? v.price;
@@ -108,6 +149,10 @@ function mapProduct(row: DbProduct): Product {
       product_id: v.product_id,
       price: v.price,
       special_price: v.special_price,
+      weight: v.weight,
+      length: v.length,
+      width: v.width,
+      height: v.height,
       stock: v.stock,
       sku: v.sku,
       availability: v.availability,
@@ -117,7 +162,7 @@ function mapProduct(row: DbProduct): Product {
 
   if (minPrice === Infinity) minPrice = 0;
 
-  const images: string[] = [];
+  const images: string[] = (row.product_images ?? []).map(image => image.image_url);
   const customizations: CustomizationOption[] = [];
 
   for (const opt of row.product_options) {
@@ -144,6 +189,11 @@ function mapProduct(row: DbProduct): Product {
     main_description: row.main_description,
     product_description: row.product_description,
     price: minPrice,
+    special_price: row.special_price ?? null,
+    weight: row.weight ?? null,
+    length: row.length ?? null,
+    width: row.width ?? null,
+    height: row.height ?? null,
     compareAtPrice: undefined,
     category_id: row.category_id,
     categorySlug: row.categories?.slug,

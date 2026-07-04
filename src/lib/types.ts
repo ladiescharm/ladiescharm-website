@@ -24,6 +24,10 @@ export interface ProductVariant {
   product_id: number;
   price: number;
   special_price: number | null;
+  weight: number | null;
+  length: number | null;
+  width: number | null;
+  height: number | null;
   stock: number;
   sku: string;
   availability: boolean;
@@ -37,6 +41,11 @@ export interface Product {
   main_description: string | null;
   product_description: string | null;
   price: number; // Lowest variant price for display
+  special_price: number | null;
+  weight: number | null;
+  length: number | null;
+  width: number | null;
+  height: number | null;
   compareAtPrice?: number;
   category_id: number | null;
   categorySlug?: string;

@@ -24,6 +24,10 @@ export interface VariantInput {
   optionValues: Record<string, string>;
   price: ProductVariant["price"];
   specialPrice: ProductVariant["special_price"];
+  weight: ProductVariant["weight"];
+  length: ProductVariant["length"];
+  width: ProductVariant["width"];
+  height: ProductVariant["height"];
   stock: ProductVariant["stock"];
   sku: ProductVariant["sku"];
 }
@@ -40,6 +44,15 @@ export interface CreateProductInput {
   isNew: boolean;
   options: OptionInput[];
   variants: VariantInput[];
+  productImages: string[];
+  price: number;
+  specialPrice: number | null;
+  weight: number | null;
+  length: number | null;
+  width: number | null;
+  height: number | null;
+  stock: number;
+  sku: string;
 }
 
 // ── Auth guard ────────────────────────────────────────────────────────────────
@@ -78,6 +91,14 @@ export async function createProduct(input: CreateProductInput) {
       tags: input.tags.length ? input.tags : null,
       is_featured: input.isFeatured,
       is_new: input.isNew,
+      price: input.price ?? 0,
+      special_price: input.specialPrice ?? null,
+      weight: input.weight ?? null,
+      length: input.length ?? null,
+      width: input.width ?? null,
+      height: input.height ?? null,
+      stock: input.stock ?? 0,
+      sku: input.sku?.trim() || null,
     })
     .select("id")
     .single();
@@ -87,6 +108,21 @@ export async function createProduct(input: CreateProductInput) {
   }
 
   const productId = product.id;
+
+  if (input.productImages.length > 0) {
+    const productImages = input.productImages
+      .filter(Boolean)
+      .map((imageUrl, index) => ({
+        product_id: productId,
+        image_url: imageUrl,
+        sort_order: index,
+      }));
+
+    if (productImages.length > 0) {
+      const { error: productImageError } = await admin.from("product_images").insert(productImages);
+      if (productImageError) return { error: productImageError.message };
+    }
+  }
 
   // Build lookup: optionName → optionValueName → option_value_id
   const optionValueIdMap: Record<string, Record<string, number>> = {};
@@ -137,11 +173,15 @@ export async function createProduct(input: CreateProductInput) {
       .from("product_variants")
       .insert({
         product_id: productId,
-        price: variant.price,
-        special_price: variant.specialPrice,
-        stock: variant.stock,
-        sku: variant.sku,
-        availability: variant.stock > 0,
+        price: variant.price ?? input.price ?? 0,
+        special_price: variant.specialPrice ?? input.specialPrice ?? null,
+        weight: variant.weight ?? input.weight ?? null,
+        length: variant.length ?? input.length ?? null,
+        width: variant.width ?? input.width ?? null,
+        height: variant.height ?? input.height ?? null,
+        stock: variant.stock ?? input.stock ?? 0,
+        sku: variant.sku || input.sku || "",
+        availability: (variant.stock ?? input.stock ?? 0) > 0,
       })
       .select("id")
       .single();
