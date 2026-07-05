@@ -12,6 +12,8 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
+import { useSearchParams } from "next/navigation";
+import { createBuyNowCheckout, getBuyNowPaymentStatus } from "./actions";
 import {
   Carousel,
   CarouselContent,
@@ -35,6 +37,7 @@ import {
   X,
   Check,
   Share2,
+  Zap,
 } from "lucide-react";
 
 interface ProductClientProps {
@@ -433,7 +436,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
       return;
     }
 
-    addItem(product, quantity, customizations, specialNote);
+    addItem(product, activeVariant?.id ?? null, quantity, specialNote, customizations);
   };
 
   // Native share sheet on mobile/supporting browsers; clipboard-copy fallback

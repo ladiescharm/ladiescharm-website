@@ -86,11 +86,17 @@ export interface SelectedCustomizations {
 }
 
 export interface CartItem {
+  /** UUID of the cart_items row in Supabase. Empty string for optimistic items not yet persisted. */
+  id: string;
   product: Product;
+  /** Null for products with no variants. */
+  variantId: number | null;
   quantity: number;
+  /** Derived from variant.options for display (e.g. { color: "Red", size: "XL" }). */
   customizations: SelectedCustomizations;
   specialNote: string;
-  cartItemId: string; // unique per product+customization combo
+  /** Client-side deduplication key: `${productId}__v${variantId ?? 0}` */
+  cartItemId: string;
 }
 
 export interface Order {

@@ -13,7 +13,7 @@ export async function generateMetadata({
 }: ProductPageProps): Promise<Metadata> {
   const { slug } = await params;
   const product = await getProductBySlug(slug);
-  
+
   if (!product) return { title: "Product Not Found" };
 
   const description =
@@ -49,7 +49,7 @@ export default async function ProductPage({
   params,
 }: ProductPageProps) {
   const { slug } = await params;
-  
+
   const product = await getProductBySlug(slug);
 
   if (!product) {
@@ -57,11 +57,11 @@ export default async function ProductPage({
   }
 
   const relatedProducts = await getRelatedProducts(product, 4);
-  
+
   // We need categories to resolve breadcrumbs. Let's fetch top categories and their subs just in case.
   const topCategories = await getTopCategories();
   const allCategories = [...topCategories];
-  
+
   // Fetch subcategories for top categories in parallel to have a flat list for finding parent categories
   await Promise.all(
     topCategories.map(async (tc) => {
@@ -71,10 +71,10 @@ export default async function ProductPage({
   );
 
   return (
-    <ProductClient 
-       product={product} 
-       relatedProducts={relatedProducts} 
-       categories={allCategories} 
+    <ProductClient
+      product={product}
+      relatedProducts={relatedProducts}
+      categories={allCategories}
     />
   );
 }

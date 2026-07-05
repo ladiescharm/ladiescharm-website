@@ -262,6 +262,19 @@ export async function getAllProducts(): Promise<Product[]> {
   return (data as unknown as DbProduct[]).map(mapProduct);
 }
 
+export async function getProductsByIds(ids: number[]): Promise<Product[]> {
+  if (!ids.length) return [];
+  const supabase = await getClient();
+  const { data, error } = await supabase
+    .from("products")
+    .select(PRODUCT_SELECT)
+    .in("id", ids);
+
+  if (error) { console.error("getProductsByIds:", error.message); return []; }
+  return (data as unknown as DbProduct[]).map(mapProduct);
+}
+
+
 export async function getFeaturedProducts(): Promise<Product[]> {
   const supabase = await getClient();
   const { data, error } = await supabase
