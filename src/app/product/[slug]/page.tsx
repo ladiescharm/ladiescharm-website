@@ -18,7 +18,7 @@ export async function generateMetadata({
   
   return {
     title: product.name,
-    description: product.product_description || product.main_description || "",
+    description: product.product_description || "",
   };
 }
 

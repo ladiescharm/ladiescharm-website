@@ -82,7 +82,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
-      className={`${playfair.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased scroll-smooth`}
+      className={`${playfair.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased`} data-scroll-behavior="smooth"
     >
       <body className="min-h-full flex flex-col">
         <CartProvider>

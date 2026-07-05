@@ -621,7 +621,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
               </div>
 
               <p className="mt-4 text-sm text-charcoal/70 leading-relaxed whitespace-pre-line">
-                {product.main_description || product.product_description}
+                {product.product_description}
               </p>
 
               {/* Highlights */}

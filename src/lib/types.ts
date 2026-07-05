@@ -40,7 +40,6 @@ export interface Product {
   id: number;
   name: string;
   slug: string;
-  main_description: string | null;
   product_description: string | null;
   highlights: string | null; // maps directly to products.highlights (text column)
   price: number; // Lowest variant price for display

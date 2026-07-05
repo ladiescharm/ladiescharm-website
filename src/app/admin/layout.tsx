@@ -2,14 +2,28 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import Link from "next/link";
-import { LayoutDashboard, Package, FolderTree, LogOut } from "lucide-react";
+import { LayoutDashboard, Package, FolderTree, LogOut, Tag, Star, ShoppingCart } from "lucide-react";
 import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 import { logout } from "@/app/(auth)/actions";
 
 const navLinks = [
-  { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/admin/products", label: "Products", icon: Package },
-  { href: "/admin/categories", label: "Categories", icon: FolderTree },
+  {
+    title: "Main", links: [
+      { href: "/admin", label: "Dashboard", icon: LayoutDashboard },
+    ]
+  },
+  {
+    title: "Manage Store", links: [
+      { href: "/admin/products", label: "Products", icon: Package },
+      { href: "/admin/categories", label: "Categories", icon: FolderTree },
+      { href: "/admin/discounts", label: "Discounts", icon: Tag },]
+  },
+  {
+    title: "Manage Users", links: [
+      { href: "/admin/carts", label: "Carts", icon: ShoppingCart },
+      { href: "/admin/reviews", label: "Reviews", icon: Star },
+    ]
+  }
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
@@ -36,16 +50,25 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </div>
 
         {/* Nav */}
-        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-0.5">
-          {navLinks.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={href}
-              href={href}
-              className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-            >
-              <Icon className="w-4 h-4 shrink-0" />
-              {label}
-            </Link>
+        <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-6">
+          {navLinks.map(({ title, links }) => (
+            <div key={title}>
+              <p className="px-3 mb-1.5 text-[10px] font-medium uppercase tracking-[0.12em] text-muted-foreground/70">
+                {title}
+              </p>
+              <div className="space-y-0.5">
+                {links.map(({ href, label, icon: Icon }) => (
+                  <Link
+                    key={href}
+                    href={href}
+                    className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                  >
+                    <Icon className="w-4 h-4 shrink-0" />
+                    {label}
+                  </Link>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
 

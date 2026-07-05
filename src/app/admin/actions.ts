@@ -84,7 +84,7 @@ export interface UpdateProductInput extends Omit<ProductFieldsInput, "variants">
 
 // ── Auth guard ────────────────────────────────────────────────────────────────
 
-async function requireAdmin() {
+export async function requireAdmin() {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
   const { data: { user } } = await supabase.auth.getUser();

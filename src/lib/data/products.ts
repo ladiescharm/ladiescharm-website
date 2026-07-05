@@ -63,8 +63,8 @@ interface DbProduct {
   name: string;
   slug: string;
   category_id: number | null;
-  main_description: string | null;
   product_description: string | null;
+  highlights: string | null;
   price: number | null;
   special_price: number | null;
   weight: number | null;
@@ -92,8 +92,8 @@ const PRODUCT_SELECT = [
   "name",
   "slug",
   "category_id",
-  "main_description",
   "product_description",
+  "highlights",
   "price",
   "special_price",
   "weight",
@@ -196,8 +196,8 @@ function mapProduct(row: DbProduct): Product {
     id: row.id,
     name: row.name,
     slug: row.slug,
-    main_description: row.main_description,
     product_description: row.product_description,
+    highlights: row.highlights,
     price: minPrice,
     special_price: row.special_price ?? null,
     // Weight/dimensions live on the product row when they're shared across
