@@ -12,15 +12,26 @@ export function CategoryCard({ category }: CategoryCardProps) {
       className="group block relative overflow-hidden rounded-2xl aspect-3/4 cursor-pointer"
       id={`category-card-${category.slug}`}
     >
-      {/* Gradient background */}
-      <div className="absolute inset-0 bg-linear-to-b from-champagne via-blush to-rose-petal/40 transition-all duration-500 group-hover:scale-105" />
-
-      {/* Decorative pattern */}
-      <div className="absolute inset-0 opacity-10">
-        <div className="absolute top-6 right-6 w-24 h-24 border-2 border-velvet/30 rounded-full" />
-        <div className="absolute top-10 right-10 w-16 h-16 border border-velvet/20 rounded-full" />
-        <div className="absolute bottom-16 left-6 w-12 h-12 border border-velvet/20 rounded-full" />
-      </div>
+      {/* Background Image or Gradient */}
+      {category.image_url ? (
+        <img
+          src={category.image_url}
+          alt={category.name}
+          className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+        />
+      ) : (
+        <>
+          {/* Gradient background */}
+          <div className="absolute inset-0 bg-linear-to-b from-champagne via-blush to-rose-petal/40 transition-all duration-500 group-hover:scale-105" />
+          
+          {/* Decorative pattern */}
+          <div className="absolute inset-0 opacity-10">
+            <div className="absolute top-6 right-6 w-24 h-24 border-2 border-velvet/30 rounded-full" />
+            <div className="absolute top-10 right-10 w-16 h-16 border border-velvet/20 rounded-full" />
+            <div className="absolute bottom-16 left-6 w-12 h-12 border border-velvet/20 rounded-full" />
+          </div>
+        </>
+      )}
 
       {/* Content overlay */}
       <div className="absolute inset-0 flex flex-col justify-end p-6">

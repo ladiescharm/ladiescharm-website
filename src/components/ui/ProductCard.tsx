@@ -25,12 +25,20 @@ export function ProductCard({ product }: ProductCardProps) {
       id={`product-card-${product.slug}`}
     >
       <div className="relative overflow-hidden rounded-2xl bg-champagne/50 aspect-square mb-3">
-        {/* Placeholder coloured background with product initial */}
-        <div className="absolute inset-0 bg-linear-to-br from-blush via-champagne to-blush/60 flex items-center justify-center product-card-image">
-          <span className="text-5xl font-heading text-rose-petal/30 select-none">
-            {product.name.charAt(0)}
-          </span>
-        </div>
+        {/* Product Image or Placeholder */}
+        {product.images && product.images.length > 0 ? (
+          <img
+            src={product.images[0]}
+            alt={product.name}
+            className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+          />
+        ) : (
+          <div className="absolute inset-0 bg-linear-to-br from-blush via-champagne to-blush/60 flex items-center justify-center product-card-image transition-transform duration-500 group-hover:scale-105">
+            <span className="text-5xl font-heading text-rose-petal/30 select-none">
+              {product.name.charAt(0)}
+            </span>
+          </div>
+        )}
 
         {/* Badges */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">

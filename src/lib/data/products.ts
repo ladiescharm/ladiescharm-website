@@ -118,6 +118,7 @@ const PRODUCT_SELECT = [
 
 function mapProduct(row: DbProduct): Product {
   let minPrice = Infinity;
+  let minPriceOriginal: number | undefined = undefined;
   let inStock = false;
   let totalStock = 0;
   let baseSku = "";
@@ -131,6 +132,9 @@ function mapProduct(row: DbProduct): Product {
     const fallbackSku = row.sku ?? "";
 
     minPrice = fallbackSpecialPrice ?? fallbackPrice;
+    if (fallbackSpecialPrice !== null && fallbackSpecialPrice < fallbackPrice) {
+      minPriceOriginal = fallbackPrice;
+    }
     totalStock = fallbackStock;
     if (fallbackStock > 0) inStock = true;
     baseSku = fallbackSku;
@@ -138,7 +142,14 @@ function mapProduct(row: DbProduct): Product {
 
   for (const v of row.product_variants) {
     const effectivePrice = v.special_price ?? v.price;
-    if (effectivePrice < minPrice) minPrice = effectivePrice;
+    if (effectivePrice < minPrice) {
+      minPrice = effectivePrice;
+      if (v.special_price !== null && v.special_price < v.price) {
+        minPriceOriginal = v.price;
+      } else {
+        minPriceOriginal = undefined;
+      }
+    }
     totalStock += v.stock;
     if (v.stock > 0 && v.availability) inStock = true;
     if (!baseSku) baseSku = v.sku;
@@ -217,7 +228,7 @@ function mapProduct(row: DbProduct): Product {
     height: row.height ?? null,
     dimension_unit: row.dimension_unit,
     dimensions_at_variant_level: row.dimensions_at_variant_level,
-    compareAtPrice: undefined,
+    compareAtPrice: minPriceOriginal,
     category_id: row.category_id,
     categorySlug: row.categories?.slug,
     images: Array.from(new Set(images)),
