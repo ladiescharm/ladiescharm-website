@@ -496,7 +496,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
         <div className="grid gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-16">
           {/* Left: Product Image Gallery — product images first, variant images appended */}
-          <div>
+          <div className="min-w-0">
             <div
               className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60 aspect-4/3 sm:aspect-square cursor-zoom-in"
               onClick={() => {
