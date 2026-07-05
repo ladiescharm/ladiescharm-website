@@ -20,6 +20,7 @@ import {
 import type { Product, Category, SelectedCustomizations, ProductVariant } from "@/lib/types";
 import {
   ChevronRight,
+  ChevronLeft,
   Minus,
   Plus,
   ShoppingBag,
@@ -31,6 +32,7 @@ import {
   Weight,
   ZoomIn,
   X,
+  Check,
 } from "lucide-react";
 
 interface ProductClientProps {
@@ -241,6 +243,12 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
     );
   }, [variantBlocks, heroIndex]);
 
+  // Is the block currently showing in the hero out of stock in combination
+  // with whatever else is currently selected? Surfaced directly on the
+  // variant-info badge so it's never a surprise once they get to checkout.
+  const isActiveBlockOutOfStock =
+    !!activeBlock?.type && getOptionAvailability(activeBlock.type, activeBlock.value) === "out-of-stock";
+
   const heroImage = galleryImages[heroIndex] ?? galleryImages[0];
 
   // ─── Embla-backed hero carousel ───
@@ -265,9 +273,20 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
       const newIndex = mainApi.selectedScrollSnap();
       setHeroIndex(newIndex);
 
-      const enteredBlock = variantBlocks.find((b) => b.startIndex === newIndex);
+      // Match ANY image inside the block's range, not just its startIndex —
+      // otherwise landing on the 2nd/3rd/etc. photo of a variant (via a
+      // thumbnail click, an arrow, or autoplay stepping through) never set
+      // the corresponding customization, only the block's very first image did.
+      const enteredBlock = variantBlocks.find(
+        (b) => newIndex >= b.startIndex && newIndex < b.startIndex + b.images.length
+      );
       if (enteredBlock && enteredBlock.type) {
-        setCustomizations((prev) => ({ ...prev, [enteredBlock.type as string]: enteredBlock.value }));
+        setCustomizations((prev) => {
+          if (prev[enteredBlock.type as keyof SelectedCustomizations] === enteredBlock.value) {
+            return prev;
+          }
+          return { ...prev, [enteredBlock.type as string]: enteredBlock.value };
+        });
       }
     };
 
@@ -304,6 +323,18 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
   const handleThumbnailClick = (index: number) => {
     stopAutoScroll();
     mainApi?.scrollTo(index);
+  };
+
+  // Manual left/right arrows on the hero image itself — same "user took the
+  // wheel" treatment as a thumbnail click, so autoplay stops here too.
+  const handleHeroPrev = () => {
+    stopAutoScroll();
+    mainApi?.scrollPrev();
+  };
+
+  const handleHeroNext = () => {
+    stopAutoScroll();
+    mainApi?.scrollNext();
   };
 
   const openLightbox = (index: number) => {
@@ -405,12 +436,12 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
-        <div className="grid lg:grid-cols-2 gap-8 lg:gap-16">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
+        <div className="grid gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-16">
           {/* Left: Product Image Gallery — product images first, variant images appended */}
           <div>
             <div
-              className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60 aspect-square cursor-zoom-in"
+              className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60 aspect-4/3 sm:aspect-square cursor-zoom-in"
               onClick={() => {
                 if (!heroImage) return;
                 // One click, straight to the one true popup — the fullscreen
@@ -433,11 +464,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                   setApi={setMainApi}
                   opts={{ loop: true }}
                   plugins={[autoplayPlugin.current]}
-                  // The nested `[&>div]` targets CarouselContent's own inner
-                  // wrapper div, which isn't exposed as a prop — without this
-                  // the height chain breaks and images fall back to their
-                  // natural aspect ratio instead of filling the box.
-                  className="w-full h-full [&>div]:h-full"
+                  className="w-full h-full"
                 >
                   <CarouselContent className="ml-0 h-full">
                     {galleryImages.map((img, idx) => (
@@ -461,34 +488,70 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                 </div>
               )}
 
-              {/* Variant-block overlay: shown whenever the current hero image
-                  belongs to a variant's block, per "give a clue so the user
-                  would know which images are of the selected variant." */}
+              {/* Variant info badge, bottom-right of the hero image — shown
+                  whenever the current hero image belongs to a variant's block.
+                  This fires both while autoplay is cycling through blocks on
+                  its own (default behaviour) and right after a manual pick
+                  jumps the hero into that block, so it doubles as the "which
+                  variant am I looking at" hint in either case. */}
               {activeBlock && (
-                <div className="absolute bottom-4 left-4 right-4 bg-charcoal/75 backdrop-blur-sm rounded-lg px-3 py-2 flex items-center justify-between">
-                  <span className="text-white text-sm font-medium">{activeBlock.value}</span>
-                  <span className="text-white/90 text-sm">{formatPrice(currentPrice)}</span>
+                <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 max-w-[70%] bg-charcoal/75 backdrop-blur-sm rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2 text-right">
+                  <p className="text-white text-xs sm:text-sm font-medium truncate">{activeBlock.value}</p>
+                  {isActiveBlockOutOfStock ? (
+                    <p className="text-rose-petal text-[10px] sm:text-xs font-semibold">Out of Stock</p>
+                  ) : (
+                    <p className="text-white/80 text-[10px] sm:text-xs">{formatPrice(currentPrice)}</p>
+                  )}
                 </div>
               )}
 
               {/* Zoom hint on hover */}
               {heroImage && (
                 <div className="absolute inset-0 flex items-center justify-center bg-charcoal/0 group-hover:bg-charcoal/10 transition-colors">
-                  <div className="w-10 h-10 rounded-full bg-white/0 group-hover:bg-white/90 flex items-center justify-center transition-all scale-90 group-hover:scale-100 opacity-0 group-hover:opacity-100">
-                    <ZoomIn className="w-5 h-5 text-charcoal" />
+                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/0 group-hover:bg-white/90 flex items-center justify-center transition-all scale-90 group-hover:scale-100 opacity-0 group-hover:opacity-100">
+                    <ZoomIn className="w-4 h-4 sm:w-5 sm:h-5 text-charcoal" />
                   </div>
                 </div>
               )}
 
+              {/* Manual prev/next arrows on the hero image — always available,
+                  not just inside the fullscreen lightbox. Any click here is a
+                  manual navigation, so it stops autoplay same as a thumbnail
+                  click would. */}
+              {galleryImages.length > 1 && (
+                <>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleHeroPrev();
+                    }}
+                    className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/80 hover:bg-white flex items-center justify-center transition-colors shadow-sm z-10"
+                    aria-label="Previous image"
+                  >
+                    <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-charcoal" />
+                  </button>
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleHeroNext();
+                    }}
+                    className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/80 hover:bg-white flex items-center justify-center transition-colors shadow-sm z-10"
+                    aria-label="Next image"
+                  >
+                    <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-charcoal" />
+                  </button>
+                </>
+              )}
+
               {/* Badges */}
-              <div className="absolute top-4 left-4 flex flex-col gap-2">
+              <div className="absolute top-2 left-2 sm:top-4 sm:left-4 flex flex-col gap-1.5 sm:gap-2">
                 {product.is_new && (
-                  <Badge className="bg-velvet text-white border-0 text-xs">
+                  <Badge className="bg-velvet text-white border-0 text-[10px] sm:text-xs">
                     New
                   </Badge>
                 )}
                 {hasDiscount && (
-                  <Badge className="bg-rose-petal text-white border-0 text-xs">
+                  <Badge className="bg-rose-petal text-white border-0 text-[10px] sm:text-xs">
                     -{discountPercent}% Off
                   </Badge>
                 )}
@@ -500,11 +563,11 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                   e.stopPropagation();
                   setIsWishlisted(!isWishlisted);
                 }}
-                className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
+                className="absolute top-2 right-2 sm:top-4 sm:right-4 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
                 aria-label="Add to wishlist"
               >
                 <Heart
-                  className={`w-5 h-5 ${
+                  className={`w-4 h-4 sm:w-5 sm:h-5 ${
                     isWishlisted
                       ? "fill-rose-petal text-rose-petal"
                       : "text-charcoal/50"
@@ -515,12 +578,12 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
 
             {/* Thumbnail strip: [product images][divider][every variant block, in order] */}
             {galleryImages.length > 1 && (
-              <div ref={galleryRef} className="flex gap-3 mt-4 overflow-x-auto pb-1">
+              <div ref={galleryRef} className="flex items-start gap-2 sm:gap-3 mt-3 sm:mt-4 overflow-x-auto pb-1">
                 {baseImages.map((img, idx) => (
                   <button
                     key={`base-${idx}`}
                     onClick={() => handleThumbnailClick(idx)}
-                    className={`group relative shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors ${
+                    className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden border-2 transition-colors ${
                       heroIndex === idx
                         ? "border-rose-petal"
                         : "border-border/50 hover:border-rose-petal/50"
@@ -535,35 +598,58 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
 
                 {variantBlocks.length > 0 && (
                   <>
-                    <div className="w-px shrink-0 bg-border/70 mx-1" aria-hidden="true" />
+                    <div className="w-px self-stretch shrink-0 bg-border/70 mx-1" aria-hidden="true" />
                     {variantBlocks.map((blockItem, blockIdx) => {
                       const isFirstBlockInView =
                         blockIdx === 0; // used only to decide whether this block gets the scroll-anchor ref
+
+                      // Persistent hint: does this block match what's actually
+                      // SELECTED right now (via customizations), independent of
+                      // which image happens to be showing in the hero. This is
+                      // what keeps telling the user "these are your variant's
+                      // photos" even after they've arrowed/scrolled away to look
+                      // at something else.
+                      const isSelectedBlock =
+                        !!blockItem.type &&
+                        customizations[blockItem.type as keyof SelectedCustomizations] === blockItem.value;
+                      // Separately: is this the block currently showing in the
+                      // hero right now (relevant while autoplay is cycling
+                      // through every block, selected or not).
+                      const isCurrentlyViewedBlock = activeBlock?.value === blockItem.value;
+
                       return (
-                        <div key={blockItem.value} className="flex flex-col gap-1 shrink-0">
-                          {/* Persistent marker: which variant these thumbnails belong to.
-                              Separate from the blue "selected" border so it reads even
-                              when this block isn't the currently active one. */}
-                          <span className="text-[10px] font-medium text-rose-petal/80 px-1 truncate max-w-full">
-                            {blockItem.value}
-                          </span>
+                        <div
+                          key={blockItem.value}
+                          className={`flex flex-col gap-1 shrink-0 rounded-lg border p-1.5 transition-colors ${
+                            isSelectedBlock
+                              ? "bg-rose-petal/5 border-rose-petal/30"
+                              : "border-transparent"
+                          }`}
+                        >
+                          {/* Thumbnails come FIRST so their top edge lines up with
+                              the plain base-image buttons above — the label sits
+                              BELOW instead of above so it never pushes this row
+                              down relative to the rest of the strip (the old
+                              label-above layout was the source of the "shifted
+                              lower" jankiness). */}
                           <div
                             ref={isFirstBlockInView ? variantImagesRef : undefined}
-                            className="flex gap-3"
+                            className="flex gap-2 sm:gap-3"
                           >
                             {blockItem.images.map((img, imgIdx) => {
                               const galleryIdx = blockItem.startIndex + imgIdx;
-                              const isActiveBlock = activeBlock?.value === blockItem.value;
                               return (
                                 <button
                                   key={`${blockItem.value}-${imgIdx}`}
                                   onClick={() => handleThumbnailClick(galleryIdx)}
-                                  className={`group relative shrink-0 w-16 h-16 rounded-lg overflow-hidden border-2 transition-colors ${
+                                  className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden border-2 transition-colors ${
                                     heroIndex === galleryIdx
                                       ? "border-rose-petal"
-                                      : isActiveBlock
-                                        ? "border-rose-petal/40 hover:border-rose-petal"
-                                        : "border-border/50 hover:border-rose-petal/50"
+                                      : isSelectedBlock
+                                        ? "border-rose-petal/50 hover:border-rose-petal"
+                                        : isCurrentlyViewedBlock
+                                          ? "border-rose-petal/30 hover:border-rose-petal/60"
+                                          : "border-border/50 hover:border-rose-petal/50"
                                   }`}
                                   aria-label={`${blockItem.value} image ${imgIdx + 1}`}
                                   aria-current={heroIndex === galleryIdx}
@@ -574,6 +660,17 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                               );
                             })}
                           </div>
+                          {/* Persistent marker: which variant these thumbnails belong to.
+                              Gets a checkmark + stronger colour once it's the
+                              variant the user actually has selected. */}
+                          <span
+                            className={`text-[10px] font-medium px-0.5 truncate max-w-full flex items-center gap-1 ${
+                              isSelectedBlock ? "text-rose-petal" : "text-rose-petal/80"
+                            }`}
+                          >
+                            {isSelectedBlock && <Check className="w-2.5 h-2.5 shrink-0" />}
+                            {blockItem.value}
+                          </span>
                         </div>
                       );
                     })}

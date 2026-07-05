@@ -172,8 +172,16 @@ function mapProduct(row: DbProduct): Product {
 
   if (minPrice === Infinity) minPrice = 0;
 
-  const images: string[] = (row.product_images ?? []).map(image => image.image_url);
+  const images: string[] = (row.product_images ?? [])
+    .slice()
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((image) => image.image_url);
   const customizations: CustomizationOption[] = [];
+  // Keyed by option VALUE (e.g. "Silver") — populated only for values that
+  // actually have their own images. These are kept OUT of the base `images`
+  // array; ProductClient appends them after the base gallery only once that
+  // value is showing/selected, per the optionImages contract in types.ts.
+  const optionImages: Record<string, string[]> = {};
 
   for (const opt of row.product_options) {
     const custOpt: CustomizationOption = {
@@ -185,8 +193,11 @@ function mapProduct(row: DbProduct): Product {
 
     for (const val of opt.product_option_values) {
       custOpt.options.push({ value: val.value, label: val.value });
-      for (const img of val.option_value_images) {
-        images.push(img.image_url);
+      if (val.option_value_images && val.option_value_images.length > 0) {
+        optionImages[val.value] = val.option_value_images
+          .slice()
+          .sort((a, b) => a.sort_order - b.sort_order)
+          .map((img) => img.image_url);
       }
     }
     customizations.push(custOpt);
@@ -214,6 +225,7 @@ function mapProduct(row: DbProduct): Product {
     category_id: row.category_id,
     categorySlug: row.categories?.slug,
     images: Array.from(new Set(images)),
+    optionImages: Object.keys(optionImages).length > 0 ? optionImages : undefined,
     is_featured: row.is_featured,
     is_new: row.is_new,
     inStock,
