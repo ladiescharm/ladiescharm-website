@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import type { OptionInput, VariantInput } from "@/app/admin/actions";
+import type { OptionInput, VariantInput } from "@/app/admin/products/actions";
 import { cookies } from "next/headers";
 
 // If you already gate /api/admin/* via middleware, you can remove this block.
