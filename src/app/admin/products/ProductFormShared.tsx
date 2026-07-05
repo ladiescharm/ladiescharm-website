@@ -193,6 +193,10 @@ export interface ExistingProductData {
   // Keyed the same way the form keys everything internally: JSON.stringify
   // of the option-value combination, e.g. {"Color":"Red","Size":"M"}.
   variantDataMap: Record<string, VariantRowData & { id?: number }>;
+  // Keyed by JSON.stringify of ONLY the has_images option values in a
+  // combination (e.g. {"Color":"Red"} even if Size also exists), so every
+  // variant sharing that sub-combo resolves to the same image list.
+  variantImagesMap: Record<string, string[]>;
   productDefaults: VariantRowData;
   weightUnit: WeightUnit;
   dimensionUnit: DimensionUnit;
@@ -212,6 +216,7 @@ function buildSnapshot(state: {
   productImages: string[];
   productDefaults: VariantRowData;
   variantDataMap: Record<string, VariantRowData>;
+  variantImagesMap: Record<string, string[]>;
   weightUnit: WeightUnit;
   dimensionUnit: DimensionUnit;
   dimensionsAtVariantLevel: boolean;
@@ -246,6 +251,9 @@ export function ProductFormShared({
   const [productDefaults, setProductDefaults] = useState<VariantRowData>(existingProduct?.productDefaults ?? {});
   const [variantDataMap, setVariantDataMap] = useState<Record<string, VariantRowData & { id?: number }>>(
     existingProduct?.variantDataMap ?? {}
+  );
+  const [variantImagesMap, setVariantImagesMap] = useState<Record<string, string[]>>(
+    existingProduct?.variantImagesMap ?? {}
   );
   const [hiddenComboKeys, setHiddenComboKeys] = useState<Record<string, boolean>>({});
   const [bulkVariantValues, setBulkVariantValues] = useState<VariantRowData>({});
@@ -283,6 +291,56 @@ export function ProductFormShared({
     return combinations.filter(combo => !hiddenComboKeys[getComboKey(combo)]);
   }, [combinations, hiddenComboKeys]);
   const hiddenCount = Object.values(hiddenComboKeys).filter(Boolean).length;
+
+  // Which option groups are flagged "Has Images" — only those groups (e.g.
+  // Color, Design) get an upload picker; a group like Size never does, so
+  // one upload covers every Size for the same Color/Design.
+  const imageOptionNames = useMemo(
+    () => options.filter(o => o.hasImages && o.name).map(o => o.name),
+    [options]
+  );
+
+  const getImageComboKey = (combo: Record<string, string>) => {
+    const picked: Record<string, string> = {};
+    imageOptionNames.forEach(n => {
+      if (combo[n] !== undefined) picked[n] = combo[n];
+    });
+    return JSON.stringify(picked);
+  };
+
+  // One card per unique combination of ONLY the image-enabled option values,
+  // deduped across every full variant combination that shares it.
+  const uniqueImageCombos = useMemo(() => {
+    if (imageOptionNames.length === 0) return [];
+    const seen = new Map<string, Record<string, string>>();
+    for (const combo of combinations) {
+      const key = getImageComboKey(combo);
+      if (seen.has(key)) continue;
+      const picked: Record<string, string> = {};
+      imageOptionNames.forEach(n => {
+        if (combo[n] !== undefined) picked[n] = combo[n];
+      });
+      seen.set(key, picked);
+    }
+    return Array.from(seen.entries()).map(([key, values]) => ({
+      key,
+      values,
+      label: Object.values(values).join(" / "),
+    }));
+  }, [combinations, imageOptionNames]);
+
+  // Only show image sub-combos where at least one full variant combination
+  // is still visible (not hidden by the user via the trash button).
+  const visibleImageCombos = useMemo(() => {
+    if (uniqueImageCombos.length === 0) return [];
+    return uniqueImageCombos.filter(imagCombo => {
+      return combinations.some(combo => {
+        const key = getComboKey(combo);
+        if (hiddenComboKeys[key]) return false;
+        return imageOptionNames.every(n => combo[n] === imagCombo.values[n]);
+      });
+    });
+  }, [uniqueImageCombos, combinations, hiddenComboKeys, imageOptionNames]);
 
   const buildVariantSku = (combo: Record<string, string>, prefix?: string | number | null): string => {
     const suffix = Object.values(combo)
@@ -359,7 +417,7 @@ export function ProductFormShared({
     }));
   };
 
-  const handleImageUpload = async (files: FileList | null, optionIndex: number, valueIndex: number) => {
+  const handleVariantComboImageUpload = async (files: FileList | null, comboKey: string) => {
     if (!files?.length) return;
 
     try {
@@ -374,12 +432,10 @@ export function ProductFormShared({
         })
       );
 
-      const o = [...options];
-      o[optionIndex].values[valueIndex].imageUrls = [
-        ...(o[optionIndex].values[valueIndex].imageUrls ?? []),
-        ...uploadedUrls,
-      ];
-      setOptions(o);
+      setVariantImagesMap(prev => ({
+        ...prev,
+        [comboKey]: [...(prev[comboKey] ?? []), ...uploadedUrls],
+      }));
       toast.success("Images uploaded successfully");
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to upload images";
@@ -457,8 +513,7 @@ export function ProductFormShared({
       ...option,
       hasImages: Boolean(option.hasImages),
       values: (option.values ?? []).map(value => ({
-        ...value,
-        imageUrls: value.imageUrls ?? [],
+        value: value.value,
       })),
     }));
 
@@ -564,6 +619,7 @@ export function ProductFormShared({
       productImages: existingProduct?.productImages ?? [],
       productDefaults: existingProduct?.productDefaults ?? {},
       variantDataMap: existingProduct?.variantDataMap ?? {},
+      variantImagesMap: existingProduct?.variantImagesMap ?? {},
       weightUnit: existingProduct?.weightUnit ?? "kg",
       dimensionUnit: existingProduct?.dimensionUnit ?? "cm",
       dimensionsAtVariantLevel: existingProduct?.dimensionsAtVariantLevel ?? false,
@@ -573,7 +629,7 @@ export function ProductFormShared({
   const currentSnapshot = buildSnapshot({
     name, slug, categoryId, productDescription, highlights, tags,
     isFeatured, isNew, options, productImages, productDefaults,
-    variantDataMap, weightUnit, dimensionUnit, dimensionsAtVariantLevel,
+    variantDataMap, variantImagesMap, weightUnit, dimensionUnit, dimensionsAtVariantLevel,
   });
 
   const isDirty = currentSnapshot !== initialSnapshotRef.current;
@@ -609,6 +665,7 @@ export function ProductFormShared({
       const variants: EditVariantInput[] = visibleCombinations.map(combo => {
         const key = getComboKey(combo);
         const data = variantDataMap[key] || {};
+        const imageKey = getImageComboKey(combo);
         const base: EditVariantInput = {
           optionValues: combo,
           price: data.price ?? productDefaultsValues.price,
@@ -621,6 +678,7 @@ export function ProductFormShared({
           dimension_unit: dimensionUnit,
           stock: data.stock ?? productDefaultsValues.stock,
           sku: String(data.sku ?? productDefaultsValues.sku),
+          images: variantImagesMap[imageKey] ?? [],
         };
         if (isEditMode && data.id != null) base.id = data.id;
         return base;
@@ -958,43 +1016,6 @@ export function ProductFormShared({
                                 placeholder="Value (e.g. Red, XL)"
                                 className="h-9 max-w-xs"
                               />
-                              {opt.hasImages && (
-                                <div className="space-y-2 rounded-md border border-border/60 bg-background p-3">
-                                  <div className="flex items-center gap-2">
-                                    <ImageIcon className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                                    <span className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">Image sources</span>
-                                  </div>
-                                  <Input
-                                    value={val.imageUrls.join(", ")}
-                                    onChange={e => {
-                                      const o: OptionInput[] = [...options];
-                                      const values: OptionValueInput[] = [...o[oi].values];
-                                      values[vi] = { ...values[vi], imageUrls: e.target.value.split(",").map(s => s.trim()).filter(Boolean) };
-                                      o[oi] = { ...o[oi], values };
-                                      setOptions(o);
-                                    }}
-                                    placeholder="Paste image URLs (comma separated)"
-                                    className="h-8 text-xs"
-                                  />
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
-                                      <ImageIcon className="h-3.5 w-3.5" />
-                                      Upload images
-                                      <input
-                                        type="file"
-                                        accept="image/*"
-                                        multiple
-                                        className="hidden"
-                                        onChange={async e => {
-                                          await handleImageUpload(e.target.files, oi, vi);
-                                          e.currentTarget.value = "";
-                                        }}
-                                      />
-                                    </label>
-                                    <span className="text-[11px] text-muted-foreground">Paste links or upload local images.</span>
-                                  </div>
-                                </div>
-                              )}
                             </div>
                             <button
                               type="button"
@@ -1013,7 +1034,7 @@ export function ProductFormShared({
                           type="button"
                           onClick={() => {
                             const o: OptionInput[] = [...options];
-                            o[oi] = { ...o[oi], values: [...o[oi].values, { value: "", imageUrls: [] }] };
+                            o[oi] = { ...o[oi], values: [...o[oi].values, { value: "" }] };
                             setOptions(o);
                           }}
                           className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mt-1"
@@ -1028,6 +1049,8 @@ export function ProductFormShared({
             </Field>
           </div>
         </div>
+
+
 
         {/* ── Weight & Dimensions ────────────────────────────────────────────── */}
         <div>
@@ -1215,6 +1238,116 @@ export function ProductFormShared({
             </Field>
           </div>
         </div>
+
+        {/* ── Variant Images ─────────────────────────────────────────────────── */}
+        {visibleImageCombos.length > 0 && (
+          <div>
+            <SectionHeading title="Variant Images" icon={ImageIcon} />
+            <div className="space-y-0">
+              <Field
+                label="Images per combination"
+                hint="Each combination of the 'Has Images' option(s) gets its own image set. Toggle 'Has Images' on an option group to control which dimensions are image-specific."
+                stacked
+              >
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {visibleImageCombos.map(combo => {
+                    const images = variantImagesMap[combo.key] ?? [];
+                    return (
+                      <div key={combo.key} className="rounded-lg border border-border/60 bg-background p-3 space-y-2">
+                        <div className="flex items-center justify-between gap-3">
+                          <span className="text-sm font-medium text-foreground truncate">{combo.label}</span>
+                          <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+                            <Upload className="h-3.5 w-3.5" />
+                            Upload images
+                            <input
+                              type="file"
+                              accept="image/*"
+                              multiple
+                              className="hidden"
+                              onChange={async e => {
+                                await handleVariantComboImageUpload(e.target.files, combo.key);
+                                e.currentTarget.value = "";
+                              }}
+                            />
+                          </label>
+                        </div>
+                        {images.length > 0 && (
+                          <div className="flex flex-wrap gap-2">
+                            {images.map((url, imgIndex) => (
+                              <div key={imgIndex} className="relative h-16 w-16 overflow-hidden rounded-md border border-border/60">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={url} alt={combo.label} className="h-full w-full object-cover" />
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setVariantImagesMap(prev => ({
+                                      ...prev,
+                                      [combo.key]: (prev[combo.key] ?? []).filter((_, i) => i !== imgIndex),
+                                    }));
+                                  }}
+                                  className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-background/90 text-muted-foreground hover:text-destructive"
+                                  aria-label={`Remove image ${imgIndex + 1} from ${combo.label}`}
+                                >
+                                  <Trash2 className="h-2.5 w-2.5" />
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Upload images to a specific combination ───────────────── */}
+                {visibleImageCombos.length > 1 && (
+                  <div className="mt-4 rounded-lg border border-border/60 bg-muted/10 p-4 space-y-3">
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Upload to a specific combination</p>
+                    <p className="text-xs text-muted-foreground">
+                      Use this to upload a set of images and assign them directly to a chosen combination — for example, assign one set of photos to \"Silver + Floral\" shared across all sizes.
+                    </p>
+                    <div className="flex flex-wrap items-center gap-3">
+                      <select
+                        id="image-combo-selector"
+                        className="flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        defaultValue=""
+                        onChange={e => {
+                          const combo = visibleImageCombos.find(c => c.key === e.target.value);
+                          if (combo) {
+                            const input = document.getElementById(`specific-combo-upload-${combo.key.replace(/[^a-zA-Z0-9]/g, "_")}`) as HTMLInputElement | null;
+                            if (input) input.click();
+                            // reset select after picking
+                            setTimeout(() => { e.target.value = ""; }, 100);
+                          }
+                        }}
+                      >
+                        <option value="" disabled>Select combination…</option>
+                        {visibleImageCombos.map(c => (
+                          <option key={c.key} value={c.key}>{c.label}</option>
+                        ))}
+                      </select>
+                      {/* Hidden file inputs — one per combo so onChange fires independently */}
+                      {visibleImageCombos.map(c => (
+                        <input
+                          key={c.key}
+                          id={`specific-combo-upload-${c.key.replace(/[^a-zA-Z0-9]/g, "_")}`}
+                          type="file"
+                          accept="image/*"
+                          multiple
+                          className="hidden"
+                          onChange={async e => {
+                            await handleVariantComboImageUpload(e.target.files, c.key);
+                            e.currentTarget.value = "";
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </Field>
+            </div>
+          </div>
+        )}
 
         {/* ── Actions ────────────────────────────────────────────────────────── */}
         <div className="flex items-center justify-end gap-4 pt-4 border-t border-border">

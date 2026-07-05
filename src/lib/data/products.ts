@@ -4,9 +4,9 @@ import { Product, ProductVariant, CustomizationOption } from "@/lib/types";
 
 // ─── Exact DB row shapes (mirrors supabase_schema.sql) ──────────────────────
 
-interface DbOptionValueImage {
+interface DbVariantImage {
   id: number;
-  option_value_id: number;
+  variant_id: number;
   image_url: string;
   sort_order: number;
 }
@@ -15,7 +15,6 @@ interface DbProductOptionValue {
   id: number;
   option_id: number;
   value: string;
-  option_value_images: DbOptionValueImage[];
 }
 
 interface DbProductOption {
@@ -56,6 +55,7 @@ interface DbProductVariant {
   sku: string;
   availability: boolean;
   variant_options: DbVariantOption[];
+  variant_images: DbVariantImage[];
 }
 
 interface DbProduct {
@@ -110,8 +110,8 @@ const PRODUCT_SELECT = [
   "tags",
   "categories ( slug )",
   "product_images ( id, product_id, image_url, sort_order )",
-  "product_variants ( id, product_id, price, special_price, weight, length, width, height, weight_unit, dimension_unit, stock, sku, availability, variant_options ( product_option_values ( option_id, value ) ) )",
-  "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value, option_value_images ( id, option_value_id, image_url, sort_order ) ) )",
+  "product_variants ( id, product_id, price, special_price, weight, length, width, height, weight_unit, dimension_unit, stock, sku, availability, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
+  "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value ) )",
 ].join(", ");
 
 // ─── Mapper: typed DB row → UI Product ──────────────────────────────────────
@@ -152,6 +152,11 @@ function mapProduct(row: DbProduct): Product {
       }
     }
 
+    const variantImages = (v.variant_images ?? [])
+      .slice()
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((img) => img.image_url);
+
     variants.push({
       id: v.id,
       product_id: v.product_id,
@@ -167,6 +172,7 @@ function mapProduct(row: DbProduct): Product {
       sku: v.sku,
       availability: v.availability,
       options: optionsMap,
+      images: variantImages,
     });
   }
 
@@ -177,28 +183,18 @@ function mapProduct(row: DbProduct): Product {
     .sort((a, b) => a.sort_order - b.sort_order)
     .map((image) => image.image_url);
   const customizations: CustomizationOption[] = [];
-  // Keyed by option VALUE (e.g. "Silver") — populated only for values that
-  // actually have their own images. These are kept OUT of the base `images`
-  // array; ProductClient appends them after the base gallery only once that
-  // value is showing/selected, per the optionImages contract in types.ts.
-  const optionImages: Record<string, string[]> = {};
 
   for (const opt of row.product_options) {
     const custOpt: CustomizationOption = {
       type: opt.name.toLowerCase() as CustomizationOption["type"],
       label: opt.name,
       isRequired: true,
+      hasImages: opt.has_images,
       options: [],
     };
 
     for (const val of opt.product_option_values) {
       custOpt.options.push({ value: val.value, label: val.value });
-      if (val.option_value_images && val.option_value_images.length > 0) {
-        optionImages[val.value] = val.option_value_images
-          .slice()
-          .sort((a, b) => a.sort_order - b.sort_order)
-          .map((img) => img.image_url);
-      }
     }
     customizations.push(custOpt);
   }
@@ -225,7 +221,6 @@ function mapProduct(row: DbProduct): Product {
     category_id: row.category_id,
     categorySlug: row.categories?.slug,
     images: Array.from(new Set(images)),
-    optionImages: Object.keys(optionImages).length > 0 ? optionImages : undefined,
     is_featured: row.is_featured,
     is_new: row.is_new,
     inStock,

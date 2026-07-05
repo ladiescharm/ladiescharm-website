@@ -15,7 +15,6 @@ export interface OptionInput {
 
 export interface OptionValueInput {
   value: string;
-  imageUrls: string[];
 }
 
 export interface VariantInput {
@@ -30,6 +29,10 @@ export interface VariantInput {
   dimension_unit: 'cm' | 'm' | 'mm';
   stock: ProductVariant["stock"];
   sku: ProductVariant["sku"];
+  // Images for this specific combination, but scoped to only the option
+  // groups flagged has_images = true (e.g. Color + Design, ignoring Size).
+  // Every variant sharing that sub-combination is written with the same list.
+  images: string[];
 }
 
 export interface ProductFieldsInput {
@@ -166,21 +169,10 @@ export async function createProduct(input: CreateProductInput) {
       }
 
       optionValueIdMap[opt.name][val.value] = valueRow.id;
-
-      // Insert images for this value
-      if (val.imageUrls.length > 0) {
-        const images = val.imageUrls.map((url, i) => ({
-          option_value_id: valueRow.id,
-          image_url: url,
-          sort_order: i,
-        }));
-        const { error: imgError } = await admin.from("option_value_images").insert(images);
-        if (imgError) return { error: imgError.message };
-      }
     }
   }
 
-  // 3. Insert variants and variant_options
+  // 3. Insert variants, variant_options, and variant_images
   for (const variant of input.variants) {
     const { data: variantRow, error: variantError } = await admin
       .from("product_variants")
@@ -214,6 +206,19 @@ export async function createProduct(input: CreateProductInput) {
     if (joinRows.length > 0) {
       const { error: joinError } = await admin.from("variant_options").insert(joinRows);
       if (joinError) return { error: joinError.message };
+    }
+
+    // Insert this variant's images (already scoped to the has_images
+    // option groups by the form, so sibling variants sharing that
+    // sub-combo simply get the same list written again here).
+    if (variant.images.length > 0) {
+      const variantImageRows = variant.images.map((url, i) => ({
+        variant_id: variantRow.id,
+        image_url: url,
+        sort_order: i,
+      }));
+      const { error: variantImgError } = await admin.from("variant_images").insert(variantImageRows);
+      if (variantImgError) return { error: variantImgError.message };
     }
   }
 
@@ -295,9 +300,10 @@ export async function updateProduct(input: UpdateProductInput) {
   // existing option tree for this product and rebuild it, since option
   // structure changes (renaming an option, adding/removing values) don't
   // map cleanly onto stable ids from the client. Variant rows themselves
-  // are NOT touched here — only the option/value definitions and their
-  // images. variant_options join rows get rebuilt in step 4 once we know
-  // the new option_value_id for every value.
+  // are NOT touched here — only the option/value definitions. variant_options
+  // join rows get rebuilt in step 4 once we know the new option_value_id for
+  // every value. Variant images live on product_variants now (variant_images),
+  // untouched by this option rebuild.
   const { data: existingOptionRows } = await admin
     .from("product_options")
     .select("id")
@@ -305,8 +311,8 @@ export async function updateProduct(input: UpdateProductInput) {
 
   const existingOptionIds = (existingOptionRows ?? []).map(row => row.id);
   if (existingOptionIds.length > 0) {
-    // option_option_values and option_value_images cascade via FK in most
-    // schemas, but delete explicitly in case cascade isn't configured.
+    // option_option_values cascades via FK in most schemas, but delete
+    // explicitly in case cascade isn't configured.
     const { data: valueRows } = await admin
       .from("product_option_values")
       .select("id")
@@ -314,7 +320,6 @@ export async function updateProduct(input: UpdateProductInput) {
     const valueIds = (valueRows ?? []).map(row => row.id);
 
     if (valueIds.length > 0) {
-      await admin.from("option_value_images").delete().in("option_value_id", valueIds);
       await admin.from("variant_options").delete().in("option_value_id", valueIds);
       await admin.from("product_option_values").delete().in("id", valueIds);
     }
@@ -348,16 +353,6 @@ export async function updateProduct(input: UpdateProductInput) {
       }
 
       optionValueIdMap[opt.name][val.value] = valueRow.id;
-
-      if (val.imageUrls.length > 0) {
-        const images = val.imageUrls.map((url, i) => ({
-          option_value_id: valueRow.id,
-          image_url: url,
-          sort_order: i,
-        }));
-        const { error: imgError } = await admin.from("option_value_images").insert(images);
-        if (imgError) return { error: imgError.message };
-      }
     }
   }
 
@@ -394,6 +389,7 @@ export async function updateProduct(input: UpdateProductInput) {
 
   if (deletableVariantIds.length > 0) {
     await admin.from("variant_options").delete().in("variant_id", deletableVariantIds);
+    await admin.from("variant_images").delete().in("variant_id", deletableVariantIds);
     const { error: deleteVariantError } = await admin.from("product_variants").delete().in("id", deletableVariantIds);
     if (deleteVariantError) return { error: deleteVariantError.message };
   }
@@ -442,6 +438,21 @@ export async function updateProduct(input: UpdateProductInput) {
     if (joinRows.length > 0) {
       const { error: joinError } = await admin.from("variant_options").insert(joinRows);
       if (joinError) return { error: joinError.message };
+    }
+
+    // Reconcile this variant's images: simplest safe approach given the
+    // small counts involved — wipe and rewrite, same pattern as the option
+    // tree above. Sibling variants sharing the same has_images sub-combo
+    // each get their own copy of the same URLs.
+    await admin.from("variant_images").delete().eq("variant_id", variantId);
+    if (variant.images.length > 0) {
+      const variantImageRows = variant.images.map((url, i) => ({
+        variant_id: variantId,
+        image_url: url,
+        sort_order: i,
+      }));
+      const { error: variantImgError } = await admin.from("variant_images").insert(variantImageRows);
+      if (variantImgError) return { error: variantImgError.message };
     }
   }
 
@@ -493,14 +504,15 @@ export async function getAdminProductForEdit(productId: number) {
       product_images(image_url, sort_order),
       product_options(
         id, name, has_images,
-        product_option_values(id, value, option_value_images(image_url, sort_order))
+        product_option_values(id, value)
       ),
       product_variants(
         id, price, special_price, weight, length, width, height, stock, sku,
         weight_unit, dimension_unit,
         variant_options(
           product_option_values(value, product_options(name))
-        )
+        ),
+        variant_images(image_url, sort_order)
       )
     `)
     .eq("id", productId)

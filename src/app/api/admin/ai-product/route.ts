@@ -123,7 +123,7 @@ function normalizeGeneratedProduct(parsed: any) {
           values: Array.isArray(opt.values)
             ? opt.values
                 .filter((v: any) => v?.value)
-                .map((v: any) => ({ value: String(v.value), imageUrls: [] as string[] }))
+                .map((v: any) => ({ value: String(v.value) }))
             : [],
         }))
     : [];

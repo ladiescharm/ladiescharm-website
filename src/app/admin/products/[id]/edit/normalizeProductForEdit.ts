@@ -34,7 +34,6 @@ interface RawProductRow {
     product_option_values: {
       id: number;
       value: string;
-      option_value_images: { image_url: string; sort_order: number }[];
     }[];
   }[];
   product_variants: {
@@ -55,6 +54,7 @@ interface RawProductRow {
         product_options: { name: string } | { name: string }[] | null;
       } | null;
     }[];
+    variant_images: { image_url: string; sort_order: number }[];
   }[];
 }
 
@@ -73,14 +73,16 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
     hasImages: opt.has_images,
     values: (opt.product_option_values ?? []).map(val => ({
       value: val.value,
-      imageUrls: (val.option_value_images ?? [])
-        .slice()
-        .sort((a, b) => a.sort_order - b.sort_order)
-        .map(img => img.image_url),
     })),
   }));
 
+  // Which option groups actually carry images — used below to build the
+  // per-combination image map keyed the same way ProductFormShared derives
+  // it (only the has_images groups, e.g. Color + Design, ignoring Size).
+  const imageOptionNames = options.filter(o => o.hasImages && o.name).map(o => o.name);
+
   const variantDataMap: ExistingProductData["variantDataMap"] = {};
+  const variantImagesMap: ExistingProductData["variantImagesMap"] = {};
   for (const variant of row.product_variants ?? []) {
     const optionValues: Record<string, string> = {};
     for (const vo of variant.variant_options ?? []) {
@@ -103,6 +105,23 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
       stock: variant.stock,
       sku: variant.sku ?? "",
     };
+
+    if (imageOptionNames.length > 0) {
+      const imageCombo: Record<string, string> = {};
+      imageOptionNames.forEach(name => {
+        if (optionValues[name] !== undefined) imageCombo[name] = optionValues[name];
+      });
+      const imageComboKey = JSON.stringify(imageCombo);
+      const images = (variant.variant_images ?? [])
+        .slice()
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map(img => img.image_url);
+      // Every sibling sharing this sub-combo was written with the same list
+      // by the save path, so the first one encountered is representative.
+      if (images.length > 0 && !variantImagesMap[imageComboKey]) {
+        variantImagesMap[imageComboKey] = images;
+      }
+    }
   }
 
   // Single-variant products (no real option combinations) store their
@@ -138,6 +157,7 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
       .map(img => img.image_url),
     options,
     variantDataMap,
+    variantImagesMap,
     productDefaults,
     weightUnit: row.weight_unit ?? "kg",
     dimensionUnit: row.dimension_unit ?? "cm",

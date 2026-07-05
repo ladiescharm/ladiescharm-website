@@ -191,41 +191,63 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
 
   const baseImages = product.images && product.images.length > 0 ? product.images : [];
 
-  // Every option value with its own images becomes a "block" the carousel can
-  // walk through, in order. Each block knows its own start index within the
-  // flattened gallery, so entering that index is what triggers the overlay +
-  // customization update. This replaces the old single-selected-variant model:
-  // now ALL variant image sets line up after the base images, not just the
-  // currently chosen one.
+  // Which customization "types" (color/size/material) are flagged as having
+  // images — mirrors product_options.has_images on the admin side. A group
+  // like Size normally stays out of this list.
+  const imageOptionTypes = useMemo(
+    () => product.customizations.filter((c) => c.hasImages).map((c) => c.type as string),
+    [product.customizations]
+  );
+
+  // Every unique combination of image-relevant option values becomes a
+  // "block" the carousel can walk through, in order. Each block knows its
+  // own start index within the flattened gallery, so entering that index is
+  // what triggers the overlay + customization update. Images themselves come
+  // straight from `variants[].images` — every variant sharing the same
+  // has_images sub-combo carries an identical list, so the first one seen
+  // for a given combo is representative and later duplicates are skipped.
   const variantBlocks = useMemo(() => {
-    if (!product.optionImages) return [];
+    if (!product.variants || product.variants.length === 0 || imageOptionTypes.length === 0) {
+      return [];
+    }
     let runningIndex = baseImages.length;
+    const seen = new Set<string>();
     const blocks: {
-      value: string;
+      key: string;
+      // typeKey (color/size/material) -> selected value, e.g. { color: "Red" },
+      // or multiple entries if more than one option group has images.
+      values: Record<string, string>;
+      label: string;
       images: string[];
       startIndex: number;
-      // The customization "type" this value belongs to — inferred by checking
-      // which CustomizationOption list contains this value, so we know whether
-      // to set color/size/material when the carousel enters this block.
-      type: keyof SelectedCustomizations | null;
     }[] = [];
 
-    for (const [value, images] of Object.entries(product.optionImages)) {
-      if (!images?.length) continue;
-      const owningType = product.customizations.find((c) =>
-        c.options.some((o) => o.value === value)
-      )?.type as keyof SelectedCustomizations | undefined;
+    for (const variant of product.variants) {
+      if (!variant.images || variant.images.length === 0) continue;
+
+      const values: Record<string, string> = {};
+      Object.entries(variant.options).forEach(([optKey, optValue]) => {
+        const typeKey = optKey.toLowerCase();
+        if (imageOptionTypes.includes(typeKey)) {
+          values[typeKey] = optValue;
+        }
+      });
+
+      const key = JSON.stringify(values);
+      if (Object.keys(values).length === 0 || seen.has(key)) continue;
+      seen.add(key);
 
       blocks.push({
-        value,
-        images,
+        key,
+        values,
+        label: Object.values(values).join(" / "),
+        images: variant.images,
         startIndex: runningIndex,
-        type: owningType ?? null,
       });
-      runningIndex += images.length;
+      runningIndex += variant.images.length;
     }
     return blocks;
-  }, [product.optionImages, product.customizations, baseImages.length]);
+  }, [product.variants, imageOptionTypes, baseImages.length]);
 
   const allVariantImages = useMemo(
     () => variantBlocks.flatMap((b) => b.images),
@@ -246,8 +268,11 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
   // Is the block currently showing in the hero out of stock in combination
   // with whatever else is currently selected? Surfaced directly on the
   // variant-info badge so it's never a surprise once they get to checkout.
-  const isActiveBlockOutOfStock =
-    !!activeBlock?.type && getOptionAvailability(activeBlock.type, activeBlock.value) === "out-of-stock";
+  const isActiveBlockOutOfStock = activeBlock
+    ? Object.entries(activeBlock.values).some(
+        ([type, value]) => getOptionAvailability(type, value) === "out-of-stock"
+      )
+    : false;
 
   const heroImage = galleryImages[heroIndex] ?? galleryImages[0];
 
@@ -280,12 +305,13 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
       const enteredBlock = variantBlocks.find(
         (b) => newIndex >= b.startIndex && newIndex < b.startIndex + b.images.length
       );
-      if (enteredBlock && enteredBlock.type) {
+      if (enteredBlock && Object.keys(enteredBlock.values).length > 0) {
         setCustomizations((prev) => {
-          if (prev[enteredBlock.type as keyof SelectedCustomizations] === enteredBlock.value) {
-            return prev;
-          }
-          return { ...prev, [enteredBlock.type as string]: enteredBlock.value };
+          const alreadyMatches = Object.entries(enteredBlock.values).every(
+            ([t, v]) => prev[t as keyof SelectedCustomizations] === v
+          );
+          if (alreadyMatches) return prev;
+          return { ...prev, ...enteredBlock.values };
         });
       }
     };
@@ -304,7 +330,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
     // If this selection has its own image block, jump the hero there and
     // scroll the thumbnail strip to reveal it — same as before, just now
     // driven through the carousel api instead of setting heroIndex directly.
-    const block = variantBlocks.find((b) => b.value === value);
+    const block = variantBlocks.find((b) => b.values[type.toLowerCase()] === value);
     if (block) {
       mainApi?.scrollTo(block.startIndex);
       requestAnimationFrame(() => {
@@ -496,7 +522,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                   variant am I looking at" hint in either case. */}
               {activeBlock && (
                 <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 max-w-[70%] bg-charcoal/75 backdrop-blur-sm rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2 text-right">
-                  <p className="text-white text-xs sm:text-sm font-medium truncate">{activeBlock.value}</p>
+                  <p className="text-white text-xs sm:text-sm font-medium truncate">{activeBlock.label}</p>
                   {isActiveBlockOutOfStock ? (
                     <p className="text-rose-petal text-[10px] sm:text-xs font-semibold">Out of Stock</p>
                   ) : (
@@ -578,12 +604,12 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
 
             {/* Thumbnail strip: [product images][divider][every variant block, in order] */}
             {galleryImages.length > 1 && (
-              <div ref={galleryRef} className="flex items-start gap-2 sm:gap-3 mt-3 sm:mt-4 overflow-x-auto pb-1">
+              <div ref={galleryRef} className="flex items-start gap-1 sm:gap-2 mt-3 sm:mt-4 overflow-x-auto pb-1">
                 {baseImages.map((img, idx) => (
                   <button
                     key={`base-${idx}`}
                     onClick={() => handleThumbnailClick(idx)}
-                    className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden border-2 transition-colors ${
+                    className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg mt-1.5 overflow-hidden border-2 transition-colors ${
                       heroIndex === idx
                         ? "border-rose-petal"
                         : "border-border/50 hover:border-rose-petal/50"
@@ -591,7 +617,6 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                     aria-label={`Product image ${idx + 1}`}
                     aria-current={heroIndex === idx}
                   >
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img src={img} alt="" className="w-full h-full object-cover" />
                   </button>
                 ))}
@@ -609,38 +634,32 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                       // what keeps telling the user "these are your variant's
                       // photos" even after they've arrowed/scrolled away to look
                       // at something else.
-                      const isSelectedBlock =
-                        !!blockItem.type &&
-                        customizations[blockItem.type as keyof SelectedCustomizations] === blockItem.value;
+                      const isSelectedBlock = Object.entries(blockItem.values).every(
+                        ([t, v]) => customizations[t as keyof SelectedCustomizations] === v
+                      );
                       // Separately: is this the block currently showing in the
                       // hero right now (relevant while autoplay is cycling
                       // through every block, selected or not).
-                      const isCurrentlyViewedBlock = activeBlock?.value === blockItem.value;
+                      const isCurrentlyViewedBlock = activeBlock?.key === blockItem.key;
 
                       return (
                         <div
-                          key={blockItem.value}
-                          className={`flex flex-col gap-1 shrink-0 rounded-lg border p-1.5 transition-colors ${
+                          key={blockItem.key}
+                          className={`flex flex-col gap-1 shrink-0 rounded-lg border pt-1.5 px-1.5 pb-1.5 transition-colors ${
                             isSelectedBlock
                               ? "bg-rose-petal/5 border-rose-petal/30"
                               : "border-transparent"
                           }`}
                         >
-                          {/* Thumbnails come FIRST so their top edge lines up with
-                              the plain base-image buttons above — the label sits
-                              BELOW instead of above so it never pushes this row
-                              down relative to the rest of the strip (the old
-                              label-above layout was the source of the "shifted
-                              lower" jankiness). */}
                           <div
                             ref={isFirstBlockInView ? variantImagesRef : undefined}
-                            className="flex gap-2 sm:gap-3"
+                            className="flex gap-1 sm:gap-2"
                           >
                             {blockItem.images.map((img, imgIdx) => {
                               const galleryIdx = blockItem.startIndex + imgIdx;
                               return (
                                 <button
-                                  key={`${blockItem.value}-${imgIdx}`}
+                                  key={`${blockItem.key}-${imgIdx}`}
                                   onClick={() => handleThumbnailClick(galleryIdx)}
                                   className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden border-2 transition-colors ${
                                     heroIndex === galleryIdx
@@ -651,10 +670,9 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                                           ? "border-rose-petal/30 hover:border-rose-petal/60"
                                           : "border-border/50 hover:border-rose-petal/50"
                                   }`}
-                                  aria-label={`${blockItem.value} image ${imgIdx + 1}`}
+                                  aria-label={`${blockItem.label} image ${imgIdx + 1}`}
                                   aria-current={heroIndex === galleryIdx}
                                 >
-                                  {/* eslint-disable-next-line @next/next/no-img-element */}
                                   <img src={img} alt="" className="w-full h-full object-cover" />
                                 </button>
                               );
@@ -669,7 +687,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                             }`}
                           >
                             {isSelectedBlock && <Check className="w-2.5 h-2.5 shrink-0" />}
-                            {blockItem.value}
+                            {blockItem.label}
                           </span>
                         </div>
                       );

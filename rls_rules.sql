@@ -84,7 +84,7 @@ create policy product_option_values_select on public.product_option_values
 for select to anon, authenticated
 using (true);
 
-create policy option_value_images_select on public.option_value_images
+create policy variant_images_select on public.variant_images
 for select to anon, authenticated
 using (true);
 

@@ -17,6 +17,10 @@ export interface CustomizationOption {
     hex?: string; // for color swatches
   }[];
   isRequired: boolean;
+  // Mirrors product_options.has_images — which option GROUPS (e.g. Color,
+  // Design) get an image picker in the admin panel and a variant-image
+  // block in the gallery. A group like Size normally stays false.
+  hasImages: boolean;
 }
 
 export interface ProductVariant {
@@ -34,6 +38,12 @@ export interface ProductVariant {
   sku: string;
   availability: boolean; // false = exists but disabled ("Out of stock"); a combo with NO row at all is a separate, absence-based case the UI derives itself
   options: Record<string, string>; // e.g. { "Color": "Red", "Size": "XL" } — assembled by joining variant_options -> product_option_values -> product_options
+  // Sourced from variant_images. Populated only when this variant's
+  // combination of has_images=true option values (e.g. Color + Design,
+  // ignoring Size) has photos uploaded for it in the admin panel. Every
+  // sibling variant sharing that same sub-combination carries an identical
+  // list, since the admin only uploads once per image-relevant combo.
+  images: string[];
 }
 
 export interface Product {
@@ -54,7 +64,10 @@ export interface Product {
   category_id: number | null;
   categorySlug?: string;
   images: string[]; // Product-level gallery, from product_images ordered by sort_order. This is the BASE set shown regardless of selection.
-  optionImages?: Record<string, string[]>; // Keyed by option VALUE (e.g. "Silver"), populated only for option types where product_options.has_images = true. Sourced from option_value_images via product_option_values. When a value with entries here is selected, its images are APPENDED after `images` in the gallery (not swapped), and the UI scrolls to that appended section.
+  // Variant-level images now live on each entry in `variants[].images` —
+  // see ProductVariant. The gallery groups variants by their combination of
+  // has_images=true option values (skipping non-image groups like Size) and
+  // appends each unique image set after `images`, in the order encountered.
   is_featured: boolean;
   is_new: boolean;
   inStock: boolean; // Based on variants stock > 0
