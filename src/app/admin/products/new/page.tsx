@@ -1,4 +1,4 @@
-import { getAdminCategories } from "../../actions";
+import { getAdminCategories } from "../../categories/actions";
 import { ProductForm } from "./ProductForm";
 
 export default async function AddProductPage() {

@@ -33,14 +33,16 @@ import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import type { Category, ProductVariant } from "@/lib/types";
 import {
+  uploadImage,
+} from "../actions";
+import {
   createProduct,
   updateProduct,
   OptionInput,
   OptionValueInput,
   VariantInput,
   EditVariantInput,
-  uploadImage,
-} from "../actions";
+} from "./actions";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { UnsavedChangesDialog } from "@/components/admin/UnsavedChangesDialog";
 

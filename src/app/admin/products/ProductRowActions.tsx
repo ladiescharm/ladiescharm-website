@@ -15,7 +15,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { deleteProduct } from "../actions";
+import { deleteProduct } from "./actions";
 
 export function ProductRowActions({ productId, productName }: { productId: number; productName: string }) {
   const router = useRouter();

@@ -14,7 +14,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { deleteCategory } from "../actions";
+import { deleteCategory } from "./actions";
 
 export function CategoryRowActions({
   categoryId,

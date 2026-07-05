@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
-import { getAdminCategories, getAdminProductForEdit } from "../../../actions";
+import { getAdminProductForEdit } from "../../actions";
+import { getAdminCategories } from "../../../categories/actions";
 import { ProductFormShared } from "../../ProductFormShared";
 import { normalizeProductForEdit } from "./normalizeProductForEdit";
 

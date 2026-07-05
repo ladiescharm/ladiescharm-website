@@ -1,4 +1,4 @@
-import { getAdminProducts } from "../actions";
+import { getAdminProducts } from "./actions";
 import Link from "next/link";
 import { Plus, Package } from "lucide-react";
 import { Badge } from "@/components/ui/badge";

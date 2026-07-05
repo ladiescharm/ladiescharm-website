@@ -1,4 +1,4 @@
-import type { OptionInput } from "../../../actions";
+import type { OptionInput } from "../../actions";
 import type { ExistingProductData } from "../../ProductFormShared";
 
 // Loose shape matching the nested select() in getAdminProductForEdit — kept

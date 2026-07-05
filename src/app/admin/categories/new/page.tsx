@@ -1,4 +1,4 @@
-import { getAdminCategories } from "../../actions";
+import { getAdminCategories } from "../actions";
 import { CategoryForm } from "./CategoryForm";
 
 export default async function AddCategoryPage() {

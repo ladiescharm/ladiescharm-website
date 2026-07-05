@@ -16,7 +16,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Category } from "@/lib/types";
-import { createCategory, CreateCategoryInput, uploadImage } from "../../actions";
+import { uploadImage } from "../../actions";
+import { createCategory, CreateCategoryInput } from "../actions";
 import { Upload, Image as ImageIcon, Trash2, Sparkles, Loader2, FolderTree, Save } from "lucide-react";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { UnsavedChangesDialog } from "@/components/admin/UnsavedChangesDialog";

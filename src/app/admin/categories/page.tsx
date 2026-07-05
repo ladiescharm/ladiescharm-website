@@ -1,4 +1,4 @@
-import { getAdminCategoriesDetailed } from "../actions";
+import { getAdminCategoriesDetailed } from "./actions";
 import Link from "next/link";
 import { Plus, FolderTree } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
