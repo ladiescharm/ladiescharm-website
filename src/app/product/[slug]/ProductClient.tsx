@@ -11,6 +11,7 @@ import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
+import { toast } from "sonner";
 import {
   Carousel,
   CarouselContent,
@@ -33,6 +34,7 @@ import {
   ZoomIn,
   X,
   Check,
+  Share2,
 } from "lucide-react";
 
 interface ProductClientProps {
@@ -434,6 +436,35 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
     addItem(product, quantity, customizations, specialNote);
   };
 
+  // Native share sheet on mobile/supporting browsers; clipboard-copy fallback
+  // everywhere else (desktop Chrome/Firefox have no navigator.share). The
+  // WhatsApp/iMessage/etc link-preview thumbnail itself comes from the
+  // og:image tag set in page.tsx's generateMetadata, not from here.
+  const handleShare = async () => {
+    const url = typeof window !== "undefined" ? window.location.href : "";
+    const shareData = {
+      title: product.name,
+      text: product.product_description || `Check out ${product.name} on Ladies Charm`,
+      url,
+    };
+
+    if (typeof navigator !== "undefined" && navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch {
+        // User cancelled the share sheet — nothing to do.
+      }
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(url);
+      toast.success("Link copied to clipboard");
+    } catch {
+      toast.error("Couldn't copy the link");
+    }
+  };
+
   return (
     <div className="min-h-screen bg-ivory">
       {/* Breadcrumb */}
@@ -583,23 +614,35 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                 )}
               </div>
 
-              {/* Wishlist */}
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsWishlisted(!isWishlisted);
-                }}
-                className="absolute top-2 right-2 sm:top-4 sm:right-4 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
-                aria-label="Add to wishlist"
-              >
-                <Heart
-                  className={`w-4 h-4 sm:w-5 sm:h-5 ${
-                    isWishlisted
-                      ? "fill-rose-petal text-rose-petal"
-                      : "text-charcoal/50"
-                  }`}
-                />
-              </button>
+              {/* Share + Wishlist */}
+              <div className="absolute top-2 right-2 sm:top-4 sm:right-4 flex items-center gap-2">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    handleShare();
+                  }}
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
+                  aria-label="Share this product"
+                >
+                  <Share2 className="w-4 h-4 sm:w-5 sm:h-5 text-charcoal/50" />
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setIsWishlisted(!isWishlisted);
+                  }}
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
+                  aria-label="Add to wishlist"
+                >
+                  <Heart
+                    className={`w-4 h-4 sm:w-5 sm:h-5 ${
+                      isWishlisted
+                        ? "fill-rose-petal text-rose-petal"
+                        : "text-charcoal/50"
+                    }`}
+                  />
+                </button>
+              </div>
             </div>
 
             {/* Thumbnail strip: [product images][divider][every variant block, in order] */}

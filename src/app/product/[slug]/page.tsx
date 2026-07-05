@@ -15,10 +15,33 @@ export async function generateMetadata({
   const product = await getProductBySlug(slug);
   
   if (!product) return { title: "Product Not Found" };
-  
+
+  const description =
+    product.product_description || `Shop ${product.name} at Ladies Charm.`;
+
+  // Prefer a base product image; fall back to the first variant image if
+  // the product only has variant-level photos. Both are full Supabase
+  // storage URLs already, so no metadataBase resolution is needed — this is
+  // what WhatsApp/iMessage/Facebook etc. fetch to render the link thumbnail.
+  const ogImage =
+    product.images[0] ?? product.variants.find((v) => v.images.length > 0)?.images[0];
+
   return {
     title: product.name,
-    description: product.product_description || "",
+    description,
+    openGraph: {
+      title: product.name,
+      description,
+      type: "website",
+      siteName: "Ladies Charm",
+      images: ogImage ? [{ url: ogImage, alt: product.name }] : undefined,
+    },
+    twitter: {
+      card: ogImage ? "summary_large_image" : "summary",
+      title: product.name,
+      description,
+      images: ogImage ? [ogImage] : undefined,
+    },
   };
 }
 
