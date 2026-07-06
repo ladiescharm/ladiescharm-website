@@ -445,7 +445,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
     const url = typeof window !== "undefined" ? window.location.href : "";
     const shareData = {
       title: product.name,
-      text: product.product_description || `Check out ${product.name} on Ladies Charm`,
+      text: `Check out ${product.name} on Ladies Charm`,
       url,
     };
 
