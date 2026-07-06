@@ -28,12 +28,12 @@ const contactInfo = [
     desc: "Mon — Sat, 10am — 8pm",
     link: "https://wa.me/c/923218865127",
   },
-  // {
-  //   icon: MapPin,
-  //   title: "Location",
-  //   detail: "Karachi, Pakistan",
-  //   desc: "Online store — nationwide delivery",
-  // },
+  {
+    icon: MapPin,
+    title: "Location",
+    detail: "Al Rehman Gardens, Lahore, Pakistan",
+    desc: "Online store — nationwide delivery",
+  },
   {
     icon: Clock,
     title: "Business Hours",
