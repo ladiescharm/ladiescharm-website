@@ -13,7 +13,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
 import { useSearchParams } from "next/navigation";
-import { createBuyNowCheckout, getBuyNowPaymentStatus } from "./actions";
 import {
   Carousel,
   CarouselContent,
@@ -37,7 +36,6 @@ import {
   X,
   Check,
   Share2,
-  Zap,
 } from "lucide-react";
 
 interface ProductClientProps {
