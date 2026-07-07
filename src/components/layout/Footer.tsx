@@ -77,7 +77,7 @@ const shippingPartners = ["Leopard Courier", "PostEx"];
 
 export function Footer() {
   return (
-    <footer className="bg-charcoal text-white/80">
+    <footer className="bg-charcoal text-white/80 pb-16 lg:pb-0">
       {/* Trust badges section */}
       <div className="bg-champagne border-t border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -148,7 +148,7 @@ export function Footer() {
                 className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-petal flex items-center justify-center transition-colors"
               >
                 <DarazIcon className="w-4 h-4 text-white" />
-              1
+                1
               </a>
               <a
                 href="https://www.daraz.pk/shop/6ribznjt"
@@ -158,7 +158,7 @@ export function Footer() {
                 className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-petal flex items-center justify-center transition-colors"
               >
                 <DarazIcon className="w-4 h-4 text-white" />
-              2
+                2
               </a>
             </div>
           </div>
@@ -239,21 +239,25 @@ export function Footer() {
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/40">
           <p>© 2026. All Rights reserved by Ladies Charm.</p>
-          <div className="flex items-center gap-4">
-            <Link href="/policies/privacy" className="hover:text-rose-petal transition-colors">
-              Privacy
-            </Link>
-            <Link href="/policies/terms" className="hover:text-rose-petal transition-colors">
-              Terms
-            </Link>
-            <Link href="/policies/shipping" className="hover:text-rose-petal transition-colors">
-              Shipping
-            </Link>
-            <span className="text-white/20">|</span>
-            <a href="https://www.instagram.com/ladies_charm__" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Instagram</a>
-            <a href="https://www.facebook.com/ladiescharmofficial" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Facebook</a>
-            <a href="https://www.daraz.pk/shop/3ygcfhc6" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Daraz 1</a>
-            <a href="https://www.daraz.pk/shop/6ribznjt" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Daraz 2</a>
+          <div className="flex flex-col sm:flex-row items-center gap-4">
+            <div className="flex items-center gap-4">
+              <Link href="/policies/privacy" className="hover:text-rose-petal transition-colors">
+                Privacy
+              </Link>
+              <Link href="/policies/terms" className="hover:text-rose-petal transition-colors">
+                Terms
+              </Link>
+              <Link href="/policies/shipping" className="hover:text-rose-petal transition-colors">
+                Shipping
+              </Link>
+            </div>
+            <div className="flex items-center gap-4">
+              <span className="text-white/20 hidden sm:block">|</span>
+              <a href="https://www.instagram.com/ladies_charm__" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Instagram</a>
+              <a href="https://www.facebook.com/ladiescharmofficial" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Facebook</a>
+              <a href="https://www.daraz.pk/shop/3ygcfhc6" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Daraz 1</a>
+              <a href="https://www.daraz.pk/shop/6ribznjt" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Daraz 2</a>
+            </div>
           </div>
         </div>
       </div>

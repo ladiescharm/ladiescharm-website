@@ -22,7 +22,7 @@ export function SiteLayoutWrapper({ children, categories, user }: SiteLayoutWrap
     <>
       <Header categories={categories} user={user} />
       {/* pb-16 reserves room for the fixed mobile bottom nav in Header */}
-      <main className="flex-1 pb-16 lg:pb-0">{children}</main>
+      <main className="flex-1">{children}</main>
       <Footer />
     </>
   );
