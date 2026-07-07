@@ -326,7 +326,7 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
                 {categories.map((cat) => {
                   const subs = cat.subs || [];
                   return (
-                    <AccordionItem key={cat.id} value={cat.id.toString()} className="!border-b-0">
+                    <AccordionItem key={cat.id} value={cat.id.toString()} className="border-b-0!">
                       <AccordionTrigger className="rounded-xl px-3 py-3 text-sm font-medium text-charcoal hover:bg-blush/50 hover:text-rose-petal hover:no-underline data-[state=open]:text-rose-petal">
                         <span className="flex items-center gap-3">
                           <Tag className="h-4 w-4 text-muted-foreground" />
