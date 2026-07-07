@@ -468,7 +468,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
   };
 
   return (
-    <div className="min-h-screen bg-ivory">
+    <div className="min-h-screen bg-ivory pb-36 lg:pb-0">
       {/* Breadcrumb */}
       <div className="bg-champagne/50 border-b border-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
@@ -921,8 +921,9 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
               </div>
             )}
 
-            {/* Quantity + Add to Cart */}
-            <div className="flex items-center gap-4 mt-4">
+            {/* Quantity + Add to Cart — desktop only; on small screens this
+                is replaced by the fixed bottom strip below instead. */}
+            <div className="hidden lg:flex items-center gap-4 mt-4">
               <div className="flex items-center border border-border rounded-lg">
                 <button
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
@@ -958,9 +959,10 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
 
             {/* Low-stock warning — the only place a stock number is ever shown,
                 and only once it's actually scarce. Full/general stock counts
-                and SKU are never surfaced to the customer. */}
+                and SKU are never surfaced to the customer. Mobile gets its own
+                copy inside the fixed bottom strip instead. */}
             {isLowStock && (
-              <p className="mt-2 text-xs font-medium text-rose-petal">
+              <p className="hidden lg:block mt-2 text-xs font-medium text-rose-petal">
                 Only {currentStock} left in stock — order soon.
               </p>
             )}
@@ -1049,6 +1051,54 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
               ))}
             </div>
           </div>
+        )}
+      </div>
+
+      {/* Sticky mobile Add to Cart strip — replaces the inline quantity/Add
+          to Bag row on small screens. Sits just above the site's fixed
+          bottom nav (h-16), so bottom-16 aligns it right on top of that. */}
+      <div
+        className="lg:hidden fixed bottom-16 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-border/50 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
+        style={{ paddingBottom: "calc(0.625rem + env(safe-area-inset-bottom))" }}
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex items-center border border-border rounded-lg shrink-0">
+            <button
+              onClick={() => setQuantity(Math.max(1, quantity - 1))}
+              className="w-9 h-9 flex items-center justify-center hover:bg-blush transition-colors rounded-l-lg"
+              aria-label="Decrease quantity"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <span className="w-8 text-center text-sm font-medium">
+              {quantity}
+            </span>
+            <button
+              onClick={() => setQuantity(quantity + 1)}
+              className="w-9 h-9 flex items-center justify-center hover:bg-blush transition-colors rounded-r-lg"
+              aria-label="Increase quantity"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
+
+          <ShimmerButton
+            size="lg"
+            className="flex-1"
+            onClick={handleAddToCart}
+            disabled={isOutOfStock}
+          >
+            <ShoppingBag className="w-4 h-4 mr-2" />
+            {isOutOfStock
+              ? "Out of Stock"
+              : `Add — ${formatPrice(currentPrice * quantity)}`}
+          </ShimmerButton>
+        </div>
+
+        {isLowStock && (
+          <p className="mt-1.5 text-[11px] font-medium text-rose-petal text-center">
+            Only {currentStock} left in stock — order soon.
+          </p>
         )}
       </div>
 

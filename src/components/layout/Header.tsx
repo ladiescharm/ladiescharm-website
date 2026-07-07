@@ -12,7 +12,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard } from "lucide-react";
+import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home } from "lucide-react";
 import { Category } from "@/lib/types";
 import { User } from "@supabase/supabase-js";
 import {
@@ -66,16 +66,17 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
             <div className="absolute inset-x-0 flex justify-center pointer-events-none">
               <Link href="/" className="pointer-events-auto flex items-center gap-2">
                 {/* <LadiesCharmLogo className="w-8 h-8 lg:w-10 lg:h-10 text-rose-petal" /> */}
-                <span className="font-logo text-3xl lg:text-4xl font-semibold text-charcoal">
+                <span className="font-logo text-xl sm:text-2xl lg:text-4xl font-semibold text-charcoal">
                   Ladies<span className="text-rose-petal"> Charm</span>
                 </span>
               </Link>
             </div>
 
-            {/* Right: Wishlist + Cart */}
-            <div className="flex items-center gap-2 z-10">
+            {/* Right: Wishlist + Cart — desktop only; these move to the
+                fixed bottom nav on small screens instead. */}
+            <div className="hidden lg:flex items-center gap-2 z-10">
               <button
-                className="p-2 text-charcoal hover:text-rose-petal transition-colors hidden sm:block"
+                className="p-2 text-charcoal hover:text-rose-petal transition-colors relative"
                 aria-label="Wishlist"
               >
                 <Heart className="w-5 h-5" />
@@ -310,6 +311,52 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
 
       {/* Cart drawer */}
       <CartDrawer />
+
+      {/* Mobile bottom nav — takes over Wishlist/Cart/Account from the header
+          on small screens, plus a Home shortcut, as a fixed app-style strip. */}
+      <nav
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-border/50"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="grid grid-cols-4 h-16">
+          <Link
+            href="/"
+            className="flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+            aria-label="Home"
+          >
+            <Home className="w-5 h-5" />
+            <span className="text-[10px] font-medium">Home</span>
+          </Link>
+          <button
+            className="flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+            aria-label="Wishlist"
+          >
+            <Heart className="w-5 h-5" />
+            <span className="text-[10px] font-medium">Wishlist</span>
+          </button>
+          <button
+            onClick={openCart}
+            className="relative flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+            aria-label="Open cart"
+          >
+            <ShoppingBag className="w-5 h-5" />
+            {totalItems > 0 && (
+              <span className="absolute top-1 right-[calc(50%-16px)] w-4 h-4 bg-rose-petal text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                {totalItems}
+              </span>
+            )}
+            <span className="text-[10px] font-medium">Cart</span>
+          </button>
+          <Link
+            href={user ? "/profile" : "/login"}
+            className="flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+            aria-label="Account"
+          >
+            <UserIcon className="w-5 h-5" />
+            <span className="text-[10px] font-medium">Account</span>
+          </Link>
+        </div>
+      </nav>
     </>
   );
 }
