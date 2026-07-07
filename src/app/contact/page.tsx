@@ -109,7 +109,7 @@ export default function ContactPage() {
               <h3 className="font-heading text-lg font-semibold text-charcoal mb-3">Find Us On</h3>
               <div className="flex flex-wrap gap-3">
                 <a
-                  href="https://www.instagram.com/ladiescharm.pk"
+                  href="https://www.instagram.com/ladies_charm__"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
@@ -118,7 +118,7 @@ export default function ContactPage() {
                   Instagram
                 </a>
                 <a
-                  href="https://www.facebook.com/ladiescharm.pk"
+                  href="https://www.facebook.com/ladiescharmofficial"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
@@ -127,13 +127,22 @@ export default function ContactPage() {
                   Facebook
                 </a>
                 <a
-                  href="https://www.daraz.pk/shop/ladiescharm"
+                  href="https://www.daraz.pk/shop/3ygcfhc6"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
                 >
                   <DarazIcon className="w-4 h-4" />
-                  Daraz
+                  Daraz 1
+                </a>
+                <a
+                  href="https://www.daraz.pk/shop/6ribznjt"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
+                >
+                  <DarazIcon className="w-4 h-4" />
+                  Daraz 2
                 </a>
               </div>
             </div>

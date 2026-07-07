@@ -36,6 +36,7 @@ import {
   X,
   Check,
   Share2,
+  ExternalLink,
 } from "lucide-react";
 
 interface ProductClientProps {
@@ -758,6 +759,19 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
               <h1 className="font-heading text-2xl lg:text-3xl font-bold text-charcoal mt-2">
                 {product.name}
               </h1>
+
+              {/* Daraz listing link — only present for products imported from Daraz */}
+              {product.daraz_id && (
+                <a
+                  href={`https://www.daraz.pk/products/i${product.daraz_id}.html`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-rose-petal transition-colors mt-1.5"
+                >
+                  View on Daraz
+                  <ExternalLink className="w-3 h-3" />
+                </a>
+              )}
 
               {/* Price */}
               <div className="flex items-center gap-3 mt-4">

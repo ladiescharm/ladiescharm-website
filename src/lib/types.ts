@@ -61,6 +61,7 @@ export interface Product {
   height: number | null;
   dimension_unit: 'cm' | 'm' | 'mm';
   compareAtPrice?: number;
+  daraz_id: number | null;
   category_id: number | null;
   categorySlug?: string;
   images: string[]; // Product-level gallery, from product_images ordered by sort_order. This is the BASE set shown regardless of selection.
