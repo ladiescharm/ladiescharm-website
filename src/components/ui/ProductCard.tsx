@@ -2,6 +2,7 @@ import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
 import type { Product } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
+import { WishlistButton } from "@/components/ui/WishlistButton";
 import { ShoppingBag } from "lucide-react";
 
 interface ProductCardProps {
@@ -52,6 +53,11 @@ export function ProductCard({ product }: ProductCardProps) {
               -{discountPercent}%
             </Badge>
           )}
+        </div>
+
+        {/* Wishlist toggle */}
+        <div className="absolute top-3 right-3 z-10">
+          <WishlistButton product={product} />
         </div>
 
         {/* Quick add overlay */}

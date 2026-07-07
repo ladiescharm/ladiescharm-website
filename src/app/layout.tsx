@@ -4,6 +4,7 @@ import "./globals.css";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CartProvider } from "@/components/cart/CartProvider";
+import { WishlistProvider } from "@/components/wishlist/WishlistProvider";
 import { getTopCategories, getSubcategories } from "@/lib/data/categories";
 import { Toaster } from "@/components/ui/sonner";
 import { createClient } from "@/utils/supabase/server";
@@ -89,9 +90,11 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <CartProvider>
-          <SiteLayoutWrapper categories={categoriesWithSubs} user={user}>
-            {children}
-          </SiteLayoutWrapper>
+          <WishlistProvider>
+            <SiteLayoutWrapper categories={categoriesWithSubs} user={user}>
+              {children}
+            </SiteLayoutWrapper>
+          </WishlistProvider>
         </CartProvider>
         <Toaster />
         <Suspense fallback={null}>

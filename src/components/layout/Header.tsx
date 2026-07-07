@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { useCart } from "@/components/cart/CartProvider";
+import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
@@ -32,6 +33,7 @@ interface CategoryWithSubs extends Category {
 
 export function Header({ categories, user }: { categories: CategoryWithSubs[], user: User | null }) {
   const { totalItems, openCart } = useCart();
+  const { totalItems: wishlistTotal } = useWishlist();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -44,7 +46,7 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
       <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="relative flex items-center justify-between h-16 lg:h-20">
-            {/* Left: Hamburger + Search */}
+            {/* Left: Hamburger + Search (desktop) */}
             <div className="flex items-center gap-3 z-10">
               <button
                 onClick={() => setMobileOpen(true)}
@@ -55,7 +57,7 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
               </button>
               <button
                 onClick={() => setSearchOpen(!searchOpen)}
-                className="p-2 text-charcoal hover:text-rose-petal transition-colors"
+                className="hidden lg:block p-2 text-charcoal hover:text-rose-petal transition-colors"
                 aria-label="Search"
               >
                 <Search className="w-5 h-5" />
@@ -72,15 +74,31 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
               </Link>
             </div>
 
-            {/* Right: Wishlist + Cart — desktop only; these move to the
-                fixed bottom nav on small screens instead. */}
-            <div className="hidden lg:flex items-center gap-2 z-10">
+            {/* Right: Search (mobile only) + Wishlist/Cart/Account (desktop) —
+                wishlist/cart/account move to the fixed bottom nav on small
+                screens instead, replaced here by the search trigger. */}
+            <div className="flex items-center gap-2 z-10">
               <button
+                onClick={() => setSearchOpen(!searchOpen)}
+                className="lg:hidden p-2 text-charcoal hover:text-rose-petal transition-colors"
+                aria-label="Search"
+              >
+                <Search className="w-5 h-5" />
+              </button>
+
+              <div className="hidden lg:flex items-center gap-2">
+              <Link
+                href="/wishlist"
                 className="p-2 text-charcoal hover:text-rose-petal transition-colors relative"
                 aria-label="Wishlist"
               >
                 <Heart className="w-5 h-5" />
-              </button>
+                {wishlistTotal > 0 && (
+                  <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-rose-petal text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                    {wishlistTotal}
+                  </span>
+                )}
+              </Link>
 
               <button
                 onClick={openCart}
@@ -151,7 +169,7 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
                   <UserIcon className="w-5 h-5" />
                 </Link>
               )}
-
+              </div>
             </div>
           </div>
 
@@ -327,13 +345,19 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
             <Home className="w-5 h-5" />
             <span className="text-[10px] font-medium">Home</span>
           </Link>
-          <button
-            className="flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+          <Link
+            href="/wishlist"
+            className="relative flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
             aria-label="Wishlist"
           >
             <Heart className="w-5 h-5" />
+            {wishlistTotal > 0 && (
+              <span className="absolute top-1 right-[calc(50%-16px)] w-4 h-4 bg-rose-petal text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+                {wishlistTotal}
+              </span>
+            )}
             <span className="text-[10px] font-medium">Wishlist</span>
-          </button>
+          </Link>
           <button
             onClick={openCart}
             className="relative flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
