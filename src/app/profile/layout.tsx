@@ -27,40 +27,42 @@ export default async function ProfileLayout({ children }: { children: React.Reac
     .join("") ?? user.email?.[0]?.toUpperCase();
 
   return (
-    <div className="max-w-5xl mx-auto px-6 py-14">
-      <div className="flex gap-16">
+    <div className="max-w-5xl mx-auto px-4 py-8 sm:px-6 sm:py-14">
+      <div className="flex flex-col gap-6 lg:flex-row lg:gap-16">
         {/* Sidebar */}
-        <aside className="w-48 shrink-0">
+        <aside className="w-full shrink-0 lg:w-48">
           {/* Avatar + name */}
-          <div className="mb-8">
-            <Avatar className="h-12 w-12 mb-3">
+          <div className="mb-4 flex items-center gap-3 lg:mb-8 lg:block">
+            <Avatar className="h-11 w-11 shrink-0 lg:h-12 lg:w-12 lg:mb-3">
               <AvatarImage src={user.user_metadata?.avatar_url} />
               <AvatarFallback className="bg-muted text-foreground text-sm font-medium">
                 {initials}
               </AvatarFallback>
             </Avatar>
-            <p className="font-medium text-foreground text-sm leading-tight">
-              {user.user_metadata?.full_name ?? "My Account"}
-            </p>
-            <p className="text-xs text-muted-foreground truncate mt-0.5">{user.email}</p>
+            <div className="min-w-0">
+              <p className="font-medium text-foreground text-sm leading-tight truncate">
+                {user.user_metadata?.full_name ?? "My Account"}
+              </p>
+              <p className="text-xs text-muted-foreground truncate mt-0.5">{user.email}</p>
+            </div>
           </div>
 
           {/* Nav */}
-          <nav className="space-y-0.5">
+          <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-col lg:gap-0.5 lg:space-y-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
             {navLinks.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
                 href={href}
-                className="flex items-center gap-2.5 px-2 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-muted"
+                className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:shrink lg:px-2"
               >
                 <Icon className="w-3.5 h-3.5 shrink-0" />
                 {label}
               </Link>
             ))}
-            <form action={logout} className="pt-2">
+            <form action={logout} className="shrink-0 lg:pt-2">
               <button
                 type="submit"
-                className="flex items-center gap-2.5 px-2 py-2 text-sm text-muted-foreground hover:text-destructive transition-colors rounded-md hover:bg-destructive/5 w-full text-left"
+                className="flex w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-destructive/5 hover:text-destructive lg:px-2"
               >
                 <LogOut className="w-3.5 h-3.5 shrink-0" />
                 Sign out
@@ -70,7 +72,7 @@ export default async function ProfileLayout({ children }: { children: React.Reac
         </aside>
 
         {/* Main Content */}
-        <main className="flex-1 min-w-0">
+        <main className="min-w-0 flex-1">
           {children}
         </main>
       </div>

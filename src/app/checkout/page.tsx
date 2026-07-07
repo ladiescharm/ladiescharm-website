@@ -212,7 +212,7 @@ export default function CheckoutPage() {
         <form onSubmit={handleSubmit}>
           <div className="grid lg:grid-cols-3 gap-8">
             {/* Left: Form */}
-            <div className="lg:col-span-2 space-y-8">
+            <div className="lg:col-span-2 space-y-8 min-w-0">
               {/* Contact Information */}
               <div className="bg-white rounded-2xl border border-border/50 p-6">
                 <h2 className="font-heading text-lg font-bold text-charcoal mb-4">
@@ -355,7 +355,7 @@ export default function CheckoutPage() {
             </div>
 
             {/* Right: Order Summary */}
-            <div>
+            <div className="min-w-0">
               <div className="sticky top-24 bg-white rounded-2xl border border-border/50 p-6">
                 <h2 className="font-heading text-lg font-bold text-charcoal mb-4">
                   Order Summary
@@ -381,7 +381,7 @@ export default function CheckoutPage() {
                           Qty: {item.quantity}
                         </p>
                       </div>
-                      <span className="text-sm font-medium">
+                      <span className="text-sm font-medium shrink-0 whitespace-nowrap">
                         {formatPrice(item.product.price * item.quantity)}
                       </span>
                     </div>

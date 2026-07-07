@@ -46,7 +46,7 @@ export default function EditProfilePage() {
 
       <form onSubmit={handleSubmit} className="space-y-0 max-w-lg">
         {/* Full Name */}
-        <div className="grid grid-cols-[160px_1fr] gap-6 items-start py-5 border-b border-border">
+        <div className="grid grid-cols-1 gap-1.5 py-5 border-b border-border sm:grid-cols-[160px_1fr] sm:gap-6 sm:items-start">
           <div>
             <Label htmlFor="name" className="text-sm font-medium text-foreground">Full Name</Label>
           </div>
@@ -54,7 +54,7 @@ export default function EditProfilePage() {
         </div>
 
         {/* Email (read-only) */}
-        <div className="grid grid-cols-[160px_1fr] gap-6 items-start py-5 border-b border-border">
+        <div className="grid grid-cols-1 gap-1.5 py-5 border-b border-border sm:grid-cols-[160px_1fr] sm:gap-6 sm:items-start">
           <div>
             <Label htmlFor="email" className="text-sm font-medium text-foreground">Email</Label>
             <p className="text-xs text-muted-foreground mt-0.5">Cannot be changed</p>
@@ -63,7 +63,7 @@ export default function EditProfilePage() {
         </div>
 
         {/* Phone */}
-        <div className="grid grid-cols-[160px_1fr] gap-6 items-start py-5 border-b border-border">
+        <div className="grid grid-cols-1 gap-1.5 py-5 border-b border-border sm:grid-cols-[160px_1fr] sm:gap-6 sm:items-start">
           <div>
             <Label htmlFor="phone" className="text-sm font-medium text-foreground">Phone</Label>
           </div>

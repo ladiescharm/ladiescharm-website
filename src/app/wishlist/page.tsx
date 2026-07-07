@@ -1,0 +1,50 @@
+import Link from "next/link";
+import { Heart, ArrowLeft } from "lucide-react";
+import { ShimmerButton } from "@/components/ui/ShimmerButton";
+import { ProductCard } from "@/components/ui/ProductCard";
+import { getWishlistItems } from "@/app/actions/wishlist";
+
+export const dynamic = "force-dynamic";
+
+export default async function WishlistPage() {
+  const items = await getWishlistItems();
+
+  if (items.length === 0) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-ivory">
+        <div className="w-24 h-24 rounded-full bg-blush flex items-center justify-center">
+          <Heart className="w-10 h-10 text-rose-petal" />
+        </div>
+        <h1 className="font-heading text-2xl font-bold text-charcoal">
+          Your wishlist is empty
+        </h1>
+        <p className="text-muted-foreground text-center max-w-sm">
+          Save the pieces you love by tapping the heart on any product, and
+          they&apos;ll show up here.
+        </p>
+        <Link href="/">
+          <ShimmerButton>
+            <ArrowLeft className="w-4 h-4 mr-2" />
+            Continue Shopping
+          </ShimmerButton>
+        </Link>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-ivory">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
+        <h1 className="font-heading text-3xl font-bold text-charcoal mb-8">
+          My Wishlist
+        </h1>
+
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
+          {items.map((product) => (
+            <ProductCard key={product.id} product={product} />
+          ))}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -10,7 +10,7 @@ import { Toaster } from "@/components/ui/sonner";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
-import { AuthErrorHandler } from "@/components/AuthErrorHandler";
+import { AuthErrorHandler } from "@/utils/AuthErrorHandler";
 import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
 
 const playfair = Playfair_Display({

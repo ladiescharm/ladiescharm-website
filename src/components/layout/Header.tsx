@@ -13,7 +13,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home } from "lucide-react";
+import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight } from "lucide-react";
 import { Category } from "@/lib/types";
 import { User } from "@supabase/supabase-js";
 import {
@@ -256,74 +256,143 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
 
       {/* Mobile navigation drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-75 bg-white p-0">
-          <SheetHeader className="p-6 border-b border-border">
-            <SheetTitle className="font-logo text-2xl text-charcoal flex items-center gap-2">
-              <LadiesCharmLogo className="w-16 h-16 text-rose-petal" />
-              {/* <span>
-                Ladies<span className="text-rose-petal"> Charm</span>
-              </span> */}
+        <SheetContent side="left" className="w-[84%] max-w-sm gap-0 bg-ivory p-0">
+          {/* Header: wordmark + tagline */}
+          <SheetHeader className="gap-0 border-b border-border/60 bg-linear-to-b from-blush/40 to-transparent p-5 pb-4">
+            <SheetTitle asChild>
+              <Link
+                href="/"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center gap-2"
+              >
+                <LadiesCharmLogo className="h-7 w-7 shrink-0 text-rose-petal" />
+                <span className="font-logo text-2xl font-semibold leading-none text-charcoal">
+                  Ladies<span className="text-rose-petal"> Charm</span>
+                </span>
+              </Link>
             </SheetTitle>
+            <p className="pl-9 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+              Beads · Jewelry · Findings
+            </p>
           </SheetHeader>
 
-          <div className="p-4 overflow-y-auto h-[calc(100%-80px)]">
-            <Link
-              href="/"
-              onClick={() => setMobileOpen(false)}
-              className="block py-3 px-3 text-sm font-medium text-charcoal hover:text-rose-petal hover:bg-blush/50 rounded-lg transition-colors"
-            >
-              Home
-            </Link>
+          {/* Account card */}
+          <div className="px-4 pt-4">
+            {user ? (
+              <Link
+                href="/profile"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center gap-3 rounded-2xl border border-rose-petal/15 bg-blush/25 px-3.5 py-3 transition-colors hover:bg-blush/45"
+              >
+                <Avatar className="h-9 w-9 shrink-0 border border-white">
+                  <AvatarImage src={user.user_metadata?.avatar_url} />
+                  <AvatarFallback className="bg-white text-xs font-medium text-rose-petal">
+                    {user.user_metadata?.full_name?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || "U"}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-medium text-charcoal">
+                    {user.user_metadata?.full_name ?? "My Account"}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+                </div>
+                <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+              </Link>
+            ) : (
+              <Link
+                href="/login"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center justify-center gap-2 rounded-2xl bg-charcoal px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-rose-petal"
+              >
+                <UserIcon className="h-4 w-4" />
+                Sign in / Create account
+              </Link>
+            )}
+          </div>
 
-            <Accordion type="single" collapsible className="w-full">
-              {categories.map((cat) => {
-                const subs = cat.subs || [];
-                return (
-                  <AccordionItem key={cat.id} value={cat.id.toString()} className="border-0">
-                    <AccordionTrigger className="py-3 px-3 text-sm font-medium text-charcoal hover:text-rose-petal hover:no-underline">
-                      {cat.name}
-                    </AccordionTrigger>
-                    <AccordionContent className="pl-4">
-                      <Link
-                        href={`/category/${cat.slug}`}
-                        onClick={() => setMobileOpen(false)}
-                        className="block py-2 px-3 text-sm text-muted-foreground hover:text-rose-petal transition-colors"
-                      >
-                        All {cat.name}
-                      </Link>
-                      {subs.map((sub) => (
+          {/* Nav */}
+          <div className="flex-1 overflow-y-auto px-4 py-4">
+            <nav className="space-y-0.5">
+              <Link
+                href="/"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-blush/50 hover:text-rose-petal"
+              >
+                <Home className="h-4 w-4 text-muted-foreground" />
+                Home
+              </Link>
+
+              <Accordion type="single" collapsible className="w-full">
+                {categories.map((cat) => {
+                  const subs = cat.subs || [];
+                  return (
+                    <AccordionItem key={cat.id} value={cat.id.toString()} className="!border-b-0">
+                      <AccordionTrigger className="rounded-xl px-3 py-3 text-sm font-medium text-charcoal hover:bg-blush/50 hover:text-rose-petal hover:no-underline data-[state=open]:text-rose-petal">
+                        <span className="flex items-center gap-3">
+                          <Tag className="h-4 w-4 text-muted-foreground" />
+                          {cat.name}
+                        </span>
+                      </AccordionTrigger>
+                      <AccordionContent className="pl-[2.6rem] pr-1">
                         <Link
-                          key={sub.id}
-                          href={`/category/${sub.slug}`}
+                          href={`/category/${cat.slug}`}
                           onClick={() => setMobileOpen(false)}
-                          className="block py-2 px-3 text-sm text-muted-foreground hover:text-rose-petal transition-colors"
+                          className="block rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-blush/40 hover:text-rose-petal"
                         >
-                          {sub.name}
+                          All {cat.name}
                         </Link>
-                      ))}
-                    </AccordionContent>
-                  </AccordionItem>
-                );
-              })}
-            </Accordion>
+                        {subs.map((sub) => (
+                          <Link
+                            key={sub.id}
+                            href={`/category/${sub.slug}`}
+                            onClick={() => setMobileOpen(false)}
+                            className="block rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-blush/40 hover:text-rose-petal"
+                          >
+                            {sub.name}
+                          </Link>
+                        ))}
+                      </AccordionContent>
+                    </AccordionItem>
+                  );
+                })}
+              </Accordion>
 
-            <div className="border-t border-border mt-4 pt-4 space-y-1">
+              <div className="my-3 border-t border-border/60" />
+
               <Link
                 href="/about"
                 onClick={() => setMobileOpen(false)}
-                className="block py-3 px-3 text-sm font-medium text-charcoal hover:text-rose-petal hover:bg-blush/50 rounded-lg transition-colors"
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-blush/50 hover:text-rose-petal"
               >
+                <Info className="h-4 w-4 text-muted-foreground" />
                 About Us
               </Link>
               <Link
                 href="/contact"
                 onClick={() => setMobileOpen(false)}
-                className="block py-3 px-3 text-sm font-medium text-charcoal hover:text-rose-petal hover:bg-blush/50 rounded-lg transition-colors"
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-blush/50 hover:text-rose-petal"
               >
+                <Mail className="h-4 w-4 text-muted-foreground" />
                 Contact Us
               </Link>
-            </div>
+            </nav>
           </div>
+
+          {/* Sign out */}
+          {user && (
+            <div className="border-t border-border/60 p-3">
+              <button
+                onClick={() => {
+                  setMobileOpen(false);
+                  logout();
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/5 hover:text-destructive"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign out
+              </button>
+            </div>
+          )}
         </SheetContent>
       </Sheet>
 

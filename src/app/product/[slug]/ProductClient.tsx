@@ -50,10 +50,11 @@ type OptionAvailability = "available" | "out-of-stock" | "no-combo";
 
 export function ProductClient({ product, relatedProducts, categories }: ProductClientProps) {
   const { addItem } = useCart();
+  const { isInWishlist, toggleWishlist } = useWishlist();
   const [quantity, setQuantity] = useState(1);
   const [customizations, setCustomizations] = useState<SelectedCustomizations>({});
   const [specialNote, setSpecialNote] = useState("");
-  const [isWishlisted, setIsWishlisted] = useState(false);
+  const isWishlisted = isInWishlist(product.id);
   const [activeVariant, setActiveVariant] = useState<ProductVariant | null>(null);
   const [hasInitialized, setHasInitialized] = useState(false);
   const [heroIndex, setHeroIndex] = useState(0);
@@ -632,10 +633,11 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    setIsWishlisted(!isWishlisted);
+                    toggleWishlist(product);
                   }}
                   className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
-                  aria-label="Add to wishlist"
+                  aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
+                  aria-pressed={isWishlisted}
                 >
                   <Heart
                     className={`w-4 h-4 sm:w-5 sm:h-5 ${
