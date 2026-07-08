@@ -40,7 +40,7 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
 
   return (
     <>
-      {/* <AnnouncementBar /> */}
+      <AnnouncementBar />
 
       {/* Main header */}
       <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border/50">

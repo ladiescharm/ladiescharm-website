@@ -48,7 +48,7 @@ export default async function ProfileLayout({ children }: { children: React.Reac
           </div>
 
           {/* Nav */}
-          <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 [scrollbar-width:none] sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-col lg:gap-0.5 lg:space-y-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
+          <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 scrollbar-none sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-col lg:gap-0.5 lg:space-y-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
             {navLinks.map(({ href, label, icon: Icon }) => (
               <Link
                 key={href}
