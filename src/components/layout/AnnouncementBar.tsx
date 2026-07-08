@@ -4,7 +4,7 @@ export function AnnouncementBar() {
   return (
     <div className="bg-velvet text-white text-xs py-2 overflow-hidden">
       <div className="animate-marquee whitespace-nowrap flex gap-12">
-        {[...Array(2)].map((_, i) => (
+        {[...Array(10)].map((_, i) => (
           <div key={i} className="flex items-center gap-12 shrink-0">
             {/* <span>✨ Free shipping on orders over Rs. 3,000</span>
             <span className="text-blush/70">•</span>
