@@ -188,6 +188,20 @@
   animation: marquee 30s linear infinite;
 }
 
+/* ─── Slow marquee for testimonials ─── */
+.animate-marquee-slow {
+  animation: marquee 60s linear infinite;
+}
+
+.animate-marquee-slow:hover,
+.reviews-track:hover .animate-marquee-slow {
+  animation-play-state: paused;
+}
+
+.reviews-track:hover .animate-marquee-slow {
+  animation-play-state: paused;
+}
+
 /* ─── Product card image zoom ─── */
 .product-card-image {
   transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);

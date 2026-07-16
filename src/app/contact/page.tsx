@@ -127,22 +127,13 @@ export default function ContactPage() {
                   Facebook
                 </a>
                 <a
-                  href="https://www.daraz.pk/shop/3ygcfhc6"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
-                >
-                  <DarazIcon className="w-4 h-4" />
-                  Daraz 1
-                </a>
-                <a
                   href="https://www.daraz.pk/shop/6ribznjt"
                   target="_blank"
                   rel="noopener noreferrer"
                   className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
                 >
                   <DarazIcon className="w-4 h-4" />
-                  Daraz 2
+                  Daraz
                 </a>
               </div>
             </div>

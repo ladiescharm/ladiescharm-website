@@ -123,4 +123,6 @@ export interface Testimonial {
   location: string;
   rating: number;
   comment: string;
+  link?: string;
+  fromDaraz?: boolean;
 }

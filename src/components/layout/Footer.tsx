@@ -146,16 +146,6 @@ export function Footer() {
                 <FaFacebook className="w-4 h-4 text-white" />
               </a>
               <a
-                href="https://www.daraz.pk/shop/3ygcfhc6"
-                target="_blank"
-                rel="noopener noreferrer"
-                aria-label="Daraz"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-petal flex items-center justify-center transition-colors"
-              >
-                <DarazIcon className="w-4 h-4 text-white" />
-                1
-              </a>
-              <a
                 href="https://www.daraz.pk/shop/6ribznjt"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -163,7 +153,6 @@ export function Footer() {
                 className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-petal flex items-center justify-center transition-colors"
               >
                 <DarazIcon className="w-4 h-4 text-white" />
-                2
               </a>
             </div>
           </div>
@@ -260,8 +249,7 @@ export function Footer() {
               <span className="text-white/20 hidden sm:block">|</span>
               <a href="https://www.instagram.com/ladies_charm__" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Instagram</a>
               <a href="https://www.facebook.com/ladiescharmofficial" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Facebook</a>
-              <a href="https://www.daraz.pk/shop/3ygcfhc6" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Daraz 1</a>
-              <a href="https://www.daraz.pk/shop/6ribznjt" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Daraz 2</a>
+              <a href="https://www.daraz.pk/shop/6ribznjt" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Daraz</a>
             </div>
           </div>
         </div>

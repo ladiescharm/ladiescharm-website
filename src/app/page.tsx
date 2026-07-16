@@ -1,43 +1,87 @@
-import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { CategoryCard } from "@/components/ui/CategoryCard";
 import { getTopCategories } from "@/lib/data/categories";
-import { getFeaturedProducts, getNewArrivals } from "@/lib/data/products";;
-import { Star, ArrowRight, Sparkles } from "lucide-react";
+import { getFeaturedProducts, getNewArrivals } from "@/lib/data/products";
+import { Star, ArrowRight, Sparkles, ExternalLink } from "lucide-react";
 import { Testimonial } from "@/lib/types";
-import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
+import { DarazIcon } from "@/components/svg/DarazIcon";
+// import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 
 const testimonials: Testimonial[] = [
-  // {
-  //   id: "1",
-  //   name: "Ayesha K.",
-  //   location: "Lahore",
-  //   rating: 5,
-  //   comment: "The quality of the beads is exceptional. My jewelry designs look so much more professional now!"
-  // },
-  // {
-  //   id: "2",
-  //   name: "Sara M.",
-  //   location: "Karachi",
-  //   rating: 5,
-  //   comment: "I ordered a bridal set and it was even more beautiful in person. Fast shipping and gorgeous packaging."
-  // },
-  // {
-  //   id: "3",
-  //   name: "Zainab R.",
-  //   location: "Islamabad",
-  //   rating: 4,
-  //   comment: "Great variety of findings. Finally found the specific clasps I was looking for locally."
-  // },
-  // {
-  //   id: "4",
-  //   name: "Fatima A.",
-  //   location: "Rawalpindi",
-  //   rating: 5,
-  //   comment: "The charm bracelet I bought is my new favourite piece. I wear it every day!"
-  // }
+  {
+    id: "1",
+    name: "Jamil Rahman",
+    location: "Verified Buyer",
+    rating: 5,
+    comment: "thank you so much. i am happy with my purchase and also got 16 jumprings as well as a gift. really appreciated🙏❤😊",
+    fromDaraz: true,
+    link: "https://www.daraz.pk/products/34-37-diy-6-12-24-i598132528-s2762569531.html",
+  },
+  {
+    id: "2",
+    name: "Amra Areez",
+    location: "Verified Buyer",
+    rating: 5,
+    comment: "best bag hooks in best price. received in very good quality. they even gave me a free gift.",
+    fromDaraz: true,
+    link: "https://www.daraz.pk/products/i597984803-s4004349985.html",
+  },
+  {
+    id: "3",
+    name: "m.junaid55720",
+    location: "Verified Buyer",
+    rating: 5,
+    comment: "buhat acha hai mashallah 🤌🏻 ma tu sab ko recommend ka ge bgair Kuch sochy AP buy kar sakty han",
+    fromDaraz: true,
+    link: "https://www.daraz.pk/products/34-37-6-12-24-i598132528-s2762569532.html",
+  },
+  {
+    id: "4",
+    name: "zeeshan",
+    location: "Verified Buyer",
+    rating: 5,
+    comment: "goodVariety: goodQuality: 😊👍 sab bohat ziyada acha hai or packing to bohat acha hai",
+    fromDaraz: true,
+    link: "https://www.daraz.pk/products/50-8-70-i885016398-s3998834947.html",
+  },
+  {
+    id: "5",
+    name: "sobiaashir832",
+    location: "Verified Buyer",
+    rating: 5,
+    comment: "I received my parcel bangles are beautiful 😍 I am love in it",
+    fromDaraz: true,
+    link: "https://www.daraz.pk/products/i948684628-s14012175581.html",
+  },
+  {
+    id: "6",
+    name: "Amara",
+    location: "Verified Buyer",
+    rating: 5,
+    comment: "It is so beautiful peice of jwellery. as same as shown here. mashaAllah. the seller even kept a complimentary gift with it i loved it. thankyou for that and i do recommend to more people as well.",
+    fromDaraz: true,
+    link: "https://www.daraz.pk/products/i750765008-s4006455749.html",
+  },
+  {
+    id: "7",
+    name: "Fariya Pervaiz",
+    location: "Verified Buyer",
+    rating: 5,
+    comment: "The beads were soooo pretty and I got a free gift too, tysm.",
+    fromDaraz: true,
+    link: "https://www.daraz.pk/products/50-8-70-i885016398-s3988284323.html",
+  },
+  {
+    id: "8",
+    name: "Abdul rahim",
+    location: "Verified Buyer",
+    rating: 5,
+    comment: "Material: bestDesign: same as shown in picthank you for a gift 🎁",
+    fromDaraz: true,
+    link: "https://www.daraz.pk/products/100150-10-8-6-i937961605-s3996372052.html",
+  },
 ];
 
 export default async function Home() {
@@ -271,35 +315,58 @@ export default async function Home() {
             </h2>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {testimonials.map((t) => (
-              <div
-                key={t.id}
-                className="p-6 rounded-2xl bg-champagne/40 border border-border/50 hover:border-rose-petal/30 hover:shadow-lg hover:shadow-rose-petal/5 transition-all duration-300"
-              >
-                <div className="flex items-center gap-0.5 mb-3">
-                  {Array.from({ length: 5 }).map((_, i) => (
-                    <Star
-                      key={i}
-                      className={`w-4 h-4 ${
-                        i < t.rating
-                          ? "text-rose-petal fill-rose-petal"
-                          : "text-border"
-                      }`}
-                    />
-                  ))}
-                </div>
-                <p className="text-sm text-charcoal/80 leading-relaxed mb-4">
-                  &ldquo;{t.comment}&rdquo;
-                </p>
-                <div>
-                  <p className="text-sm font-semibold text-charcoal">
-                    {t.name}
+          {/* Infinite scrolling marquee track */}
+          <div className="reviews-track overflow-hidden -mx-4 px-4 [mask-image:linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
+            <div className="flex gap-6 w-max animate-marquee-slow">
+              {[...testimonials, ...testimonials].map((t, idx) => (
+                <div
+                  key={`${t.id}-${idx}`}
+                  className="relative p-6 rounded-2xl bg-champagne/40 border border-border/50 hover:border-rose-petal/30 hover:shadow-lg hover:shadow-rose-petal/5 transition-all duration-300 flex flex-col w-72 shrink-0"
+                >
+                  {/* Top row: stars + link */}
+                  <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className="flex items-center gap-0.5">
+                      {Array.from({ length: 5 }).map((_, i) => (
+                        <Star
+                          key={i}
+                          className={`w-4 h-4 ${
+                            i < t.rating
+                              ? "text-rose-petal fill-rose-petal"
+                              : "text-border"
+                          }`}
+                        />
+                      ))}
+                    </div>
+                    {t.link && (
+                      <a
+                        href={t.link}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title="View original review"
+                        className="w-6 h-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-rose-petal hover:bg-rose-petal/10 transition-colors"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
+                    )}
+                  </div>
+                  <p className="text-sm text-charcoal/80 leading-relaxed mb-4 flex-1">
+                    &ldquo;{t.comment}&rdquo;
                   </p>
-                  <p className="text-xs text-muted-foreground">{t.location}</p>
+                  {/* Bottom row: author info + Daraz icon */}
+                  <div className="flex items-end justify-between">
+                    <div>
+                      <p className="text-sm font-semibold text-charcoal">
+                        {t.name}
+                      </p>
+                      <p className="text-xs text-muted-foreground">{t.location}</p>
+                    </div>
+                    {t.fromDaraz && (
+                      <DarazIcon className="w-5 h-5 text-muted-foreground/40 shrink-0" />
+                    )}
+                  </div>
                 </div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </section>
