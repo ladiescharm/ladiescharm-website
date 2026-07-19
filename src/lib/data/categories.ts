@@ -10,6 +10,7 @@ export async function getTopCategories(): Promise<Category[]> {
     .from("categories")
     .select("*")
     .is("parent_id", null)
+    .neq("slug", "uncategorized")
     .order("sort_order", { ascending: true });
 
   if (error) {
