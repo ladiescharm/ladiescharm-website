@@ -11,7 +11,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
-;
 import {
   ArrowLeft,
   CheckCircle,
@@ -19,33 +18,23 @@ import {
   Banknote,
   Smartphone,
   ShoppingBag,
+  Loader2,
+  Zap,
 } from "lucide-react";
 
 const paymentMethods = [
+  {
+    id: "rapidpay",
+    label: "RapidPay",
+    desc: "Card, Wallet, Bank & Raast — secure inline checkout",
+    icon: Zap,
+  },
   {
     id: "cod",
     label: "Cash on Delivery",
     desc: "Pay when your order arrives",
     icon: Banknote,
-  },
-  {
-    id: "bank_transfer",
-    label: "Bank Transfer",
-    desc: "Direct bank transfer",
-    icon: CreditCard,
-  },
-  {
-    id: "jazzcash",
-    label: "JazzCash",
-    desc: "Pay via JazzCash mobile wallet",
-    icon: Smartphone,
-  },
-  {
-    id: "easypaisa",
-    label: "Easypaisa",
-    desc: "Pay via Easypaisa mobile wallet",
-    icon: Smartphone,
-  },
+  }
 ] as const;
 
 const cities = [
@@ -69,7 +58,9 @@ const cities = [
 export default function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
   const [orderPlaced, setOrderPlaced] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState<string>("cod");
+  const [paymentMethod, setPaymentMethod] = useState<string>("rapidpay");
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -115,11 +106,46 @@ export default function CheckoutPage() {
     }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    // In production, this would send to Supabase
+    setCheckoutError(null);
+
+    // ── RapidPay: server-side token + redirect ─────────────────────────────
+    if (paymentMethod === "rapidpay") {
+      setIsSubmitting(true);
+      try {
+        const orderId = `LC-${Date.now()}`;
+        const res = await fetch("/api/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            amount: total,
+            phone: formData.phone,
+            email: formData.email || "noemail@example.com",
+            orderId,
+          }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.redirectUrl) {
+          throw new Error(data.error ?? "Could not create payment session.");
+        }
+        // Redirect browser to RapidGateway hosted checkout
+        window.location.href = data.redirectUrl;
+      } catch (err) {
+        setCheckoutError(
+          err instanceof Error ? err.message : "Payment initiation failed."
+        );
+        setIsSubmitting(false);
+      }
+      return;
+    }
+
+    // ── Other methods: mock flow ───────────────────────────────────────────
+    setIsSubmitting(true);
+    // In production, this would save the order to Supabase
     setOrderPlaced(true);
     clearCart();
+    setIsSubmitting(false);
   };
 
   if (items.length === 0 && !orderPlaced) {
@@ -132,7 +158,7 @@ export default function CheckoutPage() {
           Nothing to check out
         </h1>
         <p className="text-muted-foreground">
-          Add some items to your bag first.
+          Add some items to your cart first.
         </p>
         <Link href="/">
           <ShimmerButton>
@@ -202,7 +228,7 @@ export default function CheckoutPage() {
               <p className="text-sm text-muted-foreground">Log in for a faster checkout experience and to track your order.</p>
             </div>
             <Link href="/login?redirect=/checkout" className="shrink-0">
-              <ShimmerButton className="!py-2 !px-4 text-sm">
+              <ShimmerButton className="py-2! px-4! text-sm">
                 Log in
               </ShimmerButton>
             </Link>
@@ -321,29 +347,46 @@ export default function CheckoutPage() {
                     <button
                       key={method.id}
                       type="button"
-                      onClick={() => setPaymentMethod(method.id)}
-                      className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${paymentMethod === method.id
+                      onClick={() => {
+                        setPaymentMethod(method.id);
+                        setCheckoutError(null);
+                      }}
+                      className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${
+                        paymentMethod === method.id
                           ? "border-rose-petal bg-rose-petal/5 ring-1 ring-rose-petal/20"
                           : "border-border hover:border-rose-petal/30"
-                        }`}
+                      } ${
+                        method.id === "rapidpay"
+                          ? "sm:col-span-2"
+                          : ""
+                      }`}
                     >
                       <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${paymentMethod === method.id
+                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
+                          paymentMethod === method.id
                             ? "bg-rose-petal/10"
                             : "bg-blush/50"
-                          }`}
+                        }`}
                       >
                         <method.icon
-                          className={`w-5 h-5 ${paymentMethod === method.id
+                          className={`w-5 h-5 ${
+                            paymentMethod === method.id
                               ? "text-rose-petal"
                               : "text-muted-foreground"
-                            }`}
+                          }`}
                         />
                       </div>
-                      <div>
-                        <p className="text-sm font-medium text-charcoal">
-                          {method.label}
-                        </p>
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="text-sm font-medium text-charcoal">
+                            {method.label}
+                          </p>
+                          {method.id === "rapidpay" && (
+                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-petal/10 text-rose-petal border border-rose-petal/20 uppercase tracking-wide">
+                              TEST
+                            </span>
+                          )}
+                        </div>
                         <p className="text-xs text-muted-foreground">
                           {method.desc}
                         </p>
@@ -351,6 +394,27 @@ export default function CheckoutPage() {
                     </button>
                   ))}
                 </div>
+
+                {/* RapidPay sandbox hint */}
+                {paymentMethod === "rapidpay" && (
+                  <div className="mt-4 rounded-xl bg-blush/40 border border-rose-petal/20 px-4 py-3 text-xs text-muted-foreground space-y-1">
+                    <p className="font-semibold text-charcoal">🧪 Sandbox Mode — No real money moves</p>
+                    <p>Use these magic amounts to trigger outcomes:</p>
+                    <ul className="list-disc list-inside space-y-0.5 pl-1">
+                      <li><span className="font-mono">100 PKR</span> → Success</li>
+                      <li><span className="font-mono">200 PKR</span> → Failed</li>
+                      <li><span className="font-mono">300 PKR</span> → Pending</li>
+                    </ul>
+                    <p className="text-[11px] pt-1">Your current total will be sent as-is to the sandbox.</p>
+                  </div>
+                )}
+
+                {/* Error banner */}
+                {checkoutError && (
+                  <div className="mt-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
+                    ⚠️ {checkoutError}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -418,8 +482,20 @@ export default function CheckoutPage() {
                   size="lg"
                   className="w-full mt-6"
                   type="submit"
+                  disabled={isSubmitting}
                 >
-                  Place Order — {formatPrice(total)}
+                  {isSubmitting ? (
+                    <span className="flex items-center gap-2">
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                      {paymentMethod === "rapidpay"
+                        ? "Redirecting to payment…"
+                        : "Placing order…"}
+                    </span>
+                  ) : paymentMethod === "rapidpay" ? (
+                    `Pay ${formatPrice(total)} via RapidPay`
+                  ) : (
+                    `Place Order — ${formatPrice(total)}`
+                  )}
                 </ShimmerButton>
 
                 <p className="text-[11px] text-muted-foreground text-center mt-3">
