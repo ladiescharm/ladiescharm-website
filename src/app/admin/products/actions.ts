@@ -44,6 +44,7 @@ export interface ProductFieldsInput {
   tags: string[];
   isFeatured: boolean;
   isNew: boolean;
+  darazId?: number | null;
   options: OptionInput[];
   variants: VariantInput[];
   productImages: string[];
@@ -104,6 +105,7 @@ export async function createProduct(input: CreateProductInput) {
       tags: input.tags.length ? input.tags : null,
       is_featured: input.isFeatured,
       is_new: input.isNew,
+      daraz_id: input.darazId ?? null,
       price: input.price ?? 0,
       special_price: input.specialPrice ?? null,
       weight: input.weight ?? null,
@@ -245,6 +247,7 @@ export async function updateProduct(input: UpdateProductInput) {
       tags: input.tags.length ? input.tags : null,
       is_featured: input.isFeatured,
       is_new: input.isNew,
+      daraz_id: input.darazId ?? null,
       price: input.price ?? 0,
       special_price: input.specialPrice ?? null,
       weight: input.weight ?? null,
@@ -499,7 +502,7 @@ export async function getAdminProductForEdit(productId: number) {
     .from("products")
     .select(`
       id, name, slug, category_id, product_description, highlights, tags,
-      is_featured, is_new, price, special_price, weight, length, width, height,
+      is_featured, is_new, daraz_id, price, special_price, weight, length, width, height,
       stock, sku, weight_unit, dimension_unit, dimensions_at_variant_level,
       product_images(image_url, sort_order),
       product_options(
@@ -532,7 +535,7 @@ export async function getAdminProducts() {
   const { data, error } = await admin
     .from("products")
     .select(`
-      id, name, slug, is_featured, is_new, created_at, category_id, sku,
+      id, name, slug, is_featured, is_new, created_at, category_id, sku, daraz_id,
       categories(name),
       product_variants(price, special_price, stock, sku),
       product_images(image_url, sort_order)
@@ -541,4 +544,23 @@ export async function getAdminProducts() {
 
   if (error) return { error: error.message, products: [] };
   return { products: data ?? [] };
+}
+
+// ── Toggle a boolean product field ───────────────────────────────────────────
+
+export async function toggleProductField(
+  productId: number,
+  field: "is_featured" | "is_new",
+  value: boolean,
+) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { error } = await admin
+    .from("products")
+    .update({ [field]: value })
+    .eq("id", productId);
+
+  if (error) return { error: error.message };
+  return { success: true };
 }

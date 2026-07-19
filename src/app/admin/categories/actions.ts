@@ -53,6 +53,50 @@ export async function createCategory(input: CreateCategoryInput) {
   return { categoryId: data.id };
 }
 
+export interface UpdateCategoryInput extends CreateCategoryInput {
+  categoryId: number;
+}
+
+export async function updateCategory(input: UpdateCategoryInput) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const slug = input.slug?.trim() || slugify(input.name, { lower: true, strict: true });
+
+  const { error } = await admin
+    .from("categories")
+    .update({
+      name: input.name,
+      slug,
+      description: input.description || null,
+      image_url: input.imageUrl || null,
+      parent_id: input.parentId || null,
+      sort_order: input.sortOrder || 0,
+    })
+    .eq("id", input.categoryId);
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  return { success: true };
+}
+
+export async function getAdminCategoryForEdit(categoryId: number) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data: category, error } = await admin
+    .from("categories")
+    .select("*")
+    .eq("id", categoryId)
+    .single();
+
+  if (error || !category) return { error: error?.message ?? "Category not found" };
+
+  return { category };
+}
+
 export async function getAdminCategoriesDetailed() {
   await requireAdmin();
   const admin = createAdminClient();

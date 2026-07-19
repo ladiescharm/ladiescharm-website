@@ -1,9 +1,10 @@
 import { getAdminProducts } from "./actions";
 import Link from "next/link";
-import { Plus, Package } from "lucide-react";
+import { Plus, Package, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProductRowActions } from "./ProductRowActions";
+import { ProductToggleCell } from "./ProductToggleCell";
 
 function formatCurrency(amount: number) {
   return `Rs. ${amount.toLocaleString()}`;
@@ -41,13 +42,15 @@ export default async function AdminProductsPage() {
             <TableHead>Stock</TableHead>
             <TableHead>Price</TableHead>
             <TableHead>Status</TableHead>
+            <TableHead className="text-center">Featured</TableHead>
+            <TableHead className="text-center">New</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
           {products?.length === 0 && (
             <TableRow>
-              <TableCell colSpan={7} className="text-center text-muted-foreground py-16 text-sm">
+              <TableCell colSpan={9} className="text-center text-muted-foreground py-16 text-sm">
                 No products yet. <Link href="/admin/products/new" className="text-primary underline underline-offset-2">Add your first one.</Link>
               </TableCell>
             </TableRow>
@@ -89,13 +92,32 @@ export default async function AdminProductsPage() {
                         <Package className="h-4 w-4 text-muted-foreground/50" />
                       )}
                     </div>
-                    <div>
-                      <p className="font-medium text-foreground leading-tight">{product.name}</p>
-                      <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
-                        {product.sku && <span className="text-[11px] font-mono text-muted-foreground">{product.sku}</span>}
-                        {product.is_featured && <Badge variant="secondary" className="text-[10px] py-0 h-4">Featured</Badge>}
-                        {product.is_new && <Badge variant="outline" className="text-[10px] py-0 h-4 border-primary text-primary">New</Badge>}
+                    <div className="min-w-0 max-w-[200px] lg:max-w-[300px] xl:max-w-[400px]">
+                      <div className="flex items-center gap-1.5">
+                        <Link 
+                          href={`/product/${product.slug}`} 
+                          target="_blank"
+                          className="font-medium text-foreground leading-tight line-clamp-2 hover:underline" 
+                          title={product.name}
+                        >
+                          {product.name}
+                        </Link>
+                        {(product as any).daraz_id && (
+                          <Link 
+                            href={`https://www.daraz.pk/products/-i${(product as any).daraz_id}.html`} 
+                            target="_blank"
+                            title="Open in Daraz"
+                            className="text-muted-foreground hover:text-[#f36f21] transition-colors shrink-0"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </Link>
+                        )}
                       </div>
+                      {product.sku && (
+                        <span className="block text-[11px] font-mono text-muted-foreground mt-0.5 truncate" title={product.sku}>
+                          {product.sku}
+                        </span>
+                      )}
                     </div>
                   </div>
                 </TableCell>
@@ -126,6 +148,22 @@ export default async function AdminProductsPage() {
                   ) : (
                     <Badge variant="outline" className="text-[11px] border-destructive/40 text-destructive">Unavailable</Badge>
                   )}
+                </TableCell>
+                <TableCell className="text-center">
+                  <ProductToggleCell
+                    productId={product.id}
+                    field="is_featured"
+                    checked={product.is_featured ?? false}
+                    label="Featured"
+                  />
+                </TableCell>
+                <TableCell className="text-center">
+                  <ProductToggleCell
+                    productId={product.id}
+                    field="is_new"
+                    checked={product.is_new ?? false}
+                    label="New"
+                  />
                 </TableCell>
                 <TableCell className="text-right">
                   <ProductRowActions productId={product.id} productName={product.name} />

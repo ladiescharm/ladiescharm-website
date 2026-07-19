@@ -9,6 +9,9 @@ import {
   Banknote,
   Package,
   Star,
+  Phone,
+  Mail,
+  MapPin,
 } from "lucide-react";
 import { FaInstagram, FaFacebook } from "react-icons/fa";
 import { DarazIcon } from "@/components/svg/DarazIcon";
@@ -111,9 +114,9 @@ export function Footer() {
           className="pointer-events-none absolute -top-12 -right-14 h-100 w-100 text-rose-petal/50 [&_path]:fill-none [&_path]:stroke-current [&_path]:stroke-[0.5] lg:right-0"
         />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
           {/* About */}
-          <div>
+          <div className="lg:col-span-2">
             <div className="flex items-center gap-2 mb-4">
               {/* <LadiesCharmLogo className="w-8 h-8 text-rose-petal" /> */}
               <h3 className="font-logo text-3xl font-semibold text-white">
@@ -155,6 +158,22 @@ export function Footer() {
                 <DarazIcon className="w-4 h-4 text-white" />
               </a>
             </div>
+            {/* Newsletter */}
+            <div className="mt-6">
+              <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-3">
+                Newsletter
+              </h4>
+              <div className="flex">
+                <input
+                  type="email"
+                  placeholder="Your email"
+                  className="flex-1 px-3 py-2 text-sm bg-white/10 border border-white/10 rounded-l-lg text-white placeholder:text-white/40 focus:outline-none focus:ring-1 focus:ring-rose-petal"
+                />
+                <button className="px-4 py-2 bg-rose-petal text-white text-sm font-medium rounded-r-lg hover:bg-velvet transition-colors">
+                  Join
+                </button>
+              </div>
+            </div>
           </div>
 
           {/* Useful Links */}
@@ -192,38 +211,48 @@ export function Footer() {
                 </div>
               ))}
             </div>
-          </div>
-
-          {/* Shipping Partners */}
-          <div>
-            <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">
-              Shipping Partners
-            </h4>
-            <div className="space-y-2.5">
-              {shippingPartners.map((partner) => (
-                <div
-                  key={partner}
-                  className="flex items-center gap-2 text-sm text-white/60"
-                >
-                  <Truck className="w-4 h-4 text-rose-petal/70" />
-                  {partner}
-                </div>
-              ))}
-            </div>
 
             <div className="mt-6">
-              <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-3">
-                Newsletter
+              <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">
+                Shipping Partners
               </h4>
-              <div className="flex">
-                <input
-                  type="email"
-                  placeholder="Your email"
-                  className="flex-1 px-3 py-2 text-sm bg-white/10 border border-white/10 rounded-l-lg text-white placeholder:text-white/40 focus:outline-none focus:ring-1 focus:ring-rose-petal"
-                />
-                <button className="px-4 py-2 bg-rose-petal text-white text-sm font-medium rounded-r-lg hover:bg-velvet transition-colors">
-                  Join
-                </button>
+              <div className="space-y-2.5">
+                {shippingPartners.map((partner) => (
+                  <div
+                    key={partner}
+                    className="flex items-center gap-2 text-sm text-white/60"
+                  >
+                    <Truck className="w-4 h-4 text-rose-petal/70" />
+                    {partner}
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Contact Info */}
+          <div>
+            <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">
+              Contact Us
+            </h4>
+            <div className="space-y-4">
+              <a
+                href="https://wa.me/c/923218865127"
+                className="flex items-start gap-3 text-sm text-white/60 hover:text-rose-petal transition-colors group"
+              >
+                <Phone className="w-4 h-4 text-rose-petal/70 shrink-0 mt-0.5 group-hover:text-rose-petal transition-colors" />
+                <span>+92 321 8865127</span>
+              </a>
+              <a
+                href="mailto:support@ladiescharm.com"
+                className="flex items-start gap-3 text-sm text-white/60 hover:text-rose-petal transition-colors group"
+              >
+                <Mail className="w-4 h-4 text-rose-petal/70 shrink-0 mt-0.5 group-hover:text-rose-petal transition-colors" />
+                <span>support@ladiescharm.com</span>
+              </a>
+              <div className="flex items-start gap-3 text-sm text-white/60">
+                <MapPin className="w-4 h-4 text-rose-petal/70 shrink-0 mt-0.5" />
+                <span>House 172, Q Block, Al Rehman Garden, Lahore, Pakistan</span>
               </div>
             </div>
           </div>

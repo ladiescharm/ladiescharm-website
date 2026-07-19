@@ -16,7 +16,7 @@ export function AnnouncementBar() {
             <span className="text-blush/70">•</span>
             <span>🎁 New Arrivals Added Weekly</span>
             <span className="text-blush/70">•</span> */}
-            <span>Website Comming Soon!</span>
+            <span>Website Opening Soon!</span>
             <span className="text-blush/70">•</span>
           </div>
         ))}

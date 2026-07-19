@@ -23,7 +23,7 @@ export function CartDrawer() {
       <SheetContent className="flex flex-col w-full sm:max-w-md bg-white border-l border-border">
         <SheetHeader className="border-b border-border pb-4">
           <SheetTitle className="font-heading text-xl text-charcoal">
-            Your Bag
+            Your Cart
           </SheetTitle>
         </SheetHeader>
 
@@ -32,7 +32,7 @@ export function CartDrawer() {
             <div className="w-20 h-20 rounded-full bg-blush flex items-center justify-center">
               <ShoppingBag className="w-8 h-8 text-rose-petal" />
             </div>
-            <p className="text-muted-foreground">Your bag is empty</p>
+            <p className="text-muted-foreground">Your Cart is empty</p>
             <Button
               onClick={closeCart}
               className="shimmer-btn bg-rose-petal hover:bg-velvet text-white"

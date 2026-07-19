@@ -117,6 +117,10 @@ export function useUnsavedChangesGuard(isDirty: boolean) {
     setPendingAction(null);
   }, []);
 
+  const setClean = useCallback(() => {
+    isDirtyRef.current = false;
+  }, []);
+
   return {
     /** True while the "leave without saving?" dialog should be visible. */
     isConfirmOpen: pendingAction !== null,
@@ -126,5 +130,7 @@ export function useUnsavedChangesGuard(isDirty: boolean) {
     cancelLeave,
     /** Wrap any router.push/back/redirect call that should respect dirty state. */
     guardedNavigate,
+    /** Manually clear the dirty state before navigating. */
+    setClean,
   };
 }

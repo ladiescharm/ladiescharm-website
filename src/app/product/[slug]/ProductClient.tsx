@@ -771,7 +771,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                   rel="noopener noreferrer"
                   className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-rose-petal transition-colors mt-1.5"
                 >
-                  View on Daraz
+                  Open in Daraz
                   <ExternalLink className="w-3 h-3" />
                 </a>
               )}
@@ -956,7 +956,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
                 <ShoppingBag className="w-4 h-4 mr-2" />
                 {isOutOfStock
                   ? "Out of Stock"
-                  : `Add to Bag — ${formatPrice(currentPrice * quantity)}`}
+                  : `Add to Cart — ${formatPrice(currentPrice * quantity)}`}
               </ShimmerButton>
             </div>
 
@@ -1058,7 +1058,7 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
       </div>
 
       {/* Sticky mobile Add to Cart strip — replaces the inline quantity/Add
-          to Bag row on small screens. Sits just above the site's fixed
+          to Cart row on small screens. Sits just above the site's fixed
           bottom nav (h-16), so bottom-16 aligns it right on top of that. */}
       <div
         className="lg:hidden fixed bottom-16 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-border/50 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"

@@ -31,7 +31,7 @@ const contactInfo = [
   {
     icon: MapPin,
     title: "Location",
-    detail: "Al Rehman Gardens, Lahore, Pakistan",
+    detail: "House 172, Q Block, Al Rehman Garden, Lahore, Pakistan",
     desc: "Online store — nationwide delivery",
   },
   {

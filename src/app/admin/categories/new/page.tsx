@@ -1,7 +1,7 @@
 import { getAdminCategories } from "../actions";
-import { CategoryForm } from "./CategoryForm";
+import { CategoryForm } from "../CategoryFormShared";
 
-export default async function AddCategoryPage() {
+export default async function NewCategoryPage() {
   const categories = await getAdminCategories();
 
   return (

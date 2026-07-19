@@ -60,7 +60,7 @@ export default function CartPage() {
           <ShoppingBag className="w-10 h-10 text-rose-petal" />
         </div>
         <h1 className="font-heading text-2xl font-bold text-charcoal">
-          Your bag is empty
+          Your cart is empty
         </h1>
         <p className="text-muted-foreground text-center max-w-sm">
           Looks like you haven&apos;t added anything yet. Browse our collection
@@ -80,7 +80,7 @@ export default function CartPage() {
     <div className="min-h-screen bg-ivory">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
         <h1 className="font-heading text-3xl font-bold text-charcoal mb-8">
-          Shopping Bag
+          Cart
         </h1>
 
         <div className="grid lg:grid-cols-3 gap-8">

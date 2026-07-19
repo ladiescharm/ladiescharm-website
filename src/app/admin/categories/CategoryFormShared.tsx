@@ -16,8 +16,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import type { Category } from "@/lib/types";
-import { uploadImage } from "../../actions";
-import { createCategory, CreateCategoryInput } from "../actions";
+import { uploadImage } from "../actions";
+import { createCategory, updateCategory, CreateCategoryInput, UpdateCategoryInput } from "./actions";
 import { Upload, Image as ImageIcon, Trash2, Sparkles, Loader2, FolderTree, Save } from "lucide-react";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { UnsavedChangesDialog } from "@/components/admin/UnsavedChangesDialog";
@@ -78,32 +78,48 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 
 type ParentCategoryOption = Pick<Category, "id" | "name">;
 
-export function CategoryForm({ parentCategories }: { parentCategories: ParentCategoryOption[] }) {
+export function CategoryForm({
+  parentCategories,
+  existingCategory,
+}: {
+  parentCategories: ParentCategoryOption[];
+  existingCategory?: any;
+}) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isEditMode = Boolean(existingCategory);
 
-  const [name, setName] = useState("");
-  const [slug, setSlug] = useState("");
-  const [description, setDescription] = useState("");
-  const [imageUrl, setImageUrl] = useState("");
-  const [parentId, setParentId] = useState("");
-  const [sortOrder, setSortOrder] = useState(0);
+  const [name, setName] = useState(existingCategory?.name ?? "");
+  const [slug, setSlug] = useState(existingCategory?.slug ?? "");
+  const [description, setDescription] = useState(existingCategory?.description ?? "");
+  const [imageUrl, setImageUrl] = useState(existingCategory?.image_url ?? "");
+  const [parentId, setParentId] = useState(existingCategory?.parent_id ? String(existingCategory.parent_id) : "");
+  const [sortOrder, setSortOrder] = useState(existingCategory?.sort_order ?? 0);
   const [isUploading, setIsUploading] = useState(false);
 
   const [aiPrompt, setAiPrompt] = useState("");
   const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
   const [isAiGenerating, setIsAiGenerating] = useState(false);
 
-  // Nothing has been saved yet on this page — any non-empty field means
-  // there's something to lose, so dirty tracking is just "did they type
-  // anything" rather than a snapshot diff like the (much longer-lived)
-  // product form needs.
-  const isDirty = Boolean(name || slug || description || imageUrl || parentId || sortOrder || aiPrompt);
-  const { isConfirmOpen, confirmLeave, cancelLeave, guardedNavigate } = useUnsavedChangesGuard(isDirty);
+  // For dirty state in edit mode, we could do a deep comparison, but since
+  // this is a simple form, just checking if they typed anything beyond initial is fine.
+  const initialSnapshotRef = useRef(JSON.stringify({
+    name: existingCategory?.name ?? "",
+    slug: existingCategory?.slug ?? "",
+    description: existingCategory?.description ?? "",
+    imageUrl: existingCategory?.image_url ?? "",
+    parentId: existingCategory?.parent_id ? String(existingCategory.parent_id) : "",
+    sortOrder: existingCategory?.sort_order ?? 0,
+  }));
+  const currentSnapshot = JSON.stringify({ name, slug, description, imageUrl, parentId, sortOrder });
+  
+  const isDirty = currentSnapshot !== initialSnapshotRef.current || Boolean(aiPrompt);
+  const { isConfirmOpen, confirmLeave, cancelLeave, guardedNavigate, setClean } = useUnsavedChangesGuard(isDirty);
   const hasSavedRef = useRef(false);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    const input = e.target;
     if (!file) return;
 
     try {
@@ -123,7 +139,7 @@ export function CategoryForm({ parentCategories }: { parentCategories: ParentCat
       toast.error(message);
     } finally {
       setIsUploading(false);
-      e.currentTarget.value = "";
+      input.value = "";
     }
   };
 
@@ -174,25 +190,37 @@ export function CategoryForm({ parentCategories }: { parentCategories: ParentCat
     try {
       if (!name) throw new Error("Category name is required");
 
-      const payload: CreateCategoryInput = {
-        name,
-        slug,
-        description,
-        imageUrl,
-        parentId: parentId ? Number(parentId) : null,
-        sortOrder: Number(sortOrder) || 0,
-      };
+      if (isEditMode) {
+        const payload: UpdateCategoryInput = {
+          categoryId: existingCategory.id,
+          name,
+          slug,
+          description,
+          imageUrl,
+          parentId: parentId ? Number(parentId) : undefined,
+          sortOrder: Number(sortOrder) || 0,
+        };
+        const result = await updateCategory(payload);
+        if (result.error) throw new Error(result.error);
+        toast.success("Category updated successfully!");
+      } else {
+        const payload: CreateCategoryInput = {
+          name,
+          slug,
+          description,
+          imageUrl,
+          parentId: parentId ? Number(parentId) : undefined,
+          sortOrder: Number(sortOrder) || 0,
+        };
+        const result = await createCategory(payload);
+        if (result.error) throw new Error(result.error);
+        toast.success("Category created successfully!");
+      }
 
-      const result = await createCategory(payload);
-
-      if (result.error) throw new Error(result.error);
-
-      toast.success("Category created successfully!");
       hasSavedRef.current = true;
-      guardedNavigate(() => {
-        router.push("/admin/categories");
-        router.refresh();
-      });
+      setClean();
+      router.push("/admin/categories");
+      router.refresh();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";
       toast.error(message);
@@ -206,8 +234,12 @@ export function CategoryForm({ parentCategories }: { parentCategories: ParentCat
       <form onSubmit={handleSubmit} className="space-y-12">
         <div className="mb-8 flex items-start justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-foreground mb-1">Add Category</h1>
-            <p className="text-muted-foreground text-sm">Create a new product category.</p>
+            <h1 className="text-2xl font-bold text-foreground mb-1">
+              {isEditMode ? `Edit Category: ${existingCategory.name}` : "Add Category"}
+            </h1>
+            <p className="text-muted-foreground text-sm">
+              {isEditMode ? "Update the details for this category." : "Create a new product category."}
+            </p>
           </div>
           <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
             <DialogTrigger asChild>

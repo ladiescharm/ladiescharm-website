@@ -59,7 +59,13 @@ export default async function AdminCategoriesPage() {
                     )}
                   </div>
                   <div>
-                    <p className="font-medium text-foreground leading-tight">{category.name}</p>
+                    <Link 
+                      href={`/category/${category.slug}`} 
+                      target="_blank"
+                      className="font-medium text-foreground leading-tight hover:underline"
+                    >
+                      {category.name}
+                    </Link>
                     {category.description && (
                       <p className="text-xs text-muted-foreground mt-0.5 max-w-xs truncate">{category.description}</p>
                     )}

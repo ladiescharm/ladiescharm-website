@@ -16,6 +16,7 @@ import {
   Boxes,
   Save,
   Settings2,
+  ExternalLink,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -188,6 +189,7 @@ export interface ExistingProductData {
   tags: string;
   isFeatured: boolean;
   isNew: boolean;
+  daraz_id?: number | null;
   productImages: string[];
   options: OptionInput[];
   // Keyed the same way the form keys everything internally: JSON.stringify
@@ -212,6 +214,7 @@ function buildSnapshot(state: {
   tags: string;
   isFeatured: boolean;
   isNew: boolean;
+  darazId: string;
   options: OptionInput[];
   productImages: string[];
   productDefaults: VariantRowData;
@@ -264,6 +267,59 @@ export function ProductFormShared({
   // Original image URLs at load time, so the update action can tell which
   // ones were removed during this edit session (see keptProductImageUrls).
   const originalImageUrlsRef = useRef<string[]>(existingProduct?.productImages ?? []);
+  const [darazId, setDarazId] = useState(existingProduct?.daraz_id ? String(existingProduct.daraz_id) : "");
+
+  // Drag and drop state for images
+  const [draggedItem, setDraggedItem] = useState<{ type: 'main' | 'variant'; index: number; key?: string; url: string } | null>(null);
+
+  const handleDropImage = (targetType: 'main' | 'variant', targetIndex: number, targetKey?: string) => {
+    if (!draggedItem) return;
+    const { type: source, index: sourceIndex, key: sourceKey, url } = draggedItem;
+
+    if (source === targetType && sourceKey === targetKey) {
+      if (sourceIndex === targetIndex) return; // Same item
+      if (source === 'main') {
+        setProductImages(prev => {
+          const next = [...prev];
+          next.splice(sourceIndex, 1);
+          next.splice(targetIndex, 0, url);
+          return next;
+        });
+      } else {
+        setVariantImagesMap(prev => {
+          const next = [...(prev[sourceKey!] ?? [])];
+          next.splice(sourceIndex, 1);
+          next.splice(targetIndex, 0, url);
+          return { ...prev, [sourceKey!]: next };
+        });
+      }
+    } else {
+      // Cross-list move
+      if (source === 'main') {
+        setProductImages(prev => prev.filter((_, i) => i !== sourceIndex));
+      } else {
+        setVariantImagesMap(prev => ({
+          ...prev,
+          [sourceKey!]: (prev[sourceKey!] ?? []).filter((_, i) => i !== sourceIndex)
+        }));
+      }
+
+      if (targetType === 'main') {
+        setProductImages(prev => {
+          const next = [...prev];
+          next.splice(targetIndex, 0, url);
+          return next;
+        });
+      } else {
+        setVariantImagesMap(prev => {
+          const next = [...(prev[targetKey!] ?? [])];
+          next.splice(targetIndex, 0, url);
+          return { ...prev, [targetKey!]: next };
+        });
+      }
+    }
+    setDraggedItem(null);
+  };
 
   // Weight & dimensions: shared units, and whether they're set once for the
   // whole product or individually for every variant.
@@ -615,6 +671,7 @@ export function ProductFormShared({
       tags: existingProduct?.tags ?? "",
       isFeatured: existingProduct?.isFeatured ?? false,
       isNew: existingProduct?.isNew ?? false,
+      darazId: existingProduct?.daraz_id ? String(existingProduct.daraz_id) : "",
       options: existingProduct?.options ?? [],
       productImages: existingProduct?.productImages ?? [],
       productDefaults: existingProduct?.productDefaults ?? {},
@@ -628,13 +685,13 @@ export function ProductFormShared({
 
   const currentSnapshot = buildSnapshot({
     name, slug, categoryId, productDescription, highlights, tags,
-    isFeatured, isNew, options, productImages, productDefaults,
+    isFeatured, isNew, darazId, options, productImages, productDefaults,
     variantDataMap, variantImagesMap, weightUnit, dimensionUnit, dimensionsAtVariantLevel,
   });
 
   const isDirty = currentSnapshot !== initialSnapshotRef.current;
 
-  const { isConfirmOpen, confirmLeave, cancelLeave, guardedNavigate } = useUnsavedChangesGuard(isDirty);
+  const { isConfirmOpen, confirmLeave, cancelLeave, guardedNavigate, setClean } = useUnsavedChangesGuard(isDirty);
 
   const markSaved = () => {
     initialSnapshotRef.current = currentSnapshot;
@@ -688,6 +745,7 @@ export function ProductFormShared({
         const result = await updateProduct({
           productId: existingProduct.productId,
           name, slug,
+          darazId: darazId ? Number(darazId) : undefined,
           categoryId: categoryId ? Number(categoryId) : null,
           productDescription, highlights,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean),
@@ -709,13 +767,13 @@ export function ProductFormShared({
         if (result.error) throw new Error(result.error);
         toast.success("Product updated successfully!");
         markSaved();
-        guardedNavigate(() => {
-          router.push("/admin/products");
-          router.refresh();
-        });
+        setClean();
+        router.push("/admin/products");
+        router.refresh();
       } else {
         const result = await createProduct({
           name, slug,
+          darazId: darazId ? Number(darazId) : undefined,
           categoryId: categoryId ? Number(categoryId) : null,
           productDescription, highlights,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean),
@@ -736,10 +794,9 @@ export function ProductFormShared({
         if (result.error) throw new Error(result.error);
         toast.success("Product created successfully!");
         markSaved();
-        guardedNavigate(() => {
-          router.push("/admin/products");
-          router.refresh();
-        });
+        setClean();
+        router.push("/admin/products");
+        router.refresh();
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";
@@ -865,6 +922,28 @@ export function ProductFormShared({
             <Field label="Tags" hint="Comma separated">
               <Input value={tags} onChange={e => setTags(e.target.value)} placeholder="summer, dress, elegant" />
             </Field>
+
+            <Field label="Daraz ID" hint="Optional. E.g. 123456789">
+              <div className="flex items-center gap-2">
+                <Input
+                  value={darazId}
+                  onChange={e => setDarazId(e.target.value)}
+                  placeholder="Paste Daraz ID here"
+                />
+                {darazId && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    onClick={() => window.open(`https://www.daraz.pk/products/-i${darazId}.html`, "_blank")}
+                    title="Open in Daraz"
+                  >
+                    <ExternalLink className="h-4 w-4" />
+                  </Button>
+                )}
+              </div>
+            </Field>
+
             <Field label="Full Description">
               <Textarea value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Detailed description..." className="min-h-30" />
             </Field>
@@ -917,9 +996,27 @@ export function ProductFormShared({
                   </div>
                 </div>
                 {productImages.length > 0 ? (
-                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                  <div 
+                    className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
+                    onDragOver={e => e.preventDefault()}
+                    onDrop={e => {
+                      e.preventDefault();
+                      handleDropImage('main', productImages.length);
+                    }}
+                  >
                     {productImages.map((imageUrl, index) => (
-                      <div key={`${imageUrl}-${index}`} className="group relative overflow-hidden rounded-lg border border-border bg-muted/20">
+                      <div 
+                        key={`${imageUrl}-${index}`} 
+                        className="group relative overflow-hidden rounded-lg border border-border bg-muted/20 pb-8 flex flex-col"
+                        draggable
+                        onDragStart={() => setDraggedItem({ type: 'main', index, url: imageUrl })}
+                        onDragOver={e => e.preventDefault()}
+                        onDrop={e => {
+                          e.stopPropagation();
+                          e.preventDefault();
+                          handleDropImage('main', index);
+                        }}
+                      >
                         <img src={imageUrl} alt={`Product image ${index + 1}`} className="h-28 w-full object-cover" />
                         <button
                           type="button"
@@ -929,11 +1026,30 @@ export function ProductFormShared({
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
+                        <div className="absolute bottom-0 left-0 right-0 p-1 bg-background/95 border-t border-border">
+                          <Input 
+                            value={imageUrl} 
+                            onChange={(e) => {
+                              const val = e.target.value;
+                              setProductImages(prev => prev.map((img, i) => i === index ? val : img));
+                            }}
+                            className="h-6 text-[10px] px-1 font-mono rounded-[4px]"
+                            title="Edit or copy URL"
+                          />
+                        </div>
                       </div>
                     ))}
                   </div>
                 ) : (
-                  <EmptyState icon={ImageIcon} message="No images yet — add a few photos so shoppers can see this product." />
+                  <div
+                    onDragOver={e => e.preventDefault()}
+                    onDrop={e => {
+                      e.preventDefault();
+                      handleDropImage('main', 0);
+                    }}
+                  >
+                    <EmptyState icon={ImageIcon} message="No images yet — add a few photos so shoppers can see this product. You can also drag images here." />
+                  </div>
                 )}
               </div>
             </Field>
@@ -1271,12 +1387,32 @@ export function ProductFormShared({
                             />
                           </label>
                         </div>
-                        {images.length > 0 && (
-                          <div className="flex flex-wrap gap-2">
-                            {images.map((url, imgIndex) => (
-                              <div key={imgIndex} className="relative h-16 w-16 overflow-hidden rounded-md border border-border/60">
+                        <div 
+                          className={`flex flex-wrap gap-2 p-1 min-h-[5rem] rounded-md border border-dashed border-border/50 ${images.length === 0 ? "items-center justify-center bg-muted/10" : ""}`}
+                          onDragOver={e => e.preventDefault()}
+                          onDrop={e => {
+                            e.preventDefault();
+                            handleDropImage('variant', images.length, combo.key);
+                          }}
+                        >
+                          {images.length === 0 ? (
+                            <span className="text-xs text-muted-foreground">Drag and drop images here</span>
+                          ) : (
+                            images.map((url, imgIndex) => (
+                              <div 
+                                key={imgIndex} 
+                                className="relative w-24 overflow-hidden rounded-md border border-border/60 bg-muted/10 flex flex-col"
+                                draggable
+                                onDragStart={() => setDraggedItem({ type: 'variant', index: imgIndex, key: combo.key, url })}
+                                onDragOver={e => e.preventDefault()}
+                                onDrop={e => {
+                                  e.stopPropagation();
+                                  e.preventDefault();
+                                  handleDropImage('variant', imgIndex, combo.key);
+                                }}
+                              >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={url} alt={combo.label} className="h-full w-full object-cover" />
+                                <img src={url} alt={combo.label} className="h-24 w-full object-cover" />
                                 <button
                                   type="button"
                                   onClick={() => {
@@ -1285,15 +1421,29 @@ export function ProductFormShared({
                                       [combo.key]: (prev[combo.key] ?? []).filter((_, i) => i !== imgIndex),
                                     }));
                                   }}
-                                  className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-background/90 text-muted-foreground hover:text-destructive"
+                                  className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground hover:text-destructive shadow-sm"
                                   aria-label={`Remove image ${imgIndex + 1} from ${combo.label}`}
                                 >
-                                  <Trash2 className="h-2.5 w-2.5" />
+                                  <Trash2 className="h-3 w-3" />
                                 </button>
+                                <div className="p-0.5 border-t border-border bg-background">
+                                  <Input 
+                                    value={url} 
+                                    onChange={(e) => {
+                                      const val = e.target.value;
+                                      setVariantImagesMap(prev => ({ 
+                                        ...prev, 
+                                        [combo.key]: (prev[combo.key] ?? []).map((img, i) => i === imgIndex ? val : img) 
+                                      }));
+                                    }}
+                                    className="h-5 text-[9px] px-1 font-mono rounded-sm"
+                                    title="Edit or copy URL"
+                                  />
+                                </div>
                               </div>
-                            ))}
-                          </div>
-                        )}
+                            ))
+                          )}
+                        </div>
                       </div>
                     );
                   })}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Edit, Loader2, Trash2 } from "lucide-react";
@@ -48,22 +49,13 @@ export function CategoryRowActions({
   return (
     <>
       <div className="flex items-center justify-end gap-3">
-        {/*
-          There's no category edit page yet — only src/app/admin/categories/new
-          exists in this project. Rather than link somewhere that 404s, this
-          is disabled with a tooltip. If/when a categories/[id]/edit page gets
-          built (mirroring the product edit page in this same change), swap
-          this back to a Link the same way ProductRowActions does it.
-        */}
-        <button
-          type="button"
-          disabled
-          title="Category editing isn't built yet"
-          className="text-muted-foreground/40 cursor-not-allowed"
-          aria-label={`Edit ${categoryName} (not available yet)`}
+        <Link
+          href={`/admin/categories/${categoryId}/edit`}
+          className="text-muted-foreground hover:text-foreground transition-colors"
+          aria-label={`Edit ${categoryName}`}
         >
           <Edit className="w-4 h-4" />
-        </button>
+        </Link>
         <button
           type="button"
           onClick={() => setIsDeleteOpen(true)}
