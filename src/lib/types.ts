@@ -117,6 +117,21 @@ export interface Order {
   createdAt: string;
 }
 
+export interface Address {
+  id: number;
+  title: string;
+  full_name: string;
+  phone: string;
+  email: string | null;
+  address_line_1: string;
+  address_line_2: string | null;
+  city: string;
+  state: string;
+  postal_code: string | null;
+  country: string;
+  is_default: boolean;
+}
+
 export interface Testimonial {
   id: string;
   name: string;

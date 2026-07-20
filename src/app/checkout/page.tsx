@@ -3,6 +3,7 @@ import { formatPrice } from "@/lib/utils";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useCart } from "@/components/cart/CartProvider";
 import { createClient } from "@/utils/supabase/client";
 import { User } from "@supabase/supabase-js";
@@ -12,12 +13,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
+import { Checkbox } from "@/components/ui/checkbox";
+import { getAddresses, addAddress, updateAddress, type AddressInput } from "@/app/actions/addresses";
+import type { Address } from "@/lib/types";
 import {
   ArrowLeft,
   Banknote,
   ShoppingBag,
   Loader2,
-  CreditCard
+  CreditCard,
+  MapPin,
+  Plus,
+  Star,
+  Pencil
 } from "lucide-react";
 
 const paymentMethods = [
@@ -53,6 +61,25 @@ const cities = [
   "Other",
 ];
 
+const provinces = [
+  "Punjab",
+  "Sindh",
+  "Khyber Pakhtunkhwa",
+  "Balochistan",
+  "Islamabad Capital Territory",
+  "Gilgit-Baltistan",
+  "Azad Kashmir",
+];
+
+const emptyAddressForm = {
+  title: "Home",
+  address_line_1: "",
+  address_line_2: "",
+  city: "",
+  state: "",
+  postal_code: "",
+};
+
 export default function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
   const [paymentMethod, setPaymentMethod] = useState<string>("rapidpay");
@@ -61,13 +88,21 @@ export default function CheckoutPage() {
     name: "",
     email: "",
     phone: "",
-    address: "",
-    city: "",
     notes: "",
   });
 
   const [user, setUser] = useState<User | null>(null);
   const supabase = createClient();
+
+  // Saved addresses
+  const [addresses, setAddresses] = useState<Address[]>([]);
+  const [addressesLoading, setAddressesLoading] = useState(false);
+  const [selectedAddressId, setSelectedAddressId] = useState<number | "new">("new");
+  const [addressForm, setAddressForm] = useState(emptyAddressForm);
+  const [saveAddress, setSaveAddress] = useState(true);
+  const [setAsDefault, setSetAsDefault] = useState(false);
+  const [isSavingAddress, setIsSavingAddress] = useState(false);
+  const [editingAddressId, setEditingAddressId] = useState<number | null>(null);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -84,6 +119,25 @@ export default function CheckoutPage() {
               phone: profileData?.phone_number || prev.phone,
             }));
           });
+
+        // Load saved addresses
+        setAddressesLoading(true);
+        getAddresses()
+          .then((data) => {
+            setAddresses(data as Address[]);
+            const defaultAddr = data.find((a) => a.is_default) ?? data[0];
+            if (defaultAddr) {
+              setSelectedAddressId(defaultAddr.id);
+              setSaveAddress(false);
+              setFormData((prev) => ({
+                ...prev,
+                name: prev.name || defaultAddr.full_name || prev.name,
+                phone: prev.phone || defaultAddr.phone || prev.phone,
+                email: prev.email || defaultAddr.email || prev.email,
+              }));
+            }
+          })
+          .finally(() => setAddressesLoading(false));
       }
     });
   }, [supabase]);
@@ -102,11 +156,135 @@ export default function CheckoutPage() {
     }));
   };
 
+  const handleAddressFormChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
+  ) => {
+    setAddressForm((prev) => ({
+      ...prev,
+      [e.target.name]: e.target.value,
+    }));
+  };
+
+  const startNewAddress = () => {
+    setEditingAddressId(null);
+    setAddressForm(emptyAddressForm);
+    setSetAsDefault(false);
+    setSaveAddress(true);
+    setSelectedAddressId("new");
+  };
+
+  const startEditAddress = (addr: Address) => {
+    setEditingAddressId(addr.id);
+    setAddressForm({
+      title: addr.title,
+      address_line_1: addr.address_line_1,
+      address_line_2: addr.address_line_2 || "",
+      city: addr.city,
+      state: addr.state,
+      postal_code: addr.postal_code || "",
+    });
+    setSetAsDefault(addr.is_default);
+    setSelectedAddressId("new");
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (
+      selectedAddressId === "new" &&
+      (!addressForm.address_line_1 || !addressForm.city || !addressForm.state)
+    ) {
+      toast.error("Please fill in your shipping address.");
+      return;
+    }
+
     setIsSubmitting(true);
     try {
+      // Resolve the shipping address: either a previously saved one, or
+      // whatever was just typed into the "new address" form below.
+      let shipping = { address: "", city: "", state: "" };
+
+      if (selectedAddressId !== "new") {
+        const saved = addresses.find((a) => a.id === selectedAddressId);
+        if (saved) {
+          shipping = {
+            address: saved.address_line_2
+              ? `${saved.address_line_1}, ${saved.address_line_2}`
+              : saved.address_line_1,
+            city: saved.city,
+            state: saved.state,
+          };
+
+          // If the shopper tweaked their name/phone/email in Contact
+          // Information for this order, keep the saved address in sync.
+          if (
+            user &&
+            (saved.full_name !== formData.name ||
+              saved.phone !== formData.phone ||
+              (saved.email || "") !== formData.email)
+          ) {
+            setIsSavingAddress(true);
+            await updateAddress(saved.id, {
+              title: saved.title,
+              full_name: formData.name,
+              phone: formData.phone,
+              email: formData.email || undefined,
+              address_line_1: saved.address_line_1,
+              address_line_2: saved.address_line_2 || undefined,
+              city: saved.city,
+              state: saved.state,
+              postal_code: saved.postal_code || undefined,
+              is_default: saved.is_default,
+            } satisfies AddressInput);
+            setIsSavingAddress(false);
+          }
+        }
+      }
+
+      if (selectedAddressId === "new") {
+        shipping = {
+          address: addressForm.address_line_2
+            ? `${addressForm.address_line_1}, ${addressForm.address_line_2}`
+            : addressForm.address_line_1,
+          city: addressForm.city,
+          state: addressForm.state,
+        };
+
+        // Persist this address to the account: update it if we're editing
+        // a previously saved one, otherwise save it as new (if opted in).
+        if (user && editingAddressId) {
+          setIsSavingAddress(true);
+          await updateAddress(editingAddressId, {
+            title: addressForm.title || "Home",
+            full_name: formData.name,
+            phone: formData.phone,
+            email: formData.email || undefined,
+            address_line_1: addressForm.address_line_1,
+            address_line_2: addressForm.address_line_2 || undefined,
+            city: addressForm.city,
+            state: addressForm.state,
+            postal_code: addressForm.postal_code || undefined,
+            is_default: setAsDefault,
+          } satisfies AddressInput);
+          setIsSavingAddress(false);
+        } else if (user && saveAddress) {
+          setIsSavingAddress(true);
+          await addAddress({
+            title: addressForm.title || "Home",
+            full_name: formData.name,
+            phone: formData.phone,
+            email: formData.email || undefined,
+            address_line_1: addressForm.address_line_1,
+            address_line_2: addressForm.address_line_2 || undefined,
+            city: addressForm.city,
+            state: addressForm.state,
+            postal_code: addressForm.postal_code || undefined,
+            is_default: setAsDefault,
+          } satisfies AddressInput);
+          setIsSavingAddress(false);
+        }
+      }
+
       const orderId = `LC-${Date.now()}`;
       const res = await fetch("/api/checkout", {
         method: "POST",
@@ -116,7 +294,7 @@ export default function CheckoutPage() {
           phone: formData.phone,
           email: formData.email || "noemail@example.com",
           orderId,
-          formData,
+          formData: { ...formData, ...shipping },
           items,
           subtotal,
           shippingCost,
@@ -201,102 +379,283 @@ export default function CheckoutPage() {
           <div className="grid lg:grid-cols-3 gap-8">
             {/* Left: Form */}
             <div className="lg:col-span-2 space-y-8 min-w-0">
-              {/* Contact Information */}
+              {/* Contact & Shipping */}
               <div className="bg-white rounded-2xl border border-border/50 p-6">
-                <h2 className="font-heading text-lg font-bold text-charcoal mb-4">
-                  Contact Information
-                </h2>
-                <div className="grid sm:grid-cols-2 gap-4">
-                  <div>
-                    <Label htmlFor="name">Full Name *</Label>
-                    <Input
-                      id="name"
-                      name="name"
-                      required
-                      value={formData.name}
-                      onChange={handleInputChange}
-                      placeholder="Your full name"
-                      className="mt-1.5 bg-white"
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="phone">Phone Number *</Label>
-                    <Input
-                      id="phone"
-                      name="phone"
-                      type="tel"
-                      required
-                      value={formData.phone}
-                      onChange={handleInputChange}
-                      placeholder="03XX-XXXXXXX"
-                      className="mt-1.5 bg-white"
-                    />
-                  </div>
-                  <div className="sm:col-span-2">
-                    <Label htmlFor="email">Email (optional)</Label>
-                    <Input
-                      id="email"
-                      name="email"
-                      type="email"
-                      value={formData.email}
-                      onChange={handleInputChange}
-                      placeholder="your@email.com"
-                      className="mt-1.5 bg-white"
-                    />
-                  </div>
+                <div className="flex items-center justify-between mb-4">
+                  <h2 className="font-heading text-lg font-bold text-charcoal">
+                    Contact &amp; Shipping
+                  </h2>
+                  {user && addresses.length > 0 && selectedAddressId !== "new" && (
+                    <button
+                      type="button"
+                      onClick={startNewAddress}
+                      className="inline-flex items-center gap-1 text-xs font-medium text-rose-petal hover:underline"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      Add new address
+                    </button>
+                  )}
                 </div>
+
+                {addressesLoading ? (
+                  <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Loading your addresses…
+                  </div>
+                ) : (
+                  <>
+                    {/* ── Saved address chooser (up top) ─────────────── */}
+                    {user && addresses.length > 0 && (
+                      <div className={`grid sm:grid-cols-2 gap-3 ${selectedAddressId === "new" ? "mb-6" : ""}`}>
+                        {addresses.map((addr) => (
+                          <div
+                            key={addr.id}
+                            className={`relative p-4 rounded-xl border transition-all ${
+                              selectedAddressId === addr.id
+                                ? "border-rose-petal bg-rose-petal/5 ring-1 ring-rose-petal/20"
+                                : "border-border hover:border-rose-petal/30"
+                            }`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setSelectedAddressId(addr.id);
+                                setFormData((prev) => ({
+                                  ...prev,
+                                  name: addr.full_name || prev.name,
+                                  phone: addr.phone || prev.phone,
+                                  email: addr.email || prev.email,
+                                }));
+                              }}
+                              className="w-full text-left"
+                            >
+                              <div className="flex items-center gap-1.5 mb-1 pr-6">
+                                <MapPin className="w-3.5 h-3.5 text-rose-petal shrink-0" />
+                                <span className="text-sm font-medium text-charcoal">
+                                  {addr.title}
+                                </span>
+                                {addr.is_default && (
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-rose-petal bg-rose-petal/10 rounded-full px-1.5 py-0.5">
+                                    <Star className="w-2.5 h-2.5 fill-current" />
+                                    Default
+                                  </span>
+                                )}
+                              </div>
+                              {addr.full_name && (
+                                <p className="text-xs font-medium text-charcoal">{addr.full_name}</p>
+                              )}
+                              <p className="text-xs text-muted-foreground leading-relaxed">
+                                {addr.address_line_1}
+                                {addr.address_line_2 ? `, ${addr.address_line_2}` : ""}, {addr.city}, {addr.state}
+                              </p>
+                              <p className="text-xs text-muted-foreground mt-0.5">{addr.phone}</p>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startEditAddress(addr)}
+                              className="absolute top-3 right-3 text-muted-foreground hover:text-rose-petal transition-colors"
+                              aria-label="Edit address"
+                            >
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
+                        {selectedAddressId === "new" && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingAddressId(null);
+                              setAddressForm(emptyAddressForm);
+                              setSelectedAddressId(addresses.find((a) => a.is_default)?.id ?? addresses[0]?.id ?? "new");
+                            }}
+                            className="p-4 rounded-xl border border-dashed border-border text-sm text-muted-foreground hover:border-rose-petal/30 hover:text-rose-petal transition-colors"
+                          >
+                            Cancel and use a saved address
+                          </button>
+                        )}
+                      </div>
+                    )}
+
+                    {/* ── Contact fields + new/edit address form ──────── */}
+                    {selectedAddressId === "new" && (
+                      <>
+                        {user && addresses.length > 0 && <Separator className="mb-6" />}
+                        <div className="space-y-4">
+                          {editingAddressId && (
+                            <p className="text-xs font-medium text-rose-petal">Editing saved address</p>
+                          )}
+
+                          <div className="grid sm:grid-cols-2 gap-4">
+                            <div>
+                              <Label htmlFor="name">Full Name *</Label>
+                              <Input
+                                id="name"
+                                name="name"
+                                required
+                                value={formData.name}
+                                onChange={handleInputChange}
+                                placeholder="Your full name"
+                                className="mt-1.5 bg-white"
+                              />
+                            </div>
+                            <div>
+                              <Label htmlFor="phone">Phone Number *</Label>
+                              <Input
+                                id="phone"
+                                name="phone"
+                                type="tel"
+                                required
+                                value={formData.phone}
+                                onChange={handleInputChange}
+                                placeholder="03XX-XXXXXXX"
+                                className="mt-1.5 bg-white"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <Label htmlFor="email">Email (optional)</Label>
+                            <Input
+                              id="email"
+                              name="email"
+                              type="email"
+                              value={formData.email}
+                              onChange={handleInputChange}
+                              placeholder="your@email.com"
+                              className="mt-1.5 bg-white"
+                            />
+                          </div>
+
+                          <div className="grid sm:grid-cols-2 gap-4">
+                            <div>
+                              <Label htmlFor="addr-title">Address Label</Label>
+                              <Input
+                                id="addr-title"
+                                name="title"
+                                value={addressForm.title}
+                                onChange={handleAddressFormChange}
+                                placeholder="Home, Office, etc."
+                                className="mt-1.5 bg-white"
+                              />
+                            </div>
+                            <div>
+                              <Label htmlFor="addr-postal">Postal Code (optional)</Label>
+                              <Input
+                                id="addr-postal"
+                                name="postal_code"
+                                value={addressForm.postal_code}
+                                onChange={handleAddressFormChange}
+                                placeholder="54000"
+                                className="mt-1.5 bg-white"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <Label htmlFor="address_line_1">Street Address *</Label>
+                            <Textarea
+                              id="address_line_1"
+                              name="address_line_1"
+                              required
+                              value={addressForm.address_line_1}
+                              onChange={handleAddressFormChange}
+                              placeholder="House/Flat no., Street, Area"
+                              className="mt-1.5 bg-white resize-none"
+                              rows={2}
+                            />
+                          </div>
+                          <div>
+                            <Label htmlFor="address_line_2">Apartment, suite, etc. (optional)</Label>
+                            <Input
+                              id="address_line_2"
+                              name="address_line_2"
+                              value={addressForm.address_line_2}
+                              onChange={handleAddressFormChange}
+                              placeholder="Landmark, floor, unit…"
+                              className="mt-1.5 bg-white"
+                            />
+                          </div>
+                          <div className="grid sm:grid-cols-2 gap-4">
+                            <div>
+                              <Label htmlFor="addr-city">City *</Label>
+                              <select
+                                id="addr-city"
+                                name="city"
+                                required
+                                value={addressForm.city}
+                                onChange={handleAddressFormChange}
+                                className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal"
+                              >
+                                <option value="">Select a city</option>
+                                {cities.map((city) => (
+                                  <option key={city} value={city}>
+                                    {city}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                            <div>
+                              <Label htmlFor="addr-state">Province *</Label>
+                              <select
+                                id="addr-state"
+                                name="state"
+                                required
+                                value={addressForm.state}
+                                onChange={handleAddressFormChange}
+                                className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal"
+                              >
+                                <option value="">Select a province</option>
+                                {provinces.map((p) => (
+                                  <option key={p} value={p}>
+                                    {p}
+                                  </option>
+                                ))}
+                              </select>
+                            </div>
+                          </div>
+
+                          {user && (
+                            <div className="space-y-2 pt-1">
+                              {!editingAddressId && (
+                                <label className="flex items-center gap-2 text-sm text-charcoal cursor-pointer">
+                                  <Checkbox
+                                    checked={saveAddress}
+                                    onCheckedChange={(v) => setSaveAddress(v === true)}
+                                  />
+                                  Save this address for future orders
+                                </label>
+                              )}
+                              {(editingAddressId || saveAddress) && (
+                                <label className="flex items-center gap-2 text-sm text-charcoal cursor-pointer">
+                                  <Checkbox
+                                    checked={setAsDefault}
+                                    onCheckedChange={(v) => setSetAsDefault(v === true)}
+                                  />
+                                  Set as default address
+                                </label>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
+                  </>
+                )}
               </div>
 
-              {/* Shipping Address */}
+              {/* Order Notes */}
               <div className="bg-white rounded-2xl border border-border/50 p-6">
                 <h2 className="font-heading text-lg font-bold text-charcoal mb-4">
-                  Shipping Address
+                  Order Notes
                 </h2>
-                <div className="space-y-4">
-                  <div>
-                    <Label htmlFor="address">Street Address *</Label>
-                    <Textarea
-                      id="address"
-                      name="address"
-                      required
-                      value={formData.address}
-                      onChange={handleInputChange}
-                      placeholder="House/Flat no., Street, Area"
-                      className="mt-1.5 bg-white resize-none"
-                      rows={2}
-                    />
-                  </div>
-                  <div>
-                    <Label htmlFor="city">City *</Label>
-                    <select
-                      id="city"
-                      name="city"
-                      required
-                      value={formData.city}
-                      onChange={handleInputChange}
-                      className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal"
-                    >
-                      <option value="">Select a city</option>
-                      {cities.map((city) => (
-                        <option key={city} value={city}>
-                          {city}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <Label htmlFor="notes">Order Notes (optional)</Label>
-                    <Textarea
-                      id="notes"
-                      name="notes"
-                      value={formData.notes}
-                      onChange={handleInputChange}
-                      placeholder="Any special instructions for delivery..."
-                      className="mt-1.5 bg-white resize-none"
-                      rows={2}
-                    />
-                  </div>
-                </div>
+                <Label htmlFor="notes">Special instructions (optional)</Label>
+                <Textarea
+                  id="notes"
+                  name="notes"
+                  value={formData.notes}
+                  onChange={handleInputChange}
+                  placeholder="Any special instructions for delivery..."
+                  className="mt-1.5 bg-white resize-none"
+                  rows={2}
+                />
               </div>
 
               {/* Payment Method */}
@@ -367,10 +726,14 @@ export default function CheckoutPage() {
                       key={item.cartItemId}
                       className="flex items-center gap-3"
                     >
-                      <div className="w-12 h-12 rounded-lg bg-linear-to-br from-blush to-champagne flex items-center justify-center shrink-0">
-                        <span className="font-heading text-lg text-rose-petal/30">
-                          {item.product.name.charAt(0)}
-                        </span>
+                      <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-linear-to-br from-blush to-champagne shrink-0">
+                        <Image
+                          src={item.product.images[0] || "/images/placeholder.jpg"}
+                          alt={item.product.name}
+                          fill
+                          className="object-cover"
+                          sizes="48px"
+                        />
                       </div>
                       <div className="flex-1 min-w-0">
                         <p className="text-sm text-charcoal truncate">
@@ -422,7 +785,9 @@ export default function CheckoutPage() {
                   {isSubmitting ? (
                     <span className="flex items-center gap-2">
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      {paymentMethod === "rapidpay"
+                      {isSavingAddress
+                        ? "Saving address…"
+                        : paymentMethod === "rapidpay"
                         ? "Redirecting to payment…"
                         : "Placing order…"}
                     </span>

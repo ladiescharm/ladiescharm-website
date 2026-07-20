@@ -27,7 +27,7 @@ export async function POST(req: NextRequest) {
         shipping_name: formData.name,
         shipping_address: formData.address,
         shipping_city: formData.city,
-        shipping_state: formData.city, // fallback to city
+        shipping_state: formData.state,
         shipping_country: 'pk',
         notes: '',
         payment_method: paymentMethod,

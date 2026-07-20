@@ -236,7 +236,7 @@ export function OrdersClient({ allOrders }: { allOrders: any[] }) {
                       <div className="flex items-center gap-1.5">
                         {order.status === "pending" && <CancelOrderButton orderId={order.id} />}
                         {order.status === "delivered" && <ReturnOrderButton orderId={order.id} />}
-                        {(order.status === "cancelled" || order.status === "return_requested" || order.status === "returned") && (
+                        {(order.status === "cancelled" || order.status === "returned") && (
                           <ReorderButton orderId={order.id} />
                         )}
                       </div>
