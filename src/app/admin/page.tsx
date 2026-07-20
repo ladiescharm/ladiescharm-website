@@ -1,4 +1,6 @@
 import { getDashboardData } from "./actions";
+import { OrderStatusSelect } from "./OrderStatusSelect";
+import { PaymentStatusSelect } from "./PaymentStatusSelect";
 import Link from "next/link";
 import { ArrowUpRight, ArrowDownRight, Minus } from "lucide-react";
 
@@ -120,9 +122,10 @@ export default async function AdminDashboardPage() {
         ) : (
           <div className="divide-y divide-border">
             {/* Header */}
-            <div className="grid grid-cols-[1fr_160px_120px_100px_100px] gap-4 pb-3 text-xs font-medium text-muted-foreground uppercase tracking-wider">
+            <div className="grid grid-cols-[1fr_140px_110px_130px_90px_100px] gap-4 pb-3 text-xs font-medium text-muted-foreground uppercase tracking-wider">
               <span>Customer</span>
               <span>Order</span>
+              <span>Method</span>
               <span>Payment</span>
               <span>Total</span>
               <span>Status</span>
@@ -132,7 +135,7 @@ export default async function AdminDashboardPage() {
               return (
                 <div
                   key={order.id}
-                  className="grid grid-cols-[1fr_160px_120px_100px_100px] gap-4 py-3.5 items-center hover:bg-muted/30 -mx-2 px-2 rounded-md transition-colors"
+                  className="grid grid-cols-[1fr_140px_110px_130px_90px_100px] gap-4 py-3.5 items-center hover:bg-muted/30 -mx-2 px-2 rounded-md transition-colors"
                 >
                   <div>
                     <p className="text-sm font-medium text-foreground">{order.shipping_name}</p>
@@ -144,10 +147,13 @@ export default async function AdminDashboardPage() {
                   <p className="text-sm text-muted-foreground">
                     {paymentMethodLabels[order.payment_method] ?? order.payment_method}
                   </p>
+                  <div className="flex items-center">
+                    <PaymentStatusSelect orderId={order.id} currentStatus={order.payment_status} />
+                  </div>
                   <p className="text-sm font-semibold text-foreground tabular-nums">{fmt(order.total)}</p>
-                  <span className={`inline-block text-xs font-medium px-2 py-0.5 rounded-full w-fit ${s.className}`}>
-                    {s.label}
-                  </span>
+                  <div className="flex items-center">
+                    <OrderStatusSelect orderId={order.id} currentStatus={order.status} />
+                  </div>
                 </div>
               );
             })}

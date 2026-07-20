@@ -1,12 +1,92 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { createAdminClient } from '@/utils/supabase/admin';
+import { createClient } from '@/utils/supabase/server';
+import { cookies } from 'next/headers';
 
 export async function POST(req: NextRequest) {
   try {
-    const { amount, phone, email, orderId } = await req.json();
+    const { amount, phone, email, orderId, formData, items, subtotal, shippingCost, paymentMethod = 'rapidpay' } = await req.json();
+
+    const env = process.env.RG_ENVIRONMENT || 'TEST';
+    const isTest = env === 'TEST';
+
+    // ── Step 0: Save Order to Database ─────────────────────────────────────────
+    const cookieStore = await cookies();
+    const supabase = createClient(cookieStore);
+    const { data: { user } } = await supabase.auth.getUser();
+    const adminClient = createAdminClient();
+
+    // Insert order
+    const { data: orderData, error: orderError } = await adminClient
+      .from('orders')
+      .insert({
+        order_number: orderId,
+        customer_id: user?.id || null,
+        contact_email: email,
+        contact_phone: phone,
+        shipping_name: formData.name,
+        shipping_address: formData.address,
+        shipping_city: formData.city,
+        shipping_state: formData.city, // fallback to city
+        shipping_country: 'pk',
+        notes: '',
+        payment_method: paymentMethod,
+        payment_status: 'pending',
+        subtotal: subtotal,
+        shipping_cost: shippingCost,
+        total: amount,
+        status: 'pending',
+      })
+      .select('id')
+      .single();
+
+    if (orderError || !orderData) {
+      console.error('[Checkout] Failed to create order:', orderError);
+      return NextResponse.json({ error: 'Failed to create order.' }, { status: 500 });
+    }
+
+    // Insert order items
+    const orderItems = items.map((item: any) => {
+      const variant = item.variantId 
+        ? item.product.variants?.find((v: any) => v.id === item.variantId) 
+        : null;
+        
+      const unitPrice = variant 
+        ? (variant.special_price ?? variant.price) 
+        : (item.product.special_price ?? item.product.price);
+
+      return {
+        order_id: orderData.id,
+        product_id: item.product.id,
+        variant_id: item.variantId || null,
+        product_name: item.product.name,
+        product_options: variant ? variant.options : (item.customizations || {}),
+        quantity: item.quantity,
+        unit_price: unitPrice,
+        total_price: unitPrice * item.quantity,
+      };
+    });
+
+    const { error: itemsError } = await adminClient
+      .from('order_items')
+      .insert(orderItems);
+
+    if (itemsError) {
+      console.error('[Checkout] Failed to create order items:', itemsError);
+      // Not failing the request, but we should log it.
+    }
+
+    if (paymentMethod === 'cod') {
+      return NextResponse.json({ success: true });
+    }
 
     // ── Step 1: Get Bearer token ───────────────────────────────────────────────
+    // The sandbox accepts the shared test client "client" and "secret".
+    const clientId = isTest ? 'client' : process.env.RG_MERCHANT_ID;
+    const clientSecret = isTest ? 'secret' : process.env.RG_CLIENT_SECRET;
+
     const creds = Buffer
-      .from(`${process.env.RG_MERCHANT_ID}:${process.env.RG_CLIENT_SECRET}`)
+      .from(`${clientId}:${clientSecret}`)
       .toString('base64');
 
     const tokenRes = await fetch('https://secure.rapid-gateway.com/oauth2/token', {
@@ -40,21 +120,25 @@ export async function POST(req: NextRequest) {
       CUSTOMER_MOBILE_NO:     phone,
       CUSTOMER_EMAIL_ADDRESS: email || 'noemail@example.com',
       BASKET_ID:              orderId,
-      SUCCESS_URL:            `${baseUrl}/payment/success`,
-      FAILURE_URL:            `${baseUrl}/payment/failure`,
+      SUCCESS_URL:            `${baseUrl}/order/success?order_id=${orderId}`,
+      FAILURE_URL:            `${baseUrl}/payment/failure?order_id=${orderId}`,
       CHECKOUT_URL:           `${baseUrl}/checkout`,
       VERSION:                '1.0.0',
       PROCCODE:               '0',
     });
 
+    const endpoint = isTest
+      ? 'https://secure.rapid-gateway.com/sandbox/process-transaction'
+      : 'https://secure.rapid-gateway.com/rapid/process-transaction';
+
     const payRes = await fetch(
-      'https://secure.rapid-gateway.com/rapid/process-transaction',
+      endpoint,
       {
         method: 'POST',
         headers: {
           Authorization:   `Bearer ${access_token}`,
           'Content-Type':  'application/x-www-form-urlencoded',
-          'X-Environment': 'TEST',
+          'X-Environment': env,
         },
         body: body.toString(),
         redirect: 'manual', // capture Location header without following it

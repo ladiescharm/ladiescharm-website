@@ -2,13 +2,31 @@ import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { ShoppingBag } from "lucide-react";
 import Link from "next/link";
+import { formatPrice } from "@/lib/utils";
+
+const statusConfig: Record<string, { label: string; className: string }> = {
+  pending: { label: "Pending", className: "text-amber-700 bg-amber-50 border border-amber-200" },
+  confirmed: { label: "Confirmed", className: "text-blue-700 bg-blue-50 border border-blue-200" },
+  shipped: { label: "Shipped", className: "text-indigo-700 bg-indigo-50 border border-indigo-200" },
+  delivered: { label: "Delivered", className: "text-green-700 bg-green-50 border border-green-200" },
+  cancelled: { label: "Cancelled", className: "text-red-700 bg-red-50 border border-red-200" },
+};
 
 export default async function ProfileOverviewPage() {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
   const { data: { user } } = await supabase.auth.getUser();
 
-  const orders: any[] = [];
+  // Fetch recent orders for the logged-in user
+  const { data: orders } = await supabase
+    .from("orders")
+    .select("id, order_number, total, status, payment_method, created_at")
+    .eq("customer_id", user?.id ?? "")
+    .order("created_at", { ascending: false })
+    .limit(5);
+
+  const recentOrders = orders ?? [];
+
   return (
     <div className="space-y-10">
       {/* Heading */}
@@ -37,26 +55,43 @@ export default async function ProfileOverviewPage() {
 
       {/* Recent orders */}
       <div className="space-y-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent Orders</h2>
-        {orders.length > 0 ? (
+        <div className="flex items-center justify-between">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent Orders</h2>
+          {recentOrders.length > 0 && (
+            <Link href="/profile/orders" className="text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors">
+              View all →
+            </Link>
+          )}
+        </div>
+        {recentOrders.length > 0 ? (
           <div className="divide-y divide-border">
-            {orders.map((order: any) => (
-              <div key={order.id} className="flex justify-between items-center py-4">
-                <div>
-                  <p className="text-sm font-medium text-foreground">#{order.order_number}</p>
-                  <p className="text-xs text-muted-foreground mt-0.5">{new Date(order.created_at).toLocaleDateString()}</p>
+            {recentOrders.map((order: any) => {
+              const s = statusConfig[order.status] ?? { label: order.status, className: "text-muted-foreground bg-muted" };
+              return (
+                <div key={order.id} className="flex justify-between items-center py-4">
+                  <div>
+                    <p className="text-sm font-medium text-foreground font-mono">#{order.order_number}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      {new Date(order.created_at).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" })}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <p className="text-sm font-semibold text-foreground tabular-nums">{formatPrice(order.total)}</p>
+                    <span className={`text-[11px] font-medium px-2 py-0.5 rounded-full ${s.className}`}>
+                      {s.label}
+                    </span>
+                  </div>
                 </div>
-                <div className="text-right">
-                  <p className="text-sm font-semibold text-foreground">Rs. {order.total.toLocaleString()}</p>
-                  <span className="text-xs text-muted-foreground capitalize">{order.status}</span>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         ) : (
           <div className="py-10 text-center">
             <ShoppingBag className="w-7 h-7 text-muted-foreground/40 mx-auto mb-3" />
             <p className="text-sm text-muted-foreground">No orders yet.</p>
+            <Link href="/" className="text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors mt-2 inline-block">
+              Start shopping →
+            </Link>
           </div>
         )}
       </div>

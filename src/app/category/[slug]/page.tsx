@@ -74,6 +74,8 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     }
   }
 
+  products = products.filter(p => p.inStock);
+
   // 3. Handle Sidebar and Breadcrumbs navigation data
   const isTopLevel = category.parent_id === null;
   

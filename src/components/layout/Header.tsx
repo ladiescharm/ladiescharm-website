@@ -13,7 +13,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight } from "lucide-react";
+import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package } from "lucide-react";
 import { Category } from "@/lib/types";
 import { User } from "@supabase/supabase-js";
 import {
@@ -143,6 +143,12 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
                       <Link href="/profile" className="cursor-pointer flex items-center">
                         <LayoutDashboard className="mr-2 h-4 w-4" />
                         <span>Profile Dashboard</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem asChild>
+                      <Link href="/profile/orders" className="cursor-pointer flex items-center">
+                        <Package className="mr-2 h-4 w-4" />
+                        <span>My Orders</span>
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>

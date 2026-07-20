@@ -1,0 +1,31 @@
+import { createClient } from "@/utils/supabase/server";
+import { cookies } from "next/headers";
+import { OrdersClient } from "./OrdersClient";
+
+export default async function OrdersPage() {
+  const cookieStore = await cookies();
+  const supabase = createClient(cookieStore);
+  const { data: { user } } = await supabase.auth.getUser();
+
+  const { data: orders } = await supabase
+    .from("orders")
+    .select("id, order_number, total, subtotal, shipping_cost, status, payment_method, payment_status, shipping_name, shipping_address, shipping_city, created_at, order_items(id, product_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url)))")
+    .eq("customer_id", user?.id ?? "")
+    .order("created_at", { ascending: false });
+
+  const allOrders = orders ?? [];
+
+  return (
+    <div className="space-y-8">
+      {/* Heading */}
+      <div className="border-b border-border pb-6">
+        <h1 className="text-lg font-semibold text-foreground mb-0.5">My Orders</h1>
+        <p className="text-sm text-muted-foreground">
+          Track and manage your orders here.
+        </p>
+      </div>
+
+      <OrdersClient allOrders={allOrders} />
+    </div>
+  );
+}

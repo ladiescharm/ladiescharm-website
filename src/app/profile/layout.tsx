@@ -2,12 +2,13 @@ import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-import { User, Settings, Lock, Bell, LogOut } from "lucide-react";
+import { User, Settings, Lock, Bell, LogOut, ShoppingBag } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { logout } from "@/app/(auth)/actions";
 
 const navLinks = [
   { href: "/profile", label: "Overview", icon: User },
+  { href: "/profile/orders", label: "Orders", icon: ShoppingBag },
   { href: "/profile/edit", label: "Edit Profile", icon: Settings },
   { href: "/profile/security", label: "Password", icon: Lock },
   { href: "/profile/notifications", label: "Notifications", icon: Bell },

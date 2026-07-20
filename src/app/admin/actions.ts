@@ -1,6 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/utils/supabase/admin";
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -97,4 +98,58 @@ export async function uploadImage(formData: FormData) {
 
   const { data } = admin.storage.from("images").getPublicUrl(filePath);
   return { url: data.publicUrl };
+}
+
+// ── Orders ────────────────────────────────────────────────────────────────────
+
+export async function updateOrderStatus(orderId: number, status: string) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data: order } = await admin
+    .from("orders")
+    .select("payment_status")
+    .eq("id", orderId)
+    .single();
+
+  const updates: any = { status };
+  if (status === "returned" && order?.payment_status === "paid") {
+    updates.payment_status = "refund_pending";
+  }
+  if (status === "cancelled" && order?.payment_status === "paid") {
+    updates.payment_status = "refund_pending";
+  }
+
+  const { error } = await admin
+    .from("orders")
+    .update(updates)
+    .eq("id", orderId);
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/profile");
+  revalidatePath("/profile/orders");
+  return { success: true };
+}
+
+export async function updatePaymentStatus(orderId: number, paymentStatus: string) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { error } = await admin
+    .from("orders")
+    .update({ payment_status: paymentStatus })
+    .eq("id", orderId);
+
+  if (error) {
+    return { error: error.message };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/profile");
+  revalidatePath("/profile/orders");
+  return { success: true };
 }

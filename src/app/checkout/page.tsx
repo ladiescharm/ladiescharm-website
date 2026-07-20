@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useCart } from "@/components/cart/CartProvider";
 import { createClient } from "@/utils/supabase/client";
 import { User } from "@supabase/supabase-js";
+import { toast } from "sonner";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,21 +14,18 @@ import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import {
   ArrowLeft,
-  CheckCircle,
-  CreditCard,
   Banknote,
-  Smartphone,
   ShoppingBag,
   Loader2,
-  Zap,
+  CreditCard
 } from "lucide-react";
 
 const paymentMethods = [
   {
     id: "rapidpay",
-    label: "RapidPay",
-    desc: "Card, Wallet, Bank & Raast — secure inline checkout",
-    icon: Zap,
+    label: "Pay Online",
+    desc: "Pay online with Card, JazzCash, Easypaisa, Bank & Raast",
+    icon: CreditCard,
   },
   {
     id: "cod",
@@ -57,10 +55,8 @@ const cities = [
 
 export default function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
-  const [orderPlaced, setOrderPlaced] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<string>("rapidpay");
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [checkoutError, setCheckoutError] = useState<string | null>(null);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -108,47 +104,49 @@ export default function CheckoutPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setCheckoutError(null);
 
-    // ── RapidPay: server-side token + redirect ─────────────────────────────
-    if (paymentMethod === "rapidpay") {
-      setIsSubmitting(true);
-      try {
-        const orderId = `LC-${Date.now()}`;
-        const res = await fetch("/api/checkout", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            amount: total,
-            phone: formData.phone,
-            email: formData.email || "noemail@example.com",
-            orderId,
-          }),
-        });
-        const data = await res.json();
-        if (!res.ok || !data.redirectUrl) {
-          throw new Error(data.error ?? "Could not create payment session.");
-        }
+    setIsSubmitting(true);
+    try {
+      const orderId = `LC-${Date.now()}`;
+      const res = await fetch("/api/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          amount: total,
+          phone: formData.phone,
+          email: formData.email || "noemail@example.com",
+          orderId,
+          formData,
+          items,
+          subtotal,
+          shippingCost,
+          paymentMethod,
+        }),
+      });
+      const data = await res.json();
+      
+      if (!res.ok) {
+        throw new Error(data.error ?? "Could not process order.");
+      }
+      
+      if (paymentMethod === "rapidpay" && data.redirectUrl) {
         // Redirect browser to RapidGateway hosted checkout
         window.location.href = data.redirectUrl;
-      } catch (err) {
-        setCheckoutError(
-          err instanceof Error ? err.message : "Payment initiation failed."
-        );
-        setIsSubmitting(false);
+      } else if (paymentMethod === "cod") {
+        window.location.href = `/order/success?order_id=${orderId}`;
+      } else {
+        throw new Error("Invalid response from server.");
       }
-      return;
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Order placement failed."
+      );
+      setIsSubmitting(false);
     }
-
-    // ── Other methods: mock flow ───────────────────────────────────────────
-    setIsSubmitting(true);
-    // In production, this would save the order to Supabase
-    setOrderPlaced(true);
-    clearCart();
-    setIsSubmitting(false);
+    return;
   };
 
-  if (items.length === 0 && !orderPlaced) {
+  if (items.length === 0) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-ivory">
         <div className="w-24 h-24 rounded-full bg-blush flex items-center justify-center">
@@ -165,42 +163,6 @@ export default function CheckoutPage() {
             <ArrowLeft className="w-4 h-4 mr-2" />
             Browse Products
           </ShimmerButton>
-        </Link>
-      </div>
-    );
-  }
-
-  if (orderPlaced) {
-    return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-ivory px-4">
-        <div className="w-24 h-24 rounded-full bg-green-50 flex items-center justify-center">
-          <CheckCircle className="w-12 h-12 text-green-500" />
-        </div>
-        <h1 className="font-heading text-3xl font-bold text-charcoal text-center">
-          Order Placed Successfully!
-        </h1>
-        <p className="text-muted-foreground text-center max-w-md">
-          Thank you for shopping with Ladies Charm. We&apos;ll confirm your
-          order shortly. You&apos;ll receive updates via phone.
-        </p>
-        <div className="bg-white rounded-2xl border border-border/50 p-6 w-full max-w-sm">
-          <div className="text-sm space-y-2">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Order Total</span>
-              <span className="font-semibold text-rose-petal">
-                {formatPrice(total)}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">Payment</span>
-              <span className="font-medium capitalize">
-                {paymentMethods.find((m) => m.id === paymentMethod)?.label}
-              </span>
-            </div>
-          </div>
-        </div>
-        <Link href="/">
-          <ShimmerButton>Continue Shopping</ShimmerButton>
         </Link>
       </div>
     );
@@ -349,16 +311,11 @@ export default function CheckoutPage() {
                       type="button"
                       onClick={() => {
                         setPaymentMethod(method.id);
-                        setCheckoutError(null);
                       }}
                       className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${
                         paymentMethod === method.id
                           ? "border-rose-petal bg-rose-petal/5 ring-1 ring-rose-petal/20"
                           : "border-border hover:border-rose-petal/30"
-                      } ${
-                        method.id === "rapidpay"
-                          ? "sm:col-span-2"
-                          : ""
                       }`}
                     >
                       <div
@@ -381,11 +338,7 @@ export default function CheckoutPage() {
                           <p className="text-sm font-medium text-charcoal">
                             {method.label}
                           </p>
-                          {method.id === "rapidpay" && (
-                            <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-rose-petal/10 text-rose-petal border border-rose-petal/20 uppercase tracking-wide">
-                              TEST
-                            </span>
-                          )}
+
                         </div>
                         <p className="text-xs text-muted-foreground">
                           {method.desc}
@@ -395,26 +348,8 @@ export default function CheckoutPage() {
                   ))}
                 </div>
 
-                {/* RapidPay sandbox hint */}
-                {paymentMethod === "rapidpay" && (
-                  <div className="mt-4 rounded-xl bg-blush/40 border border-rose-petal/20 px-4 py-3 text-xs text-muted-foreground space-y-1">
-                    <p className="font-semibold text-charcoal">🧪 Sandbox Mode — No real money moves</p>
-                    <p>Use these magic amounts to trigger outcomes:</p>
-                    <ul className="list-disc list-inside space-y-0.5 pl-1">
-                      <li><span className="font-mono">100 PKR</span> → Success</li>
-                      <li><span className="font-mono">200 PKR</span> → Failed</li>
-                      <li><span className="font-mono">300 PKR</span> → Pending</li>
-                    </ul>
-                    <p className="text-[11px] pt-1">Your current total will be sent as-is to the sandbox.</p>
-                  </div>
-                )}
 
-                {/* Error banner */}
-                {checkoutError && (
-                  <div className="mt-4 rounded-xl bg-red-50 border border-red-200 px-4 py-3 text-sm text-red-700">
-                    ⚠️ {checkoutError}
-                  </div>
-                )}
+
               </div>
             </div>
 
