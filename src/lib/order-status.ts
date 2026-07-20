@@ -22,9 +22,6 @@ export function getStatusMeta(status: string): StatusMeta {
 export const paymentMethodLabels: Record<string, string> = {
   rapidpay: "Online Payment",
   cod: "Cash on Delivery",
-  bank_transfer: "Bank Transfer",
-  jazzcash: "JazzCash",
-  easypaisa: "Easypaisa",
 };
 
 export const timelineSteps: { key: string; label: string; icon: LucideIcon }[] = [

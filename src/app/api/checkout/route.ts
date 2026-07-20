@@ -47,12 +47,12 @@ export async function POST(req: NextRequest) {
 
     // Insert order items
     const orderItems = items.map((item: any) => {
-      const variant = item.variantId 
-        ? item.product.variants?.find((v: any) => v.id === item.variantId) 
+      const variant = item.variantId
+        ? item.product.variants?.find((v: any) => v.id === item.variantId)
         : null;
-        
-      const unitPrice = variant 
-        ? (variant.special_price ?? variant.price) 
+
+      const unitPrice = variant
+        ? (variant.special_price ?? variant.price)
         : (item.product.special_price ?? item.product.price);
 
       return {
@@ -110,21 +110,23 @@ export async function POST(req: NextRequest) {
     const { access_token } = await tokenRes.json();
 
     // ── Step 2: Submit transaction ─────────────────────────────────────────────
-    const baseUrl = process.env.BASE_URL ?? 'http://localhost:3000';
+    const baseUrl = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}`
+      : 'http://localhost:3000';
 
     const body = new URLSearchParams({
-      MERCHANT_ID:            process.env.RG_MERCHANT_ID!,
-      MERCHANT_NAME:          'Ladies Charm',
-      TXNAMT:                 String(amount),
-      CURRENCY_CODE:          'PKR',
-      CUSTOMER_MOBILE_NO:     phone,
+      MERCHANT_ID: process.env.RG_MERCHANT_ID!,
+      MERCHANT_NAME: 'Ladies Charm',
+      TXNAMT: String(amount),
+      CURRENCY_CODE: 'PKR',
+      CUSTOMER_MOBILE_NO: phone,
       CUSTOMER_EMAIL_ADDRESS: email || 'noemail@example.com',
-      BASKET_ID:              orderId,
-      SUCCESS_URL:            `${baseUrl}/order/success?order_id=${orderId}`,
-      FAILURE_URL:            `${baseUrl}/payment/failure?order_id=${orderId}`,
-      CHECKOUT_URL:           `${baseUrl}/checkout`,
-      VERSION:                '1.0.0',
-      PROCCODE:               '0',
+      BASKET_ID: orderId,
+      SUCCESS_URL: `${baseUrl}/order/success?order_id=${orderId}`,
+      FAILURE_URL: `${baseUrl}/payment/failure?order_id=${orderId}`,
+      CHECKOUT_URL: `${baseUrl}/checkout`,
+      VERSION: '1.0.0',
+      PROCCODE: '0',
     });
 
     const endpoint = isTest
@@ -136,8 +138,8 @@ export async function POST(req: NextRequest) {
       {
         method: 'POST',
         headers: {
-          Authorization:   `Bearer ${access_token}`,
-          'Content-Type':  'application/x-www-form-urlencoded',
+          Authorization: `Bearer ${access_token}`,
+          'Content-Type': 'application/x-www-form-urlencoded',
           'X-Environment': env,
         },
         body: body.toString(),
