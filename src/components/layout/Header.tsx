@@ -7,6 +7,7 @@ import { useCart } from "@/components/cart/CartProvider";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
+import { AnnouncementPopup } from "@/components/layout/AnnouncementPopup";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
   Accordion,
@@ -57,6 +58,7 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
 
   return (
     <>
+      <AnnouncementPopup />
       <AnnouncementBar />
 
       {/* Main header */}
