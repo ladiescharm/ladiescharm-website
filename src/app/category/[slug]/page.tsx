@@ -210,7 +210,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Sidebar */}
           <aside className="lg:w-56 shrink-0">
-            <div className="sticky top-24 space-y-6">
+            <div className="sticky top-36 space-y-6">
               {/* Subcategories */}
               {!isAllProducts && (subcategories.length > 0 || siblingCategories.length > 0) && (
                 <div>
@@ -280,17 +280,19 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           {/* Products Grid */}
           <div className="flex-1 min-w-0">
             {/* Controls toolbar */}
-            <div className="flex items-center h-10 mb-6 rounded-lg border border-border/60 bg-white shadow-sm overflow-hidden divide-x divide-border/60">
-              {/* Product count */}
-              <span className="shrink-0 px-3 text-xs text-muted-foreground whitespace-nowrap hidden sm:block">
-                {sortedProducts.length} {sortedProducts.length === 1 ? "product" : "products"}
-                {query && ` · "${query}"`}
-              </span>
-              {/* Search fills remaining space */}
-              <CategorySearchBar categoryName={category.name} initialQuery={query ?? ""} />
-              {/* Sort */}
-              <div className="shrink-0 px-3">
-                <CategorySortDropdown />
+            <div className="sticky top-16 lg:top-28 z-20 bg-ivory py-3 -mt-3">
+              <div className="flex items-center h-10 rounded-lg border border-border/60 bg-white shadow-sm overflow-hidden divide-x divide-border/60">
+                {/* Product count */}
+                <span className="shrink-0 px-3 text-xs text-muted-foreground whitespace-nowrap hidden sm:block">
+                  {sortedProducts.length} {sortedProducts.length === 1 ? "product" : "products"}
+                  {query && ` · "${query}"`}
+                </span>
+                {/* Search fills remaining space */}
+                <CategorySearchBar categoryName={category.name} initialQuery={query ?? ""} />
+                {/* Sort */}
+                <div className="shrink-0 px-3">
+                  <CategorySortDropdown />
+                </div>
               </div>
             </div>
 

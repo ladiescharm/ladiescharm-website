@@ -40,6 +40,7 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
   const [searchQuery, setSearchQuery] = useState("");
   const router = useRouter();
   const pathname = usePathname();
+  const isCategoryPage = pathname.startsWith("/category");
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -71,13 +72,15 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
               >
                 <Menu className="w-5 h-5" />
               </button>
-              <button
-                onClick={() => setSearchOpen(!searchOpen)}
-                className="hidden lg:block p-2 text-charcoal hover:text-rose-petal transition-colors"
-                aria-label="Search"
-              >
-                <Search className="w-5 h-5" />
-              </button>
+              {!isCategoryPage && (
+                <button
+                  onClick={() => setSearchOpen(!searchOpen)}
+                  className="hidden lg:block p-2 text-charcoal hover:text-rose-petal transition-colors"
+                  aria-label="Search"
+                >
+                  <Search className="w-5 h-5" />
+                </button>
+              )}
             </div>
 
             {/* Center: Logo */}
@@ -94,13 +97,15 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
                 wishlist/cart/account move to the fixed bottom nav on small
                 screens instead, replaced here by the search trigger. */}
             <div className="flex items-center gap-2 z-10">
-              <button
-                onClick={() => setSearchOpen(!searchOpen)}
-                className="lg:hidden p-2 text-charcoal hover:text-rose-petal transition-colors"
-                aria-label="Search"
-              >
-                <Search className="w-5 h-5" />
-              </button>
+              {!isCategoryPage && (
+                <button
+                  onClick={() => setSearchOpen(!searchOpen)}
+                  className="lg:hidden p-2 text-charcoal hover:text-rose-petal transition-colors"
+                  aria-label="Search"
+                >
+                  <Search className="w-5 h-5" />
+                </button>
+              )}
 
               <div className="hidden lg:flex items-center gap-2">
               <Link
