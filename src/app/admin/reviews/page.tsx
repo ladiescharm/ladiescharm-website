@@ -64,17 +64,14 @@ export default async function AdminReviewsPage({
                       {Array.from({ length: 5 }).map((_, i) => (
                         <Star
                           key={i}
-                          className={`h-3.5 w-3.5 ${
-                            i < review.rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"
-                          }`}
+                          className={`h-3.5 w-3.5 ${i < review.rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"
+                            }`}
                         />
                       ))}
                     </div>
-                    {review.is_verified_purchase && (
-                      <Badge variant="outline" className="text-[10px] py-0 h-4 border-green-600/40 text-green-700 gap-1">
-                        <ShieldCheck className="h-3 w-3" /> Verified purchase
-                      </Badge>
-                    )}
+                    <Badge variant="outline" className="text-[10px] py-0 h-4 border-green-600/40 text-green-700 gap-1">
+                      <ShieldCheck className="h-3 w-3" /> Verified purchase
+                    </Badge>
                   </div>
                   <p className="text-sm font-medium text-foreground">{review.products?.name ?? "Unknown product"}</p>
                   <p className="text-xs text-muted-foreground mt-0.5">

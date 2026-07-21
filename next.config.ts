@@ -12,7 +12,8 @@ const nextConfig: NextConfig = {
   },
   experimental: {
     serverActions: {
-      bodySizeLimit: '2mb',
+      // Bumped from 2mb — review submissions can carry up to 4 photos.
+      bodySizeLimit: '10mb',
     },
   },
 };

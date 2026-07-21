@@ -1,0 +1,131 @@
+import { createAdminClient } from "@/utils/supabase/admin";
+import { createClient } from "@/utils/supabase/server";
+import { cookies } from "next/headers";
+
+export interface ReviewImageRow {
+  id: number;
+  image_url: string;
+}
+
+export interface ProductReview {
+  id: number;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  helpful_count: number;
+  reviewer_name: string;
+  review_images: ReviewImageRow[];
+}
+
+export interface ReviewSummary {
+  average: number;
+  count: number;
+  breakdown: Record<1 | 2 | 3 | 4 | 5, number>;
+}
+
+export function summarizeReviews(reviews: ProductReview[]): ReviewSummary {
+  const breakdown: Record<1 | 2 | 3 | 4 | 5, number> = { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 };
+  let sum = 0;
+  for (const r of reviews) {
+    sum += r.rating;
+    const bucket = Math.min(5, Math.max(1, Math.round(r.rating))) as 1 | 2 | 3 | 4 | 5;
+    breakdown[bucket] += 1;
+  }
+  const count = reviews.length;
+  return { average: count ? sum / count : 0, count, breakdown };
+}
+/**
+ * Approved reviews for a product, each with its images and a display name
+ * resolved from the reviewer's default saved address (falls back to
+ * "Verified Customer"). `auth.users` itself isn't queryable from the
+ * storefront (no name column on `profiles`), so this is the only source of
+ * a display name we have — and it needs the service-role client since
+ * `user_addresses` RLS only lets a user read their own rows.
+ */
+export async function getApprovedReviews(productId: number): Promise<ProductReview[]> {
+  const admin = createAdminClient();
+
+  const { data: reviews, error } = await admin
+    .from("product_reviews")
+    .select("id, auth_user_id, rating, comment, created_at, helpful_count, review_images(id, image_url, sort_order)")
+    .eq("product_id", productId)
+    .eq("status", "approved")
+    .order("created_at", { ascending: false });
+
+  if (error || !reviews) {
+    if (error) console.error("getApprovedReviews:", error.message);
+    return [];
+  }
+  if (reviews.length === 0) return [];
+
+  const userIds = Array.from(new Set(reviews.map((r: any) => r.auth_user_id)));
+  const { data: addresses } = await admin
+    .from("user_addresses")
+    .select("auth_user_id, full_name, is_default")
+    .in("auth_user_id", userIds);
+
+  const nameByUser = new Map<string, string>();
+  for (const a of addresses ?? []) {
+    const firstName = (a.full_name || "").trim().split(/\s+/)[0];
+    if (!firstName) continue;
+    // Prefer the default address's name if a user has multiple.
+    if (a.is_default || !nameByUser.has(a.auth_user_id)) {
+      nameByUser.set(a.auth_user_id, firstName);
+    }
+  }
+  return reviews.map((r: any) => ({
+    id: r.id,
+    rating: r.rating,
+    comment: r.comment,
+    created_at: r.created_at,
+    helpful_count: r.helpful_count,
+    reviewer_name: nameByUser.get(r.auth_user_id) ?? "Verified Customer",
+    review_images: (r.review_images ?? [])
+      .slice()
+      .sort((a: any, b: any) => a.sort_order - b.sort_order)
+      .map((img: any) => ({ id: img.id, image_url: img.image_url })),
+  }));
+}
+
+/**
+ * Does the current visitor already have a review (any status) for this
+ * product? Used to swap the "Write a Review" CTA for a "You already
+ * reviewed this" note instead of letting a second submission hit the
+ * product_reviews_product_user_unique constraint.
+ */
+export async function getMyReviewForProduct(productId: number): Promise<{ id: number; status: string } | null> {
+  const cookieStore = await cookies();
+  const supabase = createClient(cookieStore);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const { data } = await supabase
+    .from("product_reviews")
+    .select("id, status")
+    .eq("product_id", productId)
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+
+  return data ?? null;
+}
+
+/**
+ * Checks if the current authenticated user has a delivered order containing this product.
+ */
+export async function hasDeliveredOrderForProduct(productId: number): Promise<boolean> {
+  const cookieStore = await cookies();
+  const supabase = createClient(cookieStore);
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return false;
+
+  const { data: oi } = await supabase
+    .from("order_items")
+    .select("id, orders!inner(customer_id, status)")
+    .eq("product_id", productId)
+    .eq("orders.customer_id", user.id)
+    .eq("orders.status", "delivered")
+    .limit(1)
+    .maybeSingle();
+
+  return !!oi;
+}

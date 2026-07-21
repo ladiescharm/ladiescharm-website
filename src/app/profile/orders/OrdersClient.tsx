@@ -10,7 +10,6 @@ import {
   Package,
   Truck,
   MapPin,
-  Clock,
   CheckCircle2,
   XCircle,
   RefreshCcw,
@@ -28,8 +27,8 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 /* ── Status config ──────────────────────────────────────────── */
 
 const statusConfig: Record<string, { label: string; className: string; icon: any }> = {
-  pending:          { label: "Pending",          className: "text-amber-700 bg-amber-50 border border-amber-200",     icon: Clock },
   confirmed:        { label: "Confirmed",        className: "text-blue-700 bg-blue-50 border border-blue-200",        icon: CheckCircle2 },
+  processing:       { label: "Processing",       className: "text-purple-700 bg-purple-50 border border-purple-200", icon: Package },
   shipped:          { label: "Shipped",          className: "text-indigo-700 bg-indigo-50 border border-indigo-200",  icon: Truck },
   delivered:        { label: "Delivered",        className: "text-green-700 bg-green-50 border border-green-200",     icon: MapPin },
   return_requested: { label: "Return Requested", className: "text-orange-700 bg-orange-50 border border-orange-200", icon: RefreshCcw },
@@ -38,10 +37,10 @@ const statusConfig: Record<string, { label: string; className: string; icon: any
 };
 
 const timelineSteps = [
-  { key: "pending",   label: "Order Placed", icon: Clock },
-  { key: "confirmed", label: "Confirmed",    icon: CheckCircle2 },
-  { key: "shipped",   label: "Shipped",      icon: Truck },
-  { key: "delivered", label: "Delivered",     icon: MapPin },
+  { key: "confirmed",  label: "Confirmed",  icon: CheckCircle2 },
+  { key: "processing", label: "Processing", icon: Package },
+  { key: "shipped",    label: "Shipped",    icon: Truck },
+  { key: "delivered",  label: "Delivered",  icon: MapPin },
 ];
 
 function getStepIndex(status: string): number {
@@ -70,7 +69,7 @@ const tabs = [
 
 function matchesTab(order: any, tabId: string) {
   if (tabId === "all") return true;
-  if (tabId === "to-ship") return ["pending", "confirmed", "processing"].includes(order.status);
+  if (tabId === "to-ship") return ["confirmed", "processing"].includes(order.status);
   if (tabId === "to-receive") return order.status === "shipped";
   if (tabId === "to-review") return order.status === "delivered";
   if (tabId === "returns") return ["cancelled", "return_requested", "returned"].includes(order.status);
@@ -82,7 +81,12 @@ function matchesTab(order: any, tabId: string) {
 export function OrdersClient({ allOrders }: { allOrders: any[] }) {
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
-  const [expandedIds, setExpandedIds] = useState<Set<number>>(new Set());
+  // Delivered orders start expanded so the "Write a Review" button (which
+  // lives inside the items list) is visible immediately, instead of being
+  // hidden behind an extra click to expand.
+  const [expandedIds, setExpandedIds] = useState<Set<number>>(
+    () => new Set(allOrders.filter((o) => o.status === "delivered").map((o) => o.id))
+  );
 
   const query = search.trim().toLowerCase();
 
@@ -234,7 +238,7 @@ export function OrdersClient({ allOrders }: { allOrders: any[] }) {
                         {formatPrice(order.total)}
                       </p>
                       <div className="flex items-center gap-1.5">
-                        {order.status === "pending" && <CancelOrderButton orderId={order.id} />}
+                        {order.status === "confirmed" && <CancelOrderButton orderId={order.id} />}
                         {order.status === "delivered" && <ReturnOrderButton orderId={order.id} />}
                         {(order.status === "cancelled" || order.status === "returned") && (
                           <ReorderButton orderId={order.id} />
@@ -303,8 +307,8 @@ export function OrdersClient({ allOrders }: { allOrders: any[] }) {
                             const slug = item.products?.slug;
 
                             return (
-                              <div key={item.id} className="flex items-start justify-between text-sm">
-                                <div className="flex gap-3 items-start">
+                              <div key={item.id} className="flex items-start justify-between gap-3 text-sm">
+                                <div className="flex min-w-0 flex-1 items-start gap-3">
                                   {imageUrl ? (
                                     <div className="w-14 h-14 rounded-md border border-border bg-muted overflow-hidden shrink-0">
                                       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -315,20 +319,20 @@ export function OrdersClient({ allOrders }: { allOrders: any[] }) {
                                       <Package className="w-6 h-6 text-muted-foreground/50" />
                                     </div>
                                   )}
-                                  <div>
+                                  <div className="min-w-0 flex-1">
                                     {slug ? (
-                                      <Link href={`/product/${slug}`} className="text-xs font-medium text-foreground hover:underline">
+                                      <Link href={`/product/${slug}`} className="block break-words text-xs font-medium text-foreground hover:underline">
                                         {item.product_name}
                                       </Link>
                                     ) : (
-                                      <p className="text-xs font-medium text-foreground">{item.product_name}</p>
+                                      <p className="break-words text-xs font-medium text-foreground">{item.product_name}</p>
                                     )}
                                     {options && (
                                       <p className="mt-0.5 text-[11px] text-muted-foreground">{options}</p>
                                     )}
                                     <p className="mt-0.5 text-[11px] text-muted-foreground">Qty: {item.quantity}</p>
                                     {order.status === "delivered" && (
-                                      <div className="mt-1">
+                                      <div className="mt-1.5">
                                         <WriteReviewButton
                                           productId={item.product_id}
                                           orderItemId={item.id}
@@ -338,7 +342,7 @@ export function OrdersClient({ allOrders }: { allOrders: any[] }) {
                                     )}
                                   </div>
                                 </div>
-                                <p className="text-xs font-medium tabular-nums text-foreground">
+                                <p className="shrink-0 text-xs font-medium tabular-nums text-foreground">
                                   {formatPrice(item.total_price)}
                                 </p>
                               </div>

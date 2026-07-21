@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { adjustStockForOrderItems } from "@/lib/stock";
 
 // ── Auth guard ────────────────────────────────────────────────────────────────
 
@@ -58,8 +59,8 @@ export async function getDashboardData() {
     ? ((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100
     : null;
 
-  const pendingOrders = (ordersByStatus ?? []).filter(o => o.status === "pending").length;
   const confirmedOrders = (ordersByStatus ?? []).filter(o => o.status === "confirmed").length;
+  const processingOrders = (ordersByStatus ?? []).filter(o => o.status === "processing").length;
   const shippedOrders = (ordersByStatus ?? []).filter(o => o.status === "shipped").length;
   const deliveredOrders = (ordersByStatus ?? []).filter(o => o.status === "delivered").length;
   const cancelledOrders = (ordersByStatus ?? []).filter(o => o.status === "cancelled").length;
@@ -72,8 +73,8 @@ export async function getDashboardData() {
     thisMonthRevenue,
     lastMonthRevenue,
     revenueGrowth,
-    pendingOrders,
     confirmedOrders,
+    processingOrders,
     shippedOrders,
     deliveredOrders,
     cancelledOrders,
@@ -108,7 +109,7 @@ export async function updateOrderStatus(orderId: number, status: string) {
 
   const { data: order } = await admin
     .from("orders")
-    .select("payment_status")
+    .select("status, payment_status")
     .eq("id", orderId)
     .single();
 
@@ -127,6 +128,21 @@ export async function updateOrderStatus(orderId: number, status: string) {
 
   if (error) {
     return { error: error.message };
+  }
+
+  // Restore stock the first time an order lands on cancelled/returned —
+  // guarded so re-saving the same status, or moving between the two,
+  // never restocks twice.
+  const wasAlreadyTerminal = order?.status === "cancelled" || order?.status === "returned";
+  if (!wasAlreadyTerminal && (status === "cancelled" || status === "returned")) {
+    const { data: items } = await admin
+      .from("order_items")
+      .select("product_id, variant_id, quantity")
+      .eq("order_id", orderId);
+
+    if (items && items.length > 0) {
+      await adjustStockForOrderItems(admin, items, 1);
+    }
   }
 
   revalidatePath("/admin");

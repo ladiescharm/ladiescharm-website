@@ -21,6 +21,8 @@ import {
   type CarouselApi,
 } from "@/components/ui/carousel";
 import type { Product, Category, SelectedCustomizations, ProductVariant } from "@/lib/types";
+import type { ProductReview, ReviewSummary } from "@/lib/data/reviews";
+import { ProductReviews } from "./ProductReviews";
 import {
   ChevronRight,
   ChevronLeft,
@@ -44,11 +46,16 @@ interface ProductClientProps {
   product: Product;
   relatedProducts: Product[];
   categories: Category[];
+  reviews: ProductReview[];
+  reviewSummary: ReviewSummary;
+  isLoggedIn: boolean;
+  myReview: { id: number; status: string } | null;
+  hasPurchased: boolean;
 }
 
 type OptionAvailability = "available" | "out-of-stock" | "no-combo";
 
-export function ProductClient({ product, relatedProducts, categories }: ProductClientProps) {
+export function ProductClient({ product, relatedProducts, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased }: ProductClientProps) {
   const { addItem } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const [quantity, setQuantity] = useState(1);
@@ -1041,6 +1048,17 @@ export function ProductClient({ product, relatedProducts, categories }: ProductC
             )}
           </div>
         </div>
+
+        {/* Reviews */}
+        <ProductReviews
+          productId={product.id}
+          productName={product.name}
+          reviews={reviews}
+          summary={reviewSummary}
+          isLoggedIn={isLoggedIn}
+          myReview={myReview}
+          hasPurchased={hasPurchased}
+        />
 
         {/* Related Products */}
         {relatedProducts.length > 0 && (

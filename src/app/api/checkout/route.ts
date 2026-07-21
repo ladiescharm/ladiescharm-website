@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { createClient } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
+import { adjustStockForOrderItems } from '@/lib/stock';
 
 export async function POST(req: NextRequest) {
   try {
@@ -35,7 +36,10 @@ export async function POST(req: NextRequest) {
         subtotal: subtotal,
         shipping_cost: shippingCost,
         total: amount,
-        status: 'pending',
+        // Order is placed (COD or online payment initiated) — it is a real
+        // order now, not a cart, so it starts as `confirmed` rather than
+        // `pending`. `pending` is reserved for items still sitting in a cart.
+        status: 'confirmed',
       })
       .select('id')
       .single();
@@ -74,6 +78,17 @@ export async function POST(req: NextRequest) {
     if (itemsError) {
       console.error('[Checkout] Failed to create order items:', itemsError);
       // Not failing the request, but we should log it.
+    } else {
+      // Order items saved successfully — take the ordered quantities off stock.
+      await adjustStockForOrderItems(
+        adminClient,
+        orderItems.map((oi: any) => ({
+          product_id: oi.product_id,
+          variant_id: oi.variant_id,
+          quantity: oi.quantity,
+        })),
+        -1,
+      );
     }
 
     if (paymentMethod === 'cod') {

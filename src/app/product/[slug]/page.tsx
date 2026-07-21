@@ -1,6 +1,9 @@
 import { notFound } from "next/navigation";
 import { getProductBySlug, getRelatedProducts } from "@/lib/data/products";
 import { getTopCategories, getSubcategories } from "@/lib/data/categories";
+import { getApprovedReviews, getMyReviewForProduct, summarizeReviews, hasDeliveredOrderForProduct } from "@/lib/data/reviews";
+import { createClient } from "@/utils/supabase/server";
+import { cookies } from "next/headers";
 import { ProductClient } from "./ProductClient";
 import type { Metadata } from "next";
 
@@ -58,6 +61,16 @@ export default async function ProductPage({
 
   const relatedProducts = await getRelatedProducts(product, 4);
 
+  // Reviews: approved reviews + summary are public; whether the visitor is
+  // logged in and already has a review of their own is per-viewer.
+  const [reviews, myReview, hasPurchased, { data: { user } }] = await Promise.all([
+    getApprovedReviews(product.id),
+    getMyReviewForProduct(product.id),
+    hasDeliveredOrderForProduct(product.id),
+    createClient(await cookies()).auth.getUser(),
+  ]);
+  const reviewSummary = summarizeReviews(reviews);
+
   // We need categories to resolve breadcrumbs. Let's fetch top categories and their subs just in case.
   const topCategories = await getTopCategories();
   const allCategories = [...topCategories];
@@ -75,6 +88,11 @@ export default async function ProductPage({
       product={product}
       relatedProducts={relatedProducts}
       categories={allCategories}
+      reviews={reviews}
+      reviewSummary={reviewSummary}
+      isLoggedIn={!!user}
+      myReview={myReview}
+      hasPurchased={hasPurchased}
     />
   );
 }

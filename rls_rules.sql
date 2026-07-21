@@ -197,7 +197,7 @@ for delete to authenticated
 using (auth.uid() = auth_user_id);
 
 -- RLS is row-level only, so it can't stop a user from editing their own
--- `status`/`helpful_count`/`is_verified_purchase` on update. Lock those
+-- `status`/`helpful_count` on update. Lock those
 -- columns down with column privileges (moderation stays admin/service
 -- role only):
 revoke update on public.product_reviews from authenticated;

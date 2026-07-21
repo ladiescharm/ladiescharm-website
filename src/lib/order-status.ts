@@ -25,8 +25,8 @@ export const paymentMethodLabels: Record<string, string> = {
 };
 
 export const timelineSteps: { key: string; label: string; icon: LucideIcon }[] = [
-  { key: "pending", label: "Placed", icon: Clock },
   { key: "confirmed", label: "Confirmed", icon: CheckCircle2 },
+  { key: "processing", label: "Processing", icon: Package },
   { key: "shipped", label: "Shipped", icon: Truck },
   { key: "delivered", label: "Delivered", icon: MapPin },
 ];
@@ -35,6 +35,7 @@ export function getTimelineStepIndex(status: string): number {
   if (status === "cancelled") return -1;
   const idx = timelineSteps.findIndex((s) => s.key === status);
   if (idx !== -1) return idx;
-  if (status === "processing") return 0;
+  // Legacy `pending` orders (created before the confirmed/processing split)
+  // fall back to the first step.
   return 0;
 }

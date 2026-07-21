@@ -13,7 +13,7 @@ export async function getAdminReviews(status: ReviewStatus | "all" = "pending") 
     .from("product_reviews")
     .select(
       `
-      id, created_at, rating, title, comment, status, is_verified_purchase, helpful_count, auth_user_id,
+      id, created_at, rating, comment, status, helpful_count, auth_user_id,
       products(id, name),
       review_images(id, image_url, sort_order)
     `
@@ -47,7 +47,7 @@ export async function updateReviewStatus(reviewId: number, status: "approved" | 
   await requireAdmin();
   const admin = createAdminClient();
 
-  // Moderation columns (status/helpful_count/is_verified_purchase) are
+  // Moderation columns (status/helpful_count) are
   // locked out of the `authenticated` grant in RLS, so only this
   // service-role action can flip status.
   const { error } = await admin.from("product_reviews").update({ status }).eq("id", reviewId);

@@ -714,7 +714,7 @@ export default function CheckoutPage() {
 
             {/* Right: Order Summary */}
             <div className="min-w-0">
-              <div className="sticky top-24 bg-white rounded-2xl border border-border/50 p-6">
+              <div className="sticky top-36 bg-white rounded-2xl border border-border/50 p-6">
                 <h2 className="font-heading text-lg font-bold text-charcoal mb-4">
                   Order Summary
                 </h2>

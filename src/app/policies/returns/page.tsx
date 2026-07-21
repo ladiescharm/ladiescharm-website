@@ -24,10 +24,10 @@ export default function ReturnsPage() {
         <div className="bg-white rounded-2xl border border-border/50 p-8 lg:p-12 space-y-8 text-sm text-charcoal/80 leading-relaxed">
           <section>
             <h2 className="font-heading text-xl font-bold text-charcoal mb-3">Order Cancellations</h2>
-            <p>You can instantly cancel your order anytime before it has been confirmed or shipped by the administrator.</p>
+            <p>You can instantly cancel your order anytime before it has entered processing or been shipped by the administrator.</p>
             <ul className="list-disc list-inside mt-2 space-y-1 ml-4">
               <li>Log in and navigate to your <strong>My Orders</strong> dashboard.</li>
-              <li>Click the <strong>Cancel Order</strong> button next to the pending order.</li>
+              <li>Click the <strong>Cancel Order</strong> button next to the order.</li>
               <li>Provide a brief reason for the cancellation.</li>
               <li>If your order was paid online via RapidGateway, the refund process will automatically be initiated.</li>
             </ul>

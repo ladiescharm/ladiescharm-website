@@ -1,8 +1,10 @@
 "use server";
 
 import { createClient } from "@/utils/supabase/server";
+import { createAdminClient } from "@/utils/supabase/admin";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { adjustStockForOrderItems } from "@/lib/stock";
 
 export async function cancelOrder(orderId: number, reason: string) {
   const cookieStore = await cookies();
@@ -17,7 +19,9 @@ export async function cancelOrder(orderId: number, reason: string) {
     .select("payment_status")
     .eq("id", orderId)
     .eq("customer_id", user.id)
-    .eq("status", "pending")
+    // Cancellable only while the order is freshly `confirmed` — once the
+    // admin moves it to `processing` the cancel request is locked.
+    .eq("status", "confirmed")
     .single();
 
   if (!order) return { error: "Order not found or not eligible for cancellation." };
@@ -50,6 +54,20 @@ export async function cancelOrder(orderId: number, reason: string) {
   if (error) {
     console.error("Cancel order error:", error);
     return { error: "Failed to cancel order." };
+  }
+
+  // Restore the stock this order had taken. Reads are fine through the
+  // user-scoped client (customer owns this order), but the actual stock
+  // write needs the service-role client (catalog writes are service-role
+  // only — see rls_rules.sql).
+  const { data: items } = await supabase
+    .from("order_items")
+    .select("product_id, variant_id, quantity")
+    .eq("order_id", orderId);
+
+  if (items && items.length > 0) {
+    const admin = createAdminClient();
+    await adjustStockForOrderItems(admin, items, 1);
   }
 
   revalidatePath("/profile");

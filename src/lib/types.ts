@@ -112,7 +112,7 @@ export interface Order {
   subtotal: number;
   shippingCost: number;
   total: number;
-  status: "pending" | "confirmed" | "shipped" | "delivered" | "cancelled";
+  status: "confirmed" | "processing" | "shipped" | "delivered" | "return_requested" | "returned" | "cancelled";
   items: CartItem[];
   createdAt: string;
 }

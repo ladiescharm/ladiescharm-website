@@ -9,9 +9,9 @@ function fmt(n: number) {
 }
 
 const statusConfig: Record<string, { label: string; className: string }> = {
-  pending:   { label: "Pending",   className: "text-amber-600 bg-amber-50" },
-  confirmed: { label: "Confirmed", className: "text-blue-600 bg-blue-50" },
-  shipped:   { label: "Shipped",   className: "text-indigo-600 bg-indigo-50" },
+  confirmed:  { label: "Confirmed",  className: "text-blue-600 bg-blue-50" },
+  processing: { label: "Processing", className: "text-purple-600 bg-purple-50" },
+  shipped:    { label: "Shipped",    className: "text-indigo-600 bg-indigo-50" },
   delivered: { label: "Delivered", className: "text-green-700 bg-green-50" },
   cancelled: { label: "Cancelled", className: "text-destructive bg-destructive/10" },
 };
@@ -66,12 +66,12 @@ export default async function AdminDashboardPage() {
             <p className="text-xs text-muted-foreground mt-1">Total Orders</p>
           </div>
 
-          {/* Pending */}
+          {/* Confirmed (newly placed, not yet in processing) */}
           <div>
-            <p className={`text-2xl font-bold tabular-nums ${data.pendingOrders > 0 ? "text-amber-600" : "text-foreground"}`}>
-              {data.pendingOrders}
+            <p className={`text-2xl font-bold tabular-nums ${data.confirmedOrders > 0 ? "text-blue-600" : "text-foreground"}`}>
+              {data.confirmedOrders}
             </p>
-            <p className="text-xs text-muted-foreground mt-1">Pending Orders</p>
+            <p className="text-xs text-muted-foreground mt-1">Confirmed Orders</p>
           </div>
         </div>
       </div>
@@ -81,11 +81,11 @@ export default async function AdminDashboardPage() {
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-5">Order Pipeline</p>
         <div className="grid grid-cols-5 gap-6">
           {[
-            { label: "Pending",   value: data.pendingOrders,   className: "text-amber-600" },
-            { label: "Confirmed", value: data.confirmedOrders, className: "text-blue-600" },
-            { label: "Shipped",   value: data.shippedOrders,   className: "text-indigo-600" },
-            { label: "Delivered", value: data.deliveredOrders, className: "text-green-700" },
-            { label: "Cancelled", value: data.cancelledOrders, className: "text-destructive" },
+            { label: "Confirmed",  value: data.confirmedOrders,  className: "text-blue-600" },
+            { label: "Processing", value: data.processingOrders, className: "text-purple-600" },
+            { label: "Shipped",    value: data.shippedOrders,    className: "text-indigo-600" },
+            { label: "Delivered",  value: data.deliveredOrders,  className: "text-green-700" },
+            { label: "Cancelled",  value: data.cancelledOrders,  className: "text-destructive" },
           ].map(({ label, value, className }) => (
             <div key={label} className="border-l-2 border-border pl-4">
               <p className={`text-xl font-bold tabular-nums ${className}`}>{value}</p>

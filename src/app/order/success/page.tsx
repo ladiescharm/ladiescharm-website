@@ -24,7 +24,7 @@ function SuccessContent() {
   const { clearCart } = useCart();
   const orderId = params.get("order_id") ?? "-";
   const [paymentMethod, setPaymentMethod] = useState<string>("Online Payment");
-  const [orderStatus, setOrderStatus] = useState<string>("Pending");
+  const [orderStatus, setOrderStatus] = useState<string>("Confirmed");
 
   // Clear the cart on successful payment and update payment status
   useEffect(() => {

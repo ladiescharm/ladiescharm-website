@@ -5,8 +5,8 @@ import { toast } from "sonner";
 import { updateOrderStatus } from "@/app/admin/actions";
 
 const statuses = [
-  { value: "pending", label: "Pending" },
   { value: "confirmed", label: "Confirmed" },
+  { value: "processing", label: "Processing" },
   { value: "shipped", label: "Shipped" },
   { value: "delivered", label: "Delivered" },
   { value: "return_requested", label: "Return Requested" },
