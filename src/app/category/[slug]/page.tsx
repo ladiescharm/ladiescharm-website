@@ -6,19 +6,24 @@ import {
   getSubcategories,
   getTopCategories,
 } from "@/lib/data/categories";
-import { getProductsByCategory, getAllProducts } from "@/lib/data/products"; // Assuming getAllProducts exists, or fallback below
+import { getProductsByCategory, getAllProducts } from "@/lib/data/products";
+import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
+import { CategorySearchBar } from "@/components/category/CategorySearchBar";
 import type { Metadata } from "next";
-import { ChevronRight } from "lucide-react";
+import type { Product } from "@/lib/types";
+import { ChevronRight, SearchX } from "lucide-react";
+import MiniSearch from "minisearch";
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ q?: string; sort?: string }>;
 }
 
 export async function generateMetadata({
   params,
 }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
-  
+
   if (slug === "all") {
     return {
       title: "All Products",
@@ -34,12 +39,74 @@ export async function generateMetadata({
   };
 }
 
-export default async function CategoryPage({ params }: CategoryPageProps) {
+// ── Synonym map for jewelry search ──────────────────────────────────────────
+const synonymMap: Record<string, string[]> = {
+  clasps: ["clasps", "locks", "locksters"],
+  locks: ["clasps", "locks", "locksters"],
+  locksters: ["clasps", "locks", "locksters"],
+};
+
+function searchProducts(products: Product[], query: string): Product[] {
+  if (!query.trim()) return products;
+
+  const miniSearch = new MiniSearch({
+    idField: "id",
+    fields: ["name", "product_description", "categorySlug", "tagsString"],
+    storeFields: ["id"],
+  });
+
+  const indexed = products.map((p) => ({
+    id: p.id,
+    name: p.name,
+    product_description: p.product_description ?? "",
+    categorySlug: p.categorySlug ?? "",
+    tagsString: p.tags?.join(" ") ?? "",
+  }));
+
+  miniSearch.addAll(indexed);
+
+  const terms = query.toLowerCase().split(/\s+/);
+  const expandedQuery = terms
+    .flatMap((term) => synonymMap[term] ?? [term])
+    .join(" ");
+
+  const results = miniSearch.search(expandedQuery, {
+    combineWith: "OR",
+    fuzzy: (term) => (term.length > 3 ? 0.2 : false),
+    prefix: true,
+  });
+
+  const resultIds = new Set(results.map((r) => r.id));
+  return products.filter((p) => resultIds.has(p.id));
+}
+
+type SortKey = "relevance" | "price_asc" | "price_desc" | "rating_desc" | "popularity_desc" | "stock_desc";
+
+function sortProducts(products: Product[], sort: SortKey): Product[] {
+  const clone = [...products];
+  switch (sort) {
+    case "price_asc":
+      return clone.sort((a, b) => a.price - b.price);
+    case "price_desc":
+      return clone.sort((a, b) => b.price - a.price);
+    case "rating_desc":
+      return clone.sort((a, b) => b.average_rating - a.average_rating);
+    case "popularity_desc":
+      return clone.sort((a, b) => b.sales_count - a.sales_count);
+    case "stock_desc":
+      return clone.sort((a, b) => b.stockQuantity - a.stockQuantity);
+    default:
+      return clone;
+  }
+}
+
+export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const { slug } = await params;
+  const { q: query, sort } = await searchParams;
   const isAllProducts = slug === "all";
 
   // 1. Handle "all" slug virtually or fetch specific category
-  let category = isAllProducts 
+  let category = isAllProducts
     ? { id: -1, name: "All Products", description: "Browse our entire collection.", parent_id: null, slug: "all" }
     : await getCategoryBySlug(slug);
 
@@ -48,19 +115,9 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
   }
 
   // 2. Fetch Products based on scope
-  let products = [];
+  let products: Product[] = [];
   if (isAllProducts) {
-    // If you don't have a specific getAllProducts(), fetch all via top categories
-    const topCats = await getTopCategories();
-    const subcatsPromises = topCats.map((cat) => getSubcategories(cat.id));
-    const allSubcats = (await Promise.all(subcatsPromises)).flat();
-    const allCategoryIds = [...topCats.map((c) => c.id), ...allSubcats.map((s) => s.id)];
-    
-    const productPromises = allCategoryIds.map((id) => getProductsByCategory(id));
-    const productsArrays = await Promise.all(productPromises);
-    // Deduplicate in case a product is assigned multiple categories
-    const flatProducts = productsArrays.flat();
-    products = Array.from(new Map(flatProducts.map(p => [p.id, p])).values());
+    products = await getAllProducts();
   } else {
     const isTopLevel = category.parent_id === null;
     if (isTopLevel) {
@@ -74,22 +131,29 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
     }
   }
 
-  products = products.filter(p => p.inStock);
+  // Deduplicate & restrict to in-stock items
+  products = Array.from(new Map(products.map((p) => [p.id, p])).values());
+  products = products.filter((p) => p.inStock);
 
-  // 3. Handle Sidebar and Breadcrumbs navigation data
+  // 3. Apply search (MiniSearch)
+  const filteredProducts = query ? searchProducts(products, query) : products;
+
+  // 4. Apply sort
+  const sortedProducts = sortProducts(filteredProducts, (sort as SortKey) ?? "relevance");
+
+  // 5. Handle Sidebar and Breadcrumbs navigation data
   const isTopLevel = category.parent_id === null;
-  
+
   let parentCategory = null;
   if (!isAllProducts && category.parent_id) {
     const topCats = await getTopCategories();
     parentCategory = topCats.find((c) => c.id === category.parent_id) || null;
   }
 
-  const subcategories = (isTopLevel && !isAllProducts) ? await getSubcategories(category.id) : [];
-  const siblingCategories = (!isTopLevel && category.parent_id)
-    ? await getSubcategories(category.parent_id)
-    : [];
-  
+  const subcategories = isTopLevel && !isAllProducts ? await getSubcategories(category.id) : [];
+  const siblingCategories =
+    !isTopLevel && category.parent_id ? await getSubcategories(category.parent_id) : [];
+
   const allTopCategories = await getTopCategories();
 
   return (
@@ -114,6 +178,12 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
               </>
             )}
             <span className="text-charcoal font-medium">{category.name}</span>
+            {query && (
+              <>
+                <ChevronRight className="w-3 h-3" />
+                <span className="text-charcoal/60 italic">&ldquo;{query}&rdquo;</span>
+              </>
+            )}
           </nav>
         </div>
       </div>
@@ -122,11 +192,17 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
       <div className="bg-linear-to-r from-blush via-champagne to-blush">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16 text-center">
           <h1 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
-            {category.name}
+            {query ? `Search results in ${category.name}` : category.name}
           </h1>
-          <p className="mt-3 text-charcoal/70 max-w-lg mx-auto">
-            {category.description}
-          </p>
+          {query ? (
+            <p className="mt-3 text-charcoal/70 max-w-lg mx-auto">
+              Showing results for <span className="font-medium text-charcoal">&ldquo;{query}&rdquo;</span>
+            </p>
+          ) : (
+            <p className="mt-3 text-charcoal/70 max-w-lg mx-auto">
+              {category.description}
+            </p>
+          )}
         </div>
       </div>
 
@@ -135,7 +211,7 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           {/* Sidebar */}
           <aside className="lg:w-56 shrink-0">
             <div className="sticky top-24 space-y-6">
-              {/* Subcategories (Only show if we have them and not on 'all' view) */}
+              {/* Subcategories */}
               {!isAllProducts && (subcategories.length > 0 || siblingCategories.length > 0) && (
                 <div>
                   <h3 className="text-sm font-semibold text-charcoal mb-3 uppercase tracking-wider">
@@ -150,21 +226,19 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
                         All {category.name}
                       </Link>
                     )}
-                    {(isTopLevel ? subcategories : siblingCategories).map(
-                      (sub) => (
-                        <Link
-                          key={sub.id}
-                          href={`/category/${sub.slug}`}
-                          className={`block py-2 px-3 text-sm rounded-lg transition-colors ${
-                            sub.slug === slug
-                              ? "bg-rose-petal/10 text-rose-petal font-medium"
-                              : "text-charcoal/70 hover:bg-blush/50 hover:text-charcoal"
-                          }`}
-                        >
-                          {sub.name}
-                        </Link>
-                      )
-                    )}
+                    {(isTopLevel ? subcategories : siblingCategories).map((sub) => (
+                      <Link
+                        key={sub.id}
+                        href={`/category/${sub.slug}`}
+                        className={`block py-2 px-3 text-sm rounded-lg transition-colors ${
+                          sub.slug === slug
+                            ? "bg-rose-petal/10 text-rose-petal font-medium"
+                            : "text-charcoal/70 hover:bg-blush/50 hover:text-charcoal"
+                        }`}
+                      >
+                        {sub.name}
+                      </Link>
+                    ))}
                   </div>
                 </div>
               )}
@@ -175,7 +249,6 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
                   All Categories
                 </h3>
                 <div className="space-y-1">
-                  {/* Global 'All' link in sidebar */}
                   <Link
                     href="/category/all"
                     className={`block py-2 px-3 text-sm rounded-lg transition-colors ${
@@ -205,28 +278,53 @@ export default async function CategoryPage({ params }: CategoryPageProps) {
           </aside>
 
           {/* Products Grid */}
-          <div className="flex-1">
-            <div className="flex items-center justify-between mb-6">
-              <p className="text-sm text-muted-foreground">
-                {products.length} product{products.length !== 1 ? "s" : ""}
-              </p>
+          <div className="flex-1 min-w-0">
+            {/* Controls toolbar */}
+            <div className="flex items-center h-10 mb-6 rounded-lg border border-border/60 bg-white shadow-sm overflow-hidden divide-x divide-border/60">
+              {/* Product count */}
+              <span className="shrink-0 px-3 text-xs text-muted-foreground whitespace-nowrap hidden sm:block">
+                {sortedProducts.length} {sortedProducts.length === 1 ? "product" : "products"}
+                {query && ` · "${query}"`}
+              </span>
+              {/* Search fills remaining space */}
+              <CategorySearchBar categoryName={category.name} initialQuery={query ?? ""} />
+              {/* Sort */}
+              <div className="shrink-0 px-3">
+                <CategorySortDropdown />
+              </div>
             </div>
 
-            {products.length === 0 ? (
-              <div className="text-center py-20">
-                <p className="text-muted-foreground">
-                  No products found in this category yet.
+            {sortedProducts.length === 0 ? (
+              <div className="text-center py-20 flex flex-col items-center">
+                <SearchX className="w-12 h-12 text-muted-foreground/40 mb-4" />
+                <p className="text-charcoal font-medium text-lg">
+                  {query ? `No results for "${query}"` : "No products found"}
                 </p>
-                <Link
-                  href="/"
-                  className="inline-block mt-4 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
-                >
-                  ← Back to Home
-                </Link>
+                <p className="text-muted-foreground text-sm mt-1 mb-6">
+                  {query
+                    ? "Try a different search term or browse the full category."
+                    : "No products found in this category yet."}
+                </p>
+                <div className="flex gap-3">
+                  {query && (
+                    <Link
+                      href={`/category/${slug}`}
+                      className="inline-block text-sm font-medium text-rose-petal hover:text-velvet transition-colors border border-rose-petal/30 px-4 py-2 rounded-full"
+                    >
+                      Clear Search
+                    </Link>
+                  )}
+                  <Link
+                    href="/"
+                    className="inline-block text-sm font-medium text-charcoal hover:text-rose-petal transition-colors px-4 py-2 rounded-full border border-border"
+                  >
+                    ← Back to Home
+                  </Link>
+                </div>
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6">
-                {products.map((product) => (
+                {sortedProducts.map((product) => (
                   <ProductCard key={product.id} product={product} />
                 ))}
               </div>

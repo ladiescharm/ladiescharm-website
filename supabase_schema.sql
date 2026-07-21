@@ -77,6 +77,9 @@ create table public.products (
   is_featured boolean not null default false,
   is_new boolean not null default false,
   tags text[] null,
+  sales_count integer not null default 0,
+  average_rating numeric(3,2) not null default 0.0,
+  review_count integer not null default 0,
   constraint products_pkey primary key (id),
   constraint products_category_id_fkey foreign KEY (category_id) references categories (id) on update CASCADE on delete set null
 ) TABLESPACE pg_default;

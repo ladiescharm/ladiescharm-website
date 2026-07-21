@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter, usePathname } from "next/navigation";
 import { useCart } from "@/components/cart/CartProvider";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { CartDrawer } from "@/components/cart/CartDrawer";
@@ -37,6 +38,21 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const router = useRouter();
+  const pathname = usePathname();
+
+  const handleSearchSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim()) return;
+
+    let targetPath = "/category/all";
+    if (pathname.startsWith("/category/")) {
+      targetPath = pathname;
+    }
+
+    router.push(`${targetPath}?q=${encodeURIComponent(searchQuery.trim())}`);
+    setSearchOpen(false);
+  };
 
   return (
     <>
@@ -235,7 +251,7 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
         {searchOpen && (
           <div className="border-t border-border/50 bg-white">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-              <div className="relative">
+              <form onSubmit={handleSearchSubmit} className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                 <input
                   type="text"
@@ -246,6 +262,7 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
                   autoFocus
                 />
                 <button
+                  type="button"
                   onClick={() => {
                     setSearchOpen(false);
                     setSearchQuery("");
@@ -254,7 +271,7 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
                 >
                   <X className="w-4 h-4" />
                 </button>
-              </div>
+              </form>
             </div>
           </div>
         )}

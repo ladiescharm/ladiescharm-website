@@ -80,6 +80,9 @@ interface DbProduct {
   is_featured: boolean;
   is_new: boolean;
   tags: string[] | null;
+  sales_count: number;
+  average_rating: number;
+  review_count: number;
   categories: { slug: string } | null;
   product_images: DbProductImage[];
   product_variants: DbProductVariant[];
@@ -110,6 +113,9 @@ const PRODUCT_SELECT = [
   "is_featured",
   "is_new",
   "tags",
+  "sales_count",
+  "average_rating",
+  "review_count",
   "categories ( slug )",
   "product_images ( id, product_id, image_url, sort_order )",
   "product_variants ( id, product_id, price, special_price, weight, length, width, height, weight_unit, dimension_unit, stock, sku, availability, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
@@ -241,6 +247,9 @@ function mapProduct(row: DbProduct): Product {
     stockQuantity: totalStock,
     sku: baseSku,
     tags: row.tags ?? [],
+    sales_count: row.sales_count ?? 0,
+    average_rating: row.average_rating ?? 0,
+    review_count: row.review_count ?? 0,
     customizations,
     variants,
   };

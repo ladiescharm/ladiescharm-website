@@ -75,6 +75,9 @@ export interface Product {
   stockQuantity: number; // Sum of variants stock
   sku: string; // Base SKU or first variant SKU
   tags: string[];
+  sales_count: number;
+  average_rating: number;
+  review_count: number;
   dimensions_at_variant_level?: boolean;
   customizations: CustomizationOption[];
   variants: ProductVariant[];
