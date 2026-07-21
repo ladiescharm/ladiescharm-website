@@ -292,8 +292,8 @@ write("disputes", "02-dispute-resolved-approved.html",
     card_open() +
     data_row("Case number", "#DSP-0142") +
     data_row("Refund amount", "Rs 4,900", bold_value=True, value_color=COLORS["velvet"]) +
-    data_row("Refund method", "Original payment method") +
-    data_row("Expected timeline", "5&ndash;7 business days") +
+    data_row("Refund method", "Bank transfer / JazzCash / Easypaisa") +
+    data_row("Expected timeline", "1&ndash;2 business days to initiate") +
     card_close() +
     button("View Case Details", "https://ladiescharm.com/disputes/DSP-0142") +
     small_muted("Questions about your refund? Reply to this email or write to disputes@ladiescharm.com.")

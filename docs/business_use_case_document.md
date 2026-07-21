@@ -25,7 +25,7 @@ The payment gateway is a critical component of our e-commerce infrastructure. It
 2. **Secure Payment:** The customer is presented with the payment gateway interface (embedded securely via API/Checkout integrations) to complete the transaction using card, account, raast and wallet.
 3. **Authorization \& Capture:** The gateway securely authorizes and captures the transaction amount, representing the total cost of the physical goods, and shipping fees.
 4. **Order Confirmation:** The order is created as **Confirmed** the moment checkout succeeds (COD or online). For online payments, a successful payment webhook/callback from the gateway then updates the order's **payment status** to "Paid" — the order status itself does not change at this point — notifies the customer via email, and queues the order for physical fulfillment.
-5. **Refunds Management:** The gateway dashboard and API will be utilized by our administrative team to issue partial or full refunds back to the customer's original payment method in the event of returns or order cancellations.
+5. **Refunds Management:** In the event of a return or order cancellation, our administrative team manually issues the refund via bank transfer, JazzCash, or Easypaisa — this applies uniformly whether the original order was paid Cash on Delivery or through the RapidGateway online payment gateway.
 
 ## 3. Service Flow \& Delivery Model
 
@@ -49,7 +49,7 @@ To maintain consumer trust and comply with standard consumer protection guidelin
 ### Refund Policy
 
 - **Inspection \& Approval:** Upon receiving the returned merchandise, our quality check team inspects the items. This process takes 1-2 business days.
-- **Refund Initiation:** Once approved, the refund is initiated immediately through the payment gateway dashboard.
-- **Refund Destination:** Refunds are **strictly credited back to the original method of payment** used during the purchase (e.g., original credit card, bank account, or wallet). We do not issue cash refunds.
-- **Processing Timelines:** While we initiate the refund immediately post-inspection, it typically takes **5-7 business days** for the funds to reflect in the customer's account, depending on their issuing bank.
-- **Cancellations:** Customers can self-cancel an order only while it is still in **Confirmed** status — i.e. before our team begins processing/packing it. Once an order moves to Processing, the customer can no longer cancel it themselves, though our admin team can still cancel it up until it ships if needed. Where the order was already paid online, a 100% refund is initiated to the original payment method.
+- **Refund Initiation:** Once approved, our team manually initiates the refund via bank transfer, JazzCash, or Easypaisa.
+- **Refund Destination:** Refunds are sent via **bank transfer, JazzCash, or Easypaisa** — this applies to both Cash on Delivery and RapidGateway (online) orders alike; online refunds are not credited back to the original card. We do not issue cash refunds.
+- **Processing Timelines:** We aim to initiate the transfer within 1-2 business days of approval; actual receipt depends on the customer's bank or wallet provider.
+- **Cancellations:** Customers can self-cancel an order only while it is still in **Confirmed** status — i.e. before our team begins processing/packing it. Once an order moves to Processing, the customer can no longer cancel it themselves, though our admin team can still cancel it up until it ships if needed. Where the order was already paid, a 100% refund is initiated via bank transfer, JazzCash, or Easypaisa.

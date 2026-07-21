@@ -135,7 +135,7 @@ When an order reaches a terminal unsuccessful state (Cancelled or Returned), the
 
 > [!IMPORTANT]
 > **Manual Financial Refunds**
-> When a paid order is cancelled or returned, the system changes the status to **`refund_pending`**. **RapidGateway does not issue refunds automatically**. You must log into your RapidGateway merchant portal to issue the actual money back to the customer's card. Once you do that, you can update the system status to `refunded`.
+> When a paid order is cancelled or returned, the system changes the status to **`refund_pending`**. Refunds are **not** issued automatically through RapidGateway — whether the original order was paid via COD or RapidGateway, the admin manually sends the money back via bank transfer, JazzCash, or Easypaisa. Once that transfer is sent, you can update the system status to `refunded`.
 
 ---
 
