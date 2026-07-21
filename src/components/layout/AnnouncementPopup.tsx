@@ -25,7 +25,7 @@ export function AnnouncementPopup() {
         </DialogTitle>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/announcement.svg"
+          src="/announcement.png"
           alt="Visit our stall at Expo Lahore, 14-16 Aug. Up to 50% off, games and coupons."
           className="w-full h-auto rounded-xl"
         />
