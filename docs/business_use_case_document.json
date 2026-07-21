@@ -1,0 +1,23 @@
+{
+  "university": "University of Engineering and Technology",
+  "department": "Department of Computer Science",
+  "title": "Document Title",
+  "subtitle": "Course Name",
+  "submittedby": [
+    {
+      "name": "Student Name",
+      "roll": "Registration Number"
+    }
+  ],
+  "submittedto": "Professor Name",
+  "variables": {},
+  "titleTemplate": "no-title",
+  "enableContentPage": false,
+  "tocDepth": 3,
+  "enablePageCredits": false,
+  "moveFootnotesToEnd": false,
+  "footnotesAsComments": false,
+  "enableThatsAllPage": false,
+  "headingNumbering": true,
+  "date": "July 21, 2026"
+}

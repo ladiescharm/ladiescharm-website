@@ -29,13 +29,13 @@ export default function ReturnsPage() {
               <li>Log in and navigate to your <strong>My Orders</strong> dashboard.</li>
               <li>Click the <strong>Cancel Order</strong> button next to the order.</li>
               <li>Provide a brief reason for the cancellation.</li>
-              <li>If your order was paid online via RapidGateway, the refund process will automatically be initiated.</li>
+              <li>If your order was paid online via RapidGateway, your refund will be marked as pending and processed manually by our team.</li>
             </ul>
           </section>
 
           <section>
             <h2 className="font-heading text-xl font-bold text-charcoal mb-3">Return Eligibility</h2>
-            <p>We accept returns and exchanges within <strong>7 days</strong> of delivery, provided:</p>
+            <p>We accept returns and exchanges within <strong>3 days</strong> of delivery, provided:</p>
             <ul className="list-disc list-inside mt-2 space-y-1 ml-4">
               <li>The product is unused, unworn, and in its original packaging</li>
               <li>You have the original receipt or order confirmation</li>
@@ -68,7 +68,7 @@ export default function ReturnsPage() {
             <h2 className="font-heading text-xl font-bold text-charcoal mb-3">Refund Process</h2>
             <p>If your return is approved or you cancel an already paid order, refunds are processed as follows:</p>
             <ul className="list-disc list-inside space-y-1 ml-4 mt-2">
-              <li><strong>Online Payments (RapidGateway):</strong> Refunds are issued back to the original card used during checkout. Please allow 5-10 business days for the funds to reflect in your account depending on your bank's processing times.</li>
+              <li><strong>Online Payments (RapidGateway):</strong> Once approved, our team manually issues the refund to the original card used during checkout via the RapidGateway merchant portal. Please allow a few business days after that for the funds to reflect in your account, depending on your bank's processing times.</li>
               <li><strong>Cash on Delivery (COD):</strong> Refunds are issued via bank transfer, JazzCash, or Easypaisa after the returned product is inspected.</li>
               <li>Shipping charges are non-refundable unless the return is due to our error.</li>
             </ul>
