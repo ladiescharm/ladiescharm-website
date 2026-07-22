@@ -45,13 +45,14 @@ export async function getCategoryBySlug(slug: string): Promise<Category | undefi
     .from("categories")
     .select("*")
     .eq("slug", slug)
-    .single();
+    .limit(1)
+    .maybeSingle();
 
   if (error) {
     console.error("Error fetching category by slug:", error);
     return undefined;
   }
-  return data as Category;
+  return data ? (data as Category) : undefined;
 }
 
 export async function getAllCategorySlugs(): Promise<string[]> {

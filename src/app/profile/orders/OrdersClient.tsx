@@ -5,6 +5,7 @@ import { CancelOrderButton } from "./CancelOrderButton";
 import { ReturnOrderButton } from "./ReturnOrderButton";
 import { WriteReviewButton } from "./WriteReviewButton";
 import { ReorderButton } from "./ReorderButton";
+import { getPostExTrackingUrl } from "@/lib/postex";
 import {
   ShoppingBag,
   Package,
@@ -258,12 +259,32 @@ export function OrdersClient({ allOrders }: { allOrders: any[] }) {
                       {paymentMethodLabels[order.payment_method] ?? order.payment_method}
                     </p>
                   </div>
-                  {order.shipping_name && (
+
+                  {order.tracking_number ? (
+                    <div>
+                      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">PostEx Courier</p>
+                      <div className="flex flex-col items-start gap-0.5 mt-0.5">
+                        <a
+                          href={getPostExTrackingUrl(order.tracking_number)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-xs font-mono font-bold text-rose-600 hover:underline"
+                        >
+                          {order.tracking_number}
+                        </a>
+                        {order.postex_status && (
+                          <span className="text-[10px] text-muted-foreground font-medium">
+                            Status: {order.postex_status}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ) : order.shipping_name ? (
                     <div>
                       <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Ship To</p>
                       <p className="mt-0.5 truncate text-xs font-medium text-foreground">{order.shipping_name}</p>
                     </div>
-                  )}
+                  ) : null}
                   {order.shipping_city && (
                     <div>
                       <p className="text-[11px] uppercase tracking-wider text-muted-foreground">City</p>

@@ -30,36 +30,18 @@ import {
 
 const paymentMethods = [
   {
+    id: "cod",
+    label: "Cash on Delivery",
+    desc: "Pay when your order arrives",
+    icon: Banknote,
+  },
+  {
     id: "rapidpay",
     label: "Pay Online",
     desc: "Pay online with Card, JazzCash, Easypaisa, Bank & Raast",
     icon: CreditCard,
   },
-  {
-    id: "cod",
-    label: "Cash on Delivery",
-    desc: "Pay when your order arrives",
-    icon: Banknote,
-  }
 ] as const;
-
-const cities = [
-  "Karachi",
-  "Lahore",
-  "Islamabad",
-  "Rawalpindi",
-  "Faisalabad",
-  "Multan",
-  "Peshawar",
-  "Quetta",
-  "Sialkot",
-  "Gujranwala",
-  "Hyderabad",
-  "Bahawalpur",
-  "Sargodha",
-  "Abbottabad",
-  "Other",
-];
 
 const provinces = [
   "Punjab",
@@ -82,8 +64,10 @@ const emptyAddressForm = {
 
 export default function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
-  const [paymentMethod, setPaymentMethod] = useState<string>("rapidpay");
+  const [paymentMethod, setPaymentMethod] = useState<string>("cod");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [cities, setCities] = useState<string[]>([]);
+  const [citiesLoading, setCitiesLoading] = useState(true);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -93,6 +77,29 @@ export default function CheckoutPage() {
 
   const [user, setUser] = useState<User | null>(null);
   const supabase = createClient();
+
+  const [shippingSettings, setShippingSettings] = useState({
+    sameCityRate: 150,
+    diffCityRate: 250,
+    freeShippingThreshold: 3000,
+    warehouseCity: "Lahore",
+  });
+
+  // Load PostEx Operational Delivery Cities & Shipping Settings dynamically
+  useEffect(() => {
+    fetch("/api/shipping/cities")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.cities && Array.isArray(data.cities) && data.cities.length > 0) {
+          setCities(data.cities);
+        }
+        if (data.shippingSettings) {
+          setShippingSettings(data.shippingSettings);
+        }
+      })
+      .catch((err) => console.error("[Checkout] Error loading delivery cities:", err))
+      .finally(() => setCitiesLoading(false));
+  }, []);
 
   // Saved addresses
   const [addresses, setAddresses] = useState<Address[]>([]);
@@ -142,7 +149,22 @@ export default function CheckoutPage() {
     });
   }, [supabase]);
 
-  const shippingCost = subtotal >= 3000 ? 0 : 200;
+  // Determine currently selected city from active address or address form
+  const currentCity = selectedAddressId !== "new"
+    ? (addresses.find((a) => a.id === selectedAddressId)?.city || "")
+    : addressForm.city;
+
+  const calculateShippingCost = () => {
+    if (subtotal >= shippingSettings.freeShippingThreshold) {
+      return 0;
+    }
+    if (currentCity && currentCity.trim().toLowerCase() === shippingSettings.warehouseCity.toLowerCase()) {
+      return shippingSettings.sameCityRate;
+    }
+    return shippingSettings.diffCityRate;
+  };
+
+  const shippingCost = calculateShippingCost();
   const total = subtotal + shippingCost;
 
   const handleInputChange = (
@@ -302,13 +324,12 @@ export default function CheckoutPage() {
         }),
       });
       const data = await res.json();
-      
+
       if (!res.ok) {
         throw new Error(data.error ?? "Could not process order.");
       }
-      
+
       if (paymentMethod === "rapidpay" && data.redirectUrl) {
-        // Redirect browser to RapidGateway hosted checkout
         window.location.href = data.redirectUrl;
       } else if (paymentMethod === "cod") {
         window.location.href = `/order/success?order_id=${orderId}`;
@@ -410,11 +431,10 @@ export default function CheckoutPage() {
                         {addresses.map((addr) => (
                           <div
                             key={addr.id}
-                            className={`relative p-4 rounded-xl border transition-all ${
-                              selectedAddressId === addr.id
-                                ? "border-rose-petal bg-rose-petal/5 ring-1 ring-rose-petal/20"
-                                : "border-border hover:border-rose-petal/30"
-                            }`}
+                            className={`relative p-4 rounded-xl border transition-all ${selectedAddressId === addr.id
+                              ? "border-rose-petal bg-rose-petal/5 ring-1 ring-rose-petal/20"
+                              : "border-border hover:border-rose-petal/30"
+                              }`}
                           >
                             <button
                               type="button"
@@ -582,9 +602,12 @@ export default function CheckoutPage() {
                                 required
                                 value={addressForm.city}
                                 onChange={handleAddressFormChange}
-                                className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal"
+                                disabled={citiesLoading}
+                                className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal disabled:opacity-50"
                               >
-                                <option value="">Select a city</option>
+                                <option value="">
+                                  {citiesLoading ? "Loading delivery cities from PostEx API…" : "Select a city"}
+                                </option>
                                 {cities.map((city) => (
                                   <option key={city} value={city}>
                                     {city}
@@ -671,25 +694,22 @@ export default function CheckoutPage() {
                       onClick={() => {
                         setPaymentMethod(method.id);
                       }}
-                      className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${
-                        paymentMethod === method.id
-                          ? "border-rose-petal bg-rose-petal/5 ring-1 ring-rose-petal/20"
-                          : "border-border hover:border-rose-petal/30"
-                      }`}
+                      className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${paymentMethod === method.id
+                        ? "border-rose-petal bg-rose-petal/5 ring-1 ring-rose-petal/20"
+                        : "border-border hover:border-rose-petal/30"
+                        }`}
                     >
                       <div
-                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
-                          paymentMethod === method.id
-                            ? "bg-rose-petal/10"
-                            : "bg-blush/50"
-                        }`}
+                        className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${paymentMethod === method.id
+                          ? "bg-rose-petal/10"
+                          : "bg-blush/50"
+                          }`}
                       >
                         <method.icon
-                          className={`w-5 h-5 ${
-                            paymentMethod === method.id
-                              ? "text-rose-petal"
-                              : "text-muted-foreground"
-                          }`}
+                          className={`w-5 h-5 ${paymentMethod === method.id
+                            ? "text-rose-petal"
+                            : "text-muted-foreground"
+                            }`}
                         />
                       </div>
                       <div className="flex-1 min-w-0">
@@ -757,11 +777,20 @@ export default function CheckoutPage() {
                     <span className="text-muted-foreground">Subtotal</span>
                     <span>{formatPrice(subtotal)}</span>
                   </div>
-                  <div className="flex justify-between">
-                    <span className="text-muted-foreground">Shipping</span>
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <span className="text-muted-foreground">Shipping</span>
+                      {currentCity && (
+                        <p className="text-[10px] text-muted-foreground">
+                          {currentCity.trim().toLowerCase() === shippingSettings.warehouseCity.toLowerCase()
+                            ? `Same City (${shippingSettings.warehouseCity})`
+                            : `Delivery to ${currentCity}`}
+                        </p>
+                      )}
+                    </div>
                     <span>
                       {shippingCost === 0 ? (
-                        <span className="text-green-600">Free</span>
+                        <span className="text-green-600 font-semibold">Free</span>
                       ) : (
                         formatPrice(shippingCost)
                       )}
@@ -788,8 +817,8 @@ export default function CheckoutPage() {
                       {isSavingAddress
                         ? "Saving address…"
                         : paymentMethod === "rapidpay"
-                        ? "Redirecting to payment…"
-                        : "Placing order…"}
+                          ? "Redirecting to payment…"
+                          : "Placing order…"}
                     </span>
                   ) : paymentMethod === "rapidpay" ? (
                     `Pay ${formatPrice(total)} via RapidPay`

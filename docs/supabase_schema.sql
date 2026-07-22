@@ -10,10 +10,6 @@ create type public.return_status as enum ('pending', 'approved', 'rejected', 'co
 create type public.review_status as enum ('pending', 'approved', 'rejected');
 
 -- --------------------------------------------------------
--- CUSTOMERS & USERS
--- --------------------------------------------------------
-
--- --------------------------------------------------------
 -- ADDRESS BOOK
 -- Saved addresses for registered users
 -- --------------------------------------------------------
@@ -169,6 +165,8 @@ create table public.orders (
   shipping_country text not null default 'pk'::text,
   shipping_postal_code text null,
   notes text null,
+  tracking_number text null,
+  postex_status text null,
   payment_method public.payment_method not null,
   payment_status public.payment_status not null default 'pending'::payment_status,
   subtotal real not null,
@@ -341,3 +339,17 @@ create table public.wishlist_items (
 ) TABLESPACE pg_default;
 
 create index IF not exists wishlist_items_auth_user_id_idx on public.wishlist_items using btree (auth_user_id) TABLESPACE pg_default;
+
+-- --------------------------------------------------------
+-- STORE SETTINGS
+-- --------------------------------------------------------
+
+create table public.store_settings (
+  key text not null,
+  value text not null,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint store_settings_pkey primary key (key)
+) TABLESPACE pg_default;
+
+INSERT INTO "public"."store_settings" ("key", "value") VALUES ('auto_book_postex', 'true');

@@ -18,6 +18,7 @@ import { useCart } from "@/components/cart/CartProvider";
 import { useEffect, useState, Suspense } from "react";
 import { Separator } from "@/components/ui/separator";
 import { markPaymentSuccess } from "./actions";
+import { getPostExTrackingUrl } from "@/lib/postex";
 
 function SuccessContent() {
   const params = useSearchParams();
@@ -25,23 +26,35 @@ function SuccessContent() {
   const orderId = params.get("order_id") ?? "-";
   const [paymentMethod, setPaymentMethod] = useState<string>("Online Payment");
   const [orderStatus, setOrderStatus] = useState<string>("Confirmed");
+  const [trackingNumber, setTrackingNumber] = useState<string | null>(null);
+  const [postexStatus, setPostexStatus] = useState<string | null>(null);
 
   // Clear the cart on successful payment and update payment status
   useEffect(() => {
     clearCart();
     
     if (orderId && orderId !== "") {
-      markPaymentSuccess(orderId).then((res) => {
+      const searchObj: Record<string, string> = {};
+      params.forEach((v, k) => { searchObj[k] = v; });
+
+      markPaymentSuccess({ orderNumber: orderId, gatewayParams: searchObj }).then((res) => {
         if (res.paymentMethod === "cod") {
           setPaymentMethod("Cash on Delivery");
         } else if (res.paymentMethod) {
           setPaymentMethod("Online Payment");
         }
         
-        if (res.status) {
+        if (res.orderStatus) {
           // Capitalize first letter
-          const formattedStatus = res.status.charAt(0).toUpperCase() + res.status.slice(1);
+          const formattedStatus = res.orderStatus.charAt(0).toUpperCase() + res.orderStatus.slice(1);
           setOrderStatus(formattedStatus);
+        }
+
+        if (res.trackingNumber) {
+          setTrackingNumber(res.trackingNumber);
+        }
+        if (res.postexStatus) {
+          setPostexStatus(res.postexStatus);
         }
       }).catch(console.error);
     }
@@ -87,18 +100,35 @@ function SuccessContent() {
           <div className="bg-white rounded-2xl border border-border/50 shadow-sm overflow-hidden">
             {/* Card header */}
             <div className="bg-gradient-to-r from-green-50 to-emerald-50/50 px-6 py-4 border-b border-green-100/50">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-white border border-green-200/50 flex items-center justify-center shadow-sm">
-                  <ShoppingBag className="w-5 h-5 text-green-600" />
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-white border border-green-200/50 flex items-center justify-center shadow-sm">
+                    <ShoppingBag className="w-5 h-5 text-green-600" />
+                  </div>
+                  <div>
+                    <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">
+                      Order Reference
+                    </p>
+                    <p className="text-sm font-bold text-charcoal font-mono tracking-wide">
+                      {orderId}
+                    </p>
+                  </div>
                 </div>
-                <div>
-                  <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">
-                    Order Reference
-                  </p>
-                  <p className="text-sm font-bold text-charcoal font-mono tracking-wide">
-                    {orderId}
-                  </p>
-                </div>
+                {trackingNumber && (
+                  <div className="text-right">
+                    <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">
+                      PostEx Tracking
+                    </p>
+                    <a
+                      href={getPostExTrackingUrl(trackingNumber)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs font-bold text-rose-petal hover:underline font-mono"
+                    >
+                      {trackingNumber}
+                    </a>
+                  </div>
+                )}
               </div>
             </div>
 
@@ -118,11 +148,31 @@ function SuccessContent() {
                   <p className="text-[11px] text-muted-foreground uppercase tracking-wider">
                     Payment Method
                   </p>
-                  <p className="text-sm font-medium text-charcoal">
-                    {paymentMethod}
+                  <p className="text-sm font-medium text-charcoal flex items-center gap-1.5">
+                    <span>{paymentMethod}</span>
                   </p>
                 </div>
               </div>
+
+              {trackingNumber && (
+                <div className="p-3 bg-rose-50/50 rounded-xl border border-rose-100 flex items-center justify-between">
+                  <div className="flex items-center gap-2">
+                    <Truck className="w-4 h-4 text-rose-petal" />
+                    <span className="text-xs font-medium text-charcoal">
+                      Courier: <strong className="font-semibold">PostEx</strong>
+                      {postexStatus && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">({postexStatus})</span>}
+                    </span>
+                  </div>
+                  <a
+                    href={getPostExTrackingUrl(trackingNumber)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs font-mono font-semibold text-rose-700 bg-white px-2 py-0.5 rounded border border-rose-200 hover:underline"
+                  >
+                    {trackingNumber}
+                  </a>
+                </div>
+              )}
 
               <Separator />
 

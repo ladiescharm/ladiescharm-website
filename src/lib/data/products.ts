@@ -317,7 +317,8 @@ export async function getProductBySlug(slug: string): Promise<Product | undefine
     .from("products")
     .select(PRODUCT_SELECT)
     .eq("slug", slug)
-    .single();
+    .limit(1)
+    .maybeSingle();
 
   if (error) { console.error("getProductBySlug:", error.message); return undefined; }
   return data ? mapProduct(data as unknown as DbProduct) : undefined;

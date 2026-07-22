@@ -2,7 +2,7 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import Link from "next/link";
-import { LayoutDashboard, Package, FolderTree, LogOut, Tag, Star, ShoppingCart } from "lucide-react";
+import { LayoutDashboard, Package, FolderTree, LogOut, Tag, Star, ShoppingCart, ShoppingBag } from "lucide-react";
 import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 import { logout } from "@/app/(auth)/actions";
 
@@ -14,6 +14,7 @@ const navLinks = [
   },
   {
     title: "Manage Store", links: [
+      { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
       { href: "/admin/products", label: "Products", icon: Package },
       { href: "/admin/categories", label: "Categories", icon: FolderTree },
       { href: "/admin/discounts", label: "Discounts", icon: Tag },]

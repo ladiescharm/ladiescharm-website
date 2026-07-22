@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition } from "react";
+import { useState, useEffect, useTransition } from "react";
 import { toast } from "sonner";
 import { updatePaymentStatus } from "@/app/admin/actions";
 
@@ -15,21 +15,37 @@ const statuses = [
 export function PaymentStatusSelect({
   orderId,
   currentStatus,
+  onStatusChange,
 }: {
   orderId: number;
   currentStatus: string;
+  onStatusChange?: (newStatus: string) => void;
 }) {
+  const [status, setStatus] = useState(currentStatus || "pending");
   const [isPending, startTransition] = useTransition();
+
+  useEffect(() => {
+    setStatus(currentStatus || "pending");
+  }, [currentStatus]);
 
   const handleStatusChange = (e: React.ChangeEvent<HTMLSelectElement>) => {
     const newStatus = e.target.value;
-    
+    if (newStatus === status) return;
+
+    const previousStatus = status;
+    setStatus(newStatus);
+    if (onStatusChange) {
+      onStatusChange(newStatus);
+    }
+
     startTransition(async () => {
       const res = await updatePaymentStatus(orderId, newStatus);
       if (res.error) {
         toast.error(res.error);
-        // Reset the select value on error
-        e.target.value = currentStatus;
+        setStatus(previousStatus);
+        if (onStatusChange) {
+          onStatusChange(previousStatus);
+        }
       } else {
         toast.success(`Payment status updated to ${newStatus}`);
       }
@@ -39,22 +55,19 @@ export function PaymentStatusSelect({
   return (
     <div className="relative">
       <select
-        defaultValue={currentStatus || "pending"}
+        value={status}
         onChange={handleStatusChange}
         disabled={isPending}
-        className="appearance-none bg-background border border-border text-sm rounded-md px-3 py-1.5 pr-8 focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 cursor-pointer text-foreground"
+        className={`text-xs font-medium px-2 py-1 rounded-md border border-border/50 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-rose-petal/20 transition-all ${
+          isPending ? "opacity-50 cursor-not-allowed" : "cursor-pointer"
+        }`}
       >
-        {statuses.map((status) => (
-          <option key={status.value} value={status.value}>
-            {status.label}
+        {statuses.map((s) => (
+          <option key={s.value} value={s.value}>
+            {s.label}
           </option>
         ))}
       </select>
-      <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center px-2 text-muted-foreground">
-        <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </div>
     </div>
   );
 }

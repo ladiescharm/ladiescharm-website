@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import type { Address } from "@/lib/types";
 import {
@@ -33,12 +33,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { MapPin, Plus, Star, Pencil, Trash2, Loader2 } from "lucide-react";
 
-const cities = [
-  "Karachi", "Lahore", "Islamabad", "Rawalpindi", "Faisalabad", "Multan",
-  "Peshawar", "Quetta", "Sialkot", "Gujranwala", "Hyderabad", "Bahawalpur",
-  "Sargodha", "Abbottabad", "Other",
-];
-
 const provinces = [
   "Punjab", "Sindh", "Khyber Pakhtunkhwa", "Balochistan",
   "Islamabad Capital Territory", "Gilgit-Baltistan", "Azad Kashmir",
@@ -63,6 +57,8 @@ export default function AddressesClient({
   initialAddresses: Address[];
 }) {
   const [addresses, setAddresses] = useState<Address[]>(initialAddresses);
+  const [cities, setCities] = useState<string[]>([]);
+  const [citiesLoading, setCitiesLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<AddressInput>(emptyForm);
@@ -70,6 +66,18 @@ export default function AddressesClient({
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
+
+  useEffect(() => {
+    fetch("/api/shipping/cities")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.cities && Array.isArray(data.cities) && data.cities.length > 0) {
+          setCities(data.cities);
+        }
+      })
+      .catch(console.error)
+      .finally(() => setCitiesLoading(false));
+  }, []);
 
   const handleChange = (
     e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
@@ -285,8 +293,8 @@ export default function AddressesClient({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="city">City *</Label>
-                <select id="city" name="city" required value={form.city} onChange={handleChange} className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal">
-                  <option value="">Select</option>
+                <select id="city" name="city" required value={form.city} onChange={handleChange} disabled={citiesLoading} className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal disabled:opacity-50">
+                  <option value="">{citiesLoading ? "Loading cities from PostEx API…" : "Select a city"}</option>
                   {cities.map((c) => <option key={c} value={c}>{c}</option>)}
                 </select>
               </div>

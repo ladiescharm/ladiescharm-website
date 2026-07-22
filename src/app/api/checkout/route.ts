@@ -3,6 +3,7 @@ import { createAdminClient } from '@/utils/supabase/admin';
 import { createClient } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
 import { adjustStockForOrderItems } from '@/lib/stock';
+import { createPostExOrder } from '@/lib/postex';
 
 export async function POST(req: NextRequest) {
   try {
@@ -92,7 +93,49 @@ export async function POST(req: NextRequest) {
     }
 
     if (paymentMethod === 'cod') {
-      return NextResponse.json({ success: true });
+      // ── Book COD delivery with PostEx (if Auto-Book is enabled) ─────────────
+      const { getAutoBookPostExSetting } = await import('@/app/admin/actions');
+      const autoBookEnabled = await getAutoBookPostExSetting();
+
+      let trackingNumber: string | null = null;
+
+      if (autoBookEnabled) {
+        const orderDetail = items.map((i: any) => `${i.product?.name || 'Item'} (x${i.quantity})`).join(', ');
+        const totalItemsCount = items.reduce((sum: number, i: any) => sum + (i.quantity || 1), 0);
+
+        const postexRes = await createPostExOrder({
+          orderRefNumber: orderId,
+          customerName: formData.name,
+          customerPhone: phone,
+          deliveryAddress: formData.address,
+          cityName: formData.city,
+          invoicePayment: amount, // Amount to collect on delivery for COD
+          itemsCount: totalItemsCount,
+          orderDetail: orderDetail,
+          transactionNotes: formData.notes || '',
+        });
+
+        if (postexRes.success && postexRes.trackingNumber) {
+          trackingNumber = postexRes.trackingNumber;
+          console.log(`[PostEx] COD Order ${orderId} successfully booked with tracking number: ${trackingNumber}`);
+          await adminClient
+            .from('orders')
+            .update({
+              tracking_number: trackingNumber,
+              postex_status: postexRes.orderStatus || 'UnBooked',
+            })
+            .eq('id', orderData.id);
+        } else {
+          console.warn(`[PostEx] Could not book COD Order ${orderId} with PostEx:`, postexRes.error);
+        }
+      } else {
+        console.log(`[PostEx] Auto-book is disabled. COD Order ${orderId} created without automatic PostEx booking.`);
+      }
+
+      return NextResponse.json({
+        success: true,
+        trackingNumber: trackingNumber,
+      });
     }
 
     // ── Step 1: Get Bearer token ───────────────────────────────────────────────
