@@ -51,7 +51,7 @@ export default function PrivacyPage() {
 
           <section>
             <h2 className="font-heading text-xl font-bold text-charcoal mb-3">Third-Party Sharing</h2>
-            <p>We do not sell, trade, or otherwise transfer your personal information to third parties, except as necessary to fulfil your order (e.g., sharing delivery details with our shipping partners: Leopard Courier and PostEx).</p>
+            <p>We do not sell, trade, or otherwise transfer your personal information to third parties, except as necessary to fulfil your order (e.g., sharing delivery details with our shipping partner: PostEx).</p>
           </section>
 
           <section>

@@ -1,28 +1,10 @@
 import { getDashboardData } from "./actions";
-import { OrderStatusSelect } from "./OrderStatusSelect";
-import { PaymentStatusSelect } from "./PaymentStatusSelect";
-import { PostExBookingButton } from "./PostExBookingButton";
-import Link from "next/link";
 import { ArrowUpRight, ArrowDownRight, Minus } from "lucide-react";
 
 function fmt(n: number) {
   return "Rs. " + Math.round(n).toLocaleString("en-PK");
 }
 
-const statusConfig: Record<string, { label: string; className: string }> = {
-  confirmed:  { label: "Confirmed",  className: "text-blue-600 bg-blue-50" },
-  processing: { label: "Processing", className: "text-purple-600 bg-purple-50" },
-  shipped:    { label: "Shipped",    className: "text-indigo-600 bg-indigo-50" },
-  delivered: { label: "Delivered", className: "text-green-700 bg-green-50" },
-  cancelled: { label: "Cancelled", className: "text-destructive bg-destructive/10" },
-};
-
-const paymentMethodLabels: Record<string, string> = {
-  cod: "Cash on Delivery",
-  bank_transfer: "Bank Transfer",
-  jazzcash: "JazzCash",
-  easypaisa: "Easypaisa",
-};
 
 export default async function AdminDashboardPage() {
   const data = await getDashboardData();

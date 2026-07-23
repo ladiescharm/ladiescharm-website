@@ -76,7 +76,7 @@ const paymentMethods = [
   "Easypaisa",
 ];
 
-const shippingPartners = ["Leopard Courier", "PostEx"];
+const shippingPartners = ["PostEx"];
 
 export function Footer() {
   return (

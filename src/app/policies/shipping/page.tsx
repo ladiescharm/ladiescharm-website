@@ -24,7 +24,7 @@ export default function ShippingPage() {
         <div className="bg-white rounded-2xl border border-border/50 p-8 lg:p-12 space-y-8 text-sm text-charcoal/80 leading-relaxed">
           <section>
             <h2 className="font-heading text-xl font-bold text-charcoal mb-3">Delivery Coverage</h2>
-            <p>We deliver nationwide across Pakistan through our trusted shipping partners: <strong>Leopard Courier</strong> and <strong>PostEx</strong>. We reach all major cities and most smaller towns.</p>
+            <p>We deliver nationwide across Pakistan through our trusted shipping partner: <strong>PostEx</strong>. We reach all major cities and most smaller towns.</p>
           </section>
 
           <section>
