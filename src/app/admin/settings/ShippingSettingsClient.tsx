@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Loader2, Save, Truck, Fuel, Package, Receipt, Warehouse } from "lucide-react";
+import { Loader2, Save, Truck, Fuel, Package, Receipt, Warehouse, Percent } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { UnsavedChangesDialog } from "@/components/admin/UnsavedChangesDialog";
@@ -55,6 +55,7 @@ type FormState = {
   flyerWeightThresholdsKg: { small: string; medium: string; large: string };
   fragileStickerPrice: string;
   taxRatesByProvince: Record<string, string>; // percent
+  discountShippingThreshold: string;
 };
 
 function toFormState(config: ShippingConfig): FormState {
@@ -89,6 +90,7 @@ function toFormState(config: ShippingConfig): FormState {
     taxRatesByProvince: Object.fromEntries(
       PROVINCES.map((p) => [p, String((config.taxRatesByProvince[p] ?? 0) * 100)])
     ),
+    discountShippingThreshold: String(config.discountShippingThreshold),
   };
 }
 
@@ -125,6 +127,7 @@ function toConfig(form: FormState): ShippingConfig {
     taxRatesByProvince: Object.fromEntries(
       PROVINCES.map((p) => [p, num(form.taxRatesByProvince[p]) / 100])
     ),
+    discountShippingThreshold: num(form.discountShippingThreshold),
   };
 }
 
@@ -190,11 +193,28 @@ export function ShippingSettingsClient({ initialConfig }: { initialConfig: Shipp
             ))}
           </select>
         </Field>
+      </div>
+
+      {/* ── Shipping Discount ─────────────────────────────────────── */}
+      <div>
+        <SectionHeading
+          title="Shipping Discount"
+          icon={Percent}
+          hint="Discount shipping rate applies once the cart subtotal is equal to or above the discount threshold. Free shipping threshold applies once the cart subtotal is equal to or above the free shipping threshold."
+        />
         <Field label="Free Shipping Threshold" hint="Cart subtotal (PKR) at or above which the entire shipping charge — delivery, surcharge, packaging, and tax — is waived.">
           <Input
             type="number" min="0" step="1"
             value={form.freeShippingThreshold}
             onChange={(e) => setForm((f) => ({ ...f, freeShippingThreshold: e.target.value }))}
+            className="max-w-xs"
+          />
+        </Field>
+        <Field label="Discount Threshold" hint="Cart subtotal (PKR) at which the 50% shipping rate kicks in — should be lower than Free Shipping Threshold.">
+          <Input
+            type="number" min="0" step="1"
+            value={form.discountShippingThreshold}
+            onChange={(e) => setForm((f) => ({ ...f, discountShippingThreshold: e.target.value }))}
             className="max-w-xs"
           />
         </Field>

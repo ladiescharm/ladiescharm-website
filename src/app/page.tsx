@@ -84,12 +84,16 @@ const testimonials: Testimonial[] = [
   },
 ];
 
+const MAX_HOME_CATEGORIES = 4;
+
 export default async function Home() {
   const [topCategories, featuredProducts, newArrivals] = await Promise.all([
     getTopCategories(),
     getFeaturedProducts(),
     getNewArrivals(),
   ]);
+  const displayedCategories = topCategories.slice(0, MAX_HOME_CATEGORIES);
+  const hasMoreCategories = topCategories.length > MAX_HOME_CATEGORIES;
   return (
     <>
       {/* ───── Hero Section ───── */}
@@ -201,10 +205,22 @@ export default async function Home() {
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
-            {topCategories.map((category) => (
+            {displayedCategories.map((category) => (
               <CategoryCard key={category.id} category={category} />
             ))}
           </div>
+
+          {hasMoreCategories && (
+            <div className="mt-10 flex justify-center">
+              <Link
+                href="/category/all"
+                className="inline-flex items-center gap-2 text-sm font-medium text-rose-petal hover:text-velvet transition-colors border border-rose-petal/30 hover:border-rose-petal px-6 py-3 rounded-full"
+              >
+                Browse All Categories
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            </div>
+          )}
         </div>
       </section>
 

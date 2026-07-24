@@ -14,11 +14,11 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ShippingBreakdownInfo } from "@/components/checkout/ShippingBreakdownInfo";
 import { getAddresses, addAddress, updateAddress, type AddressInput } from "@/app/actions/addresses";
 import type { Address } from "@/lib/types";
 import {
   PROVINCES,
-  ZONE_LABELS,
   DEFAULT_SHIPPING_CONFIG,
   mergeShippingConfig,
   calculateShippingCost,
@@ -788,34 +788,20 @@ export default function CheckoutPage() {
                     <span>{formatPrice(subtotal)}</span>
                   </div>
                   <div className="flex justify-between items-center">
-                    <div>
-                      <span className="text-muted-foreground">Shipping</span>
-                      {currentCity && (
-                        <p className="text-[10px] text-muted-foreground">
-                          {ZONE_LABELS[shippingBreakdown.zone]} · {cartWeightKg.toFixed(2)}kg
-                        </p>
+                    <span className="text-muted-foreground inline-flex items-center gap-1.5">
+                      Shipping
+                      {!shippingBreakdown.isFreeShipping && (
+                        <ShippingBreakdownInfo breakdown={shippingBreakdown} />
                       )}
-                    </div>
+                    </span>
                     <span>
                       {shippingBreakdown.isFreeShipping ? (
                         <span className="text-green-600 font-semibold">Free</span>
                       ) : (
-                        formatPrice(shippingBreakdown.baseRate + shippingBreakdown.fuelSurcharge)
+                        formatPrice(shippingBreakdown.total)
                       )}
                     </span>
                   </div>
-                  {!shippingBreakdown.isFreeShipping && shippingBreakdown.packagingCost > 0 && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Packaging</span>
-                      <span>{formatPrice(shippingBreakdown.packagingCost)}</span>
-                    </div>
-                  )}
-                  {!shippingBreakdown.isFreeShipping && shippingBreakdown.salesTax > 0 && (
-                    <div className="flex justify-between">
-                      <span className="text-muted-foreground">Tax</span>
-                      <span>{formatPrice(shippingBreakdown.salesTax)}</span>
-                    </div>
-                  )}
                   <Separator />
                   <div className="flex justify-between text-base font-bold pt-1">
                     <span>Total</span>

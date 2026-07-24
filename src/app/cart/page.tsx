@@ -263,13 +263,6 @@ export default function CartPage() {
                   <span>Total</span>
                   <span className="text-rose-petal">{formatPrice(total)}</span>
                 </div>
-
-                {/* Total savings callout */}
-                {totalSavings > 0 && (
-                  <p className="text-xs text-center text-green-700 bg-green-50 border border-green-200 rounded-lg py-2 px-3 font-medium">
-                    🎉 You&apos;re saving {formatPrice(totalSavings)} on this order!
-                  </p>
-                )}
               </div>
 
               <Link href="/checkout" className="block mt-6">

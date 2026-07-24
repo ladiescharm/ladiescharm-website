@@ -110,7 +110,18 @@ export interface ShippingConfig {
   fragileStickerPrice: number;
   /** decimal per province, e.g. { Punjab: 0.18 } — 0 until an admin sets it */
   taxRatesByProvince: Record<string, number>;
+  /**
+   * Cart subtotal (PKR) at or above which shipping is partially discounted
+   * by SHIPPING_DISCOUNT_RATE (fixed at 50% off) — a mid-tier below
+   * `freeShippingThreshold` (e.g. 2000 → 50% off, 3000 → fully free).
+   * Ignored once the cart already qualifies for free shipping. Set to 0
+   * (or above freeShippingThreshold) to disable this tier.
+   */
+  discountShippingThreshold: number;
 }
+
+/** Fixed percentage off shipping once a cart hits discountShippingThreshold — not admin-configurable, only the threshold is. */
+export const SHIPPING_DISCOUNT_RATE = 0.5;
 
 /** Matches the rate table + constants given in the developer guide. */
 export const DEFAULT_SHIPPING_CONFIG: ShippingConfig = {
@@ -128,6 +139,7 @@ export const DEFAULT_SHIPPING_CONFIG: ShippingConfig = {
   flyerWeightThresholdsKg: { small: 0.3, medium: 0.6, large: 1.2 },
   fragileStickerPrice: 7,
   taxRatesByProvince: Object.fromEntries(PROVINCES.map((p) => [p, 0])),
+  discountShippingThreshold: 2000,
 };
 
 /**
@@ -216,6 +228,10 @@ export interface ShippingCostBreakdown {
   subtotalBeforeTax: number;
   taxRate: number;
   salesTax: number;
+  /** Decimal rate applied to the discount, e.g. 0.5 = 50% off. */
+  discountRate: number;
+  /** PKR knocked off the shipping charge by the discount tier, if any. */
+  discountAmount: number;
   /** Final amount to charge — 0 whenever free-shipping threshold is met. */
   total: number;
   isFreeShipping: boolean;
@@ -249,7 +265,19 @@ export function calculateShippingCost(params: {
   const salesTax = subtotalBeforeTax * taxRate;
 
   const isFreeShipping = params.cartSubtotal >= config.freeShippingThreshold;
-  const total = isFreeShipping ? 0 : subtotalBeforeTax + salesTax;
+
+  // Mid-tier shipping discount — a cart subtotal between the discount
+  // threshold and the free-shipping threshold gets a percentage knocked off
+  // the ENTIRE shipping charge (delivery + fuel surcharge + packaging + tax
+  // combined), applied last. E.g. 2000 → 50% off, 3000 → fully free.
+  // Skipped once the cart already qualifies for free shipping outright.
+  const qualifiesForShippingDiscount =
+    !isFreeShipping && params.cartSubtotal >= config.discountShippingThreshold;
+  const discountRate = qualifiesForShippingDiscount ? SHIPPING_DISCOUNT_RATE : 0;
+  const preDiscountTotal = subtotalBeforeTax + salesTax;
+  const discountAmount = preDiscountTotal * discountRate;
+
+  const total = isFreeShipping ? 0 : preDiscountTotal - discountAmount;
 
   return {
     zone,
@@ -265,6 +293,8 @@ export function calculateShippingCost(params: {
     subtotalBeforeTax,
     taxRate,
     salesTax,
+    discountRate,
+    discountAmount,
     total,
     isFreeShipping,
   };
