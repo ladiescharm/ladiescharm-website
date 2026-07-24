@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { AdminOrderCourierControls, AdminReturnControls, AdminPaymentControls } from "./OrderActionControls";
+import { AdminOrderCourierControls, AdminReturnControls, AdminPaymentControls, AdminOrderNotes } from "./OrderActionControls";
 import { setAutoBookPostExSetting, syncPostExOrdersStatus, getAllOrdersAdmin } from "../actions";
 import { getPostExTrackingUrl, POSTEX_MAX_AWB_TRACKING_NUMBERS } from "@/lib/postex";
 import { toast } from "sonner";
@@ -543,6 +543,11 @@ export function OrdersAdminClient({ initialOrders, initialAutoBook }: OrdersAdmi
                         </div>
                       </div>
                     </div>
+
+                    {/* Admin-only private notes — a scratchpad the admin writes/reads
+                        themselves, kept separate from order.notes above (which the
+                        customer supplied at checkout). */}
+                    <AdminOrderNotes order={order} onUpdate={(fields) => handleOrderUpdate(order.id, fields)} />
 
                     {/* Order Items */}
                     <div className="rounded-xl border border-border overflow-hidden">

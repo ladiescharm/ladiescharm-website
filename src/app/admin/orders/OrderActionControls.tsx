@@ -11,7 +11,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Truck, Loader2, RotateCcw, XCircle, Ban, RefreshCcw, Undo2 } from "lucide-react";
+import { Truck, Loader2, RotateCcw, XCircle, Ban, RefreshCcw, Undo2, StickyNote } from "lucide-react";
 import {
   bookOrderWithPostEx,
   cancelPostexBooking,
@@ -19,6 +19,7 @@ import {
   adminCancelOrder,
   adminRejectReturn,
   adminProcessRefund,
+  updateOrderAdminNotes,
 } from "../actions";
 import {
   getAdminOrderCourierButtons,
@@ -31,6 +32,7 @@ import {
 type AdminOrder = OrderRecord & {
   id: number;
   tracking_number: string | null;
+  admin_notes?: string | null;
   returns?: (ReturnRecord & { id: number })[] | null;
 };
 
@@ -307,5 +309,66 @@ export function AdminPaymentControls({
       className="text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
       onClick={handleClick}
     />
+  );
+}
+
+// ── Admin-only Notes ──────────────────────────────────────────────────────
+// A private scratchpad admin can write to themselves, per order — separate
+// from `order.notes` (the customer's own delivery instructions from
+// checkout, shown read-only elsewhere in this row). Never fetched or
+// rendered anywhere customer-facing.
+
+export function AdminOrderNotes({
+  order,
+  onUpdate,
+}: {
+  order: AdminOrder;
+  onUpdate: (fields: Record<string, any>) => void;
+}) {
+  const [value, setValue] = useState(order.admin_notes ?? "");
+  const [saving, setSaving] = useState(false);
+  const dirty = value !== (order.admin_notes ?? "");
+
+  const handleSave = async () => {
+    setSaving(true);
+    try {
+      const res = await updateOrderAdminNotes(order.id, value);
+      if (res.error) {
+        toast.error(res.error);
+      } else {
+        onUpdate({ admin_notes: res.admin_notes });
+        toast.success("Notes saved.");
+      }
+    } catch {
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="rounded-xl border border-border p-4 space-y-2.5">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+        <StickyNote className="w-3.5 h-3.5 text-primary" />
+        Admin Notes
+      </p>
+      <textarea
+        value={value}
+        onChange={(e) => setValue(e.target.value)}
+        placeholder="Notes for yourself or other admins about this order..."
+        rows={2}
+        className="w-full text-xs rounded-lg border border-border bg-white p-2 resize-none focus:outline-none focus:ring-1 focus:ring-primary"
+      />
+      {dirty && (
+        <ActionButton
+          icon={StickyNote}
+          label="Save Notes"
+          loadingLabel="Saving..."
+          loading={saving}
+          className="text-primary bg-primary/5 border-primary/20 hover:bg-primary/10"
+          onClick={handleSave}
+        />
+      )}
+    </div>
   );
 }

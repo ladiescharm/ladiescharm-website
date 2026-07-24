@@ -209,7 +209,7 @@ export async function getAllOrdersAdmin() {
 
   const { data: orders, error } = await admin
     .from("orders")
-    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, payment_method, payment_status, subtotal, shipping_cost, total, status, tracking_number, postex_status, created_at, order_items(id, product_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url))), returns(id, status, reason, created_at)")
+    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, admin_notes, payment_method, payment_status, subtotal, shipping_cost, total, status, tracking_number, postex_status, created_at, order_items(id, product_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url))), returns(id, status, reason, created_at)")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -218,6 +218,31 @@ export async function getAllOrdersAdmin() {
   }
 
   return orders || [];
+}
+
+/**
+ * Admin-only internal notes on an order — a private scratchpad, distinct
+ * from `notes` (the customer's own delivery instructions from checkout,
+ * which also feeds PostEx's transactionNotes). Never selected in any
+ * customer-facing query (profile/orders, order/success, checkout) — admin
+ * panel only.
+ */
+export async function updateOrderAdminNotes(orderId: number, adminNotes: string) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { error } = await admin
+    .from("orders")
+    .update({ admin_notes: adminNotes })
+    .eq("id", orderId);
+
+  if (error) {
+    console.error("Failed to update admin notes:", error);
+    return { error: "Failed to save notes." };
+  }
+
+  revalidatePath("/admin/orders");
+  return { success: true, admin_notes: adminNotes };
 }
 
 export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' | 'Reversed' = 'Normal') {
