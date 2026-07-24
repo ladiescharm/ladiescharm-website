@@ -7,13 +7,16 @@ import { ShippingSettingsClient } from "./ShippingSettingsClient";
 import { AnnouncementSettingsClient } from "./AnnouncementSettingsClient";
 import type { ShippingConfig } from "@/lib/shipping";
 import type { AnnouncementConfig } from "@/lib/announcement";
+import type { EmailToggles } from "@/lib/email/categories";
 
 export function SettingsPageClient({
   initialAutoBook,
+  initialEmailToggles,
   initialShippingConfig,
   initialAnnouncementConfig,
 }: {
   initialAutoBook: boolean;
+  initialEmailToggles: EmailToggles;
   initialShippingConfig: ShippingConfig;
   initialAnnouncementConfig: AnnouncementConfig;
 }) {
@@ -35,7 +38,7 @@ export function SettingsPageClient({
       </TabsList>
 
       <TabsContent value="general">
-        <GeneralSettingsClient initialAutoBook={initialAutoBook} />
+        <GeneralSettingsClient initialAutoBook={initialAutoBook} initialEmailToggles={initialEmailToggles} />
       </TabsContent>
 
       <TabsContent value="shipping">

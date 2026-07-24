@@ -1,10 +1,11 @@
-import { getPostExShippingConfig, getAutoBookPostExSetting, getAnnouncementConfig } from "../actions";
+import { getPostExShippingConfig, getAutoBookPostExSetting, getEmailTogglesSetting, getAnnouncementConfig } from "../actions";
 import { SettingsPageClient } from "./SettingsPageClient";
 
 export default async function AdminSettingsPage() {
-  const [shippingConfig, autoBook, announcementConfig] = await Promise.all([
+  const [shippingConfig, autoBook, emailToggles, announcementConfig] = await Promise.all([
     getPostExShippingConfig(),
     getAutoBookPostExSetting(),
+    getEmailTogglesSetting(),
     getAnnouncementConfig(),
   ]);
 
@@ -20,6 +21,7 @@ export default async function AdminSettingsPage() {
 
       <SettingsPageClient
         initialAutoBook={autoBook}
+        initialEmailToggles={emailToggles}
         initialShippingConfig={shippingConfig}
         initialAnnouncementConfig={announcementConfig}
       />

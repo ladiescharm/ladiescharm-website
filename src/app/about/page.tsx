@@ -58,7 +58,7 @@ export default function AboutPage() {
                 From a small idea to a nationwide brand
               </h2>
               <p className="text-charcoal/70 leading-relaxed mb-4">
-                What began as a passion project in 2020 has grown into one of
+                What began as a passion project in 2024 has grown into one of
                 Pakistan&apos;s most trusted online destinations for jewelry and
                 craft supplies. We noticed that finding quality beads, findings,
                 and ready-made jewelry in one place was nearly impossible online

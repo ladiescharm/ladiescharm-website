@@ -4,6 +4,8 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { adjustStockForOrderItems } from "@/lib/stock";
 import { guardFailOnlinePayment, InvalidTransitionError } from "@/lib/order-state-machine";
+import { sendPaymentFailedEmail } from "@/lib/email/send";
+import { SITE_URL } from "@/lib/email/components";
 
 /**
  * Called from /payment/failure — RapidGateway's FAILURE_URL. The order row
@@ -19,7 +21,7 @@ export async function markPaymentFailure(orderNumber: string) {
   // Get the order
   const { data: order } = await supabase
     .from("orders")
-    .select("id, payment_method, payment_status, status, order_items(product_id, variant_id, quantity)")
+    .select("id, order_number, contact_email, payment_method, payment_status, status, order_items(product_id, variant_id, quantity)")
     .eq("order_number", orderNumber)
     .single();
 
@@ -48,6 +50,12 @@ export async function markPaymentFailure(orderNumber: string) {
         return { error: "Failed to update payment status" };
       }
 
+      sendPaymentFailedEmail({
+        orderNumber: order.order_number,
+        contactEmail: order.contact_email,
+        retryUrl: `${SITE_URL}/checkout`,
+      }).catch((err) => console.error("[Checkout] Payment-failed email failed:", err));
+
       revalidatePath("/admin");
       revalidatePath("/admin/orders");
       revalidatePath("/profile/orders");
@@ -74,6 +82,12 @@ export async function markPaymentFailure(orderNumber: string) {
     console.error("Failed to delete failed-payment order:", error);
     return { error: "Failed to clean up failed order" };
   }
+
+  sendPaymentFailedEmail({
+    orderNumber: order.order_number,
+    contactEmail: order.contact_email,
+    retryUrl: `${SITE_URL}/checkout`,
+  }).catch((err) => console.error("[Checkout] Payment-failed email failed:", err));
 
   // Force a cache revalidation so the admin dashboard and user profile show the new status immediately
   revalidatePath("/admin");

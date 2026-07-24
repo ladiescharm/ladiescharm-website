@@ -2,10 +2,11 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Zap, Trash2, Loader2 } from "lucide-react";
+import { Zap, Trash2, Loader2, Mail } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { setAutoBookPostExSetting, clearPendingOrdersOlderThanOneHour } from "../actions";
+import { setAutoBookPostExSetting, setEmailTogglesSetting, clearPendingOrdersOlderThanOneHour } from "../actions";
+import { EMAIL_CATEGORIES, EMAIL_CATEGORY_INFO, type EmailToggles } from "@/lib/email/categories";
 
 // ── Local layout helpers (mirrors ShippingSettingsClient's pattern) ────────
 
@@ -35,9 +36,11 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-export function GeneralSettingsClient({ initialAutoBook }: { initialAutoBook: boolean }) {
+export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles }: { initialAutoBook: boolean; initialEmailToggles: EmailToggles }) {
   const [autoBook, setAutoBook] = useState(initialAutoBook);
+  const [emailToggles, setEmailToggles] = useState(initialEmailToggles);
   const [isTogglingSetting, setIsTogglingSetting] = useState(false);
+  const [togglingCategory, setTogglingCategory] = useState<string | null>(null);
   const [isClearingPending, setIsClearingPending] = useState(false);
 
   async function handleAutoBookToggle() {
@@ -56,6 +59,27 @@ export function GeneralSettingsClient({ initialAutoBook }: { initialAutoBook: bo
       toast.error("Failed to update setting.");
     } finally {
       setIsTogglingSetting(false);
+    }
+  }
+
+  async function handleEmailCategoryToggle(category: keyof EmailToggles) {
+    const nextToggles = { ...emailToggles, [category]: !emailToggles[category] };
+    setTogglingCategory(category);
+    try {
+      const res = await setEmailTogglesSetting(nextToggles);
+      if (res.error) {
+        toast.error("Failed to update email setting.");
+      } else {
+        setEmailToggles(nextToggles);
+        toast.success(
+          `${EMAIL_CATEGORY_INFO[category].label} ${nextToggles[category] ? "enabled" : "disabled"}`
+        );
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to update setting.");
+    } finally {
+      setTogglingCategory(null);
     }
   }
 
@@ -123,6 +147,29 @@ export function GeneralSettingsClient({ initialAutoBook }: { initialAutoBook: bo
           <span>{isClearingPending ? "Clearing..." : "Clear Orders Older Than 1 Hour"}</span>
         </Button>
       </Field>
+
+      <SectionHeading
+        title="Notifications"
+        icon={Mail}
+        hint="Independently toggle each transactional email the store sends."
+      />
+      {EMAIL_CATEGORIES.map((category) => {
+        const info = EMAIL_CATEGORY_INFO[category];
+        return (
+          <Field key={category} label={info.label} hint={info.hint}>
+            <div className="flex items-center gap-3">
+              <Switch
+                checked={emailToggles[category]}
+                onCheckedChange={() => handleEmailCategoryToggle(category)}
+                disabled={togglingCategory === category}
+              />
+              <span className="text-sm text-muted-foreground">
+                {emailToggles[category] ? "Enabled" : "Disabled"}
+              </span>
+            </div>
+          </Field>
+        );
+      })}
     </div>
   );
 }

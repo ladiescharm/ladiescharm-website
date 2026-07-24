@@ -4,6 +4,7 @@ import { createClient } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
 import { adjustStockForOrderItems } from '@/lib/stock';
 import { createPostExOrder } from '@/lib/postex';
+import { sendOrderConfirmationEmail, sendNewOrderAdminAlert } from '@/lib/email/send';
 
 /**
  * Undoes a `pending` rapidpay order created earlier in this same request —
@@ -120,6 +121,15 @@ export async function POST(req: NextRequest) {
     }
 
     if (paymentMethod === 'cod') {
+      // COD orders are `confirmed` the moment they're placed (see the insert
+      // above) — no separate confirmation step, so send the emails right here.
+      sendOrderConfirmationEmail(adminClient, dbOrderId as number).catch((err) =>
+        console.error('[Checkout] Order confirmation email failed:', err)
+      );
+      sendNewOrderAdminAlert(adminClient, dbOrderId as number).catch((err) =>
+        console.error('[Checkout] New-order admin alert failed:', err)
+      );
+
       // ── Book COD delivery with PostEx (if Auto-Book is enabled) ─────────────
       const { getAutoBookPostExSetting } = await import('@/app/admin/actions');
       const autoBookEnabled = await getAutoBookPostExSetting();
@@ -196,9 +206,7 @@ export async function POST(req: NextRequest) {
     const { access_token } = await tokenRes.json();
 
     // ── Step 2: Submit transaction ─────────────────────────────────────────────
-    const baseUrl = process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.NEXT_PUBLIC_VERCEL_PROJECT_PRODUCTION_URL}`
-      : 'http://localhost:3000';
+    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://ladiescharm.com';
 
     const body = new URLSearchParams({
       MERCHANT_ID: process.env.RG_MERCHANT_ID!,

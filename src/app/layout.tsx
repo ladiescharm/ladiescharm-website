@@ -6,7 +6,7 @@ import { Footer } from "@/components/layout/Footer";
 import { CartProvider } from "@/components/cart/CartProvider";
 import { WishlistProvider } from "@/components/wishlist/WishlistProvider";
 import { getTopCategories, getSubcategories } from "@/lib/data/categories";
-import { getAnnouncementConfig } from "@/app/admin/actions";
+import { getAnnouncementConfig, isAdminUser } from "@/app/admin/actions";
 import { Toaster } from "@/components/ui/sonner";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
@@ -84,6 +84,7 @@ export default async function RootLayout({
   const supabase = createClient(cookieStore);
   const { data: { user } } = await supabase.auth.getUser();
   const announcementConfig = await getAnnouncementConfig();
+  const isAdmin = await isAdminUser(user?.email);
 
   return (
     <html
@@ -93,7 +94,7 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col">
         <CartProvider>
           <WishlistProvider>
-            <SiteLayoutWrapper categories={categoriesWithSubs} user={user} announcementConfig={announcementConfig}>
+            <SiteLayoutWrapper categories={categoriesWithSubs} user={user} announcementConfig={announcementConfig} isAdminUser={isAdmin}>
               {children}
             </SiteLayoutWrapper>
           </WishlistProvider>

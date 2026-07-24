@@ -4,6 +4,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { createPostExOrder } from "@/lib/postex";
 import { getAutoBookPostExSetting } from "@/app/admin/actions";
+import { sendOrderConfirmationEmail, sendNewOrderAdminAlert } from "@/lib/email/send";
 import { guardConfirmOnlinePayment, InvalidTransitionError, type OrderRecord, type OrderPatch } from "@/lib/order-state-machine";
 
 export interface MarkPaymentSuccessParams {
@@ -28,17 +29,40 @@ export async function markPaymentSuccess({ orderNumber, gatewayParams = {} }: Ma
   let trackingNumber = order.tracking_number || null;
 
   // ── Gateway Verification for Online Payments ────────────────────────────────
-  // Check gateway response code / status parameters from URL
-  const code = (gatewayParams.responseCode || gatewayParams.RESPONSE_CODE || gatewayParams.status_code || gatewayParams.pp_ResponseCode || gatewayParams.code || '').toString();
-  const statusStr = (gatewayParams.status || gatewayParams.STATUS || gatewayParams.payment_status || '').toString().toLowerCase();
+  // Check gateway response code / status parameters returned by RapidGateway on redirect
+  const code = (
+    gatewayParams.responseCode ||
+    gatewayParams.RESPONSE_CODE ||
+    gatewayParams.status_code ||
+    gatewayParams.STATUS_CODE ||
+    gatewayParams.pp_ResponseCode ||
+    gatewayParams.code ||
+    gatewayParams.err_code ||
+    gatewayParams.res_code ||
+    ""
+  ).toString().trim();
 
+  const statusStr = (
+    gatewayParams.status ||
+    gatewayParams.STATUS ||
+    gatewayParams.payment_status ||
+    gatewayParams.txn_status ||
+    gatewayParams.result ||
+    ""
+  ).toString().trim().toLowerCase();
+
+  // ONLY treat as success if gateway returned explicit success indicators.
+  // Manual URL navigation to /order/success without gateway proof will fail this check.
   const isGatewaySuccess =
     code === "000" ||
     code === "00" ||
     code === "0" ||
+    code === "200" ||
     statusStr === "success" ||
     statusStr === "completed" ||
-    statusStr === "paid";
+    statusStr === "paid" ||
+    statusStr === "approved" ||
+    statusStr === "ok";
 
   if (order.payment_method === "rapidpay" && order.payment_status !== "paid") {
     if (isGatewaySuccess) {
@@ -69,6 +93,14 @@ export async function markPaymentSuccess({ orderNumber, gatewayParams = {} }: Ma
         currentPaymentStatus = "paid";
         if (patch.status) currentOrderStatus = patch.status;
         console.log(`[Checkout] Online payment for order ${order.order_number} verified and marked as PAID.`);
+        // Gated by `order.payment_status !== "paid"` above — only fires the
+        // first time this order is confirmed, not on every success-page revisit.
+        sendOrderConfirmationEmail(supabase, order.id).catch((err) =>
+          console.error("[Checkout] Order confirmation email failed:", err)
+        );
+        sendNewOrderAdminAlert(supabase, order.id).catch((err) =>
+          console.error("[Checkout] New-order admin alert failed:", err)
+        );
       } else {
         console.error("Failed to mark order as paid:", error);
       }

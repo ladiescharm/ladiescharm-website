@@ -6,6 +6,7 @@ import {
   InvalidTransitionError,
   type OrderRecord,
 } from "@/lib/order-state-machine";
+import { sendOrderDeliveredEmail, sendOrderShippedEmail } from "@/lib/email/send";
 
 /**
  * PostEx status webhook — the "no buttons needed" cascades from
@@ -109,6 +110,15 @@ export async function POST(request: Request) {
     await admin.from("orders").update(orderPatch).eq("id", order.id);
     if (return_status && approvedReturn) {
       await admin.from("returns").update({ status: return_status }).eq("id", approvedReturn.id);
+    }
+    if (orderPatch.status === "delivered") {
+      sendOrderDeliveredEmail(admin, order.id).catch((err) =>
+        console.error("[PostEx Webhook] Delivered email failed:", err)
+      );
+    } else if (orderPatch.status === "shipped") {
+      sendOrderShippedEmail(admin, order.id).catch((err) =>
+        console.error("[PostEx Webhook] Shipped email failed:", err)
+      );
     }
     results.push({ orderId: order.id, handled: true, patch });
   }

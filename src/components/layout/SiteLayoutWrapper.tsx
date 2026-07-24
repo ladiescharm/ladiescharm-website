@@ -10,9 +10,10 @@ interface SiteLayoutWrapperProps {
   categories: any[];
   user: any;
   announcementConfig: AnnouncementConfig;
+  isAdminUser: boolean;
 }
 
-export function SiteLayoutWrapper({ children, categories, user, announcementConfig }: SiteLayoutWrapperProps) {
+export function SiteLayoutWrapper({ children, categories, user, announcementConfig, isAdminUser }: SiteLayoutWrapperProps) {
   const pathname = usePathname();
   const isAdmin = pathname?.startsWith("/admin");
 
@@ -22,7 +23,7 @@ export function SiteLayoutWrapper({ children, categories, user, announcementConf
 
   return (
     <>
-      <Header categories={categories} user={user} announcementConfig={announcementConfig} />
+      <Header categories={categories} user={user} announcementConfig={announcementConfig} isAdminUser={isAdminUser} />
       {/* pb-16 reserves room for the fixed mobile bottom nav in Header */}
       <main className="flex-1">{children}</main>
       <Footer />

@@ -156,7 +156,7 @@ export const CUSTOMER_POSTEX_STATUS_LABELS: Record<PostexStatusCode, string> = {
   4: "Out for Delivery",
   5: "Delivered",
   6: "Returned to Seller",
-  7: "Order Canceled",
+  7: "Un-assigned by Seller",
   8: "Delivery Expired",
   9: "Delivery Under Review",
   15: "Picked Up by Courier",

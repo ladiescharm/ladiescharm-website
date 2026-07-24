@@ -6,6 +6,7 @@ import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { adjustStockForOrderItems } from "@/lib/stock";
+import { sendOrderDeliveredEmail, sendOrderShippedEmail } from "@/lib/email/send";
 import {
   DEFAULT_SHIPPING_CONFIG,
   mergeShippingConfig,
@@ -16,6 +17,7 @@ import {
   mergeAnnouncementConfig,
   type AnnouncementConfig,
 } from "@/lib/announcement";
+import { DEFAULT_EMAIL_TOGGLES, type EmailToggles } from "@/lib/email/categories";
 import {
   guardAdminBookPostex,
   guardAdminCancelPostex,
@@ -44,6 +46,19 @@ export async function requireAdmin() {
     redirect("/");
   }
   return user;
+}
+
+/**
+ * Same ADMIN_EMAILS check as requireAdmin(), but returns a boolean instead
+ * of redirecting. Used by the root layout to decide whether to render the
+ * "Admin Dashboard" link in the account dropdown/mobile drawer — ADMIN_EMAILS
+ * is server-only, so this can't be computed inside Header.tsx (a client
+ * component) and has to be passed down as a plain boolean prop instead.
+ */
+export async function isAdminUser(email: string | null | undefined): Promise<boolean> {
+  if (!email) return false;
+  const adminEmails = (process.env.ADMIN_EMAILS ?? "").split(",").map(e => e.trim().toLowerCase());
+  return adminEmails.includes(email.toLowerCase());
 }
 
 // ── Dashboard Data ────────────────────────────────────────────────────────────
@@ -167,6 +182,57 @@ export async function setAutoBookPostExSetting(enabled: boolean) {
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
   return { success: true, enabled };
+}
+
+const EMAIL_TOGGLES_KEY = "email_toggles";
+
+/**
+ * Per-category transactional email toggles (order confirmation, shipped,
+ * delivered, payment-failed, new-order admin alert — see
+ * lib/email/categories.ts for the canonical list). Every send funnels
+ * through sendEmail() in lib/email/client.ts, which checks the toggle for
+ * its own category before ever calling Resend. Missing/partial/corrupt
+ * settings fall back to DEFAULT_EMAIL_TOGGLES (all on) so email keeps
+ * working until an admin deliberately switches a category off — useful for
+ * staging/testing without spamming real inboxes.
+ */
+export async function getEmailTogglesSetting(): Promise<EmailToggles> {
+  const admin = createAdminClient();
+  try {
+    const { data, error } = await admin
+      .from("store_settings")
+      .select("value")
+      .eq("key", EMAIL_TOGGLES_KEY)
+      .single();
+
+    if (error || !data) return DEFAULT_EMAIL_TOGGLES;
+    return { ...DEFAULT_EMAIL_TOGGLES, ...JSON.parse(data.value) };
+  } catch (err) {
+    return DEFAULT_EMAIL_TOGGLES;
+  }
+}
+
+export async function setEmailTogglesSetting(toggles: EmailToggles) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const merged = { ...DEFAULT_EMAIL_TOGGLES, ...toggles };
+
+  const { error } = await admin
+    .from("store_settings")
+    .upsert({
+      key: EMAIL_TOGGLES_KEY,
+      value: JSON.stringify(merged),
+      updated_at: new Date().toISOString(),
+    });
+
+  if (error) {
+    console.error("Failed to update email_toggles setting:", error);
+    return { error: error.message };
+  }
+
+  revalidatePath("/admin/settings");
+  return { success: true, toggles: merged };
 }
 
 const SHIPPING_CONFIG_KEY = "postex_shipping_config";
@@ -752,6 +818,15 @@ export async function syncPostExOrdersStatus() {
       await admin.from('orders').update(orderPatch).eq('id', order.id);
       if (return_status && approvedReturn) {
         await admin.from('returns').update({ status: return_status }).eq('id', approvedReturn.id);
+      }
+      if (orderPatch.status === "delivered") {
+        sendOrderDeliveredEmail(admin, order.id).catch((err) =>
+          console.error("[PostEx Sync] Delivered email failed:", err)
+        );
+      } else if (orderPatch.status === "shipped") {
+        sendOrderShippedEmail(admin, order.id).catch((err) =>
+          console.error("[PostEx Sync] Shipped email failed:", err)
+        );
       }
       updatedCount++;
     }

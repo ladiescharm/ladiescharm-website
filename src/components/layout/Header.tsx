@@ -15,7 +15,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package } from "lucide-react";
+import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield } from "lucide-react";
 import { Category } from "@/lib/types";
 import { User } from "@supabase/supabase-js";
 import {
@@ -38,10 +38,12 @@ export function Header({
   categories,
   user,
   announcementConfig,
+  isAdminUser,
 }: {
   categories: CategoryWithSubs[];
   user: User | null;
   announcementConfig: AnnouncementConfig;
+  isAdminUser: boolean;
 }) {
   const { totalItems, openCart } = useCart();
   const { totalItems: wishlistTotal } = useWishlist();
@@ -171,6 +173,14 @@ export function Header({
                       </div>
                     </div>
                     <DropdownMenuSeparator />
+                    {isAdminUser && (
+                      <DropdownMenuItem asChild>
+                        <Link href="/admin" className="cursor-pointer flex items-center">
+                          <Shield className="mr-2 h-4 w-4" />
+                          <span>Admin Dashboard</span>
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
                     <DropdownMenuItem asChild>
                       <Link href="/profile" className="cursor-pointer flex items-center">
                         <LayoutDashboard className="mr-2 h-4 w-4" />
@@ -352,6 +362,16 @@ export function Header({
           {/* Nav */}
           <div className="flex-1 overflow-y-auto px-4 py-4">
             <nav className="space-y-0.5">
+              {isAdminUser && (
+                <Link
+                  href="/admin"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-blush/50 hover:text-rose-petal"
+                >
+                  <Shield className="h-4 w-4 text-muted-foreground" />
+                  Admin Dashboard
+                </Link>
+              )}
               <Link
                 href="/"
                 onClick={() => setMobileOpen(false)}
