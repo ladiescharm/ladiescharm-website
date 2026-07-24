@@ -74,6 +74,7 @@ const paymentMethods = [
   "Bank Transfer",
   "JazzCash",
   "Easypaisa",
+  "Mobile Wallet",
 ];
 
 const shippingPartners = ["PostEx"];

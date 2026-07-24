@@ -142,7 +142,7 @@ export default async function Home() {
                 <div className="w-px h-10 bg-border" />
                 <div>
                   <p className="font-heading text-2xl font-bold text-charcoal">
-                    10k+
+                    1k+
                   </p>
                   <p className="text-xs text-muted-foreground">Happy Customers</p>
                 </div>
@@ -170,7 +170,7 @@ export default async function Home() {
                       ✦
                     </span>
                     <p className="font-heading text-sm text-velvet/50 tracking-[0.3em] uppercase mt-2">
-                      Since 2020
+                      Since 2025
                     </p>
                   </div>
                 </div>

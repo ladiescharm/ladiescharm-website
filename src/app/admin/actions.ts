@@ -67,14 +67,15 @@ export async function getDashboardData() {
   ] = await Promise.all([
     admin.from("products").select("id", { count: "exact", head: true }),
     admin.from("categories").select("id", { count: "exact", head: true }),
-    admin.from("orders").select("total, status, payment_status, created_at"),
-    admin.from("orders").select("total").gte("created_at", startOfThisMonth),
-    admin.from("orders").select("total").gte("created_at", startOfLastMonth).lt("created_at", startOfThisMonth),
+    admin.from("orders").select("total, status, payment_status, created_at").neq("status", "pending"),
+    admin.from("orders").select("total").gte("created_at", startOfThisMonth).neq("status", "pending"),
+    admin.from("orders").select("total").gte("created_at", startOfLastMonth).lt("created_at", startOfThisMonth).neq("status", "pending"),
     admin.from("orders")
       .select("id, order_number, shipping_name, total, status, payment_method, payment_status, created_at, tracking_number, postex_status")
+      .neq("status", "pending")
       .order("created_at", { ascending: false })
       .limit(8),
-    admin.from("orders").select("status"),
+    admin.from("orders").select("status").neq("status", "pending"),
   ]);
 
   const totalRevenue = (allOrders ?? []).reduce((sum, o) => sum + o.total, 0);
@@ -88,7 +89,7 @@ export async function getDashboardData() {
   const processingOrders = (ordersByStatus ?? []).filter(o => o.status === "processing").length;
   const shippedOrders = (ordersByStatus ?? []).filter(o => o.status === "shipped").length;
   const deliveredOrders = (ordersByStatus ?? []).filter(o => o.status === "delivered").length;
-  const cancelledOrders = (ordersByStatus ?? []).filter(o => o.status === "cancelled").length;
+  const cancelledOrders = (ordersByStatus ?? []).filter(o => o.status === "cancelled_by_admin" || o.status === "cancelled_by_customer").length;
 
   return {
     totalProducts: totalProducts ?? 0,
@@ -279,6 +280,7 @@ export async function getAllOrdersAdmin() {
   const { data: orders, error } = await admin
     .from("orders")
     .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, admin_notes, payment_method, payment_status, subtotal, shipping_cost, total, status, tracking_number, postex_status, created_at, order_items(id, product_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url))), returns(id, status, reason, created_at)")
+    .neq("status", "pending")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -287,6 +289,63 @@ export async function getAllOrdersAdmin() {
   }
 
   return orders || [];
+}
+
+/**
+ * Clears orders sitting in 'pending' status that were created more than 1 hour ago.
+ * Restores any reserved stock before deleting the records.
+ */
+export async function clearPendingOrdersOlderThanOneHour() {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+
+  const { data: pendingOrders, error: fetchErr } = await admin
+    .from("orders")
+    .select("id, order_items(product_id, variant_id, quantity)")
+    .eq("status", "pending")
+    .lt("created_at", oneHourAgo);
+
+  if (fetchErr || !pendingOrders) {
+    console.error("Failed to fetch pending orders for cleanup:", fetchErr);
+    return { error: "Failed to fetch pending orders." };
+  }
+
+  if (pendingOrders.length === 0) {
+    return { success: true, count: 0 };
+  }
+
+  for (const order of pendingOrders) {
+    if (order.order_items && order.order_items.length > 0) {
+      await adjustStockForOrderItems(
+        admin,
+        order.order_items.map((i: any) => ({
+          product_id: i.product_id,
+          variant_id: i.variant_id,
+          quantity: i.quantity,
+        })),
+        1
+      );
+    }
+  }
+
+  const idsToDelete = pendingOrders.map((o) => o.id);
+  const { error: deleteErr } = await admin
+    .from("orders")
+    .delete()
+    .in("id", idsToDelete);
+
+  if (deleteErr) {
+    console.error("Failed to delete pending orders:", deleteErr);
+    return { error: "Failed to delete pending orders." };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath("/profile/orders");
+
+  return { success: true, count: idsToDelete.length };
 }
 
 /**

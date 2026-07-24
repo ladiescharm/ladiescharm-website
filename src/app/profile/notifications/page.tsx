@@ -81,7 +81,7 @@ export default function NotificationsPage() {
             </div>
           </div>
 
-          <div className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-border/50 p-4">
+          {/* <div className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-border/50 p-4">
             <Checkbox id="sms" name="sms" defaultChecked={prefs.sms} />
             <div className="space-y-1 leading-none">
               <Label htmlFor="sms" className="font-semibold text-charcoal cursor-pointer">
@@ -91,7 +91,7 @@ export default function NotificationsPage() {
                 Get text messages for important order updates (like Out for Delivery).
               </p>
             </div>
-          </div>
+          </div> */}
 
           <div className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-border/50 p-4">
             <Checkbox id="marketing" name="marketing" defaultChecked={prefs.marketing} />

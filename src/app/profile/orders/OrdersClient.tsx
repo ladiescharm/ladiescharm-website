@@ -6,7 +6,7 @@ import { ReturnOrderButton } from "./ReturnOrderButton";
 import { WriteReviewButton } from "./WriteReviewButton";
 import { ReorderButton } from "./ReorderButton";
 import { getPostExTrackingUrl } from "@/lib/postex";
-import { getCustomerOrderButtons, getWriteReviewButton } from "@/lib/order-state-machine";
+import { getCustomerOrderButtons, getWriteReviewButton, getPostexCustomerStatusLabel } from "@/lib/order-state-machine";
 import {
   ShoppingBag,
   Package,
@@ -29,13 +29,14 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 /* ── Status config ──────────────────────────────────────────── */
 
 const statusConfig: Record<string, { label: string; className: string; icon: any }> = {
-  confirmed:        { label: "Confirmed",        className: "text-blue-700 bg-blue-50 border border-blue-200",        icon: CheckCircle2 },
-  processing:       { label: "Processing",       className: "text-purple-700 bg-purple-50 border border-purple-200", icon: Package },
-  shipped:          { label: "Shipped",          className: "text-indigo-700 bg-indigo-50 border border-indigo-200",  icon: Truck },
-  delivered:        { label: "Delivered",        className: "text-green-700 bg-green-50 border border-green-200",     icon: MapPin },
-  return_requested: { label: "Return Requested", className: "text-orange-700 bg-orange-50 border border-orange-200", icon: RefreshCcw },
-  returned:         { label: "Returned",         className: "text-muted-foreground bg-muted border border-border",    icon: RefreshCcw },
-  cancelled:        { label: "Cancelled",        className: "text-destructive bg-destructive/10 border border-destructive/20", icon: XCircle },
+  confirmed:             { label: "Confirmed",             className: "text-blue-700 bg-blue-50 border border-blue-200",               icon: CheckCircle2 },
+  processing:            { label: "Processing",            className: "text-purple-700 bg-purple-50 border border-purple-200",             icon: Package },
+  shipped:               { label: "Shipped",               className: "text-indigo-700 bg-indigo-50 border border-indigo-200",             icon: Truck },
+  delivered:             { label: "Delivered",             className: "text-green-700 bg-green-50 border border-green-200",            icon: MapPin },
+  return_requested:      { label: "Return Requested",      className: "text-orange-700 bg-orange-50 border border-orange-200",         icon: RefreshCcw },
+  returned:              { label: "Returned",              className: "text-muted-foreground bg-muted border border-border",           icon: RefreshCcw },
+  cancelled_by_admin:    { label: "Cancelled by Store",    className: "text-destructive bg-destructive/10 border border-destructive/20",icon: XCircle },
+  cancelled_by_customer: { label: "Cancelled by You",      className: "text-destructive bg-destructive/10 border border-destructive/20",icon: XCircle },
 };
 
 const timelineSteps = [
@@ -46,7 +47,7 @@ const timelineSteps = [
 ];
 
 function getStepIndex(status: string): number {
-  if (status === "cancelled") return -1;
+  if (status === "cancelled_by_admin" || status === "cancelled_by_customer") return -1;
   const idx = timelineSteps.findIndex((s) => s.key === status);
   return idx === -1 ? 0 : idx;
 }
@@ -54,9 +55,6 @@ function getStepIndex(status: string): number {
 const paymentMethodLabels: Record<string, string> = {
   rapidpay: "Online Payment",
   cod: "Cash on Delivery",
-  bank_transfer: "Bank Transfer",
-  jazzcash: "JazzCash",
-  easypaisa: "Easypaisa",
 };
 
 /* ── Tab definitions ────────────────────────────────────────── */
@@ -74,7 +72,7 @@ function matchesTab(order: any, tabId: string) {
   if (tabId === "to-ship") return ["confirmed", "processing"].includes(order.status);
   if (tabId === "to-receive") return order.status === "shipped";
   if (tabId === "to-review") return order.status === "delivered";
-  if (tabId === "returns") return ["cancelled", "return_requested", "returned"].includes(order.status);
+  if (tabId === "returns") return ["cancelled_by_admin", "cancelled_by_customer", "return_requested", "returned"].includes(order.status);
   return true;
 }
 
@@ -275,7 +273,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                         </a>
                         {order.postex_status && (
                           <span className="text-[10px] text-muted-foreground font-medium">
-                            Status: {order.postex_status}
+                            Status: {getPostexCustomerStatusLabel(order.postex_status)}
                           </span>
                         )}
                       </div>
@@ -396,21 +394,29 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                 {/* ── Timeline ─────────────────────────────── */}
                 <Separator />
                 <div className="p-4 sm:p-5">
-                  {order.status === "cancelled" ? (
+                  {["cancelled_by_admin", "cancelled_by_customer"].includes(order.status) ? (
                     <div className="flex items-center gap-2.5">
                       <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-destructive/10">
                         <XCircle className="h-3.5 w-3.5 text-destructive" />
                       </div>
-                      <p className="text-xs font-medium text-destructive">Order was cancelled</p>
+                      <p className="text-xs font-medium text-destructive">
+                        {order.status === "cancelled_by_customer" ? "You cancelled this order" : "Order was cancelled by store"}
+                      </p>
                     </div>
-                  ) : order.status === "returned" || order.status === "return_requested" ? (
+                  ) : ["returned", "return_requested"].includes(order.status) ? (
                     <div className="flex items-center gap-2.5">
                       <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-100">
                         <RefreshCcw className="h-3.5 w-3.5 text-orange-600" />
                       </div>
                       <p className="text-xs font-medium text-orange-600">
                         {order.status === "return_requested"
-                          ? `Return ${existingReturn?.status ?? "requested"} for this order`
+                          ? existingReturn?.status === "approved"
+                            ? "Return Approved — Pickup Scheduled"
+                            : existingReturn?.status === "rejected"
+                            ? "Return Request Declined"
+                            : existingReturn?.status === "completed"
+                            ? "Return Completed"
+                            : "Return Requested (Under Review)"
                           : "Order has been returned"}
                       </p>
                     </div>

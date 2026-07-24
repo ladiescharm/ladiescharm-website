@@ -38,7 +38,8 @@ export type OrderStatus =
   | "processing"
   | "shipped"
   | "delivered"
-  | "cancelled"
+  | "cancelled_by_admin"
+  | "cancelled_by_customer"
   | "return_requested"
   | "returned";
 
@@ -148,6 +149,30 @@ export function postexLabel(code: PostexStatusCode): string {
   return POSTEX_STATUS_LABELS[code];
 }
 
+export const CUSTOMER_POSTEX_STATUS_LABELS: Record<PostexStatusCode, string> = {
+  1: "Order Processing",
+  2: "Courier Assigned",
+  3: "In Transit to Hub",
+  4: "Out for Delivery",
+  5: "Delivered",
+  6: "Returned to Seller",
+  7: "Order Canceled",
+  8: "Delivery Expired",
+  9: "Delivery Under Review",
+  15: "Picked Up by Courier",
+  16: "Out for Return",
+  17: "Delivery Attempted",
+  18: "In Transit Between Hubs",
+};
+
+/** Formats a PostEx status code/string for the customer's order history page. */
+export function getPostexCustomerStatusLabel(postexStatusText: string | null): string | null {
+  if (!postexStatusText) return null;
+  const code = getPostexStatusCode(postexStatusText);
+  if (!code) return postexStatusText;
+  return CUSTOMER_POSTEX_STATUS_LABELS[code] ?? postexStatusText;
+}
+
 /** Valid forward moves for postex_status, per the courier lifecycle diagram
  * in docs/order_status_flow.md. Used to validate incoming status updates
  * (webhook or poll) so an out-of-order/duplicate update is rejected instead
@@ -178,8 +203,8 @@ export interface OrderPatch {
   payment_status?: PaymentStatus;
 }
 
-function cancelPatch(order: OrderRecord): OrderPatch {
-  const patch: OrderPatch = { status: "cancelled" };
+function cancelPatch(order: OrderRecord, cancelledBy: "customer" | "admin"): OrderPatch {
+  const patch: OrderPatch = { status: cancelledBy === "customer" ? "cancelled_by_customer" : "cancelled_by_admin" };
   if (order.payment_status === "paid") patch.payment_status = "refund_pending";
   return patch;
 }
@@ -214,7 +239,7 @@ export function guardFailOnlinePayment(order: Pick<OrderRecord, "status" | "paym
  * behavior in profile/orders/actions.ts). */
 export function guardCustomerCancelOrder(order: OrderRecord): OrderPatch {
   assert("customerCancelOrder", order.status === "confirmed", "order.status must be 'confirmed'");
-  return cancelPatch(order);
+  return cancelPatch(order, "customer");
 }
 
 /** "Initiate Return" — delivered order, no existing returns row yet. */
@@ -247,8 +272,8 @@ export function guardCustomerWriteReview(
 export function guardCustomerReorder(order: OrderRecord): void {
   assert(
     "customerReorder",
-    order.status === "delivered" || order.status === "cancelled" || order.status === "returned",
-    "order.status must be 'delivered', 'cancelled', or 'returned'"
+    order.status === "delivered" || order.status === "cancelled_by_admin" || order.status === "cancelled_by_customer" || order.status === "returned",
+    "order.status must be 'delivered', 'cancelled_by_admin', 'cancelled_by_customer', or 'returned'"
   );
 }
 
@@ -277,7 +302,7 @@ export function guardAdminCancelPostex(order: OrderRecord): { postex_status: str
 export function guardAdminRebookPostex(order: OrderRecord): { postex_status: string } {
   const code = getPostexStatusCode(order.postex_status);
   assert("adminRebookPostex", code === 7, "postex_status must be 7 (Un-Assigned By Me)");
-  assert("adminRebookPostex", order.status !== "cancelled", "order has been cancelled");
+  assert("adminRebookPostex", order.status !== "cancelled_by_admin" && order.status !== "cancelled_by_customer", "order has been cancelled");
   return { postex_status: postexLabel(1) };
 }
 
@@ -292,7 +317,7 @@ export function guardAdminCancelOrder(order: OrderRecord): OrderPatch & { postex
     order.status === "confirmed" || order.status === "processing",
     "order.status must be 'confirmed' or 'processing'"
   );
-  const patch: OrderPatch & { postex_status?: string } = cancelPatch(order);
+  const patch: OrderPatch & { postex_status?: string } = cancelPatch(order, "admin");
   if (getPostexStatusCode(order.postex_status) === 1) {
     patch.postex_status = postexLabel(7);
   }
@@ -460,7 +485,7 @@ export function getCustomerOrderButtons(
         ? SHOW
         : hide(order.status !== "delivered" ? `order.status is '${order.status}'` : "a return already exists"),
     reorderItems:
-      order.status === "delivered" || order.status === "cancelled" || order.status === "returned"
+      order.status === "delivered" || order.status === "cancelled_by_admin" || order.status === "cancelled_by_customer" || order.status === "returned"
         ? SHOW
         : hide(`order.status is '${order.status}'`),
   };
@@ -492,7 +517,7 @@ export function getAdminOrderCourierButtons(order: OrderRecord): AdminOrderCouri
         : hide(order.postex_status != null ? "postex_status already set" : `order.status is '${order.status}'`),
     cancelPostex: postexCode === 1 ? SHOW : hide(`postex_status is ${postexCode ?? "unset"}, not 1 (Unbooked)`),
     rebookPostex:
-      postexCode === 7 && order.status !== "cancelled"
+      postexCode === 7 && order.status !== "cancelled_by_admin" && order.status !== "cancelled_by_customer"
         ? SHOW
         : hide(
             postexCode !== 7

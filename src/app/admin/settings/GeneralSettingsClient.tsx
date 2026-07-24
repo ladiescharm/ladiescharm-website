@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Zap } from "lucide-react";
+import { Zap, Trash2, Loader2 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
-import { setAutoBookPostExSetting } from "../actions";
+import { Button } from "@/components/ui/button";
+import { setAutoBookPostExSetting, clearPendingOrdersOlderThanOneHour } from "../actions";
 
 // ── Local layout helpers (mirrors ShippingSettingsClient's pattern) ────────
 
@@ -37,6 +38,7 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
 export function GeneralSettingsClient({ initialAutoBook }: { initialAutoBook: boolean }) {
   const [autoBook, setAutoBook] = useState(initialAutoBook);
   const [isTogglingSetting, setIsTogglingSetting] = useState(false);
+  const [isClearingPending, setIsClearingPending] = useState(false);
 
   async function handleAutoBookToggle() {
     const nextVal = !autoBook;
@@ -54,6 +56,28 @@ export function GeneralSettingsClient({ initialAutoBook }: { initialAutoBook: bo
       toast.error("Failed to update setting.");
     } finally {
       setIsTogglingSetting(false);
+    }
+  }
+
+  async function handleClearPendingOrders() {
+    if (!confirm("Are you sure you want to clear all unconfirmed pending orders created more than 1 hour ago? Stock will be restored.")) return;
+    setIsClearingPending(true);
+    try {
+      const res = await clearPendingOrdersOlderThanOneHour();
+      if (res.error) {
+        toast.error(res.error);
+      } else {
+        toast.success(
+          res.count && res.count > 0
+            ? `Successfully cleared ${res.count} pending order(s) older than 1 hour.`
+            : "No pending orders older than 1 hour found."
+        );
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to clear pending orders.");
+    } finally {
+      setIsClearingPending(false);
     }
   }
 
@@ -78,6 +102,26 @@ export function GeneralSettingsClient({ initialAutoBook }: { initialAutoBook: bo
             {autoBook ? "Enabled" : "Disabled"}
           </span>
         </div>
+      </Field>
+
+      <Field
+        label="Clear Pending Orders (>1h)"
+        hint="Deletes abandoned checkout attempts sitting in 'pending' status for over 1 hour and restores their reserved inventory."
+      >
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={handleClearPendingOrders}
+          disabled={isClearingPending}
+          className="gap-2 text-xs font-medium text-destructive border-destructive/30 hover:bg-destructive/10"
+        >
+          {isClearingPending ? (
+            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+          ) : (
+            <Trash2 className="w-3.5 h-3.5" />
+          )}
+          <span>{isClearingPending ? "Clearing..." : "Clear Orders Older Than 1 Hour"}</span>
+        </Button>
       </Field>
     </div>
   );

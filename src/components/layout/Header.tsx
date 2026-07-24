@@ -101,7 +101,6 @@ export function Header({
                 <span className="font-logo text-xl sm:text-2xl lg:text-4xl font-semibold text-charcoal">
                   Ladies<span className="text-rose-petal"> Charm</span>
                 </span>
-                <span className="text-xs bg-rose-petal/80 ml-3 text-white px-2 py-1 rounded" title="Online payments will be available soon">BETA</span>
               </Link>
             </div>
 

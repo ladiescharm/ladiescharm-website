@@ -23,6 +23,7 @@ import {
   X,
 } from "lucide-react";
 import Image from "next/image";
+import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
 
 interface OrdersAdminClientProps {
@@ -46,7 +47,7 @@ function matchesTab(order: any, tabId: string) {
   if (tabId === "shipped") return order.status === "shipped";
   if (tabId === "delivered") return order.status === "delivered";
   if (tabId === "returns") return ["return_requested", "returned"].includes(order.status) || order.payment_status === "refund_pending";
-  if (tabId === "cancelled") return order.status === "cancelled";
+  if (tabId === "cancelled") return ["cancelled_by_admin", "cancelled_by_customer"].includes(order.status);
   return true;
 }
 
@@ -533,7 +534,18 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                                   </div>
                                 )}
                                 <div className="min-w-0">
-                                  <p className="font-medium text-foreground truncate">{item.product_name}</p>
+                                  {item.products?.slug ? (
+                                    <Link
+                                      href={`/product/${item.products.slug}`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      className="font-medium text-foreground hover:text-primary hover:underline truncate block"
+                                    >
+                                      {item.product_name}
+                                    </Link>
+                                  ) : (
+                                    <p className="font-medium text-foreground truncate">{item.product_name}</p>
+                                  )}
                                   {item.product_options && (
                                     <p className="text-[11px] text-muted-foreground">
                                       {Object.entries(item.product_options).map(([k, v]) => `${k}: ${v}`).join(", ")}

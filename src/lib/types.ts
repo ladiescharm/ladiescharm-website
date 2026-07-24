@@ -111,11 +111,11 @@ export interface Order {
   shippingAddress: string;
   city: string;
   notes: string;
-  paymentMethod: "cod" | "bank_transfer" | "jazzcash" | "easypaisa";
+  paymentMethod: "cod" | "rapidpay";
   subtotal: number;
   shippingCost: number;
   total: number;
-  status: "confirmed" | "processing" | "shipped" | "delivered" | "return_requested" | "returned" | "cancelled";
+  status: "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled_by_admin" | "cancelled_by_customer" | "return_requested" | "returned";
   items: CartItem[];
   createdAt: string;
 }

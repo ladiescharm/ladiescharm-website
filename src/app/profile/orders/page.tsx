@@ -13,6 +13,7 @@ export default async function OrdersPage() {
       "id, order_number, total, subtotal, shipping_cost, status, payment_method, payment_status, shipping_name, shipping_address, shipping_city, tracking_number, postex_status, created_at, order_items(id, product_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url))), returns(id, status)"
     )
     .eq("customer_id", user?.id ?? "")
+    .neq("status", "pending")
     .order("created_at", { ascending: false });
 
   // One row per product this user has ever reviewed (product_reviews is

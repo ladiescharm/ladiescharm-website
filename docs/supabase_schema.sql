@@ -5,7 +5,7 @@ create type public.weight_unit as enum ('kg', 'g');
 create type public.dimension_unit as enum ('cm', 'm', 'mm');
 create type public.payment_method as enum ('cod', 'rapidpay');
 create type public.payment_status as enum ('pending', 'paid', 'failed', 'refund_pending', 'refunded');
-create type public.order_status as enum ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'return_requested', 'returned');
+create type public.order_status as enum ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled_by_admin', 'cancelled_by_customer', 'return_requested', 'returned');
 create type public.return_status as enum ('pending', 'approved', 'rejected', 'completed');
 create type public.review_status as enum ('pending', 'approved', 'rejected');
 
@@ -164,8 +164,8 @@ create table public.orders (
   shipping_state text not null,
   shipping_country text not null default 'pk'::text,
   shipping_postal_code text null,
-  notes text null, -- customer-provided delivery instructions from checkout; also fed to PostEx transactionNotes
-  admin_notes text null, -- admin-only scratchpad, never exposed to the customer; see AdminOrderNotes in admin/orders/OrderActionControls.tsx
+  notes text null,
+  admin_notes text null,
   tracking_number text null,
   postex_status text null,
   payment_method public.payment_method not null,
