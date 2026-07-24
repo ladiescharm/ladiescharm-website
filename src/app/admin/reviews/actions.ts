@@ -2,6 +2,7 @@
 
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "../actions";
+import { guardAdminApproveReview, guardAdminRejectReview, InvalidTransitionError } from "@/lib/order-state-machine";
 
 export type ReviewStatus = "pending" | "approved" | "rejected";
 
@@ -43,9 +44,22 @@ export async function getAdminReviews(status: ReviewStatus | "all" = "pending") 
   return { reviews: reviewsWithAuthors };
 }
 
+/** "Approve Review" / "Reject Review" — reviews & refund matrix, section C.
+ * Guarded: only from `pending` — once resolved, moderation is final. */
 export async function updateReviewStatus(reviewId: number, status: "approved" | "rejected") {
   await requireAdmin();
   const admin = createAdminClient();
+
+  const { data: review } = await admin.from("product_reviews").select("status").eq("id", reviewId).single();
+  if (!review) return { error: "Review not found." };
+
+  try {
+    if (status === "approved") guardAdminApproveReview(review);
+    else guardAdminRejectReview(review);
+  } catch (err) {
+    if (err instanceof InvalidTransitionError) return { error: "This review has already been moderated." };
+    throw err;
+  }
 
   // Moderation columns (status/helpful_count) are
   // locked out of the `authenticated` grant in RLS, so only this

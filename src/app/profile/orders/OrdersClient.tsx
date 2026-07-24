@@ -6,6 +6,7 @@ import { ReturnOrderButton } from "./ReturnOrderButton";
 import { WriteReviewButton } from "./WriteReviewButton";
 import { ReorderButton } from "./ReorderButton";
 import { getPostExTrackingUrl } from "@/lib/postex";
+import { getCustomerOrderButtons, getWriteReviewButton } from "@/lib/order-state-machine";
 import {
   ShoppingBag,
   Package,
@@ -79,7 +80,7 @@ function matchesTab(order: any, tabId: string) {
 
 /* ── Component ──────────────────────────────────────────────── */
 
-export function OrdersClient({ allOrders }: { allOrders: any[] }) {
+export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders: any[]; reviewsByProductId?: Record<number, string> }) {
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
   // Delivered orders start expanded so the "Write a Review" button (which
@@ -202,6 +203,8 @@ export function OrdersClient({ allOrders }: { allOrders: any[] }) {
             const currentStep = getStepIndex(order.status);
             const items = order.order_items ?? [];
             const isExpanded = expandedIds.has(order.id);
+            const existingReturn = (order.returns ?? [])[0] ?? null;
+            const orderButtons = getCustomerOrderButtons(order, { existingReturn });
 
             return (
               <div
@@ -239,11 +242,9 @@ export function OrdersClient({ allOrders }: { allOrders: any[] }) {
                         {formatPrice(order.total)}
                       </p>
                       <div className="flex items-center gap-1.5">
-                        {order.status === "confirmed" && <CancelOrderButton orderId={order.id} />}
-                        {order.status === "delivered" && <ReturnOrderButton orderId={order.id} />}
-                        {(order.status === "cancelled" || order.status === "returned") && (
-                          <ReorderButton orderId={order.id} />
-                        )}
+                        {orderButtons.cancelOrder.visible && <CancelOrderButton orderId={order.id} />}
+                        {orderButtons.initiateReturn.visible && <ReturnOrderButton orderId={order.id} />}
+                        {orderButtons.reorderItems.visible && <ReorderButton orderId={order.id} />}
                       </div>
                     </div>
                   </div>
@@ -352,15 +353,32 @@ export function OrdersClient({ allOrders }: { allOrders: any[] }) {
                                       <p className="mt-0.5 text-[11px] text-muted-foreground">{options}</p>
                                     )}
                                     <p className="mt-0.5 text-[11px] text-muted-foreground">Qty: {item.quantity}</p>
-                                    {order.status === "delivered" && (
-                                      <div className="mt-1.5">
-                                        <WriteReviewButton
-                                          productId={item.product_id}
-                                          orderItemId={item.id}
-                                          productName={item.product_name}
-                                        />
-                                      </div>
-                                    )}
+                                    {(() => {
+                                      const existingStatus = reviewsByProductId[item.product_id];
+                                      const writeReviewButton = getWriteReviewButton(
+                                        order,
+                                        existingStatus ? { status: existingStatus as any } : null
+                                      );
+                                      if (writeReviewButton.visible) {
+                                        return (
+                                          <div className="mt-1.5">
+                                            <WriteReviewButton
+                                              productId={item.product_id}
+                                              orderItemId={item.id}
+                                              productName={item.product_name}
+                                            />
+                                          </div>
+                                        );
+                                      }
+                                      if (existingStatus) {
+                                        return (
+                                          <p className="mt-1.5 text-[11px] font-medium text-muted-foreground">
+                                            Review {existingStatus === "pending" ? "submitted (awaiting approval)" : existingStatus}
+                                          </p>
+                                        );
+                                      }
+                                      return null;
+                                    })()}
                                   </div>
                                 </div>
                                 <p className="shrink-0 text-xs font-medium tabular-nums text-foreground">
@@ -391,7 +409,9 @@ export function OrdersClient({ allOrders }: { allOrders: any[] }) {
                         <RefreshCcw className="h-3.5 w-3.5 text-orange-600" />
                       </div>
                       <p className="text-xs font-medium text-orange-600">
-                        {order.status === "return_requested" ? "Return requested for this order" : "Order has been returned"}
+                        {order.status === "return_requested"
+                          ? `Return ${existingReturn?.status ?? "requested"} for this order`
+                          : "Order has been returned"}
                       </p>
                     </div>
                   ) : (

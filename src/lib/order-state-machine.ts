@@ -1,0 +1,471 @@
+/**
+ * ============================================================================
+ * UNIFIED ORDER STATE MACHINE
+ * ----------------------------------------------------------------------------
+ * Single source of truth for every status transition in the app, matching
+ * docs/order_status_flow.md exactly. Every place that changes `orders.status`,
+ * `orders.payment_status`, `returns.status`, `product_reviews.status`, or
+ * `orders.postex_status` should go through a guard/patch function from this
+ * file instead of writing those columns directly.
+ *
+ * Two kinds of exports:
+ *  - `guard*` functions: throw `InvalidTransitionError` if the action isn't
+ *    allowed right now, otherwise return the exact patch to persist (or
+ *    nothing, for actions whose only job is validation). Called from
+ *    server actions right before the Supabase write.
+ *  - `get*Buttons` functions: same conditions, but non-throwing — return
+ *    { visible, reason } for each button so a component can decide what to
+ *    render. Kept in sync with the guard functions on purpose so a visible
+ *    button can never fail its own guard.
+ *
+ * Field names match the Supabase schema (docs/supabase_schema.sql) exactly:
+ * snake_case, and the literal enum values from `orders.status`, etc.
+ * ============================================================================
+ */
+
+// ── Enums (mirror docs/supabase_schema.sql exactly) ─────────────────────────
+
+export type OrderStatus =
+  | "pending" // schema default only — a real order row is never left here;
+  //             see app/api/checkout/route.ts, which inserts as 'confirmed'.
+  | "confirmed"
+  | "processing"
+  | "shipped"
+  | "delivered"
+  | "cancelled"
+  | "return_requested"
+  | "returned";
+
+export type PaymentMethod = "cod" | "rapidpay";
+
+export type PaymentStatus = "pending" | "paid" | "failed" | "refund_pending" | "refunded";
+
+export type ReturnStatus = "pending" | "approved" | "rejected" | "completed";
+
+export type ReviewStatus = "pending" | "approved" | "rejected";
+
+/** The 13 codes PostEx's own "Order Status API" (docs/postex.md §3.15) defines. */
+export type PostexStatusCode = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 15 | 16 | 17 | 18;
+
+export const POSTEX_STATUS_LABELS: Record<PostexStatusCode, string> = {
+  1: "Unbooked",
+  2: "Booked",
+  3: "PostEx WareHouse",
+  4: "Out For Delivery",
+  5: "Delivered",
+  6: "Returned",
+  7: "Un-Assigned By Me",
+  8: "Expired",
+  9: "Delivery Under Review",
+  15: "Picked By PostEx",
+  16: "Out For Return",
+  17: "Attempted",
+  18: "En-Route to PostEx Warehouse",
+};
+
+// Minimal shapes the guard/button functions need — a subset of the full
+// `orders` / `returns` / `product_reviews` rows.
+export interface OrderRecord {
+  status: OrderStatus;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  /** Raw text column — whatever PostEx's API returned last. Use
+   * `getPostexStatusCode` to read it as a canonical code. */
+  postex_status: string | null;
+}
+
+export interface ReturnRecord {
+  status: ReturnStatus;
+}
+
+export interface ReviewRecord {
+  status: ReviewStatus;
+}
+
+export class InvalidTransitionError extends Error {
+  constructor(action: string, reason: string) {
+    super(`${action}: ${reason}`);
+    this.name = "InvalidTransitionError";
+  }
+}
+
+function assert(action: string, condition: boolean, reason: string): void {
+  if (!condition) throw new InvalidTransitionError(action, reason);
+}
+
+// ── PostEx status text <-> canonical code ───────────────────────────────────
+// `orders.postex_status` is a free-text column (whatever string PostEx's API
+// returned), and PostEx isn't perfectly consistent about casing/spacing
+// across endpoints (create-order returns "UnBooked", the status list uses
+// "Unbooked", etc.). Normalize before comparing so a guard never misses a
+// match over a casing quirk.
+
+function normalizeLabel(s: string): string {
+  return s.trim().toLowerCase().replace(/[\s-]+/g, "");
+}
+
+const POSTEX_CODE_BY_NORMALIZED_LABEL: Record<string, PostexStatusCode> = Object.fromEntries(
+  (Object.entries(POSTEX_STATUS_LABELS) as [string, string][]).map(([code, label]) => [
+    normalizeLabel(label),
+    Number(code) as PostexStatusCode,
+  ])
+);
+
+/**
+ * Reads the `orders.postex_status` text column as a canonical code.
+ * Returns null for an unbooked order (column is null) OR a legacy/unknown
+ * value already sitting in the DB (e.g. this app used to write the
+ * non-canonical "Cancelled" — see admin/actions.ts history) that doesn't
+ * match any of PostEx's 13 known labels.
+ */
+export function getPostexStatusCode(postexStatusText: string | null): PostexStatusCode | null {
+  if (!postexStatusText) return null;
+  return POSTEX_CODE_BY_NORMALIZED_LABEL[normalizeLabel(postexStatusText)] ?? null;
+}
+
+/** The exact, consistently-cased label to write back to the DB for a code —
+ * use this (not a hand-typed string) anywhere `postex_status` is set. */
+export function postexLabel(code: PostexStatusCode): string {
+  return POSTEX_STATUS_LABELS[code];
+}
+
+/** Valid forward moves for postex_status, per the courier lifecycle diagram
+ * in docs/order_status_flow.md. Used to validate incoming status updates
+ * (webhook or poll) so an out-of-order/duplicate update is rejected instead
+ * of silently corrupting the sequence. */
+export const POSTEX_TRANSITIONS: Record<PostexStatusCode, PostexStatusCode[]> = {
+  1: [2, 7],
+  7: [1],
+  2: [15, 8],
+  15: [3],
+  3: [18],
+  18: [4],
+  4: [5, 17],
+  17: [9, 16],
+  16: [6],
+  // The spec doesn't say what happens after an investigated delivery
+  // resolves — treating it as resolving into the return leg is the closest
+  // documented path. Revisit if PostEx's actual behavior differs.
+  9: [16],
+  5: [],
+  6: [],
+  8: [],
+};
+
+// ── Patch shape returned by guard functions ─────────────────────────────────
+
+export interface OrderPatch {
+  status?: OrderStatus;
+  payment_status?: PaymentStatus;
+}
+
+function cancelPatch(order: OrderRecord): OrderPatch {
+  const patch: OrderPatch = { status: "cancelled" };
+  if (order.payment_status === "paid") patch.payment_status = "refund_pending";
+  return patch;
+}
+
+// ── CUSTOMER ACTIONS (app/profile/orders) ───────────────────────────────────
+
+/** "Cancel Order" — customer side. Only while still `confirmed`; once the
+ * admin moves it to `processing` the request is locked (matches the existing
+ * behavior in profile/orders/actions.ts). */
+export function guardCustomerCancelOrder(order: OrderRecord): OrderPatch {
+  assert("customerCancelOrder", order.status === "confirmed", "order.status must be 'confirmed'");
+  return cancelPatch(order);
+}
+
+/** "Initiate Return" — delivered order, no existing returns row yet. */
+export function guardCustomerInitiateReturn(
+  order: OrderRecord,
+  existingReturn: ReturnRecord | null | undefined
+): { status: "return_requested"; return_status: "pending" } {
+  assert("customerInitiateReturn", order.status === "delivered", "order.status must be 'delivered'");
+  assert("customerInitiateReturn", !existingReturn, "a return already exists for this order");
+  return { status: "return_requested", return_status: "pending" };
+}
+
+/** "Write Review" — delivered order, no existing review for this product/user.
+ * (The DB also enforces this via product_reviews_product_user_unique — this
+ * guard is what lets the UI hide the button proactively instead of erroring.) */
+export function guardCustomerWriteReview(
+  order: OrderRecord,
+  existingReview: ReviewRecord | null | undefined
+): void {
+  assert("customerWriteReview", order.status === "delivered", "order.status must be 'delivered'");
+  assert("customerWriteReview", !existingReview, "a review already exists for this product");
+}
+
+/** "Reorder Items" — only once the order is done (cancelled/returned). */
+export function guardCustomerReorder(order: OrderRecord): void {
+  assert(
+    "customerReorder",
+    order.status === "cancelled" || order.status === "returned",
+    "order.status must be 'cancelled' or 'returned'"
+  );
+}
+
+// ── ADMIN — ORDER & COURIER MANAGEMENT ──────────────────────────────────────
+
+/** "Book PostEx" — confirmed order, no courier booked yet. Validation only;
+ * the caller books with the PostEx API first, then persists
+ * { postex_status: postexLabel(1), status: 'processing' } once that succeeds. */
+export function guardAdminBookPostex(order: OrderRecord): void {
+  assert("adminBookPostex", order.status === "confirmed", "order.status must be 'confirmed'");
+  assert("adminBookPostex", order.postex_status == null, "postex_status is already set");
+}
+
+/** "Cancel PostEx" — courier-only unassign. Requires postex_status == 1
+ * (Unbooked). Does NOT touch order.status, payment, or stock — that's what
+ * "Cancel Order" is for (see guardAdminCancelOrder). */
+export function guardAdminCancelPostex(order: OrderRecord): { postex_status: string } {
+  const code = getPostexStatusCode(order.postex_status);
+  assert("adminCancelPostex", code === 1, "postex_status must be 1 (Unbooked)");
+  return { postex_status: postexLabel(7) };
+}
+
+/** "Rebook PostEx" — from the un-assigned state (7) back to unbooked (1). */
+export function guardAdminRebookPostex(order: OrderRecord): { postex_status: string } {
+  const code = getPostexStatusCode(order.postex_status);
+  assert("adminRebookPostex", code === 7, "postex_status must be 7 (Un-Assigned By Me)");
+  return { postex_status: postexLabel(1) };
+}
+
+/** "Cancel Order" — admin side. Allowed while confirmed or processing. */
+export function guardAdminCancelOrder(order: OrderRecord): OrderPatch {
+  assert(
+    "adminCancelOrder",
+    order.status === "confirmed" || order.status === "processing",
+    "order.status must be 'confirmed' or 'processing'"
+  );
+  return cancelPatch(order);
+}
+
+// ── ADMIN — RETURN REQUEST MANAGEMENT ───────────────────────────────────────
+
+/** "Book PostEx Return" — approves the return and, if the order was paid,
+ * queues a refund. Caller creates the PostEx reverse order, then persists
+ * both patches. */
+export function guardAdminBookPostexReturn(
+  order: OrderRecord,
+  ret: ReturnRecord
+): { returnPatch: { status: "approved" }; orderPatch: OrderPatch } {
+  assert(
+    "adminBookPostexReturn",
+    order.status === "return_requested" || ret.status === "pending",
+    "order.status must be 'return_requested' or return.status must be 'pending'"
+  );
+  assert(
+    "adminBookPostexReturn",
+    ret.status !== "approved" && ret.status !== "rejected" && ret.status !== "completed",
+    `return has already been ${ret.status}`
+  );
+  const orderPatch: OrderPatch = {};
+  if (order.payment_status === "paid") orderPatch.payment_status = "refund_pending";
+  return { returnPatch: { status: "approved" }, orderPatch };
+}
+
+/** "Reject Return" — only from pending. */
+export function guardAdminRejectReturn(ret: ReturnRecord): { status: "rejected" } {
+  assert("adminRejectReturn", ret.status === "pending", "return.status must be 'pending'");
+  return { status: "rejected" };
+}
+
+// ── ADMIN — REVIEWS & PAYMENTS ───────────────────────────────────────────────
+
+export function guardAdminApproveReview(review: ReviewRecord): { status: "approved" } {
+  assert("adminApproveReview", review.status === "pending", "review.status must be 'pending'");
+  return { status: "approved" };
+}
+
+export function guardAdminRejectReview(review: ReviewRecord): { status: "rejected" } {
+  assert("adminRejectReview", review.status === "pending", "review.status must be 'pending'");
+  return { status: "rejected" };
+}
+
+/** "Process Refund" — manual bank/JazzCash/Easypaisa transfer; admin confirms
+ * it happened. */
+export function guardAdminProcessRefund(order: OrderRecord): { payment_status: "refunded" } {
+  assert("adminProcessRefund", order.payment_status === "refund_pending", "payment_status must be 'refund_pending'");
+  return { payment_status: "refunded" };
+}
+
+// ── SYSTEM-AUTOMATED (COURIER) CASCADES ─────────────────────────────────────
+// "No buttons needed" transitions from docs/order_status_flow.md §3. PostEx's
+// public integration guide (docs/postex.md) doesn't document an outbound
+// webhook — only polling endpoints — so today this runs from the admin
+// "Sync PostEx" poll (see syncPostExOrdersStatus in app/admin/actions.ts).
+// It's written so a real webhook handler (app/webhook/postex/route.ts) can
+// call the exact same function the moment PostEx support enables one.
+
+const FORWARD_ORDER_SEQUENCE: OrderStatus[] = ["confirmed", "processing", "shipped", "delivered"];
+
+function isForwardOrderMove(from: OrderStatus, to: OrderStatus): boolean {
+  const fromIdx = FORWARD_ORDER_SEQUENCE.indexOf(from);
+  const toIdx = FORWARD_ORDER_SEQUENCE.indexOf(to);
+  if (fromIdx === -1 || toIdx === -1) return false;
+  return toIdx > fromIdx;
+}
+
+export interface PostexCascadePatch {
+  postex_status: string;
+  /** Matches the `orders.status` column name directly — same key as OrderPatch. */
+  status?: OrderStatus;
+  payment_status?: PaymentStatus;
+  /** Set when this update completes a reverse-pickup leg — caller should
+   * also update the linked `returns` row to this status. */
+  return_status?: ReturnStatus;
+}
+
+/**
+ * Computes the patch for an incoming PostEx status update, whether it comes
+ * from a future webhook or the current polling sync. Validates the courier
+ * state move against POSTEX_TRANSITIONS and never regresses `order.status`
+ * backwards along the forward pipeline.
+ *
+ * @param hasActiveReturn  true when this order has a return record in
+ *                         'approved' status — i.e. this update is for the
+ *                         reverse-pickup leg, not the original forward
+ *                         shipment. Code 6 (Returned) only cascades into
+ *                         return_status/order_status when this is true;
+ *                         otherwise it's a forward parcel that came back to
+ *                         the seller, which the spec doesn't define a
+ *                         business rule for — postex_status still updates,
+ *                         order.status is left for a human to decide.
+ */
+export function applyPostexCascade(
+  order: OrderRecord,
+  newCode: PostexStatusCode,
+  hasActiveReturn: boolean
+): PostexCascadePatch {
+  const currentCode = getPostexStatusCode(order.postex_status);
+  if (currentCode != null) {
+    const allowed = POSTEX_TRANSITIONS[currentCode] ?? [];
+    assert(
+      "applyPostexCascade",
+      allowed.includes(newCode),
+      `postex_status cannot move from ${currentCode} to ${newCode}`
+    );
+  }
+
+  const patch: PostexCascadePatch = { postex_status: postexLabel(newCode) };
+
+  if (newCode === 15 && !hasActiveReturn && isForwardOrderMove(order.status, "shipped")) {
+    patch.status = "shipped";
+  } else if (newCode === 5) {
+    patch.status = "delivered";
+    if (order.payment_method === "cod") patch.payment_status = "paid";
+  } else if (newCode === 6 && hasActiveReturn) {
+    patch.return_status = "completed";
+    patch.status = "returned";
+  }
+
+  return patch;
+}
+
+// ── BUTTON VISIBILITY ────────────────────────────────────────────────────────
+// Same conditions as the guard functions above, but non-throwing — components
+// call these to decide what to render. Kept in this file (not a separate one)
+// so the two can never drift apart.
+
+export interface ButtonState {
+  visible: boolean;
+  reason?: string;
+}
+
+const SHOW: ButtonState = { visible: true };
+function hide(reason: string): ButtonState {
+  return { visible: false, reason };
+}
+
+export interface CustomerOrderButtons {
+  cancelOrder: ButtonState;
+  initiateReturn: ButtonState;
+  reorderItems: ButtonState;
+}
+
+export function getCustomerOrderButtons(
+  order: OrderRecord,
+  ctx: { existingReturn?: ReturnRecord | null }
+): CustomerOrderButtons {
+  return {
+    cancelOrder: order.status === "confirmed" ? SHOW : hide(`order.status is '${order.status}'`),
+    initiateReturn:
+      order.status === "delivered" && !ctx.existingReturn
+        ? SHOW
+        : hide(order.status !== "delivered" ? `order.status is '${order.status}'` : "a return already exists"),
+    reorderItems:
+      order.status === "cancelled" || order.status === "returned"
+        ? SHOW
+        : hide(`order.status is '${order.status}'`),
+  };
+}
+
+/** Per order-item — whether to show "Write a Review" for that line. */
+export function getWriteReviewButton(
+  order: OrderRecord,
+  existingReview: ReviewRecord | null | undefined
+): ButtonState {
+  if (order.status !== "delivered") return hide(`order.status is '${order.status}'`);
+  if (existingReview) return hide("a review already exists");
+  return SHOW;
+}
+
+export interface AdminOrderCourierButtons {
+  bookPostex: ButtonState;
+  cancelPostex: ButtonState;
+  rebookPostex: ButtonState;
+  cancelOrder: ButtonState;
+}
+
+export function getAdminOrderCourierButtons(order: OrderRecord): AdminOrderCourierButtons {
+  const postexCode = getPostexStatusCode(order.postex_status);
+  return {
+    bookPostex:
+      order.status === "confirmed" && order.postex_status == null
+        ? SHOW
+        : hide(order.postex_status != null ? "postex_status already set" : `order.status is '${order.status}'`),
+    cancelPostex: postexCode === 1 ? SHOW : hide(`postex_status is ${postexCode ?? "unset"}, not 1 (Unbooked)`),
+    rebookPostex:
+      postexCode === 7 ? SHOW : hide(`postex_status is ${postexCode ?? "unset"}, not 7 (Un-Assigned By Me)`),
+    cancelOrder:
+      order.status === "confirmed" || order.status === "processing"
+        ? SHOW
+        : hide(`order.status is '${order.status}'`),
+  };
+}
+
+export interface AdminReturnButtons {
+  bookPostexReturn: ButtonState;
+  rejectReturn: ButtonState;
+}
+
+export function getAdminReturnButtons(order: OrderRecord, ret: ReturnRecord): AdminReturnButtons {
+  const pendingLike = ret.status === "pending" || order.status === "return_requested";
+  const resolved = ret.status === "approved" || ret.status === "rejected" || ret.status === "completed";
+  return {
+    bookPostexReturn: pendingLike && !resolved ? SHOW : hide(`return.status is '${ret.status}'`),
+    rejectReturn: ret.status === "pending" ? SHOW : hide(`return.status is '${ret.status}'`),
+  };
+}
+
+export interface AdminReviewButtons {
+  approveReview: ButtonState;
+  rejectReview: ButtonState;
+}
+
+export function getAdminReviewButtons(review: ReviewRecord): AdminReviewButtons {
+  const state: ButtonState = review.status === "pending" ? SHOW : hide(`review.status is '${review.status}'`);
+  return { approveReview: state, rejectReview: state };
+}
+
+export interface AdminPaymentButtons {
+  processRefund: ButtonState;
+}
+
+export function getAdminPaymentButtons(order: OrderRecord): AdminPaymentButtons {
+  return {
+    processRefund:
+      order.payment_status === "refund_pending" ? SHOW : hide(`payment_status is '${order.payment_status}'`),
+  };
+}

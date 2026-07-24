@@ -1,9 +1,7 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { OrderStatusSelect } from "../OrderStatusSelect";
-import { PaymentStatusSelect } from "../PaymentStatusSelect";
-import { PostExBookingButton } from "../PostExBookingButton";
+import { AdminOrderCourierControls, AdminReturnControls, AdminPaymentControls } from "./OrderActionControls";
 import { setAutoBookPostExSetting, syncPostExOrdersStatus, getAllOrdersAdmin } from "../actions";
 import { getPostExTrackingUrl, POSTEX_MAX_AWB_TRACKING_NUMBERS } from "@/lib/postex";
 import { toast } from "sonner";
@@ -353,25 +351,20 @@ export function OrdersAdminClient({ initialOrders, initialAutoBook }: OrdersAdmi
                     </div>
                   </div>
 
-                  {/* Actions & Status Selectors */}
+                  {/* Actions & Status badges (read-only — status only ever changes via a
+                      guarded action button, never a free-form dropdown) */}
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
                       <span className="text-[11px] text-muted-foreground font-medium">Payment</span>
-                      <PaymentStatusSelect
-                        orderId={order.id}
-                        currentStatus={order.payment_status}
-                        onStatusChange={(newStatus) => handleOrderUpdate(order.id, { payment_status: newStatus })}
-                      />
+                      <span className="text-xs font-medium capitalize">{order.payment_status.replace("_", " ")}</span>
                     </div>
 
                     <div className="flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
                       <span className="text-[11px] text-muted-foreground font-medium">Order</span>
-                      <OrderStatusSelect
-                        orderId={order.id}
-                        currentStatus={order.status}
-                        onStatusChange={(newStatus) => handleOrderUpdate(order.id, { status: newStatus })}
-                      />
+                      <span className="text-xs font-medium capitalize">{order.status.replace("_", " ")}</span>
                     </div>
+
+                    <AdminPaymentControls order={order} onUpdate={(fields) => handleOrderUpdate(order.id, fields)} />
 
                     <p className="text-sm font-semibold text-foreground tabular-nums px-2">
                       {formatPrice(order.total)}
@@ -428,41 +421,16 @@ export function OrdersAdminClient({ initialOrders, initialAutoBook }: OrdersAdmi
                         <span>Print AWB</span>
                       </button>
                     )}
-                    <PostExBookingButton
-                      orderId={order.id}
-                      trackingNumber={order.tracking_number}
-                      postexStatus={order.postex_status}
-                      mode="normal"
-                      onBooked={(tn, st) => handleOrderUpdate(order.id, { tracking_number: tn, postex_status: st || "UnBooked" })}
-                    />
-                    {order.tracking_number &&
-                      !["delivered", "returned", "return_requested", "cancelled"].includes(order.status) &&
-                      !["delivered", "returned", "cancelled"].includes((order.postex_status || "").toLowerCase()) && (
-                        <PostExBookingButton
-                          orderId={order.id}
-                          trackingNumber={order.tracking_number}
-                          postexStatus={order.postex_status}
-                          mode="cancel"
-                          onCancelled={() =>
-                            handleOrderUpdate(order.id, {
-                              postex_status: "Cancelled",
-                              status: "cancelled",
-                              payment_status: order.payment_status === "paid" ? "refund_pending" : order.payment_status,
-                            })
-                          }
-                        />
-                      )}
-                    {order.status === "delivered" && (
-                      <PostExBookingButton
-                        orderId={order.id}
-                        trackingNumber={null}
-                        postexStatus={null}
-                        mode="reverse"
-                        onBooked={(tn, st) => handleOrderUpdate(order.id, { tracking_number: tn, postex_status: st || "UnBooked", status: "return_requested" })}
-                      />
-                    )}
+                    <AdminOrderCourierControls order={order} onUpdate={(fields) => handleOrderUpdate(order.id, fields)} />
                   </div>
                 </div>
+
+                {/* ── Return request (only rendered once a return exists) ── */}
+                {order.returns && order.returns.length > 0 && (
+                  <div className="px-5 py-2.5 border-t border-border">
+                    <AdminReturnControls order={order} onUpdate={(fields) => handleOrderUpdate(order.id, fields)} />
+                  </div>
+                )}
 
                 {/* ── Expanded Order Details ────────────────────────────── */}
                 {isExpanded && (

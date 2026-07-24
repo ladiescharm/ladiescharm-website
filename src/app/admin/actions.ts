@@ -6,6 +6,21 @@ import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { adjustStockForOrderItems } from "@/lib/stock";
+import {
+  guardAdminBookPostex,
+  guardAdminCancelPostex,
+  guardAdminRebookPostex,
+  guardAdminCancelOrder,
+  guardAdminBookPostexReturn,
+  guardAdminRejectReturn,
+  guardAdminProcessRefund,
+  applyPostexCascade,
+  getPostexStatusCode,
+  postexLabel,
+  InvalidTransitionError,
+  type OrderRecord,
+  type ReturnRecord,
+} from "@/lib/order-state-machine";
 
 // ── Auth guard ────────────────────────────────────────────────────────────────
 
@@ -194,7 +209,7 @@ export async function getAllOrdersAdmin() {
 
   const { data: orders, error } = await admin
     .from("orders")
-    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, payment_method, payment_status, subtotal, shipping_cost, total, status, tracking_number, postex_status, created_at, order_items(id, product_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url)))")
+    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, payment_method, payment_status, subtotal, shipping_cost, total, status, tracking_number, postex_status, created_at, order_items(id, product_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url))), returns(id, status, reason, created_at)")
     .order("created_at", { ascending: false });
 
   if (error) {
@@ -211,7 +226,7 @@ export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' |
 
   const { data: order, error: orderErr } = await admin
     .from("orders")
-    .select("id, order_number, shipping_name, contact_phone, shipping_address, shipping_city, notes, payment_method, payment_status, total, tracking_number")
+    .select("id, order_number, shipping_name, contact_phone, shipping_address, shipping_city, notes, payment_method, payment_status, status, total, tracking_number, postex_status")
     .eq("id", orderId)
     .single();
 
@@ -219,8 +234,29 @@ export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' |
     return { error: "Order not found" };
   }
 
-  if (order.tracking_number && orderType === 'Normal') {
-    return { success: true, trackingNumber: order.tracking_number, message: "Order is already booked with PostEx." };
+  // ── Guarded per docs/order_status_flow.md ────────────────────────────────
+  // Normal = "Book PostEx" admin action (order & courier matrix).
+  // Reversed = "Book PostEx Return" (return requests matrix) — needs the
+  // linked `returns` row, which must exist and still be pending.
+  let returnRow: ReturnRecord & { id: number } | null = null;
+  try {
+    if (orderType === 'Normal') {
+      guardAdminBookPostex(order as OrderRecord);
+    } else {
+      const { data: ret } = await admin
+        .from("returns")
+        .select("id, status")
+        .eq("order_id", orderId)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (!ret) return { error: "No return request found for this order." };
+      returnRow = ret;
+      guardAdminBookPostexReturn(order as OrderRecord, ret as ReturnRecord);
+    }
+  } catch (err) {
+    if (err instanceof InvalidTransitionError) return { error: err.message };
+    throw err;
   }
 
   const { data: items } = await admin
@@ -255,11 +291,17 @@ export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' |
 
   const updates: any = {
     tracking_number: postexRes.trackingNumber,
-    postex_status: postexRes.orderStatus || "UnBooked",
+    postex_status: postexLabel(1), // Unbooked — a fresh booking always starts here regardless of what text PostEx echoed back
   };
 
-  if (orderType === 'Reversed') {
-    updates.status = "return_requested";
+  if (orderType === 'Normal') {
+    // "Book PostEx" also moves the order into processing (see admin/actions matrix).
+    updates.status = "processing";
+  } else if (returnRow) {
+    // "Book PostEx Return" approves the return and queues a refund if paid.
+    const { returnPatch, orderPatch } = guardAdminBookPostexReturn(order as OrderRecord, returnRow as ReturnRecord);
+    await admin.from("returns").update(returnPatch).eq("id", returnRow.id);
+    Object.assign(updates, orderPatch);
   }
 
   await admin
@@ -274,103 +316,145 @@ export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' |
   return { success: true, trackingNumber: postexRes.trackingNumber, orderType };
 }
 
-export async function cancelPostExBooking(orderId: number) {
+/**
+ * "Cancel PostEx" — courier-only unassign (admin/actions matrix, section A).
+ * Requires postex_status == 1 (Unbooked). Does NOT cancel the order, touch
+ * payment, or restock — that's "Cancel Order" (adminCancelOrder below).
+ */
+export async function cancelPostexBooking(orderId: number) {
   await requireAdmin();
   const admin = createAdminClient();
 
   const { data: order } = await admin
     .from("orders")
-    .select("status, payment_status, tracking_number")
+    .select("status, payment_method, payment_status, postex_status, tracking_number")
     .eq("id", orderId)
     .single();
 
-  if (!order || !order.tracking_number) {
-    return { error: "No tracking number found for this order." };
+  if (!order) return { error: "Order not found." };
+
+  let patch: { postex_status: string };
+  try {
+    patch = guardAdminCancelPostex(order as OrderRecord);
+  } catch (err) {
+    if (err instanceof InvalidTransitionError) return { error: err.message };
+    throw err;
   }
 
-  const { cancelPostExOrder } = await import("@/lib/postex");
-  const res = await cancelPostExOrder(order.tracking_number);
-
-  if (!res.success) {
-    return { error: res.error || "Failed to cancel PostEx booking." };
+  if (order.tracking_number) {
+    const { cancelPostExOrder } = await import("@/lib/postex");
+    const res = await cancelPostExOrder(order.tracking_number);
+    if (!res.success) {
+      return { error: res.error || "Failed to cancel PostEx booking." };
+    }
   }
 
-  const wasAlreadyTerminal = order.status === "cancelled" || order.status === "returned";
-  const updates: Record<string, any> = {
-    postex_status: "Cancelled",
-    status: "cancelled",
-  };
+  await admin.from("orders").update(patch).eq("id", orderId);
 
-  if (order.payment_status === "paid") {
-    updates.payment_status = "refund_pending";
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath("/profile/orders");
+
+  return { success: true };
+}
+
+/** "Rebook PostEx" — courier-only, from Un-Assigned By Me (7) back to a
+ * fresh booking. PostEx's integration guide (docs/postex.md) doesn't expose
+ * a dedicated "rebook" endpoint, so this re-submits via the same
+ * create-order call used for the original booking. */
+export async function rebookPostex(orderId: number) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data: order } = await admin
+    .from("orders")
+    .select("id, order_number, status, shipping_name, contact_phone, shipping_address, shipping_city, notes, payment_method, payment_status, total, postex_status")
+    .eq("id", orderId)
+    .single();
+
+  if (!order) return { error: "Order not found." };
+
+  try {
+    guardAdminRebookPostex(order as OrderRecord);
+  } catch (err) {
+    if (err instanceof InvalidTransitionError) return { error: err.message };
+    throw err;
+  }
+
+  const { data: items } = await admin
+    .from("order_items")
+    .select("product_name, quantity")
+    .eq("order_id", orderId);
+
+  const orderDetail = (items || []).map((i: any) => `${i.product_name || 'Item'} (x${i.quantity})`).join(", ");
+  const itemsCount = (items || []).reduce((acc: number, i: any) => acc + (i.quantity || 1), 0);
+  const invoicePayment = order.payment_status === "paid" || order.payment_method !== "cod" ? 0 : order.total;
+
+  const { createPostExOrder } = await import("@/lib/postex");
+  const postexRes = await createPostExOrder({
+    orderRefNumber: order.order_number,
+    customerName: order.shipping_name,
+    customerPhone: order.contact_phone,
+    deliveryAddress: order.shipping_address,
+    cityName: order.shipping_city,
+    invoicePayment,
+    itemsCount,
+    orderDetail: orderDetail || `Order ${order.order_number}`,
+    transactionNotes: order.notes || "",
+  });
+
+  if (!postexRes.success || !postexRes.trackingNumber) {
+    return { error: postexRes.error || "PostEx rebooking failed" };
   }
 
   await admin
     .from("orders")
-    .update(updates)
+    .update({ tracking_number: postexRes.trackingNumber, postex_status: postexLabel(1) })
     .eq("id", orderId);
-
-  if (!wasAlreadyTerminal) {
-    const { data: items } = await admin
-      .from("order_items")
-      .select("product_id, variant_id, quantity")
-      .eq("order_id", orderId);
-
-    if (items && items.length > 0) {
-      await adjustStockForOrderItems(admin, items, 1);
-    }
-  }
 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
-  revalidatePath("/profile");
   revalidatePath("/profile/orders");
 
-  return { success: true };
+  return { success: true, trackingNumber: postexRes.trackingNumber };
 }
 
 // ── Orders ────────────────────────────────────────────────────────────────────
 
-export async function updateOrderStatus(orderId: number, status: string) {
+/** "Cancel Order" — admin side (admin/actions matrix, section A). Allowed
+ * while confirmed or processing; restocks and queues a refund if paid. This
+ * is the order-level cancel — see cancelPostexBooking above for the
+ * courier-only "Cancel PostEx" action. */
+export async function adminCancelOrder(orderId: number) {
   await requireAdmin();
   const admin = createAdminClient();
 
   const { data: order } = await admin
     .from("orders")
-    .select("status, payment_status")
+    .select("status, payment_method, payment_status, postex_status")
     .eq("id", orderId)
     .single();
 
-  const updates: any = { status };
-  if (status === "returned" && order?.payment_status === "paid") {
-    updates.payment_status = "refund_pending";
-  }
-  if (status === "cancelled" && order?.payment_status === "paid") {
-    updates.payment_status = "refund_pending";
-  }
+  if (!order) return { error: "Order not found." };
 
-  const { error } = await admin
-    .from("orders")
-    .update(updates)
-    .eq("id", orderId);
-
-  if (error) {
-    return { error: error.message };
+  let patch;
+  try {
+    patch = guardAdminCancelOrder(order as OrderRecord);
+  } catch (err) {
+    if (err instanceof InvalidTransitionError) return { error: err.message };
+    throw err;
   }
 
-  // Restore stock the first time an order lands on cancelled/returned —
-  // guarded so re-saving the same status, or moving between the two,
-  // never restocks twice.
-  const wasAlreadyTerminal = order?.status === "cancelled" || order?.status === "returned";
-  if (!wasAlreadyTerminal && (status === "cancelled" || status === "returned")) {
-    const { data: items } = await admin
-      .from("order_items")
-      .select("product_id, variant_id, quantity")
-      .eq("order_id", orderId);
+  const { error } = await admin.from("orders").update(patch).eq("id", orderId);
+  if (error) return { error: error.message };
 
-    if (items && items.length > 0) {
-      await adjustStockForOrderItems(admin, items, 1);
-    }
+  const { data: items } = await admin
+    .from("order_items")
+    .select("product_id, variant_id, quantity")
+    .eq("order_id", orderId);
+
+  if (items && items.length > 0) {
+    await adjustStockForOrderItems(admin, items, 1);
   }
 
   revalidatePath("/admin");
@@ -379,18 +463,50 @@ export async function updateOrderStatus(orderId: number, status: string) {
   return { success: true };
 }
 
-export async function updatePaymentStatus(orderId: number, paymentStatus: string) {
+/** "Reject Return" — return requests matrix, section B. */
+export async function adminRejectReturn(returnId: number) {
   await requireAdmin();
   const admin = createAdminClient();
 
-  const { error } = await admin
-    .from("orders")
-    .update({ payment_status: paymentStatus })
-    .eq("id", orderId);
+  const { data: ret } = await admin.from("returns").select("id, status").eq("id", returnId).single();
+  if (!ret) return { error: "Return not found." };
 
-  if (error) {
-    return { error: error.message };
+  let patch;
+  try {
+    patch = guardAdminRejectReturn(ret as ReturnRecord);
+  } catch (err) {
+    if (err instanceof InvalidTransitionError) return { error: err.message };
+    throw err;
   }
+
+  const { error } = await admin.from("returns").update(patch).eq("id", returnId);
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath("/profile/orders");
+  return { success: true };
+}
+
+/** "Process Refund" — reviews & refund matrix, section C. Admin confirms a
+ * manual bank/JazzCash/Easypaisa transfer already happened. */
+export async function adminProcessRefund(orderId: number) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data: order } = await admin.from("orders").select("payment_status").eq("id", orderId).single();
+  if (!order) return { error: "Order not found." };
+
+  let patch;
+  try {
+    patch = guardAdminProcessRefund(order as OrderRecord);
+  } catch (err) {
+    if (err instanceof InvalidTransitionError) return { error: err.message };
+    throw err;
+  }
+
+  const { error } = await admin.from("orders").update(patch).eq("id", orderId);
+  if (error) return { error: error.message };
 
   revalidatePath("/admin");
   revalidatePath("/profile");
@@ -400,6 +516,13 @@ export async function updatePaymentStatus(orderId: number, paymentStatus: string
 
 // ── PostEx Automatic Status Sync ──────────────────────────────────────────────
 
+/**
+ * Polls PostEx's get-all-order endpoint and, for every matching local order,
+ * runs the same guarded cascade a real webhook would (applyPostexCascade in
+ * lib/order-state-machine.ts) — see the note there: PostEx's integration
+ * guide doesn't document an outbound webhook, so this poll is the mechanism
+ * standing in for one today.
+ */
 export async function syncPostExOrdersStatus() {
   await requireAdmin();
   const admin = createAdminClient();
@@ -416,47 +539,46 @@ export async function syncPostExOrdersStatus() {
   for (const px of postexOrders) {
     if (!px.trackingNumber && !px.orderRefNumber) continue;
 
-    const pxStatus = px.transactionStatus || 'UnBooked';
-
-    // Map PostEx status to Ladies Charm order status
-    let mappedOrderStatus: string | null = null;
-    const lowerStatus = pxStatus.toLowerCase();
-
-    if (lowerStatus.includes('delivered')) {
-      mappedOrderStatus = 'delivered';
-    } else if (lowerStatus.includes('returned') || lowerStatus.includes('return to origin')) {
-      mappedOrderStatus = 'returned';
-    } else if (lowerStatus.includes('out for delivery') || lowerStatus.includes('out for return') || lowerStatus.includes('in-transit')) {
-      mappedOrderStatus = 'shipped';
-    } else if (lowerStatus.includes('warehouse') || lowerStatus.includes('booked') || lowerStatus.includes('picked')) {
-      mappedOrderStatus = 'processing';
-    }
+    const newCode = getPostexStatusCode(px.transactionStatus ?? null);
+    if (newCode == null) continue; // unrecognized/legacy status text — skip rather than guess
 
     const { data: matchedOrders } = await admin
       .from('orders')
-      .select('id, status, postex_status, tracking_number')
+      .select('id, status, payment_method, payment_status, postex_status, tracking_number')
       .or(`tracking_number.eq.${px.trackingNumber},order_number.eq.${px.orderRefNumber || ''}`);
 
-    if (matchedOrders && matchedOrders.length > 0) {
-      for (const order of matchedOrders) {
-        const updates: Record<string, any> = {};
-        if (order.postex_status !== pxStatus) {
-          updates.postex_status = pxStatus;
-        }
-        if (!order.tracking_number && px.trackingNumber) {
-          updates.tracking_number = px.trackingNumber;
-        }
-        if (mappedOrderStatus && order.status !== mappedOrderStatus) {
-          if (order.status !== 'cancelled' || mappedOrderStatus === 'returned') {
-            updates.status = mappedOrderStatus;
-          }
-        }
+    if (!matchedOrders || matchedOrders.length === 0) continue;
 
-        if (Object.keys(updates).length > 0) {
-          await admin.from('orders').update(updates).eq('id', order.id);
-          updatedCount++;
-        }
+    for (const order of matchedOrders) {
+      // A return in 'approved' status means this tracking number's next
+      // update is the reverse-pickup leg, not the original forward shipment.
+      const { data: approvedReturn } = await admin
+        .from('returns')
+        .select('id, status')
+        .eq('order_id', order.id)
+        .eq('status', 'approved')
+        .maybeSingle();
+
+      let patch;
+      try {
+        patch = applyPostexCascade(order as OrderRecord, newCode, Boolean(approvedReturn));
+      } catch (err) {
+        // Out-of-order/duplicate poll result for this order — skip it,
+        // don't let one bad row stop the rest of the sync.
+        if (err instanceof InvalidTransitionError) continue;
+        throw err;
       }
+
+      if (!order.tracking_number && px.trackingNumber) {
+        (patch as any).tracking_number = px.trackingNumber;
+      }
+
+      const { return_status, ...orderPatch } = patch;
+      await admin.from('orders').update(orderPatch).eq('id', order.id);
+      if (return_status && approvedReturn) {
+        await admin.from('returns').update({ status: return_status }).eq('id', approvedReturn.id);
+      }
+      updatedCount++;
     }
   }
 

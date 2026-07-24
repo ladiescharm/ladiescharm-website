@@ -56,7 +56,7 @@ export function ReviewRowActions({ reviewId, status }: { reviewId: number; statu
   return (
     <>
       <div className="flex items-center gap-2 shrink-0">
-        {status !== "approved" && (
+        {status === "pending" && (
           <Button
             type="button"
             size="sm"
@@ -68,7 +68,7 @@ export function ReviewRowActions({ reviewId, status }: { reviewId: number; statu
             Approve
           </Button>
         )}
-        {status !== "rejected" && (
+        {status === "pending" && (
           <Button
             type="button"
             size="sm"

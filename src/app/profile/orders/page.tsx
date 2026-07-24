@@ -9,11 +9,23 @@ export default async function OrdersPage() {
 
   const { data: orders } = await supabase
     .from("orders")
-    .select("id, order_number, total, subtotal, shipping_cost, status, payment_method, payment_status, shipping_name, shipping_address, shipping_city, tracking_number, postex_status, created_at, order_items(id, product_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url)))")
+    .select(
+      "id, order_number, total, subtotal, shipping_cost, status, payment_method, payment_status, shipping_name, shipping_address, shipping_city, tracking_number, postex_status, created_at, order_items(id, product_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url))), returns(id, status)"
+    )
     .eq("customer_id", user?.id ?? "")
     .order("created_at", { ascending: false });
 
+  // One row per product this user has ever reviewed (product_reviews is
+  // unique on product_id + auth_user_id) — used to hide "Write a Review"
+  // on order lines for products already reviewed, per the customer UI
+  // matrix in docs/order_status_flow.md.
+  const { data: reviews } = await supabase
+    .from("product_reviews")
+    .select("product_id, status")
+    .eq("auth_user_id", user?.id ?? "");
+
   const allOrders = orders ?? [];
+  const reviewsByProductId = new Map((reviews ?? []).map((r) => [r.product_id, r.status]));
 
   return (
     <div className="space-y-8">
@@ -25,7 +37,7 @@ export default async function OrdersPage() {
         </p>
       </div>
 
-      <OrdersClient allOrders={allOrders} />
+      <OrdersClient allOrders={allOrders} reviewsByProductId={Object.fromEntries(reviewsByProductId)} />
     </div>
   );
 }

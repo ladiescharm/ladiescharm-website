@@ -11,7 +11,8 @@ export function AnnouncementPopup() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    setOpen(true);
+    if (window.location.pathname === '/')
+      setOpen(true);
   }, []);
 
   return (
