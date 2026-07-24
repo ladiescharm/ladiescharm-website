@@ -313,7 +313,7 @@ export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' |
   revalidatePath("/admin/orders");
   revalidatePath("/profile/orders");
 
-  return { success: true, trackingNumber: postexRes.trackingNumber, orderType };
+  return { success: true, trackingNumber: postexRes.trackingNumber, orderType, orderPatch: updates };
 }
 
 /**
@@ -355,7 +355,7 @@ export async function cancelPostexBooking(orderId: number) {
   revalidatePath("/admin/orders");
   revalidatePath("/profile/orders");
 
-  return { success: true };
+  return { success: true, patch };
 }
 
 /** "Rebook PostEx" — courier-only, from Un-Assigned By Me (7) back to a
@@ -416,14 +416,22 @@ export async function rebookPostex(orderId: number) {
   revalidatePath("/admin/orders");
   revalidatePath("/profile/orders");
 
-  return { success: true, trackingNumber: postexRes.trackingNumber };
+  return {
+    success: true,
+    trackingNumber: postexRes.trackingNumber,
+    patch: { tracking_number: postexRes.trackingNumber, postex_status: postexLabel(1) },
+  };
 }
 
 // ── Orders ────────────────────────────────────────────────────────────────────
 
 /** "Cancel Order" — admin side (admin/actions matrix, section A). Allowed
- * while confirmed or processing; restocks and queues a refund if paid. This
- * is the order-level cancel — see cancelPostexBooking above for the
+ * while confirmed or processing; restocks and queues a refund if paid. If a
+ * PostEx booking is still sitting unbooked, this also unassigns it (courier
+ * cancel is best-effort — a failed courier call doesn't block the order
+ * cancellation; postex_status is only patched once the call succeeds, so
+ * "Cancel PostEx" stays available afterward as a manual fallback). This is
+ * the order-level cancel — see cancelPostexBooking above for the
  * courier-only "Cancel PostEx" action. */
 export async function adminCancelOrder(orderId: number) {
   await requireAdmin();
@@ -431,7 +439,7 @@ export async function adminCancelOrder(orderId: number) {
 
   const { data: order } = await admin
     .from("orders")
-    .select("status, payment_method, payment_status, postex_status")
+    .select("status, payment_method, payment_status, postex_status, tracking_number")
     .eq("id", orderId)
     .single();
 
@@ -443,6 +451,17 @@ export async function adminCancelOrder(orderId: number) {
   } catch (err) {
     if (err instanceof InvalidTransitionError) return { error: err.message };
     throw err;
+  }
+
+  if (patch.postex_status && order.tracking_number) {
+    const { cancelPostExOrder } = await import("@/lib/postex");
+    const res = await cancelPostExOrder(order.tracking_number);
+    if (!res.success) {
+      // Don't block the order cancellation over a courier API hiccup — just
+      // leave postex_status untouched so "Cancel PostEx" remains available
+      // as a manual fallback.
+      delete patch.postex_status;
+    }
   }
 
   const { error } = await admin.from("orders").update(patch).eq("id", orderId);
@@ -460,32 +479,35 @@ export async function adminCancelOrder(orderId: number) {
   revalidatePath("/admin");
   revalidatePath("/profile");
   revalidatePath("/profile/orders");
-  return { success: true };
+  return { success: true, patch };
 }
 
-/** "Reject Return" — return requests matrix, section B. */
+/** "Reject Return" — return requests matrix, section B. Reverts the order
+ * back to `delivered`. */
 export async function adminRejectReturn(returnId: number) {
   await requireAdmin();
   const admin = createAdminClient();
 
-  const { data: ret } = await admin.from("returns").select("id, status").eq("id", returnId).single();
+  const { data: ret } = await admin.from("returns").select("id, order_id, status").eq("id", returnId).single();
   if (!ret) return { error: "Return not found." };
 
-  let patch;
+  let returnPatch, orderPatch;
   try {
-    patch = guardAdminRejectReturn(ret as ReturnRecord);
+    ({ returnPatch, orderPatch } = guardAdminRejectReturn(ret as ReturnRecord));
   } catch (err) {
     if (err instanceof InvalidTransitionError) return { error: err.message };
     throw err;
   }
 
-  const { error } = await admin.from("returns").update(patch).eq("id", returnId);
+  const { error } = await admin.from("returns").update(returnPatch).eq("id", returnId);
   if (error) return { error: error.message };
+
+  await admin.from("orders").update(orderPatch).eq("id", ret.order_id);
 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
   revalidatePath("/profile/orders");
-  return { success: true };
+  return { success: true, returnPatch, orderPatch };
 }
 
 /** "Process Refund" — reviews & refund matrix, section C. Admin confirms a
@@ -511,7 +533,7 @@ export async function adminProcessRefund(orderId: number) {
   revalidatePath("/admin");
   revalidatePath("/profile");
   revalidatePath("/profile/orders");
-  return { success: true };
+  return { success: true, patch };
 }
 
 // ── PostEx Automatic Status Sync ──────────────────────────────────────────────

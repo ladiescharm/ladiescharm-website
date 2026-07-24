@@ -1,7 +1,3 @@
-Here is the updated state diagram and system lifecycle using the **exact database enum types and values** (`order_status.*`, `payment_status.*`, `return_status.*`, `review_status.*`, and `postex_status.*`).
-
----
-
 ## 1. Complete System Diagram (Exact Schema Terms)
 
 ```mermaid
@@ -27,7 +23,7 @@ stateDiagram-v2
     OS_confirmed --> OS_processing : Admin Starts Processing / Books PostEx
     OS_processing --> OS_shipped : PostEx Picked / En-Route
     OS_shipped --> OS_delivered : PostEx Delivered
-    
+
     OS_confirmed --> OS_cancelled : Customer or Admin Cancels
     OS_processing --> OS_cancelled : Admin Cancels
 
@@ -38,8 +34,7 @@ stateDiagram-v2
     state "return_status.completed" as RetS_completed
 
     OS_delivered --> OS_return_requested : Customer Initiates Return
-    OS_return_requested --> RetS_approved : Admin Books PostEx Return
-    OS_return_requested --> RetS_pending : Updates Return Status
+    OS_return_requested --> RetS_pending : Creates Return Record
     RetS_pending --> RetS_approved : Admin Books PostEx Return
     RetS_pending --> RetS_rejected : Admin Cancels / Rejects Return
     RetS_approved --> RetS_completed : Reverse Parcel Delivered to Seller (`PX_6`)
@@ -61,7 +56,7 @@ stateDiagram-v2
 
     OS_confirmed --> PX_1 : Admin Clicks 'Book PostEx'
     PX_1 --> PX_2 : PostEx System Assigns
-    
+
     %% Forward Cancel & Rebook Loop
     PX_1 --> PX_7 : Admin Clicks 'Cancel PostEx'
     PX_7 --> PX_1 : Admin Clicks 'Rebook PostEx'
@@ -71,13 +66,13 @@ stateDiagram-v2
     PX_15 --> PX_3 : At Sorting Hub
     PX_3 --> PX_18 : Hub-to-Hub Transit
     PX_18 --> PX_4 : Assigned to Local Rider
-    
+
     PX_4 --> PX_5 : Delivered & Cash Collected
     PX_4 --> PX_17 : Delivery Failed
-    
+
     PX_17 --> PX_9 : Issue Investigation
     PX_17 --> PX_16 : Max Attempts Exceeded
-    
+
     PX_16 --> PX_6 : Returned to Seller
     PX_2 --> PX_8 : Expired
 
@@ -97,7 +92,7 @@ stateDiagram-v2
     PM_cod --> PS_pending : Order Created
     PM_rapidpay --> PS_paid : Payment Approved
     PM_rapidpay --> PS_failed : Payment Declined
-    
+
     PS_paid --> PS_refund_pending : Order Cancelled / Returned
     PS_refund_pending --> PS_refunded : Admin Processes Manual Transfer
     PS_pending --> OS_confirmed: Checkout Succeeded
@@ -112,13 +107,17 @@ stateDiagram-v2
     RS_pending --> RS_rejected : Admin Rejects
 
     %% --- CROSS-FLOW CASCADE TRIGGERS ---
+    PX_15 --> OS_shipped : Syncs Forward Pickup
     PX_5 --> OS_delivered : Syncs Forward Delivery
     PX_5 --> PS_paid : If payment_method.cod
-    PX_6 --> RetS_completed : Syncs Reverse Parcel Delivery
-    
+
+    PX_6 --> RetS_completed : IF Reverse Booking (Customer Return)
+    PX_6 --> OS_returned : IF Forward Booking (Failed Delivery/RTO)
+
     RetS_completed --> OS_returned : Updates order_status
+    RetS_rejected --> OS_delivered : Reverts order_status
     RetS_approved --> PS_refund_pending : If payment_status == 'paid'
-    
+
     OS_cancelled --> PS_refund_pending : If payment_status == 'paid'
     OS_delivered --> RS_pending : Customer Submits Review
 
@@ -128,89 +127,84 @@ stateDiagram-v2
     class PM_cod,PM_rapidpay,PS_pending,PS_paid,PS_failed,PS_refund_pending,PS_refunded paymentStatus
     class RS_pending,RS_approved,RS_rejected reviewStatus
     class RetS_pending,RetS_approved,RetS_rejected,RetS_completed returnStatus
+
+
 ```
 
 ---
 
-## 1. Customer UI Action Buttons Matrix
+## 2. Customer UI Action Buttons Matrix
 
 These rules control which buttons render on the customer's order detail and account pages based on database state combinations.
 
-| Button Label | Visible / Enabled Conditions | Hidden / Disabled Conditions | Triggered State Transition |
-| --- | --- | --- | --- |
-| **Cancel Order** | `order_status == 'confirmed'` | `order_status` in (`'processing'`, `'shipped'`, `'delivered'`, `'cancelled'`, `'return_requested'`, `'returned'`) | Sets `order_status` ➔ `'cancelled'`<br>
-
-<br>If `payment_status == 'paid'`, sets `payment_status` ➔ `'refund_pending'` |
-| **Initiate Return** | `order_status == 'delivered'` **AND** no record in `returns` table | `order_status != 'delivered'` **OR** `returns` record already exists | Sets `order_status` ➔ `'return_requested'`<br>
-
-<br>Creates `returns` record with `return_status` ➔ `'pending'` |
-| **Write Review** | `order_status == 'delivered'` **AND** no review exists for product/user | `order_status != 'delivered'` **OR** `review_status` exists | Creates `product_reviews` record with `review_status` ➔ `'pending'` |
-| **Reorder Items** | `order_status` in (`'cancelled'`, `'returned'`) | `order_status` in (`'confirmed'`, `'processing'`, `'shipped'`, `'delivered'`, `'return_requested'`) | Fetches order items and adds them to active cart (`pending`) |
+| Button Label        | Visible / Enabled Conditions                                            | Hidden / Disabled Conditions                                                                                      | Triggered State Transition                                                                                     |
+| ------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
+| **Cancel Order**    | `order_status == 'confirmed'`                                           | `order_status` in (`'processing'`, `'shipped'`, `'delivered'`, `'cancelled'`, `'return_requested'`, `'returned'`) | Sets `order_status` ➔ `'cancelled'`. If `payment_status == 'paid'`, sets `payment_status` ➔ `'refund_pending'` |
+| **Initiate Return** | `order_status == 'delivered'` **AND** no record in `returns` table      | `order_status != 'delivered'` **OR** `returns` record already exists                                              | Sets `order_status` ➔ `'return_requested'`. Creates `returns` record with `return_status` ➔ `'pending'`        |
+| **Write Review**    | `order_status == 'delivered'` **AND** no review exists for product/user | `order_status != 'delivered'` **OR** `review_status` exists                                                       | Creates `product_reviews` record with `review_status` ➔ `'pending'`                                            |
+| **Reorder Items**   | `order_status` in (`'delivered'`, `'cancelled'`, `'returned'`)          | `order_status` in (`'confirmed'`, `'processing'`, `'shipped'`, `'return_requested'`)                              | Fetches order items and adds them to active cart (`pending`)                                                   |
 
 ---
 
-## 2. Admin Panel Action Buttons Matrix
+## 3. Admin Panel Action Buttons Matrix
 
 These rules dictate which management controls appear in the Admin Dashboard for order, shipment, return, review, and payment processing.
 
 ### A. Order & Courier Management
 
-| Button Label | Visible / Enabled Conditions | Hidden / Disabled Conditions | Triggered State Transition |
-| --- | --- | --- | --- |
-| **Book PostEx** | `order_status == 'confirmed'` **AND** `postex_status IS NULL` | `postex_status IS NOT NULL` **OR** `order_status != 'confirmed'` | Calls PostEx API<br>
-
-<br>Sets `postex_status` ➔ `1 (Unbooked)`<br>
-
-<br>Sets `order_status` ➔ `'processing'` |
-| **Cancel PostEx** | `postex_status == 1 (Unbooked)` | `postex_status != 1 (Unbooked)` | Calls PostEx Cancel API<br>
-
-<br>Sets `postex_status` ➔ `7 (Un-Assigned By Me)` |
-| **Rebook PostEx** | `postex_status == 7 (Un-Assigned By Me)` | `postex_status != 7 (Un-Assigned By Me)` | Re-submits parcel to PostEx<br>
-
-<br>Sets `postex_status` ➔ `1 (Unbooked)` |
-| **Cancel Order** | `order_status` in (`'confirmed'`, `'processing'`) | `order_status` in (`'shipped'`, `'delivered'`, `'cancelled'`, `'return_requested'`, `'returned'`) | Sets `order_status` ➔ `'cancelled'`<br>
-
-<br>If `payment_status == 'paid'`, sets `payment_status` ➔ `'refund_pending'` |
-
----
+| Button Label      | Visible / Enabled Conditions                                                   | Hidden / Disabled Conditions                                                                                                                         | Triggered State Transition                                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Book PostEx**   | `order_status == 'confirmed'` **AND** `postex_status IS NULL`                  | `postex_status IS NOT NULL` **OR** `order_status` in (`'cancelled'`, `'processing'`, `'shipped'`, `'delivered'`, `'return_requested'`, `'returned'`) | Calls PostEx API. Sets `postex_status` ➔ `1 (Unbooked)`. Sets `order_status` ➔ `'processing'`                                                                                                 |
+| **Cancel PostEx** | `postex_status == 1 (Unbooked)`                                                | `postex_status != 1 (Unbooked)`                                                                                                                      | Calls PostEx Cancel API. Sets `postex_status` ➔ `7 (Un-Assigned By Me)`                                                                                                                       |
+| **Rebook PostEx** | `postex_status == 7 (Un-Assigned By Me)` **AND** `order_status != 'cancelled'` | `postex_status != 7` **OR** `order_status == 'cancelled'`                                                                                            | Re-submits parcel to PostEx. Sets `postex_status` ➔ `1 (Unbooked)`                                                                                                                            |
+| **Cancel Order**  | `order_status` in (`'confirmed'`, `'processing'`)                              | `order_status` in (`'shipped'`, `'delivered'`, `'cancelled'`, `'return_requested'`, `'returned'`)                                                    | Sets `order_status` ➔ `'cancelled'`. If `payment_status == 'paid'`, sets `payment_status` ➔ `'refund_pending'`. If `postex_status == 1`, calls PostEx Cancel API & sets `postex_status` ➔ `7` |
 
 ### B. Return Requests Management
 
-| Button Label | Visible / Enabled Conditions | Hidden / Disabled Conditions | Triggered State Transition |
-| --- | --- | --- | --- |
-| **Book PostEx Return** | `order_status == 'return_requested'` **OR** `return_status == 'pending'` | `return_status` in (`'approved'`, `'rejected'`, `'completed'`) | Sets `return_status` ➔ `'approved'`<br>
-
-<br>Creates PostEx Reverse order (`orderType: reverse`) <br>
-
-<br>If `payment_status == 'paid'`, sets `payment_status` ➔ `'refund_pending'` |
-| **Reject Return** | `return_status == 'pending'` | `return_status` in (`'approved'`, `'rejected'`, `'completed'`) | Sets `return_status` ➔ `'rejected'` |
-
----
+| Button Label           | Visible / Enabled Conditions                                             | Hidden / Disabled Conditions                                   | Triggered State Transition                                                                                                                                          |
+| ---------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Book PostEx Return** | `order_status == 'return_requested'` **OR** `return_status == 'pending'` | `return_status` in (`'approved'`, `'rejected'`, `'completed'`) | Sets `return_status` ➔ `'approved'`. Creates PostEx Reverse order (`orderType: reverse`). If `payment_status == 'paid'`, sets `payment_status` ➔ `'refund_pending'` |
+| **Reject Return**      | `return_status == 'pending'`                                             | `return_status` in (`'approved'`, `'rejected'`, `'completed'`) | Sets `return_status` ➔ `'rejected'`. Reverts `order_status` ➔ `'delivered'`                                                                                         |
 
 ### C. Reviews & Refund Moderation
 
-| Button Label | Visible / Enabled Conditions | Hidden / Disabled Conditions | Triggered State Transition |
-| --- | --- | --- | --- |
-| **Approve Review** | `review_status == 'pending'` | `review_status` in (`'approved'`, `'rejected'`) | Sets `review_status` ➔ `'approved'` (Review goes live) |
-| **Reject Review** | `review_status == 'pending'` | `review_status` in (`'approved'`, `'rejected'`) | Sets `review_status` ➔ `'rejected'` (Review hidden) |
+| Button Label       | Visible / Enabled Conditions         | Hidden / Disabled Conditions                                          | Triggered State Transition                                                                  |
+| ------------------ | ------------------------------------ | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| **Approve Review** | `review_status == 'pending'`         | `review_status` in (`'approved'`, `'rejected'`)                       | Sets `review_status` ➔ `'approved'` (Review goes live)                                      |
+| **Reject Review**  | `review_status == 'pending'`         | `review_status` in (`'approved'`, `'rejected'`)                       | Sets `review_status` ➔ `'rejected'` (Review hidden)                                         |
 | **Process Refund** | `payment_status == 'refund_pending'` | `payment_status` in (`'pending'`, `'paid'`, `'failed'`, `'refunded'`) | Admin manually sends money (Bank/JazzCash/EasyPaisa) & sets `payment_status` ➔ `'refunded'` |
 
 ---
 
-## 3. Webhook & System-Automated Transitions (No Buttons Needed)
+## 4. Webhook & System-Automated Transitions (No Buttons Needed)
 
 These transitions require **no manual button clicks**; they are triggered via PostEx courier webhooks:
 
-* **Delivery Completion**:
-* `postex_status` ➔ `5 (Delivered)` automatically sets:
-* `order_status` ➔ `'delivered'`
-* `payment_status` ➔ `'paid'` *(if `payment_method == 'cod'`)*
-* Enables customer **Write Review** & **Initiate Return** buttons.
+- **Shipment Handoff (Forward):**
+- `postex_status` ➔ `15 (Picked By PostEx)` automatically sets:
+- `order_status` ➔ `'shipped'`
 
+- **Delivery Completion (Forward):**
+- `postex_status` ➔ `5 (Delivered)` automatically sets:
+- `order_status` ➔ `'delivered'`
+- `payment_status` ➔ `'paid'` _(if `payment_method == 'cod'`)_
 
+- Enables customer **Write Review**, **Initiate Return**, and **Reorder Items** buttons.
 
+- **Returned / RTO Completion:**
+- `postex_status` ➔ `6 (Returned)` behaves differently based on booking type:
+- **If Forward Booking (RTO - Customer didn't accept):** Sets `order_status` ➔ `'returned'` (and `payment_status` ➔ `'refund_pending'` if paid via RapidPay).
+- **If Reverse Booking (Customer Return):** Sets `return_status` ➔ `'completed'` AND `order_status` ➔ `'returned'`.
 
-* **Return Handoff Completion**:
-* `postex_status` ➔ `6 (Returned)` (Reverse pickup delivered to seller) automatically sets:
-* `return_status` ➔ `'completed'`
-* `order_status` ➔ `'returned'`
+---
+
+## 5. UI Status Label Visibility Rules
+
+These rules dictate when actual status badges (e.g., in lists or detail cards) are rendered on the frontend and admin panels.
+
+| Status Type        | Visibility Condition                                                           | Notes                                                                                                                                                                                          |
+| ------------------ | ------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Order Status**   | **Always Shown**                                                               | Represents the primary, overarching lifecycle state of the order.                                                                                                                              |
+| **Payment Status** | **Always Shown**                                                               | Indicates the financial standing (Pending, Paid, Refund Pending, etc.).                                                                                                                        |
+| **PostEx Status**  | **Conditionally Shown:** `postex_status IS NOT NULL`                           | Only visible once a courier booking is made. Hidden if the order is unfulfilled, or cancelled before a booking occurred.                                                                       |
+| **Return Status**  | **Conditionally Shown:** `returns` record exists (`return_status IS NOT NULL`) | Displayed ONLY when a customer actually initiates a return request. Hidden for standard orders, cancellations, or RTOs (failed deliveries that bounce back without a customer return request). |

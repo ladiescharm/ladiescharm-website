@@ -164,7 +164,8 @@ create table public.orders (
   shipping_state text not null,
   shipping_country text not null default 'pk'::text,
   shipping_postal_code text null,
-  notes text null,
+  notes text null, -- customer-provided delivery instructions from checkout; also fed to PostEx transactionNotes
+  admin_notes text null, -- admin-only scratchpad, never exposed to the customer; see AdminOrderNotes in admin/orders/OrderActionControls.tsx
   tracking_number text null,
   postex_status text null,
   payment_method public.payment_method not null,

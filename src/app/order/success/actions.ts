@@ -4,6 +4,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { createPostExOrder } from "@/lib/postex";
 import { getAutoBookPostExSetting } from "@/app/admin/actions";
+import { guardConfirmOnlinePayment, InvalidTransitionError, type OrderRecord, type OrderPatch } from "@/lib/order-state-machine";
 
 export interface MarkPaymentSuccessParams {
   orderNumber: string;
@@ -23,6 +24,7 @@ export async function markPaymentSuccess({ orderNumber, gatewayParams = {} }: Ma
   if (!order) return { error: "Order not found" };
 
   let currentPaymentStatus = order.payment_status;
+  let currentOrderStatus = order.status;
   let trackingNumber = order.tracking_number || null;
 
   // ── Gateway Verification for Online Payments ────────────────────────────────
@@ -40,13 +42,32 @@ export async function markPaymentSuccess({ orderNumber, gatewayParams = {} }: Ma
 
   if (order.payment_method === "rapidpay" && order.payment_status !== "paid") {
     if (isGatewaySuccess) {
+      // Order was created as 'pending' at checkout (see api/checkout/route.ts)
+      // purely as a placeholder for this redirect — confirming payment is
+      // also what promotes it into a real, placed order.
+      let patch: OrderPatch;
+      try {
+        patch = guardConfirmOnlinePayment(order as Pick<OrderRecord, "status">);
+      } catch (err) {
+        if (err instanceof InvalidTransitionError) {
+          // Order wasn't sitting in 'pending' (shouldn't normally happen for
+          // a rapidpay order not yet marked paid) — don't block a real
+          // successful payment over it, just confirm payment_status.
+          console.warn(`[Checkout] ${err.message} — marking payment paid without touching order.status.`);
+          patch = { payment_status: "paid" };
+        } else {
+          throw err;
+        }
+      }
+
       const { error } = await supabase
         .from("orders")
-        .update({ payment_status: "paid" })
+        .update(patch)
         .eq("id", order.id);
 
       if (!error) {
         currentPaymentStatus = "paid";
+        if (patch.status) currentOrderStatus = patch.status;
         console.log(`[Checkout] Online payment for order ${order.order_number} verified and marked as PAID.`);
       } else {
         console.error("Failed to mark order as paid:", error);
@@ -114,7 +135,7 @@ export async function markPaymentSuccess({ orderNumber, gatewayParams = {} }: Ma
     success: true,
     paymentMethod: order.payment_method,
     paymentStatus: currentPaymentStatus,
-    orderStatus: order.status,
+    orderStatus: currentOrderStatus,
     postexStatus: order.postex_status || null,
     trackingNumber: trackingNumber,
   };

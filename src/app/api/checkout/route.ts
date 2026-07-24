@@ -5,9 +5,33 @@ import { cookies } from 'next/headers';
 import { adjustStockForOrderItems } from '@/lib/stock';
 import { createPostExOrder } from '@/lib/postex';
 
+/**
+ * Undoes a `pending` rapidpay order created earlier in this same request —
+ * used when the gateway hand-off itself fails (bad token, no redirect URL,
+ * unexpected exception) before the customer ever reaches RapidPay's hosted
+ * page, so there's no FAILURE_URL redirect to clean it up via
+ * payment/failure/actions.ts. Mirrors that same "delete, don't mark failed"
+ * behavior (see guardFailOnlinePayment in lib/order-state-machine.ts).
+ */
+async function cleanupPendingRapidpayOrder(
+  admin: ReturnType<typeof createAdminClient>,
+  orderDbId: number,
+  stockItems: { product_id: number; variant_id: number | null; quantity: number }[],
+) {
+  await adjustStockForOrderItems(admin, stockItems, 1);
+  const { error } = await admin.from('orders').delete().eq('id', orderDbId);
+  if (error) console.error('[Checkout] Failed to clean up pending order:', error);
+}
+
 export async function POST(req: NextRequest) {
+  let adminClient: ReturnType<typeof createAdminClient> | null = null;
+  let dbOrderId: number | null = null;
+  let stockItems: { product_id: number; variant_id: number | null; quantity: number }[] = [];
+  let paymentMethodForCleanup = 'rapidpay';
+
   try {
     const { amount, phone, email, orderId, formData, items, subtotal, shippingCost, paymentMethod = 'rapidpay' } = await req.json();
+    paymentMethodForCleanup = paymentMethod;
 
     const env = process.env.RG_ENVIRONMENT || 'TEST';
     const isTest = env === 'TEST';
@@ -16,7 +40,7 @@ export async function POST(req: NextRequest) {
     const cookieStore = await cookies();
     const supabase = createClient(cookieStore);
     const { data: { user } } = await supabase.auth.getUser();
-    const adminClient = createAdminClient();
+    adminClient = createAdminClient();
 
     // Insert order
     const { data: orderData, error: orderError } = await adminClient
@@ -37,10 +61,13 @@ export async function POST(req: NextRequest) {
         subtotal: subtotal,
         shipping_cost: shippingCost,
         total: amount,
-        // Order is placed (COD or online payment initiated) — it is a real
-        // order now, not a cart, so it starts as `confirmed` rather than
-        // `pending`. `pending` is reserved for items still sitting in a cart.
-        status: 'confirmed',
+        // COD is a real, placed order immediately — starts `confirmed`.
+        // rapidpay starts `pending`: it's only a placeholder to give the
+        // gateway an order_number for its redirect URLs until payment is
+        // actually confirmed (see order/success/actions.ts, which promotes
+        // it to `confirmed`) or fails (payment/failure/actions.ts, which
+        // deletes the row instead of leaving it stuck).
+        status: paymentMethod === 'cod' ? 'confirmed' : 'pending',
       })
       .select('id')
       .single();
@@ -49,6 +76,8 @@ export async function POST(req: NextRequest) {
       console.error('[Checkout] Failed to create order:', orderError);
       return NextResponse.json({ error: 'Failed to create order.' }, { status: 500 });
     }
+
+    dbOrderId = orderData.id;
 
     // Insert order items
     const orderItems = items.map((item: any) => {
@@ -76,20 +105,18 @@ export async function POST(req: NextRequest) {
       .from('order_items')
       .insert(orderItems);
 
+    stockItems = orderItems.map((oi: any) => ({
+      product_id: oi.product_id,
+      variant_id: oi.variant_id,
+      quantity: oi.quantity,
+    }));
+
     if (itemsError) {
       console.error('[Checkout] Failed to create order items:', itemsError);
       // Not failing the request, but we should log it.
     } else {
       // Order items saved successfully — take the ordered quantities off stock.
-      await adjustStockForOrderItems(
-        adminClient,
-        orderItems.map((oi: any) => ({
-          product_id: oi.product_id,
-          variant_id: oi.variant_id,
-          quantity: oi.quantity,
-        })),
-        -1,
-      );
+      await adjustStockForOrderItems(adminClient, stockItems, -1);
     }
 
     if (paymentMethod === 'cod') {
@@ -159,6 +186,7 @@ export async function POST(req: NextRequest) {
     if (!tokenRes.ok) {
       const text = await tokenRes.text();
       console.error('[RapidGateway] Token fetch failed:', tokenRes.status, text);
+      await cleanupPendingRapidpayOrder(adminClient, dbOrderId as number, stockItems);
       return NextResponse.json(
         { error: 'Failed to get payment token. Please try again.' },
         { status: 502 },
@@ -210,6 +238,7 @@ export async function POST(req: NextRequest) {
     if (!redirectUrl) {
       const text = await payRes.text();
       console.error('[RapidGateway] No redirect URL in response:', payRes.status, text);
+      await cleanupPendingRapidpayOrder(adminClient, dbOrderId as number, stockItems);
       return NextResponse.json(
         { error: 'Payment gateway did not return a checkout URL.' },
         { status: 502 },
@@ -219,6 +248,16 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ redirectUrl });
   } catch (err) {
     console.error('[RapidGateway] Unexpected error:', err);
+    // Same cleanup as the explicit gateway-failure branches above — if we
+    // got far enough to create a `pending` order for this rapidpay attempt
+    // before the exception hit, don't leave it stranded with no way back to
+    // a failure page (the customer's browser never got a redirect to be
+    // sent back from).
+    if (paymentMethodForCleanup === 'rapidpay' && adminClient && dbOrderId) {
+      await cleanupPendingRapidpayOrder(adminClient, dbOrderId, stockItems).catch((cleanupErr) =>
+        console.error('[Checkout] Failed to clean up pending order after error:', cleanupErr)
+      );
+    }
     return NextResponse.json(
       { error: 'An unexpected error occurred. Please try again.' },
       { status: 500 },

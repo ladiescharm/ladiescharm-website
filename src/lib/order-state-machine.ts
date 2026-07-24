@@ -26,8 +26,14 @@
 // ── Enums (mirror docs/supabase_schema.sql exactly) ─────────────────────────
 
 export type OrderStatus =
-  | "pending" // schema default only — a real order row is never left here;
-  //             see app/api/checkout/route.ts, which inserts as 'confirmed'.
+  | "pending" // for `payment_method: 'rapidpay'`, the order row is inserted as
+  //             'pending' right before redirecting to the gateway — it only
+  //             exists to give the gateway an order_number to redirect back
+  //             with. It's promoted to 'confirmed' on payment success
+  //             (guardConfirmOnlinePayment) or deleted outright on failure
+  //             (see app/payment/failure/actions.ts) — a real placed order is
+  //             never left sitting in 'pending'. COD orders skip this and are
+  //             inserted straight into 'confirmed' (see app/api/checkout/route.ts).
   | "confirmed"
   | "processing"
   | "shipped"
@@ -165,6 +171,29 @@ function cancelPatch(order: OrderRecord): OrderPatch {
   return patch;
 }
 
+// ── ONLINE PAYMENT LIFECYCLE (RapidPay redirect flow) ───────────────────────
+// checkout/route.ts inserts the order as 'pending' right before handing off
+// to RapidPay's hosted payment page — see the OrderStatus.pending comment
+// above. These two guards are the only two ways a 'pending' order is allowed
+// to leave that state.
+
+/** Gateway confirmed the payment (order/success/actions.ts) — promotes the
+ * placeholder row into a real, placed order. */
+export function guardConfirmOnlinePayment(order: Pick<OrderRecord, "status">): OrderPatch {
+  assert("confirmOnlinePayment", order.status === "pending", "order.status must be 'pending'");
+  return { status: "confirmed", payment_status: "paid" };
+}
+
+/** Gateway reported failure, or the customer never came back from the
+ * hosted payment page (payment/failure/actions.ts) — validates it's safe to
+ * delete the row outright rather than marking it 'failed' and keeping it
+ * around. The actual delete + stock restore happens in the caller since
+ * this file only computes patches, never issues writes/deletes itself. */
+export function guardFailOnlinePayment(order: Pick<OrderRecord, "status" | "payment_method">): void {
+  assert("failOnlinePayment", order.payment_method === "rapidpay", "order.payment_method must be 'rapidpay'");
+  assert("failOnlinePayment", order.status === "pending", "order.status must be 'pending'");
+}
+
 // ── CUSTOMER ACTIONS (app/profile/orders) ───────────────────────────────────
 
 /** "Cancel Order" — customer side. Only while still `confirmed`; once the
@@ -187,21 +216,26 @@ export function guardCustomerInitiateReturn(
 
 /** "Write Review" — delivered order, no existing review for this product/user.
  * (The DB also enforces this via product_reviews_product_user_unique — this
- * guard is what lets the UI hide the button proactively instead of erroring.) */
+ * guard is what lets the UI hide the button proactively instead of erroring.)
+ * Only needs `status`, not the full order record, so callers that already
+ * know the order is delivered (e.g. a query that filtered on it) don't have
+ * to fetch the rest of the row just to satisfy the type. */
 export function guardCustomerWriteReview(
-  order: OrderRecord,
+  order: Pick<OrderRecord, "status">,
   existingReview: ReviewRecord | null | undefined
 ): void {
   assert("customerWriteReview", order.status === "delivered", "order.status must be 'delivered'");
   assert("customerWriteReview", !existingReview, "a review already exists for this product");
 }
 
-/** "Reorder Items" — only once the order is done (cancelled/returned). */
+/** "Reorder Items" — visible once the order is delivered, or once it's done
+ * (cancelled/returned). Hidden while still in flight (confirmed/processing/
+ * shipped/return_requested). */
 export function guardCustomerReorder(order: OrderRecord): void {
   assert(
     "customerReorder",
-    order.status === "cancelled" || order.status === "returned",
-    "order.status must be 'cancelled' or 'returned'"
+    order.status === "delivered" || order.status === "cancelled" || order.status === "returned",
+    "order.status must be 'delivered', 'cancelled', or 'returned'"
   );
 }
 
@@ -224,21 +258,32 @@ export function guardAdminCancelPostex(order: OrderRecord): { postex_status: str
   return { postex_status: postexLabel(7) };
 }
 
-/** "Rebook PostEx" — from the un-assigned state (7) back to unbooked (1). */
+/** "Rebook PostEx" — from the un-assigned state (7) back to unbooked (1).
+ * Not offered once the order itself has been cancelled — nothing to rebook
+ * for. */
 export function guardAdminRebookPostex(order: OrderRecord): { postex_status: string } {
   const code = getPostexStatusCode(order.postex_status);
   assert("adminRebookPostex", code === 7, "postex_status must be 7 (Un-Assigned By Me)");
+  assert("adminRebookPostex", order.status !== "cancelled", "order has been cancelled");
   return { postex_status: postexLabel(1) };
 }
 
-/** "Cancel Order" — admin side. Allowed while confirmed or processing. */
-export function guardAdminCancelOrder(order: OrderRecord): OrderPatch {
+/** "Cancel Order" — admin side. Allowed while confirmed or processing. If a
+ * PostEx booking is still sitting unbooked (postex_status == 1), cancelling
+ * the order also unassigns it — the caller (adminCancelOrder in
+ * app/admin/actions.ts) is responsible for actually calling PostEx's cancel
+ * API when `postex_status` comes back set on this patch. */
+export function guardAdminCancelOrder(order: OrderRecord): OrderPatch & { postex_status?: string } {
   assert(
     "adminCancelOrder",
     order.status === "confirmed" || order.status === "processing",
     "order.status must be 'confirmed' or 'processing'"
   );
-  return cancelPatch(order);
+  const patch: OrderPatch & { postex_status?: string } = cancelPatch(order);
+  if (getPostexStatusCode(order.postex_status) === 1) {
+    patch.postex_status = postexLabel(7);
+  }
+  return patch;
 }
 
 // ── ADMIN — RETURN REQUEST MANAGEMENT ───────────────────────────────────────
@@ -265,10 +310,12 @@ export function guardAdminBookPostexReturn(
   return { returnPatch: { status: "approved" }, orderPatch };
 }
 
-/** "Reject Return" — only from pending. */
-export function guardAdminRejectReturn(ret: ReturnRecord): { status: "rejected" } {
+/** "Reject Return" — only from pending. Reverts the order back to
+ * `delivered` — a return can only ever have been requested from a delivered
+ * order, so rejecting it puts the order back where it was. */
+export function guardAdminRejectReturn(ret: ReturnRecord): { returnPatch: { status: "rejected" }; orderPatch: OrderPatch } {
   assert("adminRejectReturn", ret.status === "pending", "return.status must be 'pending'");
-  return { status: "rejected" };
+  return { returnPatch: { status: "rejected" }, orderPatch: { status: "delivered" } };
 }
 
 // ── ADMIN — REVIEWS & PAYMENTS ───────────────────────────────────────────────
@@ -325,13 +372,12 @@ export interface PostexCascadePatch {
  *
  * @param hasActiveReturn  true when this order has a return record in
  *                         'approved' status — i.e. this update is for the
- *                         reverse-pickup leg, not the original forward
- *                         shipment. Code 6 (Returned) only cascades into
- *                         return_status/order_status when this is true;
- *                         otherwise it's a forward parcel that came back to
- *                         the seller, which the spec doesn't define a
- *                         business rule for — postex_status still updates,
- *                         order.status is left for a human to decide.
+ *                         reverse-pickup leg (customer return), not the
+ *                         original forward shipment. Code 6 (Returned)
+ *                         cascades differently depending on which leg it's
+ *                         for: a reverse leg completes the return; a forward
+ *                         leg means the parcel bounced back to the seller
+ *                         (RTO — customer didn't accept delivery).
  */
 export function applyPostexCascade(
   order: OrderRecord,
@@ -356,8 +402,15 @@ export function applyPostexCascade(
     patch.status = "delivered";
     if (order.payment_method === "cod") patch.payment_status = "paid";
   } else if (newCode === 6 && hasActiveReturn) {
+    // Reverse booking (customer return) — reverse leg delivered to seller.
     patch.return_status = "completed";
     patch.status = "returned";
+  } else if (newCode === 6 && !hasActiveReturn) {
+    // Forward booking — RTO, customer didn't accept delivery.
+    patch.status = "returned";
+    if (order.payment_method === "rapidpay" && order.payment_status === "paid") {
+      patch.payment_status = "refund_pending";
+    }
   }
 
   return patch;
@@ -395,7 +448,7 @@ export function getCustomerOrderButtons(
         ? SHOW
         : hide(order.status !== "delivered" ? `order.status is '${order.status}'` : "a return already exists"),
     reorderItems:
-      order.status === "cancelled" || order.status === "returned"
+      order.status === "delivered" || order.status === "cancelled" || order.status === "returned"
         ? SHOW
         : hide(`order.status is '${order.status}'`),
   };
@@ -427,7 +480,13 @@ export function getAdminOrderCourierButtons(order: OrderRecord): AdminOrderCouri
         : hide(order.postex_status != null ? "postex_status already set" : `order.status is '${order.status}'`),
     cancelPostex: postexCode === 1 ? SHOW : hide(`postex_status is ${postexCode ?? "unset"}, not 1 (Unbooked)`),
     rebookPostex:
-      postexCode === 7 ? SHOW : hide(`postex_status is ${postexCode ?? "unset"}, not 7 (Un-Assigned By Me)`),
+      postexCode === 7 && order.status !== "cancelled"
+        ? SHOW
+        : hide(
+            postexCode !== 7
+              ? `postex_status is ${postexCode ?? "unset"}, not 7 (Un-Assigned By Me)`
+              : "order has been cancelled"
+          ),
     cancelOrder:
       order.status === "confirmed" || order.status === "processing"
         ? SHOW

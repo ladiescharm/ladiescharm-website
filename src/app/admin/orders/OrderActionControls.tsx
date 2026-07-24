@@ -103,7 +103,7 @@ export function AdminOrderCourierControls({
               "book",
               () => bookOrderWithPostEx(order.id, "Normal"),
               (res) => {
-                onUpdate({ tracking_number: res.trackingNumber, postex_status: "Unbooked", status: "processing" });
+                onUpdate(res.orderPatch);
                 toast.success(`Booked with PostEx: ${res.trackingNumber}`);
               }
             )
@@ -122,8 +122,8 @@ export function AdminOrderCourierControls({
             run(
               "cancelPostex",
               () => cancelPostexBooking(order.id),
-              () => {
-                onUpdate({ postex_status: "Un-Assigned By Me" });
+              (res) => {
+                onUpdate(res.patch);
                 toast.success("PostEx booking unassigned.");
               }
             )
@@ -143,7 +143,7 @@ export function AdminOrderCourierControls({
               "rebook",
               () => rebookPostex(order.id),
               (res) => {
-                onUpdate({ tracking_number: res.trackingNumber, postex_status: "Unbooked" });
+                onUpdate(res.patch);
                 toast.success(`Rebooked with PostEx: ${res.trackingNumber}`);
               }
             )
@@ -163,11 +163,8 @@ export function AdminOrderCourierControls({
             run(
               "cancelOrder",
               () => adminCancelOrder(order.id),
-              () => {
-                onUpdate({
-                  status: "cancelled",
-                  ...(order.payment_status === "paid" ? { payment_status: "refund_pending" } : {}),
-                });
+              (res) => {
+                onUpdate(res.patch);
                 toast.success("Order cancelled.");
               }
             );
@@ -234,9 +231,8 @@ export function AdminReturnControls({
               () => bookOrderWithPostEx(order.id, "Reversed"),
               (res) => {
                 onUpdate({
-                  tracking_number: res.trackingNumber,
-                  postex_status: "Unbooked",
-                  ...(order.payment_status === "paid" ? { payment_status: "refund_pending" } : {}),
+                  ...res.orderPatch,
+                  returns: (order.returns ?? []).map((r: any) => (r.id === ret.id ? { ...r, status: "approved" } : r)),
                 });
                 toast.success(`Booked return pickup: ${res.trackingNumber}`);
               }
@@ -256,9 +252,12 @@ export function AdminReturnControls({
             run(
               "rejectReturn",
               () => adminRejectReturn(ret.id),
-              () => {
-                onUpdate({});
-                toast.success("Return request rejected.");
+              (res) => {
+                onUpdate({
+                  ...res.orderPatch,
+                  returns: (order.returns ?? []).map((r: any) => (r.id === ret.id ? { ...r, ...res.returnPatch } : r)),
+                });
+                toast.success("Return request rejected — order reverted to delivered.");
               }
             )
           }
