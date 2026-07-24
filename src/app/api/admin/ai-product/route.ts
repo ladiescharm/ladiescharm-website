@@ -1,16 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { OptionInput, VariantInput } from "@/app/admin/products/actions";
-import { cookies } from "next/headers";
-
-// If you already gate /api/admin/* via middleware, you can remove this block.
-// Otherwise it stops unauthenticated requests from burning your Gemini quota.
-import { createClient } from "@/utils/supabase/server";
-
-const GEMINI_MODEL = process.env.GEMINI_API_MODEL;
-if (!GEMINI_MODEL) {
-  throw new Error("GEMINI_API_MODEL is not configured on the server");
-}
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+import { requireAuthenticatedUser, generateGeminiJson } from "@/lib/ai/gemini";
 
 // ── JSON schema Gemini must follow ──────────────────────────────────────────
 
@@ -179,18 +169,9 @@ function normalizeGeneratedProduct(parsed: any) {
 
 export async function POST(req: NextRequest) {
   try {
-    const cookieStore = await cookies();
-    const supabase = createClient(cookieStore);
-    const {
-      data: { user },
-    } = await supabase.auth.getUser();
+    const { user, error: authError, status: authStatus } = await requireAuthenticatedUser();
     if (!user) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const apiKey = process.env.GEMINI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ error: "GEMINI_API_KEY is not configured on the server" }, { status: 500 });
+      return NextResponse.json({ error: authError }, { status: authStatus });
     }
 
     const body = await req.json().catch(() => null);
@@ -201,41 +182,17 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
     }
 
-    const geminiResponse = await fetch(`${GEMINI_URL}?key=${apiKey}`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: buildSystemPrompt(categoryNames) }] },
-        contents: [{ role: "user", parts: [{ text: prompt }] }],
-        generationConfig: {
-          responseMimeType: "application/json",
-          responseSchema: RESPONSE_SCHEMA,
-          temperature: 0.4,
-        },
-      }),
+    const result = await generateGeminiJson({
+      systemPrompt: buildSystemPrompt(categoryNames),
+      userPrompt: prompt,
+      responseSchema: RESPONSE_SCHEMA,
     });
 
-    if (!geminiResponse.ok) {
-      const errText = await geminiResponse.text();
-      console.error("Gemini API error:", errText);
-      return NextResponse.json({ error: "Failed to generate product details from Gemini" }, { status: 502 });
+    if (!result.ok) {
+      return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    const geminiData = await geminiResponse.json();
-    const rawText: string | undefined = geminiData?.candidates?.[0]?.content?.parts?.[0]?.text;
-
-    if (!rawText) {
-      return NextResponse.json({ error: "Gemini returned an empty response" }, { status: 502 });
-    }
-
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(rawText);
-    } catch {
-      return NextResponse.json({ error: "Gemini returned invalid JSON" }, { status: 502 });
-    }
-
-    return NextResponse.json(normalizeGeneratedProduct(parsed));
+    return NextResponse.json(normalizeGeneratedProduct(result.data));
   } catch (error) {
     console.error("AI product generation failed:", error);
     return NextResponse.json({ error: "Something went wrong generating the product" }, { status: 500 });
