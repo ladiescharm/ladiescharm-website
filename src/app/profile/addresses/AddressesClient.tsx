@@ -32,6 +32,7 @@ import {
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
 import { MapPin, Plus, Star, Pencil, Trash2, Loader2 } from "lucide-react";
+import { toTitleCase } from "@/lib/utils";
 
 const provinces = [
   "Punjab", "Sindh", "Khyber Pakhtunkhwa", "Balochistan",
@@ -295,7 +296,7 @@ export default function AddressesClient({
                 <Label htmlFor="city">City *</Label>
                 <select id="city" name="city" required value={form.city} onChange={handleChange} disabled={citiesLoading} className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal disabled:opacity-50">
                   <option value="">{citiesLoading ? "Loading cities from PostEx API…" : "Select a city"}</option>
-                  {cities.map((c) => <option key={c} value={c}>{c}</option>)}
+                  {cities.map((c) => <option key={c} value={c}>{toTitleCase(c)}</option>)}
                 </select>
               </div>
               <div>

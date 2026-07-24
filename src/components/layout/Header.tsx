@@ -28,12 +28,21 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { logout } from "@/app/(auth)/actions";
 import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
+import type { AnnouncementConfig } from "@/lib/announcement";
 
 interface CategoryWithSubs extends Category {
   subs: Category[];
 }
 
-export function Header({ categories, user }: { categories: CategoryWithSubs[], user: User | null }) {
+export function Header({
+  categories,
+  user,
+  announcementConfig,
+}: {
+  categories: CategoryWithSubs[];
+  user: User | null;
+  announcementConfig: AnnouncementConfig;
+}) {
   const { totalItems, openCart } = useCart();
   const { totalItems: wishlistTotal } = useWishlist();
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -58,8 +67,8 @@ export function Header({ categories, user }: { categories: CategoryWithSubs[], u
 
   return (
     <>
-      <AnnouncementPopup />
-      <AnnouncementBar />
+      <AnnouncementPopup config={announcementConfig.popup} />
+      <AnnouncementBar config={announcementConfig.bar} />
 
       {/* Main header */}
       <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border/50">

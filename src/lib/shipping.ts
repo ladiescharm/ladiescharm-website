@@ -1,0 +1,271 @@
+/**
+ * PostEx Shipping Calculator — pricing engine.
+ *
+ * Implements the rules from "PostEx Shipping Calculator: Developer Logic &
+ * Implementation Guide": three delivery zones, 0.5kg weight slabs, a fuel
+ * surcharge applied to the base rate only, optional packaging (flyer size +
+ * fragile sticker), and province-level sales tax applied last.
+ *
+ * Pure/isomorphic on purpose — no server-only imports — so it can run
+ * client-side in the checkout page (instant price updates as the customer
+ * types) as well as server-side if ever needed. All money values are plain
+ * numbers in PKR; `fuelSurchargeRate` and every entry in `taxRatesByProvince`
+ * are decimals (0.35 = 35%), not percentages.
+ */
+
+import type { CartItem } from "@/lib/types";
+
+// ── Provinces ────────────────────────────────────────────────────────────────
+// Single source of truth for province names used across address forms,
+// admin tax settings, and zone comparisons — keeping one canonical list
+// avoids the tax-rate lookup silently missing due to a wording mismatch.
+export const PROVINCES = [
+  "Punjab",
+  "Sindh",
+  "Khyber Pakhtunkhwa",
+  "Balochistan",
+  "Islamabad Capital Territory",
+  "Gilgit-Baltistan",
+  "Azad Kashmir",
+] as const;
+
+export type Province = (typeof PROVINCES)[number];
+
+// ── Zones ────────────────────────────────────────────────────────────────────
+
+export type ShippingZone = "within_city" | "same_province" | "cross_province";
+
+export const ZONE_LABELS: Record<ShippingZone, string> = {
+  within_city: "Within-City",
+  same_province: "Same Province",
+  cross_province: "Province to Province",
+};
+
+/**
+ * Zone is derived from the customer's own address fields (city + the
+ * province they picked from the dropdown) compared against the warehouse's
+ * city/province — no separate city→province lookup table is needed since
+ * every address form here already collects province directly.
+ */
+export function determineShippingZone(
+  destCity: string,
+  destProvince: string,
+  config: Pick<ShippingConfig, "warehouseCity" | "warehouseProvince">
+): ShippingZone {
+  const sameCity =
+    destCity.trim().toLowerCase() === config.warehouseCity.trim().toLowerCase();
+  if (sameCity) return "within_city";
+
+  const sameProvince =
+    destProvince.trim().toLowerCase() === config.warehouseProvince.trim().toLowerCase();
+  return sameProvince ? "same_province" : "cross_province";
+}
+
+// ── Rate table ───────────────────────────────────────────────────────────────
+
+export interface ShippingRateTier {
+  /** 0.0kg – 0.5kg */
+  tier1: number;
+  /** >0.5kg – 1.0kg */
+  tier2: number;
+  /** Per additional 0.5kg slab above 1.0kg, rounded up */
+  additionalSlab: number;
+}
+
+export type FlyerSize = "small" | "medium" | "large" | "xl";
+
+export const FLYER_LABELS: Record<FlyerSize, string> = {
+  small: "Small (10x12)",
+  medium: "Medium (12x16)",
+  large: "Large (14x19)",
+  xl: "XL (18x21)",
+};
+
+export interface FlyerPrices {
+  small: number;
+  medium: number;
+  large: number;
+  xl: number;
+}
+
+/** Cart weight (kg) breakpoints used to auto-pick a flyer size at checkout. */
+export interface FlyerWeightThresholdsKg {
+  /** Up to this weight → small */
+  small: number;
+  /** Up to this weight → medium */
+  medium: number;
+  /** Up to this weight → large; anything heavier → xl */
+  large: number;
+}
+
+export interface ShippingConfig {
+  warehouseCity: string;
+  warehouseProvince: Province | string;
+  freeShippingThreshold: number;
+  fuelSurchargeRate: number; // decimal, e.g. 0.35
+  upfrontPaymentFee: number;
+  rates: Record<ShippingZone, ShippingRateTier>;
+  flyerPrices: FlyerPrices;
+  flyerWeightThresholdsKg: FlyerWeightThresholdsKg;
+  fragileStickerPrice: number;
+  /** decimal per province, e.g. { Punjab: 0.18 } — 0 until an admin sets it */
+  taxRatesByProvince: Record<string, number>;
+}
+
+/** Matches the rate table + constants given in the developer guide. */
+export const DEFAULT_SHIPPING_CONFIG: ShippingConfig = {
+  warehouseCity: "Lahore",
+  warehouseProvince: "Punjab",
+  freeShippingThreshold: 3000,
+  fuelSurchargeRate: 0.35,
+  upfrontPaymentFee: 0,
+  rates: {
+    within_city: { tier1: 100, tier2: 110, additionalSlab: 50 },
+    same_province: { tier1: 165, tier2: 175, additionalSlab: 70 },
+    cross_province: { tier1: 175, tier2: 185, additionalSlab: 80 },
+  },
+  flyerPrices: { small: 13, medium: 16, large: 20, xl: 24 },
+  flyerWeightThresholdsKg: { small: 0.3, medium: 0.6, large: 1.2 },
+  fragileStickerPrice: 7,
+  taxRatesByProvince: Object.fromEntries(PROVINCES.map((p) => [p, 0])),
+};
+
+/**
+ * Deep-merges a partial/legacy config (e.g. loaded from store_settings,
+ * possibly missing keys an admin hasn't touched yet) over the defaults, so
+ * new fields added later never crash on old saved settings.
+ */
+export function mergeShippingConfig(partial: Partial<ShippingConfig> | null | undefined): ShippingConfig {
+  if (!partial) return DEFAULT_SHIPPING_CONFIG;
+  return {
+    ...DEFAULT_SHIPPING_CONFIG,
+    ...partial,
+    rates: {
+      within_city: { ...DEFAULT_SHIPPING_CONFIG.rates.within_city, ...partial.rates?.within_city },
+      same_province: { ...DEFAULT_SHIPPING_CONFIG.rates.same_province, ...partial.rates?.same_province },
+      cross_province: { ...DEFAULT_SHIPPING_CONFIG.rates.cross_province, ...partial.rates?.cross_province },
+    },
+    flyerPrices: { ...DEFAULT_SHIPPING_CONFIG.flyerPrices, ...partial.flyerPrices },
+    flyerWeightThresholdsKg: { ...DEFAULT_SHIPPING_CONFIG.flyerWeightThresholdsKg, ...partial.flyerWeightThresholdsKg },
+    taxRatesByProvince: { ...DEFAULT_SHIPPING_CONFIG.taxRatesByProvince, ...partial.taxRatesByProvince },
+  };
+}
+
+// ── Weight tiers ─────────────────────────────────────────────────────────────
+
+/**
+ * Base delivery rate for a given weight + zone. Every fraction of 0.5kg
+ * above 1.0kg is rounded UP to the next full slab (e.g. 1.2kg → 1 slab).
+ */
+export function calculateBaseRate(weightKg: number, zone: ShippingZone, config: ShippingConfig = DEFAULT_SHIPPING_CONFIG): number {
+  const tiers = config.rates[zone];
+  const weight = Math.max(0, weightKg);
+
+  if (weight <= 0.5) return tiers.tier1;
+  if (weight <= 1.0) return tiers.tier2;
+
+  const additionalSlabs = Math.ceil((weight - 1.0) / 0.5);
+  return tiers.tier2 + additionalSlabs * tiers.additionalSlab;
+}
+
+// ── Cart weight ──────────────────────────────────────────────────────────────
+
+function toKg(weight: number, unit: "kg" | "g"): number {
+  return unit === "g" ? weight / 1000 : weight;
+}
+
+/**
+ * Total shipment weight in kg. Falls back to `fallbackPerItemKg` for any
+ * item missing weight data entirely, so an incomplete product catalog
+ * doesn't silently undercharge — admins should still fill in real weights.
+ */
+export function calculateCartWeightKg(items: CartItem[], fallbackPerItemKg = 0.5): number {
+  return items.reduce((total, item) => {
+    const variant = item.variantId
+      ? item.product.variants?.find((v) => v.id === item.variantId)
+      : null;
+    const rawWeight = variant?.weight ?? item.product.weight;
+    const unit = (variant?.weight_unit ?? item.product.weight_unit ?? "kg") as "kg" | "g";
+    const perUnitKg = rawWeight != null ? toKg(rawWeight, unit) : fallbackPerItemKg;
+    return total + perUnitKg * item.quantity;
+  }, 0);
+}
+
+// ── Flyer auto-selection ────────────────────────────────────────────────────
+
+export function selectFlyerSize(weightKg: number, thresholds: FlyerWeightThresholdsKg = DEFAULT_SHIPPING_CONFIG.flyerWeightThresholdsKg): FlyerSize {
+  if (weightKg <= thresholds.small) return "small";
+  if (weightKg <= thresholds.medium) return "medium";
+  if (weightKg <= thresholds.large) return "large";
+  return "xl";
+}
+
+// ── Full calculation ─────────────────────────────────────────────────────────
+
+export interface ShippingCostBreakdown {
+  zone: ShippingZone;
+  weightKg: number;
+  baseRate: number;
+  fuelSurcharge: number;
+  flyerSize: FlyerSize;
+  flyerCost: number;
+  isFragile: boolean;
+  fragileCost: number;
+  packagingCost: number;
+  upfrontPaymentFee: number;
+  subtotalBeforeTax: number;
+  taxRate: number;
+  salesTax: number;
+  /** Final amount to charge — 0 whenever free-shipping threshold is met. */
+  total: number;
+  isFreeShipping: boolean;
+}
+
+export function calculateShippingCost(params: {
+  cartSubtotal: number;
+  weightKg: number;
+  destCity: string;
+  destProvince: string;
+  isFragile?: boolean;
+  config?: ShippingConfig;
+}): ShippingCostBreakdown {
+  const config = params.config ?? DEFAULT_SHIPPING_CONFIG;
+  const zone = determineShippingZone(params.destCity, params.destProvince, config);
+  const baseRate = calculateBaseRate(params.weightKg, zone, config);
+
+  // Fuel surcharge applies to the base delivery rate only — not to
+  // packaging or the (currently nil) upfront payment fee.
+  const fuelSurcharge = baseRate * config.fuelSurchargeRate;
+
+  const flyerSize = selectFlyerSize(params.weightKg, config.flyerWeightThresholdsKg);
+  const flyerCost = config.flyerPrices[flyerSize];
+  const isFragile = Boolean(params.isFragile);
+  const fragileCost = isFragile ? config.fragileStickerPrice : 0;
+  const packagingCost = flyerCost + fragileCost;
+
+  const subtotalBeforeTax = baseRate + fuelSurcharge + packagingCost + config.upfrontPaymentFee;
+
+  const taxRate = config.taxRatesByProvince[params.destProvince] ?? 0;
+  const salesTax = subtotalBeforeTax * taxRate;
+
+  const isFreeShipping = params.cartSubtotal >= config.freeShippingThreshold;
+  const total = isFreeShipping ? 0 : subtotalBeforeTax + salesTax;
+
+  return {
+    zone,
+    weightKg: params.weightKg,
+    baseRate,
+    fuelSurcharge,
+    flyerSize,
+    flyerCost,
+    isFragile,
+    fragileCost,
+    packagingCost,
+    upfrontPaymentFee: config.upfrontPaymentFee,
+    subtotalBeforeTax,
+    taxRate,
+    salesTax,
+    total,
+    isFreeShipping,
+  };
+}

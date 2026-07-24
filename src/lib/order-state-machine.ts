@@ -117,6 +117,15 @@ const POSTEX_CODE_BY_NORMALIZED_LABEL: Record<string, PostexStatusCode> = Object
   ])
 );
 
+// Code 18's real text isn't fixed — PostEx substitutes the actual hub city
+// ("En-Route to Lahore warehouse", "En-Route to Karachi warehouse", etc), so
+// the dictionary lookup above (which only matches our own generic stored
+// label, "En-Route to PostEx Warehouse") can't catch it on its own. This
+// regex catches any city; `postexLabel(18)` is still used for what gets
+// written back to the DB, so the specific city name from the webhook isn't
+// persisted — matches the existing behavior for every other code.
+const EN_ROUTE_TO_WAREHOUSE_PATTERN = /^en[\s-]*route\s+to\s+.+\s+warehouse$/i;
+
 /**
  * Reads the `orders.postex_status` text column as a canonical code.
  * Returns null for an unbooked order (column is null) OR a legacy/unknown
@@ -126,7 +135,11 @@ const POSTEX_CODE_BY_NORMALIZED_LABEL: Record<string, PostexStatusCode> = Object
  */
 export function getPostexStatusCode(postexStatusText: string | null): PostexStatusCode | null {
   if (!postexStatusText) return null;
-  return POSTEX_CODE_BY_NORMALIZED_LABEL[normalizeLabel(postexStatusText)] ?? null;
+  const trimmed = postexStatusText.trim();
+  const exact = POSTEX_CODE_BY_NORMALIZED_LABEL[normalizeLabel(trimmed)];
+  if (exact != null) return exact;
+  if (EN_ROUTE_TO_WAREHOUSE_PATTERN.test(trimmed)) return 18;
+  return null;
 }
 
 /** The exact, consistently-cased label to write back to the DB for a code —
@@ -338,12 +351,11 @@ export function guardAdminProcessRefund(order: OrderRecord): { payment_status: "
 }
 
 // ── SYSTEM-AUTOMATED (COURIER) CASCADES ─────────────────────────────────────
-// "No buttons needed" transitions from docs/order_status_flow.md §3. PostEx's
-// public integration guide (docs/postex.md) doesn't document an outbound
-// webhook — only polling endpoints — so today this runs from the admin
-// "Sync PostEx" poll (see syncPostExOrdersStatus in app/admin/actions.ts).
-// It's written so a real webhook handler (app/webhook/postex/route.ts) can
-// call the exact same function the moment PostEx support enables one.
+// "No buttons needed" transitions from docs/order_status_flow.md §3. Driven
+// by PostEx's real status webhook (docs/postex.md §3.17, app/webhook/postex/
+// route.ts) as updates arrive, with the admin "Sync PostEx" poll (see
+// syncPostExOrdersStatus in app/admin/actions.ts) left running as a backstop
+// for anything the webhook misses — both call this exact same function.
 
 const FORWARD_ORDER_SEQUENCE: OrderStatus[] = ["confirmed", "processing", "shipped", "delivered"];
 

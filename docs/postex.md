@@ -1423,3 +1423,53 @@ Page | 32Merchant API Integration Guide
 }
 Note: Please feel free to write at support@postex.pk in case of any query(s).
 Page | 33
+
+3.17 Order Status Webhook
+3.17.1 Description
+PostEx pushes an update to this URL whenever a booking's status changes,
+instead of the merchant having to poll the Order Status API (§3.15) or List
+Orders API (§3.16) for changes. Implemented at app/webhook/postex/route.ts.
+3.17.2 Request Body (POST)
+Parameter
+Explanation
+Condition
+Data Type
+trackingNumber
+A unique number to identify any booking in PostEx system, i.e. "2XXXXXXXXXXXXX"
+Mandatory
+String
+orderReferenceNumber
+An order number to identify any order in Merchant system
+Mandatory
+String
+statusUpdateDatetime
+The date & time when the latest update is completed
+Mandatory
+String
+orderStatus
+A string which represents the current status of the parcel in PostEx system —
+see the possible values below. Note code 18 ("En-Route to {city} warehouse")
+substitutes the actual hub city name, not a fixed string.
+Mandatory
+String
+3.17.3 Request Body (JSON Format)
+{
+"trackingNumber": "string",
+"orderReferenceNumber": "string",
+"statusUpdateDatetime": "string",
+"orderStatus": "string"
+}
+3.17.4 Possible orderStatus values
+Unbooked
+Booked
+PostEx WareHouse
+Out For Delivery
+Delivered
+Returned
+Un-Assigned By Me
+Expired
+Delivery Under Review
+Picked By PostEx
+out For Return
+Attempted
+En-Route to {city} warehouse

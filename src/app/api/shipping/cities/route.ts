@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
 import { getPostExOperationalCities } from '@/lib/postex';
-import { getShippingSettings } from '@/app/admin/actions';
+import { getPostExShippingConfig } from '@/app/admin/actions';
+
+// Always recompute — an admin saving new rates/tax settings should be
+// reflected on the very next checkout page load, not a cached one.
+export const dynamic = 'force-dynamic';
 
 export async function GET() {
-  const shippingSettings = await getShippingSettings();
+  const shippingConfig = await getPostExShippingConfig();
   let cityNames: string[] = [];
 
   try {
@@ -25,6 +29,6 @@ export async function GET() {
 
   return NextResponse.json({
     cities: cityNames,
-    shippingSettings,
+    shippingConfig,
   });
 }

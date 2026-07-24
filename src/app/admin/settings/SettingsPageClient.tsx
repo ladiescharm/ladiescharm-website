@@ -1,0 +1,50 @@
+"use client";
+
+import { Settings2, Truck, Megaphone } from "lucide-react";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { GeneralSettingsClient } from "./GeneralSettingsClient";
+import { ShippingSettingsClient } from "./ShippingSettingsClient";
+import { AnnouncementSettingsClient } from "./AnnouncementSettingsClient";
+import type { ShippingConfig } from "@/lib/shipping";
+import type { AnnouncementConfig } from "@/lib/announcement";
+
+export function SettingsPageClient({
+  initialAutoBook,
+  initialShippingConfig,
+  initialAnnouncementConfig,
+}: {
+  initialAutoBook: boolean;
+  initialShippingConfig: ShippingConfig;
+  initialAnnouncementConfig: AnnouncementConfig;
+}) {
+  return (
+    <Tabs defaultValue="general">
+      <TabsList className="mb-2">
+        <TabsTrigger value="general" className="gap-1.5">
+          <Settings2 className="h-3.5 w-3.5" />
+          General
+        </TabsTrigger>
+        <TabsTrigger value="shipping" className="gap-1.5">
+          <Truck className="h-3.5 w-3.5" />
+          Shipping
+        </TabsTrigger>
+        <TabsTrigger value="announcements" className="gap-1.5">
+          <Megaphone className="h-3.5 w-3.5" />
+          Announcements
+        </TabsTrigger>
+      </TabsList>
+
+      <TabsContent value="general">
+        <GeneralSettingsClient initialAutoBook={initialAutoBook} />
+      </TabsContent>
+
+      <TabsContent value="shipping">
+        <ShippingSettingsClient initialConfig={initialShippingConfig} />
+      </TabsContent>
+
+      <TabsContent value="announcements">
+        <AnnouncementSettingsClient initialConfig={initialAnnouncementConfig} />
+      </TabsContent>
+    </Tabs>
+  );
+}

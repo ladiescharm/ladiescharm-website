@@ -6,14 +6,17 @@ import {
   DialogContent,
   DialogTitle,
 } from "@/components/ui/dialog";
+import type { AnnouncementConfig } from "@/lib/announcement";
 
-export function AnnouncementPopup() {
+export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popup"] }) {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
-    if (window.location.pathname === '/')
+    if (config.enabled && window.location.pathname === '/')
       setOpen(true);
-  }, []);
+  }, [config.enabled]);
+
+  if (!config.enabled) return null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
@@ -21,13 +24,11 @@ export function AnnouncementPopup() {
         showCloseButton
         className="max-w-sm p-0 overflow-hidden bg-transparent ring-0 sm:max-w-md"
       >
-        <DialogTitle className="sr-only">
-          Visit us at Expo Lahore, 14–16 Aug
-        </DialogTitle>
+        <DialogTitle className="sr-only">{config.alt}</DialogTitle>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img
-          src="/announcement.png"
-          alt="Visit our stall at Expo Lahore, 14-16 Aug. Up to 50% off, games and coupons."
+          src={config.imageUrl}
+          alt={config.alt}
           className="w-full h-auto rounded-xl"
         />
       </DialogContent>

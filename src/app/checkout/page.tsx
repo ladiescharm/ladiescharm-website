@@ -1,5 +1,5 @@
 "use client";
-import { formatPrice } from "@/lib/utils";
+import { formatPrice, toTitleCase } from "@/lib/utils";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -16,6 +16,15 @@ import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
 import { getAddresses, addAddress, updateAddress, type AddressInput } from "@/app/actions/addresses";
 import type { Address } from "@/lib/types";
+import {
+  PROVINCES,
+  ZONE_LABELS,
+  DEFAULT_SHIPPING_CONFIG,
+  mergeShippingConfig,
+  calculateShippingCost,
+  calculateCartWeightKg,
+  type ShippingConfig,
+} from "@/lib/shipping";
 import {
   ArrowLeft,
   Banknote,
@@ -43,16 +52,6 @@ const paymentMethods = [
   },
 ] as const;
 
-const provinces = [
-  "Punjab",
-  "Sindh",
-  "Khyber Pakhtunkhwa",
-  "Balochistan",
-  "Islamabad Capital Territory",
-  "Gilgit-Baltistan",
-  "Azad Kashmir",
-];
-
 const emptyAddressForm = {
   title: "Home",
   address_line_1: "",
@@ -78,12 +77,8 @@ export default function CheckoutPage() {
   const [user, setUser] = useState<User | null>(null);
   const supabase = createClient();
 
-  const [shippingSettings, setShippingSettings] = useState({
-    sameCityRate: 150,
-    diffCityRate: 250,
-    freeShippingThreshold: 3000,
-    warehouseCity: "Lahore",
-  });
+  const [shippingConfig, setShippingConfig] = useState<ShippingConfig>(DEFAULT_SHIPPING_CONFIG);
+  const [isFragile, setIsFragile] = useState(false);
 
   // Load PostEx Operational Delivery Cities & Shipping Settings dynamically
   useEffect(() => {
@@ -93,8 +88,8 @@ export default function CheckoutPage() {
         if (data.cities && Array.isArray(data.cities) && data.cities.length > 0) {
           setCities(data.cities);
         }
-        if (data.shippingSettings) {
-          setShippingSettings(data.shippingSettings);
+        if (data.shippingConfig) {
+          setShippingConfig(mergeShippingConfig(data.shippingConfig));
         }
       })
       .catch((err) => console.error("[Checkout] Error loading delivery cities:", err))
@@ -149,22 +144,25 @@ export default function CheckoutPage() {
     });
   }, [supabase]);
 
-  // Determine currently selected city from active address or address form
+  // Determine currently selected city/province from active address or address form
   const currentCity = selectedAddressId !== "new"
     ? (addresses.find((a) => a.id === selectedAddressId)?.city || "")
     : addressForm.city;
+  const currentProvince = selectedAddressId !== "new"
+    ? (addresses.find((a) => a.id === selectedAddressId)?.state || "")
+    : addressForm.state;
 
-  const calculateShippingCost = () => {
-    if (subtotal >= shippingSettings.freeShippingThreshold) {
-      return 0;
-    }
-    if (currentCity && currentCity.trim().toLowerCase() === shippingSettings.warehouseCity.toLowerCase()) {
-      return shippingSettings.sameCityRate;
-    }
-    return shippingSettings.diffCityRate;
-  };
+  const cartWeightKg = calculateCartWeightKg(items);
+  const shippingBreakdown = calculateShippingCost({
+    cartSubtotal: subtotal,
+    weightKg: cartWeightKg,
+    destCity: currentCity,
+    destProvince: currentProvince,
+    isFragile,
+    config: shippingConfig,
+  });
 
-  const shippingCost = calculateShippingCost();
+  const shippingCost = shippingBreakdown.total;
   const total = subtotal + shippingCost;
 
   const handleInputChange = (
@@ -610,7 +608,7 @@ export default function CheckoutPage() {
                                 </option>
                                 {cities.map((city) => (
                                   <option key={city} value={city}>
-                                    {city}
+                                    {toTitleCase(city)}
                                   </option>
                                 ))}
                               </select>
@@ -626,7 +624,7 @@ export default function CheckoutPage() {
                                 className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal"
                               >
                                 <option value="">Select a province</option>
-                                {provinces.map((p) => (
+                                {PROVINCES.map((p) => (
                                   <option key={p} value={p}>
                                     {p}
                                   </option>
@@ -679,6 +677,18 @@ export default function CheckoutPage() {
                   className="mt-1.5 bg-white resize-none"
                   rows={2}
                 />
+                <label className="flex items-center gap-2 text-sm text-charcoal cursor-pointer mt-4">
+                  <Checkbox
+                    checked={isFragile}
+                    onCheckedChange={(v) => setIsFragile(v === true)}
+                  />
+                  This order contains fragile items
+                  {!shippingBreakdown.isFreeShipping && (
+                    <span className="text-xs text-muted-foreground">
+                      (+{formatPrice(shippingConfig.fragileStickerPrice)} handling fee)
+                    </span>
+                  )}
+                </label>
               </div>
 
               {/* Payment Method */}
@@ -782,20 +792,30 @@ export default function CheckoutPage() {
                       <span className="text-muted-foreground">Shipping</span>
                       {currentCity && (
                         <p className="text-[10px] text-muted-foreground">
-                          {currentCity.trim().toLowerCase() === shippingSettings.warehouseCity.toLowerCase()
-                            ? `Same City (${shippingSettings.warehouseCity})`
-                            : `Delivery to ${currentCity}`}
+                          {ZONE_LABELS[shippingBreakdown.zone]} · {cartWeightKg.toFixed(2)}kg
                         </p>
                       )}
                     </div>
                     <span>
-                      {shippingCost === 0 ? (
+                      {shippingBreakdown.isFreeShipping ? (
                         <span className="text-green-600 font-semibold">Free</span>
                       ) : (
-                        formatPrice(shippingCost)
+                        formatPrice(shippingBreakdown.baseRate + shippingBreakdown.fuelSurcharge)
                       )}
                     </span>
                   </div>
+                  {!shippingBreakdown.isFreeShipping && shippingBreakdown.packagingCost > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Packaging</span>
+                      <span>{formatPrice(shippingBreakdown.packagingCost)}</span>
+                    </div>
+                  )}
+                  {!shippingBreakdown.isFreeShipping && shippingBreakdown.salesTax > 0 && (
+                    <div className="flex justify-between">
+                      <span className="text-muted-foreground">Tax</span>
+                      <span>{formatPrice(shippingBreakdown.salesTax)}</span>
+                    </div>
+                  )}
                   <Separator />
                   <div className="flex justify-between text-base font-bold pt-1">
                     <span>Total</span>

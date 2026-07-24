@@ -2,11 +2,10 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { AdminOrderCourierControls, AdminReturnControls, AdminPaymentControls, AdminOrderNotes } from "./OrderActionControls";
-import { setAutoBookPostExSetting, syncPostExOrdersStatus, getAllOrdersAdmin } from "../actions";
+import { syncPostExOrdersStatus, getAllOrdersAdmin } from "../actions";
 import { getPostExTrackingUrl, POSTEX_MAX_AWB_TRACKING_NUMBERS } from "@/lib/postex";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
-import { Switch } from "@/components/ui/switch";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   ShoppingBag,
@@ -16,7 +15,6 @@ import {
   User,
   ChevronDown,
   ChevronUp,
-  Zap,
   DollarSign,
   Copy,
   ExternalLink,
@@ -29,7 +27,6 @@ import { formatPrice } from "@/lib/utils";
 
 interface OrdersAdminClientProps {
   initialOrders: any[];
-  initialAutoBook: boolean;
 }
 
 const tabs = [
@@ -53,10 +50,8 @@ function matchesTab(order: any, tabId: string) {
   return true;
 }
 
-export function OrdersAdminClient({ initialOrders, initialAutoBook }: OrdersAdminClientProps) {
+export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
   const [orders, setOrders] = useState<any[]>(initialOrders);
-  const [autoBook, setAutoBook] = useState<boolean>(initialAutoBook);
-  const [isTogglingSetting, setIsTogglingSetting] = useState(false);
   const [isSyncingPostEx, setIsSyncingPostEx] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
   const [searchQuery, setSearchQuery] = useState("");
@@ -101,23 +96,6 @@ export function OrdersAdminClient({ initialOrders, initialAutoBook }: OrdersAdmi
     });
   };
 
-  const handleAutoBookToggle = async () => {
-    const nextVal = !autoBook;
-    setIsTogglingSetting(true);
-    try {
-      const res = await setAutoBookPostExSetting(nextVal);
-      if (res.error) {
-        toast.error("Failed to update Auto-Book setting.");
-      } else {
-        setAutoBook(nextVal);
-        toast.success(nextVal ? "Auto-Book PostEx enabled" : "Auto-Book PostEx disabled");
-      }
-    } catch (err) {
-      toast.error("Failed to update setting.");
-    } finally {
-      setIsTogglingSetting(false);
-    }
-  };
 
   const copyToClipboard = (text: string, label: string) => {
     navigator.clipboard.writeText(text);
@@ -210,27 +188,12 @@ export function OrdersAdminClient({ initialOrders, initialAutoBook }: OrdersAdmi
           <button
             onClick={() => handleSyncPostEx(true)}
             disabled={isSyncingPostEx}
-            className="flex items-center gap-2 rounded-xl border border-border px-3.5 py-2.5 text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50"
+            className="flex items-center gap-2 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50"
             title="Sync latest delivery statuses from PostEx API"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-primary ${isSyncingPostEx ? "animate-spin" : ""}`} />
             <span>{isSyncingPostEx ? "Syncing PostEx..." : "Sync PostEx"}</span>
           </button>
-
-          {/* Auto-Book PostEx Setting */}
-          <div className="flex items-center gap-3 rounded-xl border border-border px-4 py-2.5">
-            <Zap className={`w-4 h-4 shrink-0 ${autoBook ? "text-primary" : "text-muted-foreground"}`} />
-            <div>
-              <p className="text-xs font-medium text-foreground">Auto-Book PostEx</p>
-              <p className="text-[11px] text-muted-foreground">Book courier on checkout/payment</p>
-            </div>
-            <Switch
-              checked={autoBook}
-              onCheckedChange={handleAutoBookToggle}
-              disabled={isTogglingSetting}
-              className="ml-2"
-            />
-          </div>
         </div>
       </div>
 

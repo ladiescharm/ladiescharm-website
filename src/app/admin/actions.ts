@@ -7,6 +7,16 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { adjustStockForOrderItems } from "@/lib/stock";
 import {
+  DEFAULT_SHIPPING_CONFIG,
+  mergeShippingConfig,
+  type ShippingConfig,
+} from "@/lib/shipping";
+import {
+  DEFAULT_ANNOUNCEMENT_CONFIG,
+  mergeAnnouncementConfig,
+  type AnnouncementConfig,
+} from "@/lib/announcement";
+import {
   guardAdminBookPostex,
   guardAdminCancelPostex,
   guardAdminRebookPostex,
@@ -158,47 +168,106 @@ export async function setAutoBookPostExSetting(enabled: boolean) {
   return { success: true, enabled };
 }
 
-export interface ShippingSettings {
-  sameCityRate: number;
-  diffCityRate: number;
-  freeShippingThreshold: number;
-  warehouseCity: string;
-}
+const SHIPPING_CONFIG_KEY = "postex_shipping_config";
 
-export async function getShippingSettings(): Promise<ShippingSettings> {
+/**
+ * Public read — the storefront checkout page needs this (via
+ * /api/shipping/cities) to price shipping for anonymous shoppers, so this
+ * intentionally has no requireAdmin() guard. Missing/partial/corrupt
+ * settings all fall back gracefully to DEFAULT_SHIPPING_CONFIG via
+ * mergeShippingConfig, mirroring the old getShippingSettings behavior.
+ */
+export async function getPostExShippingConfig(): Promise<ShippingConfig> {
   const admin = createAdminClient();
   try {
-    const { data } = await admin
+    const { data, error } = await admin
       .from("store_settings")
-      .select("key, value")
-      .in("key", [
-        "shipping_same_city",
-        "shipping_diff_city",
-        "free_shipping_threshold",
-        "warehouse_city",
-      ]);
+      .select("value")
+      .eq("key", SHIPPING_CONFIG_KEY)
+      .single();
 
-    const settingsMap: Record<string, string> = {};
-    if (data) {
-      data.forEach((row) => {
-        settingsMap[row.key] = row.value;
-      });
-    }
-
-    return {
-      sameCityRate: Number(settingsMap["shipping_same_city"] || 150),
-      diffCityRate: Number(settingsMap["shipping_diff_city"] || 250),
-      freeShippingThreshold: Number(settingsMap["free_shipping_threshold"] || 3000),
-      warehouseCity: settingsMap["warehouse_city"] || "Lahore",
-    };
+    if (error || !data) return DEFAULT_SHIPPING_CONFIG;
+    return mergeShippingConfig(JSON.parse(data.value));
   } catch (err) {
-    return {
-      sameCityRate: 150,
-      diffCityRate: 250,
-      freeShippingThreshold: 3000,
-      warehouseCity: "Lahore",
-    };
+    console.error("Failed to load PostEx shipping config, using defaults:", err);
+    return DEFAULT_SHIPPING_CONFIG;
   }
+}
+
+/** Admin-only write — see AdminShippingSettingsClient in /admin/settings. */
+export async function setPostExShippingConfig(config: ShippingConfig) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const merged = mergeShippingConfig(config);
+
+  const { error } = await admin
+    .from("store_settings")
+    .upsert({
+      key: SHIPPING_CONFIG_KEY,
+      value: JSON.stringify(merged),
+      updated_at: new Date().toISOString(),
+    });
+
+  if (error) {
+    console.error("Failed to save PostEx shipping config:", error);
+    return { error: "Failed to save shipping settings." };
+  }
+
+  revalidatePath("/admin/settings");
+  revalidatePath("/checkout");
+  return { success: true, config: merged };
+}
+
+const ANNOUNCEMENT_CONFIG_KEY = "announcement_config";
+
+/**
+ * Public read — same rationale as getPostExShippingConfig: the storefront
+ * root layout needs this on every page load to render the announcement bar
+ * and popup for anonymous visitors, so this intentionally has no
+ * requireAdmin() guard. Missing/partial/corrupt settings fall back
+ * gracefully to DEFAULT_ANNOUNCEMENT_CONFIG via mergeAnnouncementConfig.
+ */
+export async function getAnnouncementConfig(): Promise<AnnouncementConfig> {
+  const admin = createAdminClient();
+  try {
+    const { data, error } = await admin
+      .from("store_settings")
+      .select("value")
+      .eq("key", ANNOUNCEMENT_CONFIG_KEY)
+      .single();
+
+    if (error || !data) return DEFAULT_ANNOUNCEMENT_CONFIG;
+    return mergeAnnouncementConfig(JSON.parse(data.value));
+  } catch (err) {
+    console.error("Failed to load announcement config, using defaults:", err);
+    return DEFAULT_ANNOUNCEMENT_CONFIG;
+  }
+}
+
+/** Admin-only write — see AnnouncementSettingsClient in /admin/settings. */
+export async function setAnnouncementConfig(config: AnnouncementConfig) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const merged = mergeAnnouncementConfig(config);
+
+  const { error } = await admin
+    .from("store_settings")
+    .upsert({
+      key: ANNOUNCEMENT_CONFIG_KEY,
+      value: JSON.stringify(merged),
+      updated_at: new Date().toISOString(),
+    });
+
+  if (error) {
+    console.error("Failed to save announcement config:", error);
+    return { error: "Failed to save announcement settings." };
+  }
+
+  revalidatePath("/admin/settings");
+  revalidatePath("/");
+  return { success: true, config: merged };
 }
 
 // ── Orders ────────────────────────────────────────────────────────────────────
