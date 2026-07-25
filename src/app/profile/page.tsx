@@ -22,6 +22,7 @@ export default async function ProfileOverviewPage() {
     .from("orders")
     .select("id, order_number, total, status, payment_method, created_at")
     .eq("customer_id", user?.id ?? "")
+    .neq("status", "pending")
     .order("created_at", { ascending: false })
     .limit(5);
 

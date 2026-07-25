@@ -109,11 +109,11 @@ function getProjectRef(): string {
   const explicit = process.env.SUPABASE_PROJECT_REF;
   if (explicit) return explicit;
 
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   if (!url) {
     throw new Error(
       "Could not determine project ref. Set SUPABASE_PROJECT_REF, or make sure " +
-        "NEXT_PUBLIC_SUPABASE_URL / SUPABASE_URL is set in .env.local."
+        "NEXT_PUBLIC_SUPABASE_URL is set in .env.local."
     );
   }
   const match = url.match(/https?:\/\/([a-z0-9]+)\.supabase\.co/i);
