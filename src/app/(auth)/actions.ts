@@ -3,6 +3,7 @@
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { subscribeToAudience } from "@/lib/email/client";
 
 export async function login(formData: FormData) {
   const email = formData.get("email") as string;
@@ -45,6 +46,12 @@ export async function signup(formData: FormData) {
   if (error) {
     return { error: error.message };
   }
+
+  // New customers join the same Resend segment as the Footer newsletter
+  // form, so they can receive newsletter Broadcasts later. Never throws
+  // (see subscribeToAudience's docstring) — a failed subscribe never blocks
+  // account creation.
+  await subscribeToAudience({ email, firstName: name });
 
   // Usually we'd want to redirect them to a page telling them to check their email, 
   // but if email confirmation is off, they will be logged in.

@@ -78,7 +78,6 @@ export default function CheckoutPage() {
   const supabase = createClient();
 
   const [shippingConfig, setShippingConfig] = useState<ShippingConfig>(DEFAULT_SHIPPING_CONFIG);
-  const [isFragile, setIsFragile] = useState(false);
 
   // Load PostEx Operational Delivery Cities & Shipping Settings dynamically
   useEffect(() => {
@@ -158,7 +157,6 @@ export default function CheckoutPage() {
     weightKg: cartWeightKg,
     destCity: currentCity,
     destProvince: currentProvince,
-    isFragile,
     config: shippingConfig,
   });
 
@@ -402,7 +400,7 @@ export default function CheckoutPage() {
               <div className="bg-white rounded-2xl border border-border/50 p-6">
                 <div className="flex items-center justify-between mb-4">
                   <h2 className="font-heading text-lg font-bold text-charcoal">
-                    Contact &amp; Shipping
+                    Contact & Shipping Information
                   </h2>
                   {user && addresses.length > 0 && selectedAddressId !== "new" && (
                     <button
@@ -677,18 +675,6 @@ export default function CheckoutPage() {
                   className="mt-1.5 bg-white resize-none"
                   rows={2}
                 />
-                <label className="flex items-center gap-2 text-sm text-charcoal cursor-pointer mt-4">
-                  <Checkbox
-                    checked={isFragile}
-                    onCheckedChange={(v) => setIsFragile(v === true)}
-                  />
-                  This order contains fragile items
-                  {!shippingBreakdown.isFreeShipping && (
-                    <span className="text-xs text-muted-foreground">
-                      (+{formatPrice(shippingConfig.fragileStickerPrice)} handling fee)
-                    </span>
-                  )}
-                </label>
               </div>
 
               {/* Payment Method */}

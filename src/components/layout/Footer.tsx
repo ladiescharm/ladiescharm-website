@@ -16,6 +16,7 @@ import {
 import { FaInstagram, FaFacebook } from "react-icons/fa";
 import { DarazIcon } from "@/components/svg/DarazIcon";
 import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
+import { NewsletterForm } from "@/components/layout/NewsletterForm";
 
 const trustBadges = [
   {
@@ -164,16 +165,7 @@ export function Footer() {
               <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-3">
                 Newsletter
               </h4>
-              <div className="flex">
-                <input
-                  type="email"
-                  placeholder="Your email"
-                  className="flex-1 px-3 py-2 text-sm bg-white/10 border border-white/10 rounded-l-lg text-white placeholder:text-white/40 focus:outline-none focus:ring-1 focus:ring-rose-petal"
-                />
-                <button className="px-4 py-2 bg-rose-petal text-white text-sm font-medium rounded-r-lg hover:bg-velvet transition-colors">
-                  Join
-                </button>
-              </div>
+              <NewsletterForm />
             </div>
           </div>
 

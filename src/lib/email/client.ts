@@ -85,3 +85,57 @@ export async function sendEmail(params: SendEmailParams): Promise<{ success: boo
     return { success: false, error: err instanceof Error ? err.message : "Unknown error" };
   }
 }
+
+export interface SubscribeToAudienceParams {
+  email: string;
+  firstName?: string;
+}
+
+/**
+ * Adds an email to the store's Resend segment (RESEND_AUDIENCE_ID) so it can
+ * receive newsletter Broadcasts later. Called from two entry points — the
+ * Footer newsletter form (app/actions/newsletter.ts) and account creation
+ * (app/(auth)/actions.ts's signup()) — both funnel into this one segment.
+ *
+ * Contacts are global in Resend now (keyed by email across the whole
+ * project), so a returning email already exists as a contact even if it's
+ * never been in this segment before — `contacts.create` fails for those,
+ * so we fall back to `contacts.segments.add` to attach the existing contact
+ * to the segment instead. Deliberately never throws, same as sendEmail().
+ */
+export async function subscribeToAudience(params: SubscribeToAudienceParams): Promise<{ success: boolean; error?: string }> {
+  const audienceId = process.env.RESEND_AUDIENCE_ID;
+  if (!audienceId) {
+    console.warn("[Email] RESEND_AUDIENCE_ID is not set — newsletter/signup subscriptions will not be recorded.");
+    return { success: false, error: "RESEND_AUDIENCE_ID not configured" };
+  }
+
+  const resend = getResend();
+  if (!resend) return { success: false, error: "RESEND_API_KEY not configured" };
+
+  const email = params.email.trim().toLowerCase();
+  if (!email) return { success: false, error: "No email provided" };
+
+  try {
+    const { error } = await resend.contacts.create({
+      email,
+      firstName: params.firstName,
+      segments: [{ id: audienceId }],
+    });
+
+    if (!error) return { success: true };
+
+    // Most likely cause: this email is already a global Contact (e.g. they
+    // subscribed once before, or already have an account) — just attach the
+    // existing contact to this segment instead of failing outright.
+    const { error: addError } = await resend.contacts.segments.add({ email, segmentId: audienceId });
+    if (addError) {
+      console.error("[Email] Resend audience subscribe error:", addError);
+      return { success: false, error: addError.message };
+    }
+    return { success: true };
+  } catch (err) {
+    console.error("[Email] Unexpected audience subscribe failure:", err);
+    return { success: false, error: err instanceof Error ? err.message : "Unknown error" };
+  }
+}

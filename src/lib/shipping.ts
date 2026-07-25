@@ -4,21 +4,20 @@
  * Implements the rules from "PostEx Shipping Calculator: Developer Logic &
  * Implementation Guide": three delivery zones, 0.5kg weight slabs, a fuel
  * surcharge applied to the base rate only, optional packaging (flyer size +
- * fragile sticker), and province-level sales tax applied last.
+ * fragile sticker), and a single seller-registered sales tax rate applied last.
  *
  * Pure/isomorphic on purpose — no server-only imports — so it can run
  * client-side in the checkout page (instant price updates as the customer
  * types) as well as server-side if ever needed. All money values are plain
- * numbers in PKR; `fuelSurchargeRate` and every entry in `taxRatesByProvince`
- * are decimals (0.35 = 35%), not percentages.
+ * numbers in PKR; `fuelSurchargeRate` and `taxRate` are decimals
+ * (0.35 = 35%), not percentages.
  */
 
 import type { CartItem } from "@/lib/types";
 
 // ── Provinces ────────────────────────────────────────────────────────────────
 // Single source of truth for province names used across address forms,
-// admin tax settings, and zone comparisons — keeping one canonical list
-// avoids the tax-rate lookup silently missing due to a wording mismatch.
+// the warehouse-province setting, and zone comparisons.
 export const PROVINCES = [
   "Punjab",
   "Sindh",
@@ -108,8 +107,20 @@ export interface ShippingConfig {
   flyerPrices: FlyerPrices;
   flyerWeightThresholdsKg: FlyerWeightThresholdsKg;
   fragileStickerPrice: number;
-  /** decimal per province, e.g. { Punjab: 0.18 } — 0 until an admin sets it */
-  taxRatesByProvince: Record<string, number>;
+  /** When false, packaging (flyer + fragile sticker) is free — customers
+   *  are never charged for it, regardless of weight or fragile flag.
+   *  When true (default), it's charged and billed exactly like before:
+   *  folded into the shipping subtotal, taxed, and waived/discounted
+   *  along with delivery by the free-shipping and mid-tier thresholds. */
+  chargePackagingCost: boolean;
+  /**
+   * Single PST/GST decimal rate (e.g. 0.16 = 16%), not a per-province map —
+   * PostEx rates are exclusive of tax and the seller charges sales tax based
+   * on where the *business* is registered (warehouseProvince), not the
+   * customer's destination. Applied on top of delivery + surcharge +
+   * packaging, same as before.
+   */
+  taxRate: number;
   /**
    * Cart subtotal (PKR) at or above which shipping is partially discounted
    * by SHIPPING_DISCOUNT_RATE (fixed at 50% off) — a mid-tier below
@@ -127,7 +138,7 @@ export const SHIPPING_DISCOUNT_RATE = 0.5;
 export const DEFAULT_SHIPPING_CONFIG: ShippingConfig = {
   warehouseCity: "Lahore",
   warehouseProvince: "Punjab",
-  freeShippingThreshold: 3000,
+  freeShippingThreshold: 4000,
   fuelSurchargeRate: 0.35,
   upfrontPaymentFee: 0,
   rates: {
@@ -138,8 +149,9 @@ export const DEFAULT_SHIPPING_CONFIG: ShippingConfig = {
   flyerPrices: { small: 13, medium: 16, large: 20, xl: 24 },
   flyerWeightThresholdsKg: { small: 0.3, medium: 0.6, large: 1.2 },
   fragileStickerPrice: 7,
-  taxRatesByProvince: Object.fromEntries(PROVINCES.map((p) => [p, 0])),
-  discountShippingThreshold: 2000,
+  chargePackagingCost: false,
+  taxRate: 0.16,
+  discountShippingThreshold: 3000,
 };
 
 /**
@@ -159,7 +171,6 @@ export function mergeShippingConfig(partial: Partial<ShippingConfig> | null | un
     },
     flyerPrices: { ...DEFAULT_SHIPPING_CONFIG.flyerPrices, ...partial.flyerPrices },
     flyerWeightThresholdsKg: { ...DEFAULT_SHIPPING_CONFIG.flyerWeightThresholdsKg, ...partial.flyerWeightThresholdsKg },
-    taxRatesByProvince: { ...DEFAULT_SHIPPING_CONFIG.taxRatesByProvince, ...partial.taxRatesByProvince },
   };
 }
 
@@ -223,6 +234,7 @@ export interface ShippingCostBreakdown {
   flyerCost: number;
   isFragile: boolean;
   fragileCost: number;
+  /** 0 whenever config.chargePackagingCost is false — otherwise flyerCost + fragileCost. */
   packagingCost: number;
   upfrontPaymentFee: number;
   subtotalBeforeTax: number;
@@ -257,11 +269,15 @@ export function calculateShippingCost(params: {
   const flyerCost = config.flyerPrices[flyerSize];
   const isFragile = Boolean(params.isFragile);
   const fragileCost = isFragile ? config.fragileStickerPrice : 0;
-  const packagingCost = flyerCost + fragileCost;
+  // Packaging is free (0) whenever the admin has turned off packaging
+  // charges entirely — otherwise it's the usual flyer + fragile-sticker cost.
+  const packagingCost = config.chargePackagingCost ? flyerCost + fragileCost : 0;
 
   const subtotalBeforeTax = baseRate + fuelSurcharge + packagingCost + config.upfrontPaymentFee;
 
-  const taxRate = config.taxRatesByProvince[params.destProvince] ?? 0;
+  // Tax is charged based on where the business is registered
+  // (config.taxRate), not the customer's destination province.
+  const taxRate = config.taxRate;
   const salesTax = subtotalBeforeTax * taxRate;
 
   const isFreeShipping = params.cartSubtotal >= config.freeShippingThreshold;
@@ -277,7 +293,11 @@ export function calculateShippingCost(params: {
   const preDiscountTotal = subtotalBeforeTax + salesTax;
   const discountAmount = preDiscountTotal * discountRate;
 
-  const total = isFreeShipping ? 0 : preDiscountTotal - discountAmount;
+  // Final charge is rounded up to the nearest whole PKR (e.g. 5.1 → 6) so the
+  // customer is never charged a fraction of a rupee. Breakdown fields above
+  // (baseRate, fuelSurcharge, packagingCost, salesTax, discountAmount) are
+  // left unrounded for transparency in the popover.
+  const total = isFreeShipping ? 0 : Math.ceil(preDiscountTotal - discountAmount);
 
   return {
     zone,

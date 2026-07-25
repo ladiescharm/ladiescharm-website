@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Loader2, Save, Truck, Fuel, Package, Receipt, Warehouse, Percent } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { UnsavedChangesDialog } from "@/components/admin/UnsavedChangesDialog";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { setPostExShippingConfig } from "../actions";
@@ -54,7 +55,8 @@ type FormState = {
   flyerPrices: { small: string; medium: string; large: string; xl: string };
   flyerWeightThresholdsKg: { small: string; medium: string; large: string };
   fragileStickerPrice: string;
-  taxRatesByProvince: Record<string, string>; // percent
+  chargePackagingCost: boolean;
+  taxRate: string; // percent
   discountShippingThreshold: string;
 };
 
@@ -87,9 +89,8 @@ function toFormState(config: ShippingConfig): FormState {
       large: String(config.flyerWeightThresholdsKg.large),
     },
     fragileStickerPrice: String(config.fragileStickerPrice),
-    taxRatesByProvince: Object.fromEntries(
-      PROVINCES.map((p) => [p, String((config.taxRatesByProvince[p] ?? 0) * 100)])
-    ),
+    chargePackagingCost: config.chargePackagingCost,
+    taxRate: String(config.taxRate * 100),
     discountShippingThreshold: String(config.discountShippingThreshold),
   };
 }
@@ -124,9 +125,8 @@ function toConfig(form: FormState): ShippingConfig {
       large: num(form.flyerWeightThresholdsKg.large),
     },
     fragileStickerPrice: num(form.fragileStickerPrice),
-    taxRatesByProvince: Object.fromEntries(
-      PROVINCES.map((p) => [p, num(form.taxRatesByProvince[p]) / 100])
-    ),
+    chargePackagingCost: form.chargePackagingCost,
+    taxRate: num(form.taxRate) / 100,
     discountShippingThreshold: num(form.discountShippingThreshold),
   };
 }
@@ -260,13 +260,13 @@ export function ShippingSettingsClient({ initialConfig }: { initialConfig: Shipp
       {/* ── Surcharges & Fees ──────────────────────────────────────────── */}
       <div>
         <SectionHeading title="Fuel Surcharge & Fees" icon={Fuel} hint="Fuel surcharge is applied to the base delivery rate only — not to packaging or tax." />
-        <Field label="Fuel Surcharge" hint="Currently 35% (20% base + 15% increase effective Apr 6, 2026)">
+        <Field label="Fuel Surcharge">
           <div className="relative max-w-xs">
             <Input type="number" min="0" step="0.01" value={form.fuelSurchargeRate} onChange={(e) => setForm((f) => ({ ...f, fuelSurchargeRate: e.target.value }))} className="pr-8" />
             <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
           </div>
         </Field>
-        <Field label="Upfront Payment Fee" hint="Currently nil for all slabs">
+        <Field label="Upfront Payment Fee">
           <Input type="number" min="0" step="1" value={form.upfrontPaymentFee} onChange={(e) => setForm((f) => ({ ...f, upfrontPaymentFee: e.target.value }))} className="max-w-xs" />
         </Field>
       </div>
@@ -318,31 +318,40 @@ export function ShippingSettingsClient({ initialConfig }: { initialConfig: Shipp
         <Field label="Fragile Sticker (PKR)">
           <Input type="number" min="0" step="1" value={form.fragileStickerPrice} onChange={(e) => setForm((f) => ({ ...f, fragileStickerPrice: e.target.value }))} className="max-w-xs" />
         </Field>
+        <Field
+          label="Charge for Packaging"
+          hint={
+            form.chargePackagingCost
+              ? "On: customers are charged for the flyer + fragile sticker (folded into the Shipping line, so it's still waived on free-shipping orders)."
+              : "Off: packaging is free — flyer and fragile-sticker costs are never charged, regardless of order weight or the fragile flag."
+          }
+        >
+          <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
+            <Checkbox
+              checked={form.chargePackagingCost}
+              onCheckedChange={(v) => setForm((f) => ({ ...f, chargePackagingCost: v === true }))}
+            />
+            Charge customers for packaging cost
+          </label>
+        </Field>
       </div>
 
-      {/* ── Provincial Tax ─────────────────────────────────────────────── */}
+      {/* ── Sales Tax ──────────────────────────────────────────────────── */}
       <div>
         <SectionHeading
           title="Provincial Sales Tax"
           icon={Receipt}
-          hint="PostEx rates are exclusive of tax — the relevant PST/GST is applied on top of delivery + surcharge + packaging."
+          hint="PostEx rates are exclusive of tax — the relevant PST/GST is applied on top of delivery + surcharge + packaging. This is a single rate based on where the business is registered (Warehouse Province above), not the customer's destination — so there's only one field here, not one per province."
         />
-        <Field label="Tax Rate by Province">
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-8 gap-y-3 max-w-2xl">
-            {PROVINCES.map((p) => (
-              <div key={p} className="flex items-center justify-between gap-4">
-                <p className="text-sm text-foreground">{p}</p>
-                <div className="relative w-28 shrink-0">
-                  <Input
-                    type="number" min="0" step="0.01"
-                    value={form.taxRatesByProvince[p]}
-                    onChange={(e) => setForm((f) => ({ ...f, taxRatesByProvince: { ...f.taxRatesByProvince, [p]: e.target.value } }))}
-                    className="pr-8"
-                  />
-                  <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
-                </div>
-              </div>
-            ))}
+        <Field label="Tax Rate">
+          <div className="relative max-w-xs">
+            <Input
+              type="number" min="0" step="0.01"
+              value={form.taxRate}
+              onChange={(e) => setForm((f) => ({ ...f, taxRate: e.target.value }))}
+              className="pr-8"
+            />
+            <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-muted-foreground">%</span>
           </div>
         </Field>
       </div>

@@ -7,6 +7,7 @@ import { getFeaturedProducts, getNewArrivals } from "@/lib/data/products";
 import { Star, ArrowRight, Sparkles, ExternalLink } from "lucide-react";
 import { Testimonial } from "@/lib/types";
 import { DarazIcon } from "@/components/svg/DarazIcon";
+import { HomeNewsletterForm } from "@/components/layout/HomeNewsletterForm";
 // import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 
 const testimonials: Testimonial[] = [
@@ -397,14 +398,7 @@ export default async function Home() {
             Be the first to know about new arrivals, exclusive offers, and
             styling tips.
           </p>
-          <div className="mt-8 flex flex-col sm:flex-row gap-3 max-w-md mx-auto">
-            <input
-              type="email"
-              placeholder="Enter your email"
-              className="flex-1 px-5 py-3 rounded-full border border-border bg-white/80 text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal"
-            />
-            <ShimmerButton>Subscribe</ShimmerButton>
-          </div>
+          <HomeNewsletterForm />
           <p className="mt-3 text-xs text-charcoal/50">
             No spam, unsubscribe anytime.
           </p>
