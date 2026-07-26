@@ -29,7 +29,6 @@ export function newOrderAdminAlertTemplate(p: NewOrderAdminAlertParams) {
   return {
     subject: `New order received — #${p.orderNumber} (${formatPKR(p.total)})`,
     html: renderEmail("A new order just came in.", "New Order", body, {
-      headerBg: COLORS.velvet,
       showUnsubscribe: false,
     }),
   };

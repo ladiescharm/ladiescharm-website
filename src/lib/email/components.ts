@@ -7,10 +7,8 @@
  * actually send never drift apart.
  */
 
-export const LOGO_URL = "https://ladiescharm.com/logo-light-transparent.png";
-export const LOGO_URL_BLACK = "https://ladiescharm.com/logo-dark-transparent.png";
-export const LOGO_URL_COLOR = "https://ladiescharm.com/logo-light-transparent.png";
 export const SITE_URL = "https://ladiescharm.com";
+export const LOGO_URL = `${SITE_URL}/logo-light-transparent.png`;
 export const YEAR = String(new Date().getFullYear());
 
 export const COLORS = {
@@ -23,17 +21,6 @@ export const COLORS = {
   muted: "#8a8589",
   hairline: "#F0DDD3",
 } as const;
-
-/** Minimal three-bead motif under the header — a quiet nod to the
- * beads/findings product line, kept small so it reads as a hairline rather
- * than a decoration. */
-const BEAD_RULE = `
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:14px 0 0 0;">
-<div style="width:5px;height:5px;background-color:${COLORS.rose};transform:rotate(45deg);display:inline-block;margin:0 6px;"></div>
-<div style="width:5px;height:5px;background-color:${COLORS.rose};transform:rotate(45deg);display:inline-block;margin:0 6px;"></div>
-<div style="width:5px;height:5px;background-color:${COLORS.rose};transform:rotate(45deg);display:inline-block;margin:0 6px;"></div>
-</td></tr></table>
-`;
 
 export function eyebrow(text: string, color: string = COLORS.rose): string {
   return `<p style="margin:0 0 12px 0;font-family:Helvetica,Arial,sans-serif;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:${color};font-weight:bold;">${text}</p>`;
@@ -127,35 +114,33 @@ ${attrHtml}
 </td></tr></table>`;
 }
 
-function headerHtml(headerBg: string = COLORS.velvet): string {
+function headerHtml(): string {
   return `
-<tr><td style="background-color:${headerBg};padding:32px 40px 26px 40px;text-align:center;">
-<img src="${LOGO_URL}" width="118" alt="Ladies Charm" style="display:block;margin:0 auto;border:0;outline:none;max-width:118px;height:auto;">
+<tr><td style="padding:8px 40px 24px 40px;text-align:center;border-bottom:1px solid ${COLORS.hairline};">
+<img src="${LOGO_URL}" width="128" alt="Ladies Charm" style="display:block;margin:0 auto;border:0;outline:none;max-width:128px;height:auto;">
 </td></tr>
-<tr><td style="background-color:${COLORS.ivory};padding-bottom:2px;">${BEAD_RULE}</td></tr>
 `;
 }
 
 function footerHtml(footerNote?: string, showUnsubscribe: boolean = true): string {
   const noteHtml = footerNote
-    ? `<p style="margin:0 0 14px 0;font-family:Helvetica,Arial,sans-serif;font-size:11px;line-height:1.6;color:#c9b8c2;">${footerNote}</p>`
+    ? `<p style="margin:0 0 14px 0;font-family:Helvetica,Arial,sans-serif;font-size:11px;line-height:1.6;color:${COLORS.muted};">${footerNote}</p>`
     : "";
   const unsub = showUnsubscribe
-    ? `<a href="https://ladiescharm.com/profile/notifications" style="color:#c9b8c2;text-decoration:underline;">Manage email preferences</a>`
+    ? `<a href="https://ladiescharm.com/profile/notifications" style="color:${COLORS.velvet};text-decoration:underline;">Manage email preferences</a>`
     : "";
   return `
-<tr><td style="background-color:${COLORS.charcoal};padding:30px 40px;text-align:center;">
-<p style="margin:0 0 6px 0;font-family:Georgia,'Times New Roman',serif;font-size:15px;color:${COLORS.blush};">Ladies Charm</p>
-<p style="margin:0 0 16px 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:#c9b8c2;">Jewelry, beads &amp; findings &middot; Lahore, Pakistan</p>
+<tr><td style="padding:28px 40px 4px 40px;text-align:center;border-top:1px solid ${COLORS.hairline};">
+<p style="margin:0 0 6px 0;font-family:Georgia,'Times New Roman',serif;font-size:14px;color:${COLORS.velvet};">Ladies Charm</p>
+<p style="margin:0 0 16px 0;font-family:Helvetica,Arial,sans-serif;font-size:12px;color:${COLORS.muted};">Jewelry, beads &amp; findings &middot; Lahore, Pakistan</p>
 ${noteHtml}
-<p style="margin:0 0 10px 0;font-family:Helvetica,Arial,sans-serif;font-size:11px;color:#8f8a90;">${unsub}</p>
-<p style="margin:0;font-family:Helvetica,Arial,sans-serif;font-size:11px;color:#6f6a70;">&copy; ${YEAR} Ladies Charm. All rights reserved.</p>
+<p style="margin:0 0 10px 0;font-family:Helvetica,Arial,sans-serif;font-size:11px;">${unsub}</p>
+<p style="margin:0;font-family:Helvetica,Arial,sans-serif;font-size:11px;color:${COLORS.muted};">&copy; ${YEAR} Ladies Charm. All rights reserved.</p>
 </td></tr>
 `;
 }
 
 export interface RenderEmailOptions {
-  headerBg?: string;
   footerNote?: string;
   showUnsubscribe?: boolean;
 }
@@ -169,7 +154,7 @@ export function renderEmail(
   bodyHtml: string,
   options: RenderEmailOptions = {}
 ): string {
-  const { headerBg = COLORS.velvet, footerNote, showUnsubscribe = true } = options;
+  const { footerNote, showUnsubscribe = true } = options;
   return `<!DOCTYPE html>
 <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
 <head>
@@ -188,13 +173,13 @@ export function renderEmail(
   }
 </style>
 </head>
-<body style="margin:0;padding:0;background-color:${COLORS.blush};">
-<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${COLORS.blush};">${preheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:${COLORS.blush};">
+<body style="margin:0;padding:0;background-color:transparent;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${COLORS.ivory};">${preheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:transparent;">
 <tr><td align="center" style="padding:40px 16px;">
-<table role="presentation" class="lc-container" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background-color:${COLORS.ivory};border-radius:14px;overflow:hidden;">
-${headerHtml(headerBg)}
-<tr><td class="lc-px" style="padding:38px 40px 6px 40px;">
+<table role="presentation" class="lc-container" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background-color:transparent;">
+${headerHtml()}
+<tr><td class="lc-px" style="padding:32px 40px 6px 40px;">
 ${bodyHtml}
 </td></tr>
 ${footerHtml(footerNote, showUnsubscribe)}
