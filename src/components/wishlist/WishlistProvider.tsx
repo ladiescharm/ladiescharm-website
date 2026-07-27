@@ -9,6 +9,7 @@ import React, {
   useTransition,
 } from "react";
 import type { Product } from "@/lib/types";
+import { createClient } from "@/utils/supabase/client";
 import {
   getWishlistProductIds,
   addWishlistItem,
@@ -33,7 +34,9 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   const [, startTransition] = useTransition();
 
   // Load saved product ids on mount (runs after CartProvider's anonymous
-  // sign-in has had a chance to fire — same auth.uid() backs both).
+  // sign-in has had a chance to fire — same auth.uid() backs both), and
+  // keep it in sync with auth changes so a logout doesn't leave the
+  // previous user's wishlist lingering in memory.
   useEffect(() => {
     let cancelled = false;
 
@@ -51,8 +54,22 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     }
 
     loadWishlist();
+
+    const supabase = createClient();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        setProductIds(new Set());
+        loadWishlist();
+      } else if (event === "SIGNED_IN") {
+        loadWishlist();
+      }
+    });
+
     return () => {
       cancelled = true;
+      subscription.unsubscribe();
     };
   }, []);
 

@@ -125,7 +125,7 @@ export interface Address {
   title: string;
   full_name: string;
   phone: string;
-  email: string | null;
+  email: string;
   address_line_1: string;
   address_line_2: string | null;
   city: string;

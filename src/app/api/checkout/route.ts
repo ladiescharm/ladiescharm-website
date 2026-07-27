@@ -123,12 +123,14 @@ export async function POST(req: NextRequest) {
     if (paymentMethod === 'cod') {
       // COD orders are `confirmed` the moment they're placed (see the insert
       // above) — no separate confirmation step, so send the emails right here.
-      sendOrderConfirmationEmail(adminClient, dbOrderId as number).catch((err) =>
-        console.error('[Checkout] Order confirmation email failed:', err)
-      );
-      sendNewOrderAdminAlert(adminClient, dbOrderId as number).catch((err) =>
-        console.error('[Checkout] New-order admin alert failed:', err)
-      );
+      // These MUST be awaited (not fired-and-forgotten): this is an API route
+      // handler, and on serverless hosting the function invocation can be
+      // frozen/torn down the moment NextResponse.json() below returns,
+      // killing any promise that isn't part of the awaited chain first.
+      await Promise.allSettled([
+        sendOrderConfirmationEmail(adminClient, dbOrderId as number),
+        sendNewOrderAdminAlert(adminClient, dbOrderId as number),
+      ]);
 
       // ── Book COD delivery with PostEx (if Auto-Book is enabled) ─────────────
       const { getAutoBookPostExSetting } = await import('@/app/admin/actions');
@@ -216,7 +218,7 @@ export async function POST(req: NextRequest) {
       CUSTOMER_MOBILE_NO: phone,
       CUSTOMER_EMAIL_ADDRESS: email || 'noemail@example.com',
       BASKET_ID: orderId,
-      SUCCESS_URL: `${baseUrl}/order/success?order_id=${orderId}`,
+      SUCCESS_URL: `${baseUrl}/order/success?order_id=${orderId}&payment_method=rapidpay`,
       FAILURE_URL: `${baseUrl}/payment/failure?order_id=${orderId}`,
       CHECKOUT_URL: `${baseUrl}/checkout`,
       VERSION: '1.0.0',

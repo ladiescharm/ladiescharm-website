@@ -12,6 +12,8 @@ import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { AuthErrorHandler } from "@/utils/AuthErrorHandler";
+import { SupabaseAuthListener } from "@/components/auth/SupabaseAuthListener";
+import { NavigationProgressProvider } from "@/components/layout/NavigationProgress";
 import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
 
 const playfair = Playfair_Display({
@@ -83,8 +85,13 @@ export default async function RootLayout({
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
   const { data: { user } } = await supabase.auth.getUser();
+  // CartProvider signs guests into an anonymous Supabase session so cart RLS
+  // has an auth.uid() to work with — that session must never be treated as
+  // "logged in" anywhere in the UI (Header's account menu, admin link,
+  // profile access, etc.), so only a real, non-anonymous user counts here.
+  const realUser = user && !user.is_anonymous ? user : null;
   const announcementConfig = await getAnnouncementConfig();
-  const isAdmin = await isAdminUser(user?.email);
+  const isAdmin = await isAdminUser(realUser?.email);
 
   return (
     <html
@@ -94,7 +101,7 @@ export default async function RootLayout({
       <body className="min-h-full flex flex-col">
         <CartProvider>
           <WishlistProvider>
-            <SiteLayoutWrapper categories={categoriesWithSubs} user={user} announcementConfig={announcementConfig} isAdminUser={isAdmin}>
+            <SiteLayoutWrapper categories={categoriesWithSubs} user={realUser} announcementConfig={announcementConfig} isAdminUser={isAdmin}>
               {children}
             </SiteLayoutWrapper>
           </WishlistProvider>
@@ -103,6 +110,7 @@ export default async function RootLayout({
         <Suspense fallback={null}>
           <AuthErrorHandler />
         </Suspense>
+        <SupabaseAuthListener />
       </body>
     </html>
   );

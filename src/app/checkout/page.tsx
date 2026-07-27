@@ -62,9 +62,35 @@ const emptyAddressForm = {
 };
 
 export default function CheckoutPage() {
-  const { items, subtotal, clearCart } = useCart();
+  const { items } = useCart();
   const [paymentMethod, setPaymentMethod] = useState<string>("cod");
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Which cart items the shopper wants to actually order this time — starts
+  // with everything selected (the old "order the whole cart" behavior),
+  // but each item can be unchecked in the Order Summary below. This is a
+  // one-time initial snapshot: there's no realtime cross-tab cart sync in
+  // this app, so `items` won't change out from under this page on its own —
+  // if it ever does (e.g. via the header's mini-cart), the removed item
+  // just naturally drops out of `selectedItems` below.
+  const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(
+    () => new Set(items.map((i) => i.cartItemId))
+  );
+
+  const toggleItemSelected = (cartItemId: string) => {
+    setSelectedItemIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(cartItemId)) next.delete(cartItemId);
+      else next.add(cartItemId);
+      return next;
+    });
+  };
+
+  const selectedItems = items.filter((i) => selectedItemIds.has(i.cartItemId));
+  const subtotal = selectedItems.reduce(
+    (sum, item) => sum + item.product.price * item.quantity,
+    0
+  );
   const [cities, setCities] = useState<string[]>([]);
   const [citiesLoading, setCitiesLoading] = useState(true);
   const [formData, setFormData] = useState({
@@ -151,7 +177,7 @@ export default function CheckoutPage() {
     ? (addresses.find((a) => a.id === selectedAddressId)?.state || "")
     : addressForm.state;
 
-  const cartWeightKg = calculateCartWeightKg(items);
+  const cartWeightKg = calculateCartWeightKg(selectedItems);
   const shippingBreakdown = calculateShippingCost({
     cartSubtotal: subtotal,
     weightKg: cartWeightKg,
@@ -208,6 +234,11 @@ export default function CheckoutPage() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (selectedItems.length === 0) {
+      toast.error("Select at least one item from your cart to order.");
+      return;
+    }
+
     if (
       selectedAddressId === "new" &&
       (!addressForm.address_line_1 || !addressForm.city || !addressForm.state)
@@ -246,7 +277,7 @@ export default function CheckoutPage() {
               title: saved.title,
               full_name: formData.name,
               phone: formData.phone,
-              email: formData.email || undefined,
+              email: formData.email,
               address_line_1: saved.address_line_1,
               address_line_2: saved.address_line_2 || undefined,
               city: saved.city,
@@ -276,7 +307,7 @@ export default function CheckoutPage() {
             title: addressForm.title || "Home",
             full_name: formData.name,
             phone: formData.phone,
-            email: formData.email || undefined,
+            email: formData.email,
             address_line_1: addressForm.address_line_1,
             address_line_2: addressForm.address_line_2 || undefined,
             city: addressForm.city,
@@ -291,7 +322,7 @@ export default function CheckoutPage() {
             title: addressForm.title || "Home",
             full_name: formData.name,
             phone: formData.phone,
-            email: formData.email || undefined,
+            email: formData.email,
             address_line_1: addressForm.address_line_1,
             address_line_2: addressForm.address_line_2 || undefined,
             city: addressForm.city,
@@ -304,6 +335,20 @@ export default function CheckoutPage() {
       }
 
       const orderId = `LC-${Date.now()}`;
+
+      // Stash which cart items this order actually covers, so the success
+      // page removes only those from the cart instead of clearing
+      // everything — sessionStorage survives the full-page navigation
+      // below (including the round trip to rapidpay's gateway and back).
+      try {
+        sessionStorage.setItem(
+          "lc_ordered_cart_item_ids",
+          JSON.stringify(selectedItems.map((i) => i.cartItemId))
+        );
+      } catch {
+        // Non-fatal — success page just falls back to clearing the whole cart.
+      }
+
       const res = await fetch("/api/checkout", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -313,7 +358,7 @@ export default function CheckoutPage() {
           email: formData.email || "noemail@example.com",
           orderId,
           formData: { ...formData, ...shipping },
-          items,
+          items: selectedItems,
           subtotal,
           shippingCost,
           paymentMethod,
@@ -328,7 +373,7 @@ export default function CheckoutPage() {
       if (paymentMethod === "rapidpay" && data.redirectUrl) {
         window.location.href = data.redirectUrl;
       } else if (paymentMethod === "cod") {
-        window.location.href = `/order/success?order_id=${orderId}`;
+        window.location.href = `/order/success?order_id=${orderId}&payment_method=cod`;
       } else {
         throw new Error("Invalid response from server.");
       }
@@ -529,11 +574,12 @@ export default function CheckoutPage() {
                             </div>
                           </div>
                           <div>
-                            <Label htmlFor="email">Email (optional)</Label>
+                            <Label htmlFor="email">Email *</Label>
                             <Input
                               id="email"
                               name="email"
                               type="email"
+                              required
                               value={formData.email}
                               onChange={handleInputChange}
                               placeholder="your@email.com"
@@ -722,17 +768,29 @@ export default function CheckoutPage() {
                     </button>
                   ))}
                 </div>
-
-
-
               </div>
             </div>
 
             {/* Right: Order Summary */}
             <div className="min-w-0">
               <div className="sticky top-36 bg-white rounded-2xl border border-border/50 p-6">
-                <h2 className="font-heading text-lg font-bold text-charcoal mb-4">
+                <h2 className="font-heading text-lg font-bold text-charcoal mb-4 flex items-center justify-between">
                   Order Summary
+                  {items.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSelectedItemIds(
+                          selectedItemIds.size === items.length
+                            ? new Set()
+                            : new Set(items.map((i) => i.cartItemId))
+                        )
+                      }
+                      className="text-xs font-medium text-primary hover:underline font-sans"
+                    >
+                      {selectedItemIds.size === items.length ? "Deselect all" : "Select all"}
+                    </button>
+                  )}
                 </h2>
 
                 {/* Items */}
@@ -742,16 +800,22 @@ export default function CheckoutPage() {
                       key={item.cartItemId}
                       className="flex items-center gap-3"
                     >
+                      <Checkbox
+                        checked={selectedItemIds.has(item.cartItemId)}
+                        onCheckedChange={() => toggleItemSelected(item.cartItemId)}
+                        aria-label={`Include ${item.product.name} in this order`}
+                        className="shrink-0"
+                      />
                       <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-linear-to-br from-blush to-champagne shrink-0">
                         <Image
-                          src={item.product.images[0] || "/images/placeholder.jpg"}
+                          src={item.product.images[0]}
                           alt={item.product.name}
                           fill
-                          className="object-cover"
+                          className={`object-cover ${selectedItemIds.has(item.cartItemId) ? "" : "opacity-40"}`}
                           sizes="48px"
                         />
                       </div>
-                      <div className="flex-1 min-w-0">
+                      <div className={`flex-1 min-w-0 ${selectedItemIds.has(item.cartItemId) ? "" : "opacity-40"}`}>
                         <p className="text-sm text-charcoal truncate">
                           {item.product.name}
                         </p>
@@ -759,12 +823,18 @@ export default function CheckoutPage() {
                           Qty: {item.quantity}
                         </p>
                       </div>
-                      <span className="text-sm font-medium shrink-0 whitespace-nowrap">
+                      <span className={`text-sm font-medium shrink-0 whitespace-nowrap ${selectedItemIds.has(item.cartItemId) ? "" : "opacity-40"}`}>
                         {formatPrice(item.product.price * item.quantity)}
                       </span>
                     </div>
                   ))}
                 </div>
+
+                {selectedItems.length === 0 && (
+                  <p className="text-xs text-destructive mb-4 -mt-2">
+                    Select at least one item to place this order.
+                  </p>
+                )}
 
                 <Separator className="my-4" />
 
@@ -801,7 +871,7 @@ export default function CheckoutPage() {
                   size="lg"
                   className="w-full mt-6"
                   type="submit"
-                  disabled={isSubmitting}
+                  disabled={isSubmitting || selectedItems.length === 0}
                 >
                   {isSubmitting ? (
                     <span className="flex items-center gap-2">

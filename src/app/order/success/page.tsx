@@ -22,17 +22,38 @@ import { getPostExTrackingUrl } from "@/lib/postex";
 
 function SuccessContent() {
   const params = useSearchParams();
-  const { clearCart } = useCart();
+  const { clearCart, removeItems } = useCart();
   const orderId = params.get("order_id") ?? "-";
-  const [paymentMethod, setPaymentMethod] = useState<string>("Online Payment");
+  // Read straight from the URL (set by checkout for COD, and by the
+  // SUCCESS_URL we build server-side for rapidpay) so the correct payment
+  // method shows immediately on first paint, instead of defaulting to
+  // "Online Payment" and only correcting itself once markPaymentSuccess()
+  // resolves a moment later.
+  const initialPaymentMethod = params.get("payment_method") === "cod" ? "Cash on Delivery" : "Online Payment";
+  const [paymentMethod, setPaymentMethod] = useState<string>(initialPaymentMethod);
   const [orderStatus, setOrderStatus] = useState<string>("Confirmed");
   const [trackingNumber, setTrackingNumber] = useState<string | null>(null);
   const [postexStatus, setPostexStatus] = useState<string | null>(null);
 
   // Clear the cart on successful payment and update payment status
   useEffect(() => {
-    clearCart();
-    
+    // Checkout now lets shoppers order a subset of their cart, so blanket
+    // clearCart() here would wipe out items they deliberately left behind.
+    // Checkout stashes which cart items were actually ordered right before
+    // navigating here (see checkout/page.tsx) — only remove those.
+    try {
+      const raw = sessionStorage.getItem("lc_ordered_cart_item_ids");
+      sessionStorage.removeItem("lc_ordered_cart_item_ids");
+      const orderedIds = raw ? JSON.parse(raw) : null;
+      if (Array.isArray(orderedIds) && orderedIds.length > 0) {
+        removeItems(orderedIds);
+      } else {
+        clearCart();
+      }
+    } catch {
+      clearCart();
+    }
+
     if (orderId && orderId !== "") {
       const searchObj: Record<string, string> = {};
       params.forEach((v, k) => { searchObj[k] = v; });
@@ -64,7 +85,7 @@ function SuccessContent() {
   return (
     <div className="min-h-screen bg-ivory">
       {/* Decorative top gradient bar */}
-      <div className="h-1.5 bg-gradient-to-r from-green-400 via-emerald-500 to-green-400" />
+      <div className="h-1.5 bg-linear-to-r from-green-400 via-emerald-500 to-green-400" />
 
       <div className="flex items-center justify-center px-4 py-12 lg:py-20">
         <div className="max-w-lg w-full space-y-8">
@@ -73,8 +94,8 @@ function SuccessContent() {
             {/* Animated success icon */}
             <div className="relative mx-auto w-28 h-28">
               <div className="absolute inset-0 rounded-full bg-green-200/50 animate-ping opacity-20" />
-              <div className="absolute -inset-3 rounded-full bg-gradient-to-br from-green-100/60 to-emerald-50/40 blur-md" />
-              <div className="relative w-28 h-28 rounded-full bg-gradient-to-br from-green-50 to-emerald-50 border-2 border-green-200/80 flex items-center justify-center shadow-lg shadow-green-100/50">
+              <div className="absolute -inset-3 rounded-full bg-linear-to-br from-green-100/60 to-emerald-50/40 blur-md" />
+              <div className="relative w-28 h-28 rounded-full bg-linear-to-br from-green-50 to-emerald-50 border-2 border-green-200/80 flex items-center justify-center shadow-lg shadow-green-100/50">
                 <CheckCircle2
                   className="w-14 h-14 text-green-500"
                   strokeWidth={1.5}
@@ -99,7 +120,7 @@ function SuccessContent() {
           {/* Order details card */}
           <div className="bg-white rounded-2xl border border-border/50 shadow-sm overflow-hidden">
             {/* Card header */}
-            <div className="bg-gradient-to-r from-green-50 to-emerald-50/50 px-6 py-4 border-b border-green-100/50">
+            <div className="bg-linear-to-r from-green-50 to-emerald-50/50 px-6 py-4 border-b border-green-100/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-white border border-green-200/50 flex items-center justify-center shadow-sm">

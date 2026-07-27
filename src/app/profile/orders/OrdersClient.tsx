@@ -29,21 +29,21 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 /* ── Status config ──────────────────────────────────────────── */
 
 const statusConfig: Record<string, { label: string; className: string; icon: any }> = {
-  confirmed:             { label: "Confirmed",             className: "text-blue-700 bg-blue-50 border border-blue-200",               icon: CheckCircle2 },
-  processing:            { label: "Processing",            className: "text-purple-700 bg-purple-50 border border-purple-200",             icon: Package },
-  shipped:               { label: "Shipped",               className: "text-indigo-700 bg-indigo-50 border border-indigo-200",             icon: Truck },
-  delivered:             { label: "Delivered",             className: "text-green-700 bg-green-50 border border-green-200",            icon: MapPin },
-  return_requested:      { label: "Return Requested",      className: "text-orange-700 bg-orange-50 border border-orange-200",         icon: RefreshCcw },
-  returned:              { label: "Returned",              className: "text-muted-foreground bg-muted border border-border",           icon: RefreshCcw },
-  cancelled_by_admin:    { label: "Cancelled by Store",    className: "text-destructive bg-destructive/10 border border-destructive/20",icon: XCircle },
-  cancelled_by_customer: { label: "Cancelled by You",      className: "text-destructive bg-destructive/10 border border-destructive/20",icon: XCircle },
+  confirmed: { label: "Confirmed", className: "text-blue-700 bg-blue-50 border border-blue-200", icon: CheckCircle2 },
+  processing: { label: "Processing", className: "text-purple-700 bg-purple-50 border border-purple-200", icon: Package },
+  shipped: { label: "Shipped", className: "text-indigo-700 bg-indigo-50 border border-indigo-200", icon: Truck },
+  delivered: { label: "Delivered", className: "text-green-700 bg-green-50 border border-green-200", icon: MapPin },
+  return_requested: { label: "Return Requested", className: "text-orange-700 bg-orange-50 border border-orange-200", icon: RefreshCcw },
+  returned: { label: "Returned", className: "text-muted-foreground bg-muted border border-border", icon: RefreshCcw },
+  cancelled_by_admin: { label: "Cancelled by Store", className: "text-destructive bg-destructive/10 border border-destructive/20", icon: XCircle },
+  cancelled_by_customer: { label: "Cancelled by You", className: "text-destructive bg-destructive/10 border border-destructive/20", icon: XCircle },
 };
 
 const timelineSteps = [
-  { key: "confirmed",  label: "Confirmed",  icon: CheckCircle2 },
+  { key: "confirmed", label: "Confirmed", icon: CheckCircle2 },
   { key: "processing", label: "Processing", icon: Package },
-  { key: "shipped",    label: "Shipped",    icon: Truck },
-  { key: "delivered",  label: "Delivered",  icon: MapPin },
+  { key: "shipped", label: "Shipped", icon: Truck },
+  { key: "delivered", label: "Delivered", icon: MapPin },
 ];
 
 function getStepIndex(status: string): number {
@@ -60,11 +60,11 @@ const paymentMethodLabels: Record<string, string> = {
 /* ── Tab definitions ────────────────────────────────────────── */
 
 const tabs = [
-  { id: "all",        label: "All" },
-  { id: "to-ship",    label: "To Ship" },
+  { id: "all", label: "All" },
+  { id: "to-ship", label: "To Ship" },
   { id: "to-receive", label: "To Receive" },
-  { id: "to-review",  label: "To Review" },
-  { id: "returns",    label: "Returns" },
+  { id: "to-review", label: "To Review" },
+  { id: "returns", label: "Returns" },
 ];
 
 function matchesTab(order: any, tabId: string) {
@@ -117,7 +117,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
       {/* ── Controls ─────────────────────────────────────────── */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <Tabs value={activeTab} onValueChange={setActiveTab}>
-          <TabsList variant="line" className="w-full justify-start gap-1 overflow-x-auto p-0 sm:w-auto">
+          <TabsList variant="line" className="w-full justify-start gap-1 overflow-x-auto overflow-y-hidden scrollbar-none p-0 sm:w-auto">
             {tabs.map((tab) => {
               const count = allOrders.filter((o) => matchesTab(o, tab.id)).length;
               return (
@@ -311,9 +311,8 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                           Items ({items.length})
                         </p>
                         <ChevronDown
-                          className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${
-                            isExpanded ? "rotate-180" : ""
-                          }`}
+                          className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${isExpanded ? "rotate-180" : ""
+                            }`}
                         />
                       </button>
 
@@ -341,11 +340,11 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                                   )}
                                   <div className="min-w-0 flex-1">
                                     {slug ? (
-                                      <Link href={`/product/${slug}`} className="block break-words text-xs font-medium text-foreground hover:underline">
+                                      <Link href={`/product/${slug}`} className="block wrap-break-word text-xs font-medium text-foreground hover:underline">
                                         {item.product_name}
                                       </Link>
                                     ) : (
-                                      <p className="break-words text-xs font-medium text-foreground">{item.product_name}</p>
+                                      <p className="wrap-break-word text-xs font-medium text-foreground">{item.product_name}</p>
                                     )}
                                     {options && (
                                       <p className="mt-0.5 text-[11px] text-muted-foreground">{options}</p>
@@ -413,18 +412,18 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                           ? existingReturn?.status === "approved"
                             ? "Return Approved — Pickup Scheduled"
                             : existingReturn?.status === "rejected"
-                            ? "Return Request Declined"
-                            : existingReturn?.status === "completed"
-                            ? "Return Completed"
-                            : "Return Requested (Under Review)"
+                              ? "Return Request Declined"
+                              : existingReturn?.status === "completed"
+                                ? "Return Completed"
+                                : "Return Requested (Under Review)"
                           : "Order has been returned"}
                       </p>
                     </div>
                   ) : (
                     <div className="relative pt-2">
-                      <div className="absolute left-0 top-5 h-[2px] w-full rounded-full bg-border/50" />
+                      <div className="absolute left-0 top-5 h-0.5 w-full rounded-full bg-border/50" />
                       <div
-                        className="absolute left-0 top-5 h-[2px] rounded-full bg-green-500 transition-all duration-500"
+                        className="absolute left-0 top-5 h-0.5 rounded-full bg-green-500 transition-all duration-500"
                         style={{
                           width: `${currentStep === 0 ? 0 : (currentStep / (timelineSteps.length - 1)) * 100}%`,
                         }}
@@ -437,17 +436,15 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                           return (
                             <div key={step.key} className="flex flex-col items-center gap-2">
                               <div
-                                className={`z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors ${
-                                  isCompleted
+                                className={`z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors ${isCompleted
                                     ? "border-green-500 bg-green-500 text-white"
                                     : "border-border bg-white text-muted-foreground/50"
-                                } ${isCurrent ? "ring-4 ring-green-500/20" : ""}`}
+                                  } ${isCurrent ? "ring-4 ring-green-500/20" : ""}`}
                               >
                                 <StepIcon className="h-3 w-3" />
                               </div>
-                              <p className={`whitespace-nowrap text-[10px] font-medium ${
-                                isCompleted ? "text-foreground" : "text-muted-foreground/50"
-                              }`}>
+                              <p className={`whitespace-nowrap text-[10px] font-medium ${isCompleted ? "text-foreground" : "text-muted-foreground/50"
+                                }`}>
                                 {step.label}
                               </p>
                             </div>

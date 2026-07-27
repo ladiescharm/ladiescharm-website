@@ -150,7 +150,7 @@ export function postexLabel(code: PostexStatusCode): string {
 }
 
 export const CUSTOMER_POSTEX_STATUS_LABELS: Record<PostexStatusCode, string> = {
-  1: "Order Processing",
+  1: "At Merchant Warehouse",
   2: "Courier Assigned",
   3: "In Transit to Hub",
   4: "Out for Delivery",

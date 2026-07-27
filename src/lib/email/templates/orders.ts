@@ -45,7 +45,7 @@ export function orderConfirmationTemplate(p: OrderConfirmationParams) {
     button("Track Your Order", p.trackUrl) +
     subheading("Delivery address") +
     paragraph(p.shippingAddressHtml) +
-    smallMuted("Questions about this order? Reply to this note or write to support@ladiescharm.com.");
+    smallMuted("Questions about this order? Reach out to support@ladiescharm.com.");
 
   return {
     subject: `Your Ladies Charm order #${p.orderNumber} is confirmed`,

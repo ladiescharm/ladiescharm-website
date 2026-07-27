@@ -4,7 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import Link from "next/link";
 import { LayoutDashboard, Package, FolderTree, LogOut, Tag, Star, ShoppingCart, ShoppingBag, Settings } from "lucide-react";
 import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
-import { logout } from "@/app/(auth)/actions";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 
 const navLinks = [
   {
@@ -81,15 +81,10 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         {/* Footer */}
         <div className="mt-auto px-4 py-4 border-t border-border bg-background/95">
           <p className="text-[11px] text-muted-foreground truncate px-2 mb-2">{user.email}</p>
-          <form action={logout}>
-            <button
-              type="submit"
-              className="flex items-center gap-2.5 w-full px-2 py-2 text-sm text-muted-foreground hover:text-destructive transition-colors rounded-md hover:bg-destructive/5"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              Sign out
-            </button>
-          </form>
+          <LogoutButton className="flex items-center gap-2.5 w-full px-2 py-2 text-sm text-muted-foreground hover:text-destructive transition-colors rounded-md hover:bg-destructive/5">
+            <LogOut className="w-3.5 h-3.5" />
+            Sign out
+          </LogoutButton>
         </div>
       </aside>
 

@@ -10,11 +10,21 @@ import {
   Plus,
   Trash2,
   Upload,
+  Sparkles,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { UnsavedChangesDialog } from "@/components/admin/UnsavedChangesDialog";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { setAnnouncementConfig, uploadImage } from "../actions";
@@ -28,16 +38,29 @@ import {
 
 // ── Local layout helpers (mirrors ShippingSettingsClient's pattern) ────────
 
-function SectionHeading({ title, hint, icon: Icon }: { title: string; hint?: string; icon: React.ComponentType<{ className?: string }> }) {
+function SectionHeading({
+  title,
+  hint,
+  icon: Icon,
+  action,
+}: {
+  title: string;
+  hint?: string;
+  icon: React.ComponentType<{ className?: string }>;
+  action?: React.ReactNode;
+}) {
   return (
-    <div className="flex items-start gap-2.5 py-4 border-b border-border mb-6">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary mt-0.5">
-        <Icon className="h-3.5 w-3.5" />
-      </span>
-      <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-        {hint && <p className="text-xs text-muted-foreground mt-1 normal-case tracking-normal">{hint}</p>}
+    <div className="flex items-start justify-between gap-3 py-4 border-b border-border mb-6">
+      <div className="flex items-start gap-2.5">
+        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary mt-0.5">
+          <Icon className="h-3.5 w-3.5" />
+        </span>
+        <div>
+          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
+          {hint && <p className="text-xs text-muted-foreground mt-1 normal-case tracking-normal">{hint}</p>}
+        </div>
       </div>
+      {action && <div className="shrink-0">{action}</div>}
     </div>
   );
 }
@@ -63,6 +86,10 @@ export function AnnouncementSettingsClient({ initialConfig }: { initialConfig: A
   const [baseline, setBaseline] = useState<AnnouncementConfig>(initialConfig);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+
+  const [aiPrompt, setAiPrompt] = useState("");
+  const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
+  const [isAiGenerating, setIsAiGenerating] = useState(false);
 
   const isDirty = useMemo(() => JSON.stringify(config) !== JSON.stringify(baseline), [config, baseline]);
   const { isConfirmOpen, confirmLeave, cancelLeave, setClean } = useUnsavedChangesGuard(isDirty);
@@ -106,6 +133,39 @@ export function AnnouncementSettingsClient({ initialConfig }: { initialConfig: A
     }
   }
 
+  async function handleAiFill() {
+    if (!aiPrompt.trim()) return;
+
+    setIsAiGenerating(true);
+    try {
+      const response = await fetch("/api/admin/ai-announcement", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt: aiPrompt }),
+      });
+
+      const data = await response.json();
+      if (!response.ok) throw new Error(data.error || "Could not generate announcement bar items");
+
+      const items: AnnouncementBarItem[] = Array.isArray(data.items) ? data.items : [];
+      if (items.length === 0) throw new Error("Gemini didn't return any items — try describing the promotion differently.");
+
+      setConfig((c) => ({
+        ...c,
+        bar: { ...c.bar, items },
+        popup: data.popupAlt ? { ...c.popup, alt: data.popupAlt } : c.popup,
+      }));
+      setAiPrompt("");
+      setIsAiDialogOpen(false);
+      toast.success("Announcement bar filled from AI suggestion");
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to generate announcement bar items";
+      toast.error(message);
+    } finally {
+      setIsAiGenerating(false);
+    }
+  }
+
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     if (config.bar.enabled && config.bar.items.length === 0) {
@@ -142,6 +202,45 @@ export function AnnouncementSettingsClient({ initialConfig }: { initialConfig: A
           title="Announcement Bar"
           icon={Megaphone}
           hint="Scrolling marquee shown at the top of every storefront page."
+          action={
+            <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
+              <DialogTrigger asChild>
+                <Button type="button" variant="outline" size="sm" disabled={isAiGenerating}>
+                  {isAiGenerating ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Sparkles className="mr-2 h-4 w-4" />
+                  )}
+                  AI Fill
+                </Button>
+              </DialogTrigger>
+              <DialogContent className="sm:max-w-2xl">
+                <DialogHeader>
+                  <DialogTitle className="flex items-center gap-2">
+                    <Sparkles className="h-4 w-4 text-primary" />
+                    Describe the promotion
+                  </DialogTitle>
+                  <DialogDescription>
+                    Tell Gemini what you&apos;re announcing — the bar items will be generated for you.
+                  </DialogDescription>
+                </DialogHeader>
+                <Textarea
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  placeholder="Example: Eid sale, 30% off everything, free shipping over Rs 3000, this weekend only..."
+                  className="min-h-36"
+                />
+                <DialogFooter>
+                  <Button type="button" variant="outline" onClick={() => setIsAiDialogOpen(false)}>
+                    Cancel
+                  </Button>
+                  <Button type="button" onClick={handleAiFill} disabled={isAiGenerating || !aiPrompt.trim()}>
+                    {isAiGenerating ? "Generating..." : "Generate items"}
+                  </Button>
+                </DialogFooter>
+              </DialogContent>
+            </Dialog>
+          }
         />
         <Field label="Enabled">
           <div className="flex items-center gap-3">

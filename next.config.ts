@@ -8,6 +8,11 @@ const nextConfig: NextConfig = {
         hostname: "static-01.daraz.pk",
         pathname: "/**",
       },
+      {
+        protocol: "https",
+        hostname: "images.unsplash.com",
+        pathname: "/**",
+      },
     ],
   },
   experimental: {

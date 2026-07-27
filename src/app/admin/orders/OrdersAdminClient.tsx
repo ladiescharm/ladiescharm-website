@@ -24,7 +24,7 @@ import {
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { formatPrice } from "@/lib/utils";
+import { formatPrice, toTitleCase } from "@/lib/utils";
 
 interface OrdersAdminClientProps {
   initialOrders: any[];
@@ -320,12 +320,12 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                   <div className="flex flex-wrap items-center gap-2">
                     <div className="flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
                       <span className="text-[11px] text-muted-foreground font-medium">Payment</span>
-                      <span className="text-xs font-medium capitalize">{order.payment_status.replace("_", " ")}</span>
+                      <span className="text-xs font-medium">{toTitleCase(order.payment_status.replace(/_/g, " "))}</span>
                     </div>
 
                     <div className="flex items-center gap-1.5 rounded-full border border-border px-2.5 py-1">
                       <span className="text-[11px] text-muted-foreground font-medium">Order</span>
-                      <span className="text-xs font-medium capitalize">{order.status.replace("_", " ")}</span>
+                      <span className="text-xs font-medium">{toTitleCase(order.status.replace(/_/g, " "))}</span>
                     </div>
 
                     <AdminPaymentControls order={order} onUpdate={(fields) => handleOrderUpdate(order.id, fields)} />

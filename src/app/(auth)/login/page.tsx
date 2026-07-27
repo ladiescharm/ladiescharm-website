@@ -2,20 +2,23 @@
 
 import { useTransition, useState, useEffect } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Button } from "@/components/ui/button";
-import { login, signInWithGoogle } from "@/app/(auth)/actions";
+import { signInWithGoogle } from "@/app/(auth)/actions";
+import { createClient } from "@/utils/supabase/client";
 import { toast } from "sonner";
-import { LogIn } from "lucide-react";
+import { LogIn, MailCheck } from "lucide-react";
 import { FaGoogle } from "react-icons/fa";
 
 export default function LoginPage() {
   const [isPending, startTransition] = useTransition();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [redirectTo, setRedirectTo] = useState<string>("/");
+  const [confirmEmailNotice, setConfirmEmailNotice] = useState(false);
 
   useEffect(() => {
     const errorMsg = searchParams.get("error");
@@ -26,18 +29,36 @@ export default function LoginPage() {
     if (rTo) {
       setRedirectTo(rTo);
     }
+    if (searchParams.get("message") === "confirm-email") {
+      setConfirmEmailNotice(true);
+    }
   }, [searchParams]);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
-    formData.append("redirectTo", redirectTo);
+    const email = formData.get("email") as string;
+    const password = formData.get("password") as string;
 
     startTransition(async () => {
-      const result = await login(formData);
-      if (result?.error) {
-        toast.error(result.error);
+      // Signing in on the browser client (rather than via a server action)
+      // is what lets CartProvider/WishlistProvider's onAuthStateChange
+      // listeners fire immediately, and it shares the same auth cookies
+      // the server reads — router.refresh() below then forces Header and
+      // any other server-rendered data to pick those up right away too.
+      const supabase = createClient();
+      const { error } = await supabase.auth.signInWithPassword({
+        email,
+        password,
+      });
+
+      if (error) {
+        toast.error(error.message);
+        return;
       }
+
+      router.push(redirectTo);
+      router.refresh();
     });
   };
 
@@ -52,6 +73,15 @@ export default function LoginPage() {
         </p>
       </div>
 
+      {confirmEmailNotice && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-rose-petal/20 bg-blush/20 p-4 text-sm text-charcoal">
+          <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-rose-petal" />
+          <p>
+            Account created! Please check your email to confirm your account, then sign in below.
+          </p>
+        </div>
+      )}
+
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">
           <Label htmlFor="email">Email</Label>
@@ -59,7 +89,7 @@ export default function LoginPage() {
             id="email"
             name="email"
             type="email"
-            placeholder="m@example.com"
+            placeholder="your@email.com"
             required
             disabled={isPending}
           />

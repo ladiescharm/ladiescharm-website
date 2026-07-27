@@ -50,7 +50,7 @@ export function CartDrawer() {
                 >
                   <div className="relative w-20 h-20 rounded-md overflow-hidden bg-blush shrink-0">
                     <Image
-                      src={item.product.images[0] || "/images/placeholder.jpg"}
+                      src={item.product.images[0]}
                       alt={item.product.name}
                       fill
                       className="object-cover"

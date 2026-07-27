@@ -9,7 +9,7 @@ export interface AddressInput {
   title: string;
   full_name: string;
   phone: string;
-  email?: string;
+  email: string;
   address_line_1: string;
   address_line_2?: string;
   city: string;
@@ -60,7 +60,7 @@ export async function addAddress(input: AddressInput) {
       title: input.title,
       full_name: input.full_name,
       phone: input.phone,
-      email: input.email || null,
+      email: input.email,
       address_line_1: input.address_line_1,
       address_line_2: input.address_line_2 || null,
       city: input.city,
@@ -101,7 +101,7 @@ export async function updateAddress(id: number, input: AddressInput) {
       title: input.title,
       full_name: input.full_name,
       phone: input.phone,
-      email: input.email || null,
+      email: input.email,
       address_line_1: input.address_line_1,
       address_line_2: input.address_line_2 || null,
       city: input.city,

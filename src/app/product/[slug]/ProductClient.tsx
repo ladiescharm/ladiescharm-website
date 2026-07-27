@@ -55,6 +55,11 @@ interface ProductClientProps {
 
 type OptionAvailability = "available" | "out-of-stock" | "no-combo";
 
+// Once an option group (colors, sizes, etc.) has more choices than this,
+// the pill row gets capped to a fixed height and becomes a scroll box
+// instead of wrapping onto an ever-taller block of rows.
+const MANY_OPTIONS_THRESHOLD = 8;
+
 export function ProductClient({ product, relatedProducts, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased }: ProductClientProps) {
   const { addItem } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
@@ -843,7 +848,13 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                     </label>
 
                     {custom.type === "color" ? (
-                      <div className="flex flex-wrap gap-2 mt-2">
+                      <div
+                        className={`flex flex-wrap gap-2 mt-2 ${
+                          custom.options.length > MANY_OPTIONS_THRESHOLD
+                            ? "max-h-44 overflow-y-auto content-start rounded-lg border border-border/50 p-2"
+                            : ""
+                        }`}
+                      >
                         {custom.options.map((opt) => {
                           const availability = getOptionAvailability(custom.type, opt.value);
                           const isDisabled = availability !== "available";
@@ -880,7 +891,13 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                         })}
                       </div>
                     ) : (
-                      <div className="flex flex-wrap gap-2 mt-2">
+                      <div
+                        className={`flex flex-wrap gap-2 mt-2 ${
+                          custom.options.length > MANY_OPTIONS_THRESHOLD
+                            ? "max-h-44 overflow-y-auto content-start rounded-lg border border-border/50 p-2"
+                            : ""
+                        }`}
+                      >
                         {custom.options.map((opt) => {
                           const availability = getOptionAvailability(custom.type, opt.value);
                           const isDisabled = availability !== "available";

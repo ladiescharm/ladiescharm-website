@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { User, Settings, Lock, Bell, LogOut, ShoppingBag, MapPin } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { logout } from "@/app/(auth)/actions";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 
 const navLinks = [
   { href: "/profile", label: "Overview", icon: User },
@@ -20,7 +20,11 @@ export default async function ProfileLayout({ children }: { children: React.Reac
   const supabase = createClient(cookieStore);
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) redirect("/login?redirect=/profile");
+  // The cart flow signs shoppers into an anonymous Supabase session (see
+  // CartProvider) purely so RLS has an auth.uid() to key off — that's not a
+  // real account, so it must not unlock the Account/Profile section. Only a
+  // real (non-anonymous) session counts as "logged in" here.
+  if (!user || user.is_anonymous) redirect("/login?redirect=/profile");
 
   const initials = user.user_metadata?.full_name
     ?.split(" ")
@@ -61,15 +65,12 @@ export default async function ProfileLayout({ children }: { children: React.Reac
                 {label}
               </Link>
             ))}
-            <form action={logout} className="shrink-0 lg:pt-2">
-              <button
-                type="submit"
-                className="flex w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-destructive/5 hover:text-destructive lg:px-2"
-              >
+            <div className="shrink-0 lg:pt-2">
+              <LogoutButton className="flex w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-destructive/5 hover:text-destructive lg:px-2">
                 <LogOut className="w-3.5 h-3.5 shrink-0" />
                 Sign out
-              </button>
-            </form>
+              </LogoutButton>
+            </div>
           </nav>
         </aside>
 

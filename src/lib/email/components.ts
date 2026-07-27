@@ -7,9 +7,9 @@
  * actually send never drift apart.
  */
 
-export const SITE_URL = "https://ladiescharm.com";
-export const LOGO_URL = `${SITE_URL}/logo-light-transparent.png`;
-export const YEAR = String(new Date().getFullYear());
+export const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://ladiescharm.com';
+const LOGO_URL = `${SITE_URL}/logo-transparent-64.png`;
+const YEAR = String(new Date().getFullYear());
 
 export const COLORS = {
   blush: "#F9E8E0",
@@ -116,8 +116,8 @@ ${attrHtml}
 
 function headerHtml(): string {
   return `
-<tr><td style="padding:8px 40px 24px 40px;text-align:center;border-bottom:1px solid ${COLORS.hairline};">
-<img src="${LOGO_URL}" width="128" alt="Ladies Charm" style="display:block;margin:0 auto;border:0;outline:none;max-width:128px;height:auto;">
+<tr><td style="padding:0 10px 10px 10px;text-align:center;">
+<a href="${SITE_URL}"><img src="${LOGO_URL}" width="64" alt="Ladies Charm" style="display:block;margin:0 auto;border:0;outline:none;max-width:64px;height:auto;"></a>
 </td></tr>
 `;
 }
@@ -127,7 +127,7 @@ function footerHtml(footerNote?: string, showUnsubscribe: boolean = true): strin
     ? `<p style="margin:0 0 14px 0;font-family:Helvetica,Arial,sans-serif;font-size:11px;line-height:1.6;color:${COLORS.muted};">${footerNote}</p>`
     : "";
   const unsub = showUnsubscribe
-    ? `<a href="https://ladiescharm.com/profile/notifications" style="color:${COLORS.velvet};text-decoration:underline;">Manage email preferences</a>`
+    ? `<a href="${SITE_URL}/profile/notifications" style="color:${COLORS.velvet};text-decoration:underline;">Manage email preferences</a>`
     : "";
   return `
 <tr><td style="padding:28px 40px 4px 40px;text-align:center;border-top:1px solid ${COLORS.hairline};">
@@ -176,10 +176,10 @@ export function renderEmail(
 <body style="margin:0;padding:0;background-color:transparent;">
 <div style="display:none;max-height:0;overflow:hidden;opacity:0;font-size:1px;line-height:1px;color:${COLORS.ivory};">${preheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background-color:transparent;">
-<tr><td align="center" style="padding:40px 16px;">
+<tr><td align="center" style="padding:24px 16px;">
 <table role="presentation" class="lc-container" width="600" cellpadding="0" cellspacing="0" style="width:600px;max-width:600px;background-color:transparent;">
 ${headerHtml()}
-<tr><td class="lc-px" style="padding:32px 40px 6px 40px;">
+<tr><td class="lc-px" style="padding:16px 40px 6px 40px;">
 ${bodyHtml}
 </td></tr>
 ${footerHtml(footerNote, showUnsubscribe)}

@@ -3,27 +3,20 @@
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { revalidatePath } from "next/cache";
 import { subscribeToAudience } from "@/lib/email/client";
 
-export async function login(formData: FormData) {
-  const email = formData.get("email") as string;
-  const password = formData.get("password") as string;
-  const redirectTo = formData.get("redirectTo") as string | null;
-
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const { error } = await supabase.auth.signInWithPassword({
-    email,
-    password,
-  });
-
-  if (error) {
-    return { error: error.message };
-  }
-
-  redirect(redirectTo || "/");
-}
+// Email/password sign-in is performed client-side (see login/page.tsx),
+// not via a server action here. Reason: CartProvider/WishlistProvider only
+// react to auth changes via `supabase.auth.onAuthStateChange` on the
+// *browser* Supabase client — a sign-in performed by a separate server-side
+// client (as this action used to do) never fires that listener, so cart/
+// wishlist stayed stale until a hard refresh, and relying on a server
+// action's redirect() to refresh the RootLayout's cached `user` prop for
+// Header's avatar proved unreliable too (Next's router cache can still
+// serve the previously rendered layout across that soft navigation). The
+// client calls router.refresh() itself after a successful sign-in, which
+// is the documented, reliable way to force fresh Server Component output.
 
 export async function signup(formData: FormData) {
   const email = formData.get("email") as string;
@@ -53,9 +46,13 @@ export async function signup(formData: FormData) {
   // account creation.
   await subscribeToAudience({ email, firstName: name });
 
-  // Usually we'd want to redirect them to a page telling them to check their email, 
-  // but if email confirmation is off, they will be logged in.
-  redirect("/");
+  // New accounts should never be auto-logged-in — they need to confirm
+  // their email and sign in explicitly. If email confirmation happens to be
+  // off in Supabase, signUp() above would have already created a session,
+  // so explicitly sign out here to undo that before redirecting.
+  await supabase.auth.signOut();
+
+  redirect("/login?message=confirm-email");
 }
 
 export async function signInWithGoogle(redirectTo?: string) {
@@ -90,5 +87,10 @@ export async function logout() {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
   await supabase.auth.signOut();
+  // Without this, Next's router cache can keep serving the previously
+  // rendered RootLayout (with the signed-in user's Header/avatar/email)
+  // for a while after sign-out, since navigating to "/" alone doesn't
+  // guarantee the layout segment's data gets refetched.
+  revalidatePath("/", "layout");
   redirect("/");
 }

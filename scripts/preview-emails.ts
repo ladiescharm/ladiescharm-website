@@ -20,6 +20,7 @@ import {
   orderShippedTemplate, paymentFailedTemplate,
 } from "../src/lib/email/templates/orders";
 import { newOrderAdminAlertTemplate } from "../src/lib/email/templates/admin";
+import { promotionTemplate, abandonedCartTemplate, backInStockTemplate, welcomeTemplate } from "../src/lib/email/templates/marketing";
 
 const OUT_DIR = join(process.cwd(), "email-previews");
 if (!existsSync(OUT_DIR)) mkdirSync(OUT_DIR, { recursive: true });
@@ -88,6 +89,38 @@ const templates: Record<string, { subject: string; html: string }> = {
     total: 5950,
     paymentSummary: "COD · Unpaid",
     dashboardUrl: "https://ladiescharm.com/admin/orders/10482",
+  }),
+
+  "marketing-01-sale": promotionTemplate({
+    eyebrowText: "For 48 Hours Only",
+    headline: "20% off everything",
+    bodyText: "Our biggest sale of the season is here — every earring, bracelet, and ring in the studio, discounted through Sunday night.",
+    discountCode: "CHARM20",
+    ctaLabel: "Shop the Sale",
+    ctaUrl: "https://ladiescharm.com/collections/sale",
+    secondaryLabel: "Browse new arrivals →",
+    secondaryUrl: "https://ladiescharm.com/collections/new",
+    finePrint: "Offer valid through July 29, 2026. Discount applies at checkout and cannot be combined with other codes.",
+  }),
+
+  "marketing-02-abandoned-cart": abandonedCartTemplate({
+    customerName: "Ayesha",
+    items: sampleItems.slice(0, 2),
+    cartUrl: "https://ladiescharm.com/cart",
+    discountCode: "COMEBACK10",
+  }),
+
+  "marketing-03-back-in-stock": backInStockTemplate({
+    customerName: "Ayesha",
+    productName: "Rose Quartz Drop Earrings",
+    productUrl: "https://ladiescharm.com/product/rose-quartz-drop-earrings",
+    price: 2400,
+  }),
+
+  "marketing-04-welcome": welcomeTemplate({
+    customerName: "Ayesha",
+    discountCode: "WELCOME10",
+    shopUrl: "https://ladiescharm.com/shop",
   }),
 };
 

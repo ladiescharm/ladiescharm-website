@@ -33,6 +33,12 @@ interface CartContextType {
     customizations: SelectedCustomizations
   ) => void;
   removeItem: (cartItemId: string) => void;
+  /** Removes several items at once and, unlike removeItem, awaits the DB
+   * removal instead of firing it in the background — needed by callers
+   * (e.g. checkout, placing a partial-cart order) that navigate away right
+   * after, since an un-awaited background removal can get cut off mid-flight
+   * by that navigation. */
+  removeItems: (cartItemIds: string[]) => Promise<void>;
   updateQuantity: (cartItemId: string, quantity: number) => void;
   clearCart: () => void;
   totalItems: number;
@@ -52,27 +58,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const [, startTransition] = useTransition();
 
-  // ── 1. Ensure the user has a session (anonymous if no real account) ──────────
+  // ── 1&2. Ensure a session exists, load the cart for it, and keep both in
+  // sync with auth state changes — most importantly SIGNED_OUT, so a
+  // logout doesn't leave the previous user's cart lingering in memory. ────
   useEffect(() => {
     const supabase = createClient();
+    let cancelled = false;
 
-    async function ensureSession() {
+    // Returns true if a session already existed. When it didn't, this signs
+    // in anonymously, which itself fires a SIGNED_IN event — the listener
+    // below reloads the cart for that, so callers only need to load the
+    // cart themselves when a session already existed (no event will fire).
+    async function ensureSession(): Promise<boolean> {
       const {
         data: { session },
       } = await supabase.auth.getSession();
 
       if (!session) {
-        // Sign in anonymously — gives us an auth.uid() so RLS works
         await supabase.auth.signInAnonymously();
+        return false;
       }
+      return true;
     }
-
-    ensureSession();
-  }, []);
-
-  // ── 2. Load cart from DB on mount (runs after session is ready) ──────────────
-  useEffect(() => {
-    let cancelled = false;
 
     async function loadCart() {
       setIsLoading(true);
@@ -89,9 +96,28 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    loadCart();
+    ensureSession().then((hadSession) => {
+      if (hadSession) loadCart();
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT") {
+        // Clear the outgoing user's cart from state immediately, then
+        // re-establish a fresh anonymous session so guest cart flows keep
+        // working — the SIGNED_IN event that fires from it is what
+        // triggers loadCart() below for that session's (empty) cart.
+        setItems([]);
+        supabase.auth.signInAnonymously();
+      } else if (event === "SIGNED_IN") {
+        loadCart();
+      }
+    });
+
     return () => {
       cancelled = true;
+      subscription.unsubscribe();
     };
   }, []);
 
@@ -202,6 +228,31 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     });
   }, []);
 
+  // ── 4b. removeItems — bulk, awaited (see interface doc above) ────────────────
+  const removeItems = useCallback(async (cartItemIds: string[]) => {
+    const idSet = new Set(cartItemIds);
+    let removedItems: CartItem[] = [];
+
+    setItems((prev) => {
+      removedItems = prev.filter((i) => idSet.has(i.cartItemId));
+      return prev.filter((i) => !idSet.has(i.cartItemId));
+    });
+
+    const dbIds = removedItems.map((i) => i.id).filter(Boolean);
+    if (dbIds.length === 0) return;
+
+    const results = await Promise.allSettled(dbIds.map((dbId) => removeCartItem(dbId)));
+    const anyFailed = results.some(
+      (r) => r.status === "rejected" || (r.status === "fulfilled" && r.value?.error)
+    );
+    if (anyFailed) {
+      console.error("removeItems SA failed for one or more items");
+      // Rollback everything we optimistically removed — simplest safe
+      // behavior when we can't tell exactly which ones failed.
+      setItems((prev) => [...prev, ...removedItems]);
+    }
+  }, []);
+
   // ── 5. updateQuantity — optimistic then server action ────────────────────────
   const updateQuantity = useCallback(
     (cartItemId: string, quantity: number) => {
@@ -271,6 +322,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         closeCart,
         addItem,
         removeItem,
+        removeItems,
         updateQuantity,
         clearCart,
         totalItems,

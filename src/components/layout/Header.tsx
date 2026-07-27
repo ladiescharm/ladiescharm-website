@@ -26,7 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { logout } from "@/app/(auth)/actions";
+import { LogoutButton } from "@/components/auth/LogoutButton";
 import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 import type { AnnouncementConfig } from "@/lib/announcement";
 
@@ -201,10 +201,10 @@ export function Header({
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem asChild>
-                      <button onClick={() => logout()} className="cursor-pointer flex w-full items-center text-red-600 focus:text-red-600">
+                      <LogoutButton className="cursor-pointer flex w-full items-center text-red-600 focus:text-red-600">
                         <LogOut className="mr-2 h-4 w-4" />
                         <span>Log out</span>
-                      </button>
+                      </LogoutButton>
                     </DropdownMenuItem>
                   </DropdownMenuContent>
                 </DropdownMenu>
@@ -440,16 +440,13 @@ export function Header({
           {/* Sign out */}
           {user && (
             <div className="border-t border-border/60 p-3">
-              <button
-                onClick={() => {
-                  setMobileOpen(false);
-                  logout();
-                }}
+              <LogoutButton
+                onClick={() => setMobileOpen(false)}
                 className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/5 hover:text-destructive"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign out
-              </button>
+              </LogoutButton>
             </div>
           )}
         </SheetContent>
