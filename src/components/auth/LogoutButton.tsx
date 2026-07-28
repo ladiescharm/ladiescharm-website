@@ -1,8 +1,9 @@
 "use client";
 
-import { forwardRef, useTransition, type ButtonHTMLAttributes } from "react";
+import { forwardRef, useId, useTransition, type ButtonHTMLAttributes } from "react";
 import { createClient } from "@/utils/supabase/client";
 import { logout } from "@/app/(auth)/actions";
+import { useNavigationProgress } from "@/components/layout/NavigationProgress";
 
 /**
  * Every logout entry point (Header desktop/mobile, admin sidebar, profile
@@ -30,8 +31,10 @@ import { logout } from "@/app/(auth)/actions";
 export const LogoutButton = forwardRef<
   HTMLButtonElement,
   ButtonHTMLAttributes<HTMLButtonElement>
->(function LogoutButton({ onClick, disabled, ...props }, ref) {
+>(function LogoutButton({ onClick, disabled, className, ...props }, ref) {
   const [isPending, startTransition] = useTransition();
+  const id = useId();
+  useNavigationProgress(id, isPending);
 
   const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
     // Preserve whatever onClick a wrapping asChild parent (e.g. Radix's
@@ -56,6 +59,7 @@ export const LogoutButton = forwardRef<
       type="button"
       onClick={handleClick}
       disabled={disabled || isPending}
+      className={`disabled:cursor-not-allowed disabled:opacity-60 ${className ?? ""}`}
       {...props}
     />
   );

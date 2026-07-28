@@ -99,18 +99,20 @@ export default async function RootLayout({
       className={`${playfair.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased`} data-scroll-behavior="smooth"
     >
       <body className="min-h-full flex flex-col">
-        <CartProvider>
-          <WishlistProvider>
-            <SiteLayoutWrapper categories={categoriesWithSubs} user={realUser} announcementConfig={announcementConfig} isAdminUser={isAdmin}>
-              {children}
-            </SiteLayoutWrapper>
-          </WishlistProvider>
-        </CartProvider>
-        <Toaster />
-        <Suspense fallback={null}>
-          <AuthErrorHandler />
-        </Suspense>
-        <SupabaseAuthListener />
+        <NavigationProgressProvider>
+          <CartProvider>
+            <WishlistProvider>
+              <SiteLayoutWrapper categories={categoriesWithSubs} user={realUser} announcementConfig={announcementConfig} isAdminUser={isAdmin}>
+                {children}
+              </SiteLayoutWrapper>
+            </WishlistProvider>
+          </CartProvider>
+          <Toaster />
+          <Suspense fallback={null}>
+            <AuthErrorHandler />
+          </Suspense>
+          <SupabaseAuthListener />
+        </NavigationProgressProvider>
       </body>
     </html>
   );

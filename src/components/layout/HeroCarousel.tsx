@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { CarouselIndicator, WRAP_MS } from "./CarouselIndicator";
 
 type HeroSlide = {
   eyebrow: string;
@@ -22,17 +23,6 @@ const UNSPLASH = (id: string, w: number) =>
   `https://images.unsplash.com/${id}?q=80&w=${w}&auto=format&fit=crop`;
 
 const AUTOPLAY_MS = 5000;
-
-const NUMBER_W = 20;
-const GAP = 10;
-const DASH_W = 36;
-const DASH_X = NUMBER_W + GAP;
-const SLOT_X = [0, DASH_X + DASH_W + GAP, DASH_X + DASH_W + GAP + NUMBER_W + GAP];
-const INDICATOR_W = SLOT_X[2] + NUMBER_W;
-
-const WRAP_OFFSET = 16;
-const EXIT_MS = 320;
-const ENTER_MS = 320;
 
 const slides: HeroSlide[] = [
   {
@@ -76,20 +66,19 @@ const slides: HeroSlide[] = [
   },
 ];
 
-type WrapStage = "exit" | "enter" | "settle";
-type WrapState = { index: number; stage: WrapStage } | null;
+// Just the wrapping slide's index, or null — the whole exit→jump→settle
+// motion now plays as one CSS animation, so there's no separate stage to
+// track in JS anymore.
+type WrapState = number | null;
 
 export function HeroCarousel() {
   const [active, setActive] = useState(0);
   const [wrap, setWrap] = useState<WrapState>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
-  const frames = useRef<number[]>([]);
 
   const clearPending = useCallback(() => {
     timers.current.forEach(clearTimeout);
     timers.current = [];
-    frames.current.forEach(cancelAnimationFrame);
-    frames.current = [];
   }, []);
 
   const goTo = useCallback(
@@ -103,24 +92,8 @@ export function HeroCarousel() {
         const isForwardStep = target === (prev + 1) % total;
 
         if (isForwardStep) {
-          setWrap({ index: prev, stage: "exit" });
-          timers.current.push(
-            setTimeout(() => {
-              setWrap({ index: prev, stage: "enter" });
-              frames.current.push(
-                requestAnimationFrame(() => {
-                  frames.current.push(
-                    requestAnimationFrame(() => {
-                      setWrap({ index: prev, stage: "settle" });
-                    })
-                  );
-                })
-              );
-              timers.current.push(
-                setTimeout(() => setWrap(null), ENTER_MS + 40)
-              );
-            }, EXIT_MS)
-          );
+          setWrap(prev);
+          timers.current.push(setTimeout(() => setWrap(null), WRAP_MS));
         } else {
           setWrap(null);
         }
@@ -142,17 +115,6 @@ export function HeroCarousel() {
 
   return (
     <section className="relative overflow-hidden bg-ivory">
-      <style jsx global>{`
-        @keyframes hero-progress-fill {
-          from {
-            transform: scaleX(0);
-          }
-          to {
-            transform: scaleX(1);
-          }
-        }
-      `}</style>
-
       <div className="mx-auto px-3 sm:px-5 lg:px-12">
         {/* Fixed desktop grid row height and explicit 12-column grid */}
         <div className="flex flex-col lg:grid lg:grid-cols-12 lg:row-span-1 min-[112rem]:h-240 2xl:h-200 xl:h-180 lg:h-140 gap-4 items-center relative">
@@ -190,109 +152,57 @@ export function HeroCarousel() {
             </div>
 
             {/* Indicator */}
-            <div className="mt-10 lg:mt-16 flex justify-center lg:justify-start text-xs">
-              <div className="relative" style={{ width: INDICATOR_W, height: 16 }}>
-                <span
-                  className="absolute top-1/2 -translate-y-1/2 h-px bg-charcoal/15 overflow-hidden"
-                  style={{ left: DASH_X, width: DASH_W }}
-                >
-                  <span
-                    key={active}
-                    className="absolute inset-0 origin-left bg-charcoal/60 animate-[hero-progress-fill_5000ms_linear_forwards]"
-                  />
-                </span>
-
-                {slides.map((_, i) => {
-                  const total = slides.length;
-                  const normalPos = (i - active + total) % total;
-                  const isWrapping = wrap?.index === i;
-
-                  let left = SLOT_X[normalPos];
-                  let opacity = 1;
-                  let nudge = 0;
-                  let transition = "left 500ms ease-in-out, opacity 500ms ease-in-out, transform 500ms ease-in-out";
-
-                  if (isWrapping && wrap) {
-                    if (wrap.stage === "exit") {
-                      left = SLOT_X[0];
-                      opacity = 0;
-                      nudge = -WRAP_OFFSET;
-                      transition = `opacity ${EXIT_MS}ms ease-in, transform ${EXIT_MS}ms ease-in`;
-                    } else if (wrap.stage === "enter") {
-                      left = SLOT_X[2];
-                      opacity = 0;
-                      nudge = WRAP_OFFSET;
-                      transition = "none";
-                    } else {
-                      left = SLOT_X[2];
-                      opacity = 1;
-                      nudge = 0;
-                      transition = `opacity ${ENTER_MS}ms ease-out, transform ${ENTER_MS}ms ease-out`;
-                    }
-                  }
-
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => goTo(i)}
-                      aria-label={`Show slide ${i + 1}`}
-                      aria-current={i === active}
-                      className={
-                        "absolute top-1/2 duration-300 transition-all " +
-                        (normalPos === 0
-                          ? "text-charcoal font-medium"
-                          : "text-charcoal/25 hover:text-charcoal/50")
-                      }
-                      style={{
-                        left,
-                        opacity,
-                        transform: `translate(${nudge}px, -50%)`,
-                      }}
-                    >
-                      {String(i + 1).padStart(2, "0")}
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="mt-10 lg:mt-16">
+              <CarouselIndicator
+                total={slides.length}
+                active={active}
+                wrap={wrap}
+                onSelect={goTo}
+                autoplayMs={AUTOPLAY_MS}
+              />
             </div>
           </div>
 
-          {/* 2. MAIN CENTER IMAGE (Cols 4 to 9, Row 1, centered background layer) */}
-          <div className="relative z-10 w-full h-95 sm:h-120 lg:h-full lg:col-span-6 lg:col-start-4 lg:row-start-1 overflow-hidden">
-            {slides.map((slide, i) => (
-              <Image
-                key={i}
-                src={slide.mainImage}
-                alt={slide.mainAlt}
-                fill
-                priority={i === 0}
-                sizes="(min-width: 1024px) 50vw, 100vw"
-                style={{ objectPosition: slide.mainPosition }}
-                className={`object-cover transition-opacity duration-700 ease-in-out ${
-                  i === active ? "opacity-100" : "opacity-0"
-                }`}
-              />
-            ))}
-            {/* Soft gradient scrim where text overlays the image */}
-            <div className="hidden lg:block absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-ivory/80 via-ivory/30 to-transparent pointer-events-none" />
-          </div>
+          {/* Main + detail images share this wrapper so the detail shot can
+              float as a small inset accent over the main image on mobile
+              (where there's no side column for it), while lg:contents makes
+              it disappear as a box at desktop — letting both images become
+              direct grid items again, exactly as before. */}
+            {/* 2. MAIN CENTER IMAGE (Cols 4 to 9, Row 1, centered background layer) */}
+            <div className="relative z-10 w-full h-95 sm:h-120 lg:h-full lg:col-span-6 lg:col-start-4 lg:row-start-1 overflow-hidden">
+              {slides.map((slide, i) => (
+                <Image
+                  key={i}
+                  src={slide.mainImage}
+                  alt={slide.mainAlt}
+                  fill
+                  priority={i === 0}
+                  sizes="(min-width: 1024px) 50vw, 100vw"
+                  style={{ objectPosition: slide.mainPosition }}
+                  className={`object-cover transition-opacity duration-700 ease-in-out ${
+                    i === active ? "opacity-100" : "opacity-0"
+                  }`}
+                />
+              ))}
+              {/* Soft gradient scrim where text overlays the image */}
+              <div className="hidden lg:block absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-ivory/80 via-ivory/30 to-transparent pointer-events-none" />
+            </div>
 
-          {/* 3. DETAIL RIGHT IMAGE (Cols 10 to 12, Row 1) */}
-          <div className="relative z-10 hidden lg:block lg:col-span-3 lg:col-start-10 lg:row-start-1 h-[85%] w-full overflow-hidden justify-self-end">
-            {slides.map((slide, i) => (
-              <Image
-                key={i}
-                src={slide.detailImage}
-                alt={slide.detailAlt}
-                fill
-                sizes="(min-width: 1024px) 25vw, 30vw"
-                style={{ objectPosition: slide.detailPosition }}
-                className={`object-cover transition-opacity duration-700 ease-in-out ${
-                  i === active ? "opacity-100" : "opacity-0"
-                }`}
-              />
-            ))}
+            {/* 3. DETAIL IMAGE — inset corner accent on mobile, right-hand column at lg+ */}
+            <div className="relative z-10  lg:col-span-3 lg:col-start-10 lg:row-start-1 h-[85%] w-full overflow-hidden justify-self-end">
+              {slides.map((slide, i) => (
+                <Image
+                  key={i}
+                  src={slide.detailImage}
+                  alt={slide.detailAlt}
+                  fill
+                  sizes="(min-width: 1024px) 25vw, 30vw"
+                  style={{ objectPosition: slide.detailPosition }}
+                  className={`object-cover transition-opacity duration-700 ease-in-out ${
+                    i === active ? "opacity-100" : "opacity-0"
+                  }`}
+                />
+              ))}
           </div>
 
         </div>

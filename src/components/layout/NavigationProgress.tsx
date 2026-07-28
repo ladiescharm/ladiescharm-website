@@ -55,7 +55,7 @@ export function NavigationProgressProvider({
       {children}
       <div
         aria-hidden
-        className={`pointer-events-none fixed inset-x-0 top-0 z-[60] h-0.5 overflow-hidden bg-blush transition-opacity duration-200 ${
+        className={`pointer-events-none fixed inset-x-0 top-0 z-60 h-0.5 overflow-hidden bg-blush transition-opacity duration-200 ${
           isActive ? "opacity-100" : "opacity-0"
         }`}
       >

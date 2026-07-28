@@ -9,12 +9,14 @@ import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Button } from "@/components/ui/button";
 import { signInWithGoogle } from "@/app/(auth)/actions";
 import { createClient } from "@/utils/supabase/client";
+import { useNavigationProgress } from "@/components/layout/NavigationProgress";
 import { toast } from "sonner";
-import { LogIn, MailCheck } from "lucide-react";
+import { LogIn, Loader2, MailCheck } from "lucide-react";
 import { FaGoogle } from "react-icons/fa";
 
 export default function LoginPage() {
   const [isPending, startTransition] = useTransition();
+  useNavigationProgress("login-page", isPending);
   const router = useRouter();
   const searchParams = useSearchParams();
   const [redirectTo, setRedirectTo] = useState<string>("/");
@@ -109,7 +111,11 @@ export default function LoginPage() {
         </div>
 
         <ShimmerButton className="w-full" type="submit" disabled={isPending}>
-          {isPending ? "Signing in..." : (
+          {isPending ? (
+            <span className="flex items-center gap-2">
+              <Loader2 className="w-4 h-4 animate-spin" /> Signing in...
+            </span>
+          ) : (
             <span className="flex items-center gap-2">
               <LogIn className="w-4 h-4" /> Sign In
             </span>
@@ -138,7 +144,11 @@ export default function LoginPage() {
         }}
         disabled={isPending}
       >
-        <FaGoogle className="mr-2 h-4 w-4" />
+        {isPending ? (
+          <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+        ) : (
+          <FaGoogle className="mr-2 h-4 w-4" />
+        )}
         Google
       </Button>
 
