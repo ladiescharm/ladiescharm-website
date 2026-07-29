@@ -38,31 +38,31 @@ const slides: HeroSlide[] = [
     mainAlt: "Woman wearing a delicate gold necklace over a white blazer",
     detailAlt: "Gold bracelets stacked on a woman's wrist",
   },
+  // {
+  //   eyebrow: "New Season",
+  //   headingLine1: "Timeless Necklaces",
+  //   headingLine2: "& Earrings",
+  //   ctaLabel: "Shop Jewelry",
+  //   ctaHref: "/category/jewelry",
+  //   mainImage: UNSPLASH("photo-1592317295760-5c1f677dfc78", 1400),
+  //   mainPosition: "center",
+  //   detailImage: UNSPLASH("photo-1606760227091-3dd870d97f1d", 900),
+  //   detailPosition: "center",
+  //   mainAlt: "Woman wearing layered gold pendant necklaces",
+  //   detailAlt: "Gold and silver beaded necklace laid flat",
+  // },
   {
-    eyebrow: "New Season",
-    headingLine1: "Timeless Necklaces",
-    headingLine2: "& Earrings",
+    eyebrow: "Handcrafted Jewelry",
+    headingLine1: "Exquisite Designs",
+    headingLine2: "For Every Occasion",
     ctaLabel: "Shop Jewelry",
-    ctaHref: "/category/jewelry",
-    mainImage: UNSPLASH("photo-1592317295760-5c1f677dfc78", 1400),
+    ctaHref: "/category/customized-jewelry",
+    mainImage: '/carousel/customized-jewelry-1.png',
     mainPosition: "center",
-    detailImage: UNSPLASH("photo-1606760227091-3dd870d97f1d", 900),
+    detailImage: '/carousel/customized-jewelry-2.png',
     detailPosition: "center",
-    mainAlt: "Woman wearing layered gold pendant necklaces",
-    detailAlt: "Gold and silver beaded necklace laid flat",
-  },
-  {
-    eyebrow: "Handcrafted Luxury",
-    headingLine1: "Statement Earrings",
-    headingLine2: "& Rings",
-    ctaLabel: "Shop Jewelry",
-    ctaHref: "/category/jewelry",
-    mainImage: UNSPLASH("photo-1694062045776-f48d9b6de57e", 1400),
-    mainPosition: "center",
-    detailImage: UNSPLASH("photo-1592317295760-5c1f677dfc78", 900),
-    detailPosition: "center",
-    mainAlt: "Woman wearing a gold necklace and matching earrings",
-    detailAlt: "Gold ring set with a green gemstone",
+    mainAlt: "",
+    detailAlt: "",
   },
 ];
 
@@ -118,7 +118,7 @@ export function HeroCarousel() {
       <div className="mx-auto px-3 sm:px-5 lg:px-12">
         {/* Fixed desktop grid row height and explicit 12-column grid */}
         <div className="flex flex-col lg:grid lg:grid-cols-12 lg:row-span-1 min-[112rem]:h-240 2xl:h-200 xl:h-180 lg:h-140 gap-4 items-center relative">
-          
+
           {/* 1. TEXT CONTENT (Cols 1 to 5, Row 1, higher z-index) */}
           <div className="relative z-20 w-full lg:col-span-5 lg:col-start-1 lg:row-start-1 flex flex-col justify-center text-center lg:text-left py-10 lg:py-0">
             <div className="relative min-h-65 sm:min-h-75 lg:min-h-80">
@@ -168,41 +168,39 @@ export function HeroCarousel() {
               (where there's no side column for it), while lg:contents makes
               it disappear as a box at desktop — letting both images become
               direct grid items again, exactly as before. */}
-            {/* 2. MAIN CENTER IMAGE (Cols 4 to 9, Row 1, centered background layer) */}
-            <div className="relative z-10 w-full h-95 sm:h-120 lg:h-full lg:col-span-6 lg:col-start-4 lg:row-start-1 overflow-hidden">
-              {slides.map((slide, i) => (
-                <Image
-                  key={i}
-                  src={slide.mainImage}
-                  alt={slide.mainAlt}
-                  fill
-                  priority={i === 0}
-                  sizes="(min-width: 1024px) 50vw, 100vw"
-                  style={{ objectPosition: slide.mainPosition }}
-                  className={`object-cover transition-opacity duration-700 ease-in-out ${
-                    i === active ? "opacity-100" : "opacity-0"
+          {/* 2. MAIN CENTER IMAGE (Cols 4 to 9, Row 1, centered background layer) */}
+          <div className="relative z-10 w-full h-95 sm:h-120 lg:h-full lg:col-span-6 lg:col-start-4 lg:row-start-1 overflow-hidden">
+            {slides.map((slide, i) => (
+              <Image
+                key={i}
+                src={slide.mainImage}
+                alt={slide.mainAlt}
+                fill
+                priority={i === 0}
+                sizes="(min-width: 1024px) 50vw, 100vw"
+                style={{ objectPosition: slide.mainPosition }}
+                className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
                   }`}
-                />
-              ))}
-              {/* Soft gradient scrim where text overlays the image */}
-              <div className="hidden lg:block absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-ivory/80 via-ivory/30 to-transparent pointer-events-none" />
-            </div>
+              />
+            ))}
+            {/* Soft gradient scrim where text overlays the image */}
+            <div className="hidden lg:block absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-ivory/80 via-ivory/30 to-transparent pointer-events-none" />
+          </div>
 
-            {/* 3. DETAIL IMAGE — inset corner accent on mobile, right-hand column at lg+ */}
-            <div className="relative z-10  lg:col-span-3 lg:col-start-10 lg:row-start-1 h-[85%] w-full overflow-hidden justify-self-end">
-              {slides.map((slide, i) => (
-                <Image
-                  key={i}
-                  src={slide.detailImage}
-                  alt={slide.detailAlt}
-                  fill
-                  sizes="(min-width: 1024px) 25vw, 30vw"
-                  style={{ objectPosition: slide.detailPosition }}
-                  className={`object-cover transition-opacity duration-700 ease-in-out ${
-                    i === active ? "opacity-100" : "opacity-0"
+          {/* 3. DETAIL IMAGE — inset corner accent on mobile, right-hand column at lg+ */}
+          <div className="relative z-10  lg:col-span-3 lg:col-start-10 lg:row-start-1 h-[85%] w-full overflow-hidden justify-self-end">
+            {slides.map((slide, i) => (
+              <Image
+                key={i}
+                src={slide.detailImage}
+                alt={slide.detailAlt}
+                fill
+                sizes="(min-width: 1024px) 25vw, 30vw"
+                style={{ objectPosition: slide.detailPosition }}
+                className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
                   }`}
-                />
-              ))}
+              />
+            ))}
           </div>
 
         </div>

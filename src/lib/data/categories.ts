@@ -11,6 +11,7 @@ export async function getTopCategories(): Promise<Category[]> {
     .select("*")
     .is("parent_id", null)
     .neq("slug", "uncategorized")
+    .eq("hidden", false)
     .order("sort_order", { ascending: true });
 
   if (error) {
@@ -28,6 +29,7 @@ export async function getSubcategories(parentId: number): Promise<Category[]> {
     .from("categories")
     .select("*")
     .eq("parent_id", parentId)
+    .eq("hidden", false)
     .order("sort_order", { ascending: true });
 
   if (error) {
@@ -62,7 +64,8 @@ export async function getAllCategorySlugs(): Promise<string[]> {
   const { data, error } = await supabase
     .from("categories")
     .select("slug")
-    .not("slug", "is", null);
+    .not("slug", "is", null)
+    .eq("hidden", false);
 
   if (error) {
     console.error("Error fetching all category slugs:", error);

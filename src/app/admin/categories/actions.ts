@@ -25,6 +25,7 @@ export interface CreateCategoryInput {
   imageUrl?: Category["image_url"];
   parentId?: Category["parent_id"];
   sortOrder?: Category["sort_order"];
+  hidden?: Category["hidden"];
 }
 
 export async function createCategory(input: CreateCategoryInput) {
@@ -42,6 +43,7 @@ export async function createCategory(input: CreateCategoryInput) {
       image_url: input.imageUrl || null,
       parent_id: input.parentId || null,
       sort_order: input.sortOrder || 0,
+      hidden: input.hidden ?? false,
     })
     .select("id")
     .single();
@@ -72,6 +74,7 @@ export async function updateCategory(input: UpdateCategoryInput) {
       image_url: input.imageUrl || null,
       parent_id: input.parentId || null,
       sort_order: input.sortOrder || 0,
+      hidden: input.hidden ?? false,
     })
     .eq("id", input.categoryId);
 
@@ -79,6 +82,19 @@ export async function updateCategory(input: UpdateCategoryInput) {
     return { error: error.message };
   }
 
+  return { success: true };
+}
+
+export async function toggleCategoryHidden(categoryId: number, hidden: boolean) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { error } = await admin
+    .from("categories")
+    .update({ hidden })
+    .eq("id", categoryId);
+
+  if (error) return { error: error.message };
   return { success: true };
 }
 
@@ -104,7 +120,7 @@ export async function getAdminCategoriesDetailed() {
   const { data, error } = await admin
     .from("categories")
     .select(`
-      id, name, slug, description, sort_order, image_url, created_at,
+      id, name, slug, description, sort_order, image_url, hidden, created_at,
       parent:categories!parent_id(id, name)
     `)
     .order("sort_order", { ascending: true })

@@ -6,6 +6,7 @@ export interface Category {
   image_url: string | null;
   parent_id: number | null;
   sort_order: number;
+  hidden: boolean;
 }
 
 export interface CustomizationOption {

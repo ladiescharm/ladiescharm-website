@@ -46,6 +46,7 @@ create table public.categories (
   image_url text null,
   parent_id bigint null,
   sort_order integer default 0,
+  hidden boolean not null default false,
   constraint categories_pkey primary key (id),
   constraint categories_parent_id_fkey foreign KEY (parent_id) references categories (id) on update CASCADE on delete set null
 ) TABLESPACE pg_default;

@@ -60,13 +60,20 @@ export default async function AdminCategoriesPage() {
                     )}
                   </div>
                   <div>
-                    <Link 
-                      href={`/category/${category.slug}`} 
-                      target="_blank"
-                      className="font-medium text-foreground leading-tight hover:underline"
-                    >
-                      {category.name}
-                    </Link>
+                    <div className="flex items-center gap-2">
+                      <Link 
+                        href={`/category/${category.slug}`} 
+                        target="_blank"
+                        className="font-medium text-foreground leading-tight hover:underline"
+                      >
+                        {category.name}
+                      </Link>
+                      {category.hidden && (
+                        <Badge variant="outline" className="text-[11px] text-muted-foreground">
+                          Hidden
+                        </Badge>
+                      )}
+                    </div>
                     {category.description && (
                       <p className="text-xs text-muted-foreground mt-0.5 max-w-xs truncate">{category.description}</p>
                     )}
@@ -88,6 +95,7 @@ export default async function AdminCategoriesPage() {
                   categoryId={category.id}
                   categoryName={category.name}
                   productCount={category.product_count}
+                  hidden={category.hidden}
                 />
               </TableCell>
             </TableRow>

@@ -10,7 +10,7 @@ import { getProductsByCategory, getAllProducts } from "@/lib/data/products";
 import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
 import { CategorySearchBar } from "@/components/category/CategorySearchBar";
 import type { Metadata } from "next";
-import type { Product } from "@/lib/types";
+import type { Product, Category } from "@/lib/types";
 import { ChevronRight, SearchX } from "lucide-react";
 import MiniSearch from "minisearch";
 
@@ -111,6 +111,12 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     : await getCategoryBySlug(slug);
 
   if (!category) {
+    notFound();
+  }
+
+  // Hidden categories are excluded from menus/listings; treat direct URL
+  // access the same way as a nonexistent category rather than exposing it.
+  if (!isAllProducts && (category as Category).hidden) {
     notFound();
   }
 

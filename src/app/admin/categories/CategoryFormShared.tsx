@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Switch } from "@/components/ui/switch";
 import type { Category } from "@/lib/types";
 import { uploadImage } from "../actions";
 import { createCategory, updateCategory, CreateCategoryInput, UpdateCategoryInput } from "./actions";
@@ -95,6 +96,7 @@ export function CategoryForm({
   const [imageUrl, setImageUrl] = useState(existingCategory?.image_url ?? "");
   const [parentId, setParentId] = useState(existingCategory?.parent_id ? String(existingCategory.parent_id) : "");
   const [sortOrder, setSortOrder] = useState(existingCategory?.sort_order ?? 0);
+  const [hidden, setHidden] = useState(existingCategory?.hidden ?? false);
   const [isUploading, setIsUploading] = useState(false);
 
   const [aiPrompt, setAiPrompt] = useState("");
@@ -110,8 +112,9 @@ export function CategoryForm({
     imageUrl: existingCategory?.image_url ?? "",
     parentId: existingCategory?.parent_id ? String(existingCategory.parent_id) : "",
     sortOrder: existingCategory?.sort_order ?? 0,
+    hidden: existingCategory?.hidden ?? false,
   }));
-  const currentSnapshot = JSON.stringify({ name, slug, description, imageUrl, parentId, sortOrder });
+  const currentSnapshot = JSON.stringify({ name, slug, description, imageUrl, parentId, sortOrder, hidden });
   
   const isDirty = currentSnapshot !== initialSnapshotRef.current || Boolean(aiPrompt);
   const { isConfirmOpen, confirmLeave, cancelLeave, guardedNavigate, setClean } = useUnsavedChangesGuard(isDirty);
@@ -199,6 +202,7 @@ export function CategoryForm({
           imageUrl,
           parentId: parentId ? Number(parentId) : undefined,
           sortOrder: Number(sortOrder) || 0,
+          hidden,
         };
         const result = await updateCategory(payload);
         if (result.error) throw new Error(result.error);
@@ -211,6 +215,7 @@ export function CategoryForm({
           imageUrl,
           parentId: parentId ? Number(parentId) : undefined,
           sortOrder: Number(sortOrder) || 0,
+          hidden,
         };
         const result = await createCategory(payload);
         if (result.error) throw new Error(result.error);
@@ -339,6 +344,15 @@ export function CategoryForm({
 
             <Field label="Sort Order" hint="Lower numbers appear first">
               <Input type="number" value={sortOrder} onChange={e => setSortOrder(Number(e.target.value))} className="max-w-30" />
+            </Field>
+
+            <Field label="Hidden" hint="Hide this category from the storefront without deleting it">
+              <div className="flex items-center gap-3">
+                <Switch checked={hidden} onCheckedChange={setHidden} />
+                <span className="text-sm text-muted-foreground">
+                  {hidden ? "Hidden — not visible to customers" : "Visible to customers"}
+                </span>
+              </div>
             </Field>
           </div>
         </div>

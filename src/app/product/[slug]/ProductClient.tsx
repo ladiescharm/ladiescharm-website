@@ -65,6 +65,8 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
   const { addItem } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const [quantity, setQuantity] = useState(1);
+  const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
+  const isDescriptionLong = (product.product_description?.length ?? 0) > 240;
   const [customizations, setCustomizations] = useState<SelectedCustomizations>({});
   const [specialNote, setSpecialNote] = useState("");
   const isWishlisted = isInWishlist(product.id);
@@ -185,6 +187,12 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
   const LOW_STOCK_THRESHOLD = 5;
   const isOutOfStock = currentStock < 1;
   const isLowStock = currentStock > 0 && currentStock <= LOW_STOCK_THRESHOLD;
+
+  useEffect(() => {
+    if (currentStock > 0) {
+      setQuantity((q) => Math.min(q, currentStock));
+    }
+  }, [currentStock]);
 
   const hasDiscount = currentComparePrice && currentComparePrice > currentPrice;
   const discountPercent = hasDiscount
@@ -812,9 +820,26 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                 )}
               </div>
 
-              <p className="mt-4 text-sm text-charcoal/70 leading-relaxed whitespace-pre-line">
-                {product.product_description}
-              </p>
+              {product.product_description && (
+                <div className="mt-4">
+                  <p
+                    className={`text-sm text-charcoal/70 leading-relaxed whitespace-pre-line ${
+                      isDescriptionExpanded ? "" : "line-clamp-4"
+                    }`}
+                  >
+                    {product.product_description}
+                  </p>
+                  {isDescriptionLong && (
+                    <button
+                      type="button"
+                      onClick={() => setIsDescriptionExpanded((v) => !v)}
+                      className="mt-1.5 text-xs font-medium text-rose-petal hover:text-velvet transition-colors"
+                    >
+                      {isDescriptionExpanded ? "Show less" : "Read more"}
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* Highlights */}
               {product.highlights && (
@@ -967,8 +992,9 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                   {quantity}
                 </span>
                 <button
-                  onClick={() => setQuantity(quantity + 1)}
-                  className="w-10 h-10 flex items-center justify-center hover:bg-blush transition-colors rounded-r-lg"
+                  onClick={() => setQuantity((q) => Math.min(currentStock, q + 1))}
+                  disabled={quantity >= currentStock}
+                  className="w-10 h-10 flex items-center justify-center hover:bg-blush transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                   aria-label="Increase quantity"
                 >
                   <Plus className="w-4 h-4" />
@@ -1116,8 +1142,9 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
               {quantity}
             </span>
             <button
-              onClick={() => setQuantity(quantity + 1)}
-              className="w-9 h-9 flex items-center justify-center hover:bg-blush transition-colors rounded-r-lg"
+              onClick={() => setQuantity((q) => Math.min(currentStock, q + 1))}
+              disabled={quantity >= currentStock}
+              className="w-9 h-9 flex items-center justify-center hover:bg-blush transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               aria-label="Increase quantity"
             >
               <Plus className="w-3.5 h-3.5" />
