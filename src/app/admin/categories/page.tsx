@@ -1,5 +1,6 @@
 import { getAdminCategoriesDetailed } from "./actions";
 import Link from "next/link";
+import Image from "next/image";
 import { Plus, FolderTree } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -51,9 +52,9 @@ export default async function AdminCategoriesPage() {
             <TableRow key={category.id}>
               <TableCell>
                 <div className="flex items-center gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted/20">
+                  <div className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted/20">
                     {category.image_url ? (
-                      <img src={category.image_url} alt={category.name} className="h-full w-full object-cover" />
+                      <Image src={category.image_url} alt={category.name} fill sizes="40px" className="object-cover" />
                     ) : (
                       <FolderTree className="h-4 w-4 text-muted-foreground/50" />
                     )}

@@ -1,5 +1,6 @@
 import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
+import Image from "next/image";
 import type { Product } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { WishlistButton } from "@/components/ui/WishlistButton";
@@ -28,10 +29,12 @@ export function ProductCard({ product }: ProductCardProps) {
       <div className="relative overflow-hidden rounded-2xl bg-champagne/50 aspect-square mb-3">
         {/* Product Image or Placeholder */}
         {product.images && product.images.length > 0 ? (
-          <img
+          <Image
             src={product.images[0]}
             alt={product.name}
-            className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+            fill
+            sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 28vw, (min-width: 640px) 45vw, 50vw"
+            className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
           <div className="absolute inset-0 bg-linear-to-br from-blush via-champagne to-blush/60 flex items-center justify-center product-card-image transition-transform duration-500 group-hover:scale-105">

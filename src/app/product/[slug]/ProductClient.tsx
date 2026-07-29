@@ -4,6 +4,7 @@ import { formatPrice } from "@/lib/utils";
 import type React from "react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import Autoplay from "embla-carousel-autoplay";
 import { useCart } from "@/components/cart/CartProvider";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
@@ -541,13 +542,15 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                 >
                   <CarouselContent className="ml-0 h-full">
                     {galleryImages.map((img, idx) => (
-                      <CarouselItem key={idx} className="pl-0 h-full">
-                        {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img
+                      <CarouselItem key={idx} className="pl-0 h-full relative">
+                        <Image
                           src={img}
                           alt={product.name}
+                          fill
+                          priority={idx === 0}
+                          sizes="(min-width: 1024px) 50vw, 100vw"
                           draggable={false}
-                          className="w-full h-full object-cover"
+                          className="object-cover"
                         />
                       </CarouselItem>
                     ))}
@@ -677,7 +680,7 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                     aria-label={`Product image ${idx + 1}`}
                     aria-current={heroIndex === idx}
                   >
-                    <img src={img} alt="" className="w-full h-full object-cover" />
+                    <Image src={img} alt="" fill sizes="64px" className="object-cover" />
                   </button>
                 ))}
 
@@ -733,7 +736,7 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                                   aria-label={`${blockItem.label} image ${imgIdx + 1}`}
                                   aria-current={heroIndex === galleryIdx}
                                 >
-                                  <img src={img} alt="" className="w-full h-full object-cover" />
+                                  <Image src={img} alt="" fill sizes="64px" className="object-cover" />
                                 </button>
                               );
                             })}

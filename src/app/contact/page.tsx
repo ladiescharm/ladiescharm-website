@@ -117,7 +117,7 @@ export default function ContactPage() {
                   <FaInstagram className="w-4 h-4" />
                   Instagram
                 </a>
-                <a
+                {/* <a
                   href="https://www.facebook.com/ladiescharmofficial"
                   target="_blank"
                   rel="noopener noreferrer"
@@ -125,7 +125,7 @@ export default function ContactPage() {
                 >
                   <FaFacebook className="w-4 h-4" />
                   Facebook
-                </a>
+                </a> */}
                 <a
                   href="https://www.daraz.pk/shop/6ribznjt"
                   target="_blank"

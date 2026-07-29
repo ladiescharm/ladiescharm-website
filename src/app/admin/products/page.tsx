@@ -1,5 +1,6 @@
 import { getAdminProducts } from "./actions";
 import Link from "next/link";
+import Image from "next/image";
 import { Plus, Package, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -85,9 +86,9 @@ export default async function AdminProductsPage() {
               <TableRow key={product.id}>
                 <TableCell>
                   <div className="flex items-center gap-3">
-                    <div className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted/20">
+                    <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted/20">
                       {thumbnailUrl ? (
-                        <img src={thumbnailUrl} alt={product.name} className="h-full w-full object-cover" />
+                        <Image src={thumbnailUrl} alt={product.name} fill sizes="44px" className="object-cover" />
                       ) : (
                         <Package className="h-4 w-4 text-muted-foreground/50" />
                       )}

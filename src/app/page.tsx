@@ -150,7 +150,7 @@ export default async function Home() {
               </h2>
             </div>
             <Link
-              href="/category/jewelry"
+              href="/category/all"
               className="hidden sm:flex items-center gap-1 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
             >
               View all
@@ -166,7 +166,7 @@ export default async function Home() {
 
           <div className="sm:hidden mt-8 text-center">
             <Link
-              href="/category/jewelry"
+              href="/category/all"
               className="inline-flex items-center gap-1 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
             >
               View all products
@@ -191,7 +191,7 @@ export default async function Home() {
             colours, sizes, and materials — and we&apos;ll help bring your vision to life.
           </p>
           <div className="mt-8">
-            <Link href="/category/findings">
+            <Link href="/category/customized-jewelry">
               <ShimmerButton
                 size="lg"
                 className="bg-white text-velvet hover:bg-blush hover:text-charcoal"

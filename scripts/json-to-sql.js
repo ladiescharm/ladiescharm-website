@@ -4,7 +4,7 @@
 // Two subcommands:
 //
 //   node json-to-sql.js generate --input data.json --schema schema.sql [--output out.sql] [--start-ids '{"categories":1}']
-//   node json-to-sql.js validate --input data.json --schema schema.sql
+//   node json-to-sql.js generate --input products.recategorized.json --schema schema.sql --output products.sql
 //
 // `generate` reads the table shape (columns, NOT NULL/default, foreign keys,
 // insertion order) straight from schema.sql instead of a hardcoded table list,

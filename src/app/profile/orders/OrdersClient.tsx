@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Image from "next/image";
 import { CancelOrderButton } from "./CancelOrderButton";
 import { ReturnOrderButton } from "./ReturnOrderButton";
 import { WriteReviewButton } from "./WriteReviewButton";
@@ -329,9 +330,8 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                               <div key={item.id} className="flex items-start justify-between gap-3 text-sm">
                                 <div className="flex min-w-0 flex-1 items-start gap-3">
                                   {imageUrl ? (
-                                    <div className="w-14 h-14 rounded-md border border-border bg-muted overflow-hidden shrink-0">
-                                      {/* eslint-disable-next-line @next/next/no-img-element */}
-                                      <img src={imageUrl} alt={item.product_name} className="w-full h-full object-cover" />
+                                    <div className="relative w-14 h-14 rounded-md border border-border bg-muted overflow-hidden shrink-0">
+                                      <Image src={imageUrl} alt={item.product_name} fill sizes="56px" className="object-cover" />
                                     </div>
                                   ) : (
                                     <div className="w-14 h-14 rounded-md border border-border bg-muted flex items-center justify-center shrink-0">
