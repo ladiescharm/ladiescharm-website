@@ -45,19 +45,20 @@ shaped like:
 
 USAGE
 -----
-    python daraz_to_json.py --input-dir ./csv_exports --output products.json
+    uv run scripts/csv-to-json.py --input-dir scripts/csv --output scripts/products.json
 
 The --input-dir must contain these files, named exactly as Daraz exports them:
     basic.csv
     freight.csv
     pricestock.csv
     skuimg.csv
-    attribute-beads.csv                    (optional, used for category + tags)
-    attribute-DIYaccessoriesandothers.csv  (optional, used for category + tags)
+    attribute-*.csv   (optional, any number -- auto-discovered; each one is
+                       used for category assignment + tags/highlights. Any
+                       file with "_hide" in its name is skipped.)
 
 NOTES / ASSUMPTIONS (read before trusting the output blindly)
 ---------------------------------------------------------------
-1. "Product ID" (basic/freight/pricestock) and "id" (skuimg) are treated as
+1. "Product ID" (basic/freight/pricestock/skuimg) are treated as
    the same product-level key. "SellerSKU" is the variant-level key shared
    by freight/pricestock/skuimg.
 2. A product is treated as "simple" (no variants) if it has exactly one
@@ -74,8 +75,13 @@ NOTES / ASSUMPTIONS (read before trusting the output blindly)
    below, which you can customize.
 4. "availability" on a variant = status == "active" AND quantity > 0.
 5. Category is assigned by checking which attribute-*.csv file (if any)
-   contains the Product ID. Rename/extend OPTIONAL_ATTRIBUTE_FILES for your
-   other Daraz categories. Products in neither file land in "Uncategorized".
+   contains the Product ID. Every attribute-*.csv file present in
+   --input-dir is picked up automatically (any file with "_hide" in its
+   name is skipped, mirroring Daraz's hidden template sheets) -- you don't
+   need to register new categories anywhere. If the auto-derived category
+   name (from the filename) isn't pretty enough, add an override in
+   CATEGORY_DISPLAY_NAMES. Products in no attribute file land in
+   "Uncategorized".
 6. Main Description HTML is stripped to plain text for product_description.
    Install beautifulsoup4 (`pip install beautifulsoup4`) for cleaner results;
    falls back to a regex tag-stripper if it isn't installed.
@@ -97,11 +103,13 @@ import pandas as pd
 
 REQUIRED_FILES = ["basic.csv", "freight.csv", "pricestock.csv", "skuimg.csv"]
 
-# category_name -> attribute csv filename. Add more as you export more
-# Daraz categories (e.g. "Necklaces": "attribute-necklaces.csv").
-OPTIONAL_ATTRIBUTE_FILES = {
-    "Beads": "attribute-beads.csv",
-    "DIY Accessories & Others": "attribute-DIYaccessoriesandothers.csv",
+# Optional "pretty" display-name overrides for specific attribute-*.csv
+# files. Every attribute-*.csv file in --input-dir is discovered and used
+# automatically (see discover_attribute_files() below) -- you only need an
+# entry here if the auto-derived name from the filename isn't good enough.
+CATEGORY_DISPLAY_NAMES = {
+    "attribute-beads.csv": "Beads",
+    "attribute-DIYaccessoriesandothers.csv": "DIY Accessories & Others",
 }
 
 
@@ -182,6 +190,38 @@ def load_csv(path: Path) -> pd.DataFrame:
     return pd.read_csv(path, dtype=str, keep_default_na=True)
 
 
+def prettify_attribute_filename(fname: str) -> str:
+    """
+    Best-effort human-readable category name derived from an
+    'attribute-<slug>.csv' filename, e.g. 'attribute-beads.csv' -> 'Beads'.
+    Checks CATEGORY_DISPLAY_NAMES first. Acronym-run filenames like
+    'DIYaccessoriesandothers' (no capital at the start of each word) can't
+    be perfectly reversed automatically -- add an override in
+    CATEGORY_DISPLAY_NAMES for those instead of relying on this guess.
+    """
+    if fname in CATEGORY_DISPLAY_NAMES:
+        return CATEGORY_DISPLAY_NAMES[fname]
+    stem = re.sub(r"^attribute-", "", fname, flags=re.IGNORECASE)
+    stem = re.sub(r"\.csv$", "", stem, flags=re.IGNORECASE)
+    stem = re.sub(r"([A-Z]+)([A-Z][a-z])", r"\1 \2", stem)  # ABCDef -> ABC Def
+    stem = re.sub(r"([a-z0-9])([A-Z])", r"\1 \2", stem)      # abcDef -> abc Def
+    return stem.replace("-", " ").replace("_", " ").strip().title()
+
+
+def discover_attribute_files(input_dir: Path) -> dict:
+    """
+    Return {csv_filename: category_display_name} for every 'attribute-*.csv'
+    file found in input_dir, skipping any whose name contains '_hide'
+    (mirrors the Daraz template's hidden reference sheets).
+    """
+    found = {}
+    for fpath in sorted(input_dir.glob("attribute-*.csv")):
+        if "_hide" in fpath.name.lower():
+            continue
+        found[fpath.name] = prettify_attribute_filename(fpath.name)
+    return found
+
+
 # ---------------------------------------------------------------------------
 # Core conversion
 # ---------------------------------------------------------------------------
@@ -195,11 +235,11 @@ def build_products(input_dir: Path) -> dict:
     basic["Product ID"] = basic["Product ID"].astype(str).str.strip()
     freight["Product ID"] = freight["Product ID"].astype(str).str.strip()
     pricestock["Product ID"] = pricestock["Product ID"].astype(str).str.strip()
-    skuimg["id"] = skuimg["id"].astype(str).str.strip()
+    skuimg["Product ID"] = skuimg["Product ID"].astype(str).str.strip()
 
     freight_r = freight.rename(columns={"Product ID": "product_id"})
     pricestock_r = pricestock.rename(columns={"Product ID": "product_id"})
-    skuimg_r = skuimg.rename(columns={"id": "product_id"})
+    skuimg_r = skuimg.rename(columns={"Product ID": "product_id"})
 
     freight_cols = ["product_id", "SellerSKU", "*Package Weight (kg)",
                     "*Package Length (cm)", "*Package Width (cm)",
@@ -219,10 +259,8 @@ def build_products(input_dir: Path) -> dict:
     # ---- category + attribute (tags/highlights) lookup ----
     category_for_id = {}
     attribute_data = {}
-    for cat_name, fname in OPTIONAL_ATTRIBUTE_FILES.items():
+    for fname, cat_name in discover_attribute_files(input_dir).items():
         fpath = input_dir / fname
-        if not fpath.exists():
-            continue
         df = load_csv(fpath)
         if "Product ID" not in df.columns:
             continue
@@ -280,7 +318,7 @@ def build_products(input_dir: Path) -> dict:
             "dimensions_at_variant_level": is_multi_variant,
             "is_featured": False,
             "is_new": False,
-            "tags": tags,
+            "tags": [],
             "product_images": product_images,
             "product_options": [],
             "product_variants": [],
@@ -298,10 +336,13 @@ def build_products(input_dir: Path) -> dict:
                 combo = clean_text(vrow.get("Variations Combo")) or clean_text(vrow.get("SellerSKU"))
                 combos.append(combo)
             distinct_combos = sorted({c for c in combos if c})
+            has_variant_images = any(
+                row_images(vrow, skuimg_img_cols) for _, vrow in variants_df.iterrows()
+            )
 
             product["product_options"] = [{
                 "name": "Variant",
-                "has_images": True,
+                "has_images": has_variant_images,
                 "product_option_values": [{"value": v} for v in distinct_combos],
             }]
 
