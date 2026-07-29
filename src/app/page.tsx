@@ -122,18 +122,6 @@ export default async function Home() {
               <CategoryCard key={category.id} category={category} />
             ))}
           </div>
-
-          {hasMoreCategories && (
-            <div className="mt-10 flex justify-center">
-              <Link
-                href="/category/all"
-                className="inline-flex items-center gap-2 text-sm font-medium text-rose-petal hover:text-velvet transition-colors border border-rose-petal/30 hover:border-rose-petal px-6 py-3 rounded-full"
-              >
-                Browse All Categories
-                <ArrowRight className="w-4 h-4" />
-              </Link>
-            </div>
-          )}
         </div>
       </section>
 
@@ -191,7 +179,7 @@ export default async function Home() {
             colours, sizes, and materials — and we&apos;ll help bring your vision to life.
           </p>
           <div className="mt-8">
-            <Link href="/category/customized-jewelry">
+            <Link href="/category/jewelry-making-findings">
               <ShimmerButton
                 size="lg"
                 className="bg-white text-velvet hover:bg-blush hover:text-charcoal"
