@@ -542,15 +542,16 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                 >
                   <CarouselContent className="ml-0 h-full">
                     {galleryImages.map((img, idx) => (
-                      <CarouselItem key={idx} className="pl-0 h-full relative">
+                      <CarouselItem key={idx} className="pl-0 h-full">
                         <Image
                           src={img}
                           alt={product.name}
-                          fill
+                          width={800}
+                          height={800}
                           priority={idx === 0}
                           sizes="(min-width: 1024px) 50vw, 100vw"
                           draggable={false}
-                          className="object-cover"
+                          className="w-full h-full object-cover"
                         />
                       </CarouselItem>
                     ))}
