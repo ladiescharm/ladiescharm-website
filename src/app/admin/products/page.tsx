@@ -93,7 +93,7 @@ export default async function AdminProductsPage() {
                         <Package className="h-4 w-4 text-muted-foreground/50" />
                       )}
                     </div>
-                    <div className="min-w-0 max-w-[200px] lg:max-w-[300px] xl:max-w-[400px]">
+                    <div className="min-w-0 max-w-50 lg:max-w-75 xl:max-w-100">
                       <div className="flex items-center gap-1.5">
                         <Link 
                           href={`/product/${product.slug}`} 

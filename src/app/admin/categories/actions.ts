@@ -120,8 +120,7 @@ export async function getAdminCategoriesDetailed() {
   const { data, error } = await admin
     .from("categories")
     .select(`
-      id, name, slug, description, sort_order, image_url, hidden, created_at,
-      parent:categories!parent_id(id, name)
+      id, name, slug, description, sort_order, image_url, hidden, created_at, parent_id
     `)
     .order("sort_order", { ascending: true })
     .order("name", { ascending: true });
@@ -137,9 +136,22 @@ export async function getAdminCategoriesDetailed() {
     countByCategory.set(row.category_id, (countByCategory.get(row.category_id) ?? 0) + 1);
   }
 
+  // Parent name lookup is resolved manually rather than via a PostgREST
+  // embed (`categories!parent_id(...)`), since self-referencing embeds on
+  // the same table are unreliable — they can come back as an array or
+  // null instead of a single row, depending on the FK direction PostgREST
+  // infers. A plain id → name map avoids that ambiguity entirely.
+  const nameById = new Map<number, string>();
+  for (const c of data ?? []) {
+    nameById.set(c.id, c.name);
+  }
+
   const categoriesWithCounts = (data ?? []).map(category => ({
     ...category,
     product_count: countByCategory.get(category.id) ?? 0,
+    parent: category.parent_id != null
+      ? { id: category.parent_id, name: nameById.get(category.parent_id) ?? "—" }
+      : null,
   }));
 
   return { categories: categoriesWithCounts };
