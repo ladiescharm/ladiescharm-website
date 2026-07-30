@@ -38,19 +38,6 @@ const slides: HeroSlide[] = [
     mainAlt: "Woman wearing a delicate gold necklace over a white blazer",
     detailAlt: "Gold bracelets stacked on a woman's wrist",
   },
-  // {
-  //   eyebrow: "New Season",
-  //   headingLine1: "Timeless Necklaces",
-  //   headingLine2: "& Earrings",
-  //   ctaLabel: "Shop Jewelry",
-  //   ctaHref: "/category/jewelry",
-  //   mainImage: UNSPLASH("photo-1592317295760-5c1f677dfc78", 1400),
-  //   mainPosition: "center",
-  //   detailImage: UNSPLASH("photo-1606760227091-3dd870d97f1d", 900),
-  //   detailPosition: "center",
-  //   mainAlt: "Woman wearing layered gold pendant necklaces",
-  //   detailAlt: "Gold and silver beaded necklace laid flat",
-  // },
   {
     eyebrow: "Handcrafted Jewelry",
     headingLine1: "Exquisite Designs",
@@ -66,9 +53,6 @@ const slides: HeroSlide[] = [
   },
 ];
 
-// Just the wrapping slide's index, or null — the whole exit→jump→settle
-// motion now plays as one CSS animation, so there's no separate stage to
-// track in JS anymore.
 type WrapState = number | null;
 
 export function HeroCarousel() {
@@ -117,9 +101,9 @@ export function HeroCarousel() {
     <section className="relative overflow-hidden bg-ivory">
       <div className="mx-auto px-3 sm:px-5 lg:px-12">
         {/* Fixed desktop grid row height and explicit 12-column grid */}
-        <div className="flex flex-col lg:grid lg:grid-cols-12 lg:row-span-1 min-[112rem]:h-240 2xl:h-200 xl:h-180 lg:h-140 gap-4 items-center relative">
+        <div className="flex flex-col lg:grid lg:grid-cols-12 lg:row-span-1 min-[112rem]:h-240 2xl:h-200 xl:h-180 lg:h-140 gap-4 items-center relative pb-8 lg:pb-0">
 
-          {/* 1. TEXT CONTENT (Cols 1 to 5, Row 1, higher z-index) */}
+          {/* 1. TEXT CONTENT */}
           <div className="relative z-20 w-full lg:col-span-5 lg:col-start-1 lg:row-start-1 flex flex-col justify-center text-center lg:text-left py-10 lg:py-0">
             <div className="relative min-h-65 sm:min-h-75 lg:min-h-80">
               {slides.map((slide, i) => (
@@ -163,44 +147,44 @@ export function HeroCarousel() {
             </div>
           </div>
 
-          {/* Main + detail images share this wrapper so the detail shot can
-              float as a small inset accent over the main image on mobile
-              (where there's no side column for it), while lg:contents makes
-              it disappear as a box at desktop — letting both images become
-              direct grid items again, exactly as before. */}
-          {/* 2. MAIN CENTER IMAGE (Cols 4 to 9, Row 1, centered background layer) */}
-          <div className="relative z-10 w-full h-95 sm:h-120 lg:h-full lg:col-span-6 lg:col-start-4 lg:row-start-1 overflow-hidden">
-            {slides.map((slide, i) => (
-              <Image
-                key={i}
-                src={slide.mainImage}
-                alt={slide.mainAlt}
-                fill
-                priority={i === 0}
-                sizes="(min-width: 1024px) 50vw, 100vw"
-                style={{ objectPosition: slide.mainPosition }}
-                className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
-                  }`}
-              />
-            ))}
-            {/* Soft gradient scrim where text overlays the image */}
-            <div className="hidden lg:block absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-ivory/80 via-ivory/30 to-transparent pointer-events-none" />
-          </div>
+          {/* WRAPPER: Flex row on mobile, "contents" (invisible wrapper) on desktop */}
+          <div className="flex flex-row w-full gap-2 sm:gap-4 lg:contents">
+            
+            {/* 2. MAIN CENTER IMAGE (2/3 width on mobile, standard grid sizing on lg+) */}
+            <div className="relative z-10 w-2/3 lg:w-full h-72 sm:h-120 lg:h-full lg:col-span-6 lg:col-start-4 lg:row-start-1 overflow-hidden">
+              {slides.map((slide, i) => (
+                <Image
+                  key={i}
+                  src={slide.mainImage}
+                  alt={slide.mainAlt}
+                  fill
+                  priority={i === 0}
+                  sizes="(min-width: 1024px) 50vw, 66vw"
+                  style={{ objectPosition: slide.mainPosition }}
+                  className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
+                    }`}
+                />
+              ))}
+              {/* Soft gradient scrim where text overlays the image */}
+              <div className="hidden lg:block absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-ivory/80 via-ivory/30 to-transparent pointer-events-none" />
+            </div>
 
-          {/* 3. DETAIL IMAGE — inset corner accent on mobile, right-hand column at lg+ */}
-          <div className="relative z-10  lg:col-span-3 lg:col-start-10 lg:row-start-1 h-[85%] w-full overflow-hidden justify-self-end">
-            {slides.map((slide, i) => (
-              <Image
-                key={i}
-                src={slide.detailImage}
-                alt={slide.detailAlt}
-                fill
-                sizes="(min-width: 1024px) 25vw, 30vw"
-                style={{ objectPosition: slide.detailPosition }}
-                className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
-                  }`}
-              />
-            ))}
+            {/* 3. DETAIL IMAGE (1/3 width on mobile, standard grid sizing on lg+) */}
+            <div className="relative z-10 w-1/3 lg:w-full h-72 sm:h-120 lg:h-[85%] lg:col-span-3 lg:col-start-10 lg:row-start-1 overflow-hidden lg:justify-self-end">
+              {slides.map((slide, i) => (
+                <Image
+                  key={i}
+                  src={slide.detailImage}
+                  alt={slide.detailAlt}
+                  fill
+                  sizes="(min-width: 1024px) 25vw, 33vw"
+                  style={{ objectPosition: slide.detailPosition }}
+                  className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
+                    }`}
+                />
+              ))}
+            </div>
+
           </div>
 
         </div>
