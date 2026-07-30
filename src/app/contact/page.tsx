@@ -31,7 +31,7 @@ const contactInfo = [
   {
     icon: MapPin,
     title: "Location",
-    detail: "Al Rehman Garden, Lahore, Pakistan",
+    detail: "Lahore, Pakistan",
     desc: "Online store — nationwide delivery",
   },
   {

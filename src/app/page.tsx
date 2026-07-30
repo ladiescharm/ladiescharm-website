@@ -246,11 +246,10 @@ export default async function Home() {
                       {Array.from({ length: 5 }).map((_, i) => (
                         <Star
                           key={i}
-                          className={`w-4 h-4 ${
-                            i < t.rating
+                          className={`w-4 h-4 ${i < t.rating
                               ? "text-rose-petal fill-rose-petal"
                               : "text-border"
-                          }`}
+                            }`}
                         />
                       ))}
                     </div>
@@ -295,8 +294,9 @@ export default async function Home() {
             Stay in the Loop
           </h2>
           <p className="mt-3 text-charcoal/70">
-            Be the first to know about new arrivals, exclusive offers, and
-            styling tips.
+            {/* Be the first to know about new arrivals, exclusive offers, and
+            styling tips. */}
+            A huge collection is coming very soon. Stay tuned!
           </p>
           <HomeNewsletterForm />
           <p className="mt-3 text-xs text-charcoal/50">

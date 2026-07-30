@@ -237,16 +237,16 @@ export function Footer() {
                 <span>+92 321 8865127</span>
               </a>
               <a
-                href="mailto:support@ladiescharm.com"
+                href="mailto:contact@ladiescharm.com"
                 className="flex items-start gap-3 text-sm text-white/60 hover:text-rose-petal transition-colors"
               >
                 <Mail className="w-4 h-4 text-rose-petal/70 shrink-0 mt-0.5 transition-colors" />
-                <span>support@ladiescharm.com</span>
+                <span>contact@ladiescharm.com</span>
               </a>
-              {/* <div className="flex items-start gap-3 text-sm text-white/60">
+              <div className="flex items-start gap-3 text-sm text-white/60">
                 <MapPin className="w-4 h-4 text-rose-petal/70 shrink-0 mt-0.5" />
-                <span>Al Rehman Garden, Lahore, Pakistan</span>
-              </div> */}
+                <span>Lahore, Pakistan</span>
+              </div>
             </div>
           </div>
         </div>
