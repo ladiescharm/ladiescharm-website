@@ -3,7 +3,6 @@
 import { usePathname } from "next/navigation";
 import { Header } from "./Header";
 import { Footer } from "./Footer";
-import { ReferralGreeting } from "./ReferralGreeting";
 import { FloatingWhatsAppButton } from "./FloatingWhatsAppButton";
 import type { AnnouncementConfig } from "@/lib/announcement";
 
@@ -25,7 +24,6 @@ export function SiteLayoutWrapper({ children, categories, user, announcementConf
 
   return (
     <>
-      <ReferralGreeting />
       <Header categories={categories} user={user} announcementConfig={announcementConfig} isAdminUser={isAdminUser} />
       {/* pb-16 reserves room for the fixed mobile bottom nav in Header */}
       <main className="flex-1">{children}</main>
