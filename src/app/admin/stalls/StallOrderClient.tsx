@@ -9,16 +9,14 @@ import {
   Trash2,
   Download,
   Send,
-  CheckCircle2,
   Keyboard,
   Receipt,
   User,
   MapPin,
   Truck,
   Tag,
-  DollarSign,
+  Gift,
   Loader2,
-  FileText,
   RotateCcw,
 } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -56,14 +54,13 @@ export function StallOrderClient() {
 
   const [deliveryPaidByCustomer, setDeliveryPaidByCustomer] = useState(true);
   const [deliveryCharges, setDeliveryCharges] = useState("200");
-  const [discountAmount, setDiscountAmount] = useState("0");
+  const [discountPercent, setDiscountPercent] = useState("0");
   const [sendEmail, setSendEmail] = useState(false);
 
-  const [items, setItems] = useState<RowItem[]>([
-    createEmptyRow(),
-    createEmptyRow(),
-    createEmptyRow(),
-  ]);
+  const [includeGift, setIncludeGift] = useState(false);
+  const [giftItemName, setGiftItemName] = useState("");
+
+  const [items, setItems] = useState<RowItem[]>([createEmptyRow()]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastSubmittedOrder, setLastSubmittedOrder] = useState<any | null>(null);
@@ -220,7 +217,8 @@ export function StallOrderClient() {
   }, 0);
 
   const numDelivery = deliveryPaidByCustomer ? parseFloat(deliveryCharges) || 0 : 0;
-  const numDiscount = parseFloat(discountAmount) || 0;
+  const numDiscountPercent = Math.min(100, Math.max(0, parseFloat(discountPercent) || 0));
+  const numDiscount = (subtotal * numDiscountPercent) / 100;
   const grandTotal = Math.max(0, subtotal + numDelivery - numDiscount);
 
   // Generate downloadable backup .txt receipt content
@@ -257,7 +255,7 @@ export function StallOrderClient() {
     text += `----------------------------------------------------\n`;
     text += `SUBTOTAL:         Rs. ${subtotal.toLocaleString()}\n`;
     text += `DELIVERY CHARGES: Rs. ${numDelivery.toLocaleString()} (${deliveryPaidByCustomer ? "Paid by Customer" : "Free Delivery / Paid by Us"})\n`;
-    text += `DISCOUNT:         Rs. ${numDiscount.toLocaleString()}\n`;
+    text += `DISCOUNT:         ${numDiscountPercent}% (Rs. ${numDiscount.toLocaleString()})\n`;
     text += `====================================================\n`;
     text += `TOTAL AMOUNT:     Rs. ${grandTotal.toLocaleString()}\n`;
     text += `PAYMENT STATUS:   PAID (Stall Direct Handover)\n`;
@@ -281,6 +279,18 @@ export function StallOrderClient() {
     }
   };
 
+  const resetForm = () => {
+    setCustomerName("");
+    setContactPhone("");
+    setContactEmail("");
+    setAddress("");
+    setNotes("");
+    setDiscountPercent("0");
+    setIncludeGift(false);
+    setGiftItemName("");
+    setItems([createEmptyRow()]);
+  };
+
   const handleSubmit = async () => {
     if (!customerName.trim()) {
       toast.error("Please enter the customer's name.");
@@ -288,6 +298,10 @@ export function StallOrderClient() {
     }
     if (!contactPhone.trim()) {
       toast.error("Please enter the customer's contact phone number.");
+      return;
+    }
+    if (!contactEmail.trim()) {
+      toast.error("Please enter the customer's email address.");
       return;
     }
     if (!address.trim()) {
@@ -308,13 +322,21 @@ export function StallOrderClient() {
       return;
     }
 
+    if (includeGift && giftItemName.trim() !== "") {
+      validItems.push({
+        name: `${giftItemName.trim()} (Gift)`,
+        price: 0,
+        quantity: 1,
+      });
+    }
+
     setIsSubmitting(true);
 
     try {
       const res = await createStallOrder({
         customerName: customerName.trim(),
         contactPhone: contactPhone.trim(),
-        contactEmail: contactEmail.trim() || undefined,
+        contactEmail: contactEmail.trim(),
         address: address.trim(),
         city: city.trim(),
         state: state.trim(),
@@ -352,14 +374,7 @@ export function StallOrderClient() {
         receiptText,
       });
 
-      // Reset form fields
-      setCustomerName("");
-      setContactPhone("");
-      setContactEmail("");
-      setAddress("");
-      setNotes("");
-      setDiscountAmount("0");
-      setItems([createEmptyRow(), createEmptyRow(), createEmptyRow()]);
+      resetForm();
     } catch (err: any) {
       toast.error("An unexpected error occurred while placing order.");
       console.error(err);
@@ -377,6 +392,7 @@ export function StallOrderClient() {
   const discountInputId = useId();
   const deliveryChargeInputId = useId();
   const notesInputId = useId();
+  const giftItemInputId = useId();
 
   return (
     <div className="px-6 py-8 max-w-6xl mx-auto space-y-8">
@@ -390,7 +406,7 @@ export function StallOrderClient() {
             <h1 className="text-2xl font-bold text-foreground">Live Stall Order Portal</h1>
           </div>
           <p className="text-xs text-muted-foreground mt-1">
-            Quickly place stall orders without catalog products. Excel-like fast entry, local backup file download & optional email notification.
+            Quickly place stall orders without catalog products. Excel-like fast entry, local backup file download & email notification.
           </p>
         </div>
 
@@ -404,7 +420,7 @@ export function StallOrderClient() {
                   lastSubmittedOrder.receiptText
                 )
               }
-              className="inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium border border-border rounded-lg bg-background hover:bg-muted text-foreground transition-colors shadow-xs"
+              className="inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium border border-border rounded-lg bg-background hover:bg-muted text-foreground transition-colors"
             >
               <Download className="w-3.5 h-3.5" />
               Re-download Last Receipt ({lastSubmittedOrder.orderNumber})
@@ -415,7 +431,7 @@ export function StallOrderClient() {
             type="button"
             onClick={handleSubmit}
             disabled={isSubmitting}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+            className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground transition-colors disabled:opacity-50 cursor-pointer"
           >
             {isSubmitting ? (
               <Loader2 className="w-4 h-4 animate-spin" />
@@ -439,178 +455,211 @@ export function StallOrderClient() {
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Left Column: Customer & Delivery Details */}
-        <div className="lg:col-span-4 space-y-6">
-          <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-sm">
-            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2 border-b border-border/60 pb-2.5">
+        <div className="lg:col-span-4 divide-y divide-border/60">
+          {/* Customer Info */}
+          <div className="pb-6 space-y-3">
+            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <User className="w-4 h-4 text-primary" /> Customer Info
             </h2>
 
-            <div className="space-y-3">
-              <div>
-                <Label htmlFor={nameInputId} className="text-xs font-medium">
-                  Customer Name <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id={nameInputId}
-                  value={customerName}
-                  onChange={(e) => setCustomerName(e.target.value)}
-                  placeholder="e.g. Ayesha Khan"
-                  className="mt-1 h-9 text-xs"
-                />
-              </div>
+            <div>
+              <Label htmlFor={nameInputId} className="text-xs font-medium">
+                Customer Name <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id={nameInputId}
+                value={customerName}
+                onChange={(e) => setCustomerName(e.target.value)}
+                placeholder="e.g. Ayesha Khan"
+                className="mt-1 h-9 text-xs"
+              />
+            </div>
 
-              <div>
-                <Label htmlFor={phoneInputId} className="text-xs font-medium">
-                  Contact Phone <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  id={phoneInputId}
-                  value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
-                  placeholder="e.g. 0300 1234567"
-                  className="mt-1 h-9 text-xs"
-                />
-              </div>
+            <div>
+              <Label htmlFor={phoneInputId} className="text-xs font-medium">
+                Contact Phone <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id={phoneInputId}
+                value={contactPhone}
+                onChange={(e) => setContactPhone(e.target.value)}
+                placeholder="e.g. 0300 1234567"
+                className="mt-1 h-9 text-xs"
+              />
+            </div>
 
-              <div>
-                <Label htmlFor={emailInputId} className="text-xs font-medium">Customer Email (Optional)</Label>
-                <Input
-                  id={emailInputId}
-                  type="email"
-                  value={contactEmail}
-                  onChange={(e) => setContactEmail(e.target.value)}
-                  placeholder="e.g. customer@gmail.com"
-                  className="mt-1 h-9 text-xs"
-                />
-              </div>
+            <div>
+              <Label htmlFor={emailInputId} className="text-xs font-medium">
+                Customer Email <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id={emailInputId}
+                type="email"
+                value={contactEmail}
+                onChange={(e) => setContactEmail(e.target.value)}
+                placeholder="e.g. customer@gmail.com"
+                className="mt-1 h-9 text-xs"
+              />
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-5 space-y-4 shadow-sm">
-            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2 border-b border-border/60 pb-2.5">
+          {/* Address & Location */}
+          <div className="py-6 space-y-3">
+            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <MapPin className="w-4 h-4 text-primary" /> Address & Location
             </h2>
 
-            <div className="space-y-3">
+            <div>
+              <Label htmlFor={addressInputId} className="text-xs font-medium">
+                Stall / Delivery Address <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id={addressInputId}
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                placeholder="Stall # 12, Expo Center / Address"
+                className="mt-1 h-9 text-xs"
+              />
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
               <div>
-                <Label htmlFor={addressInputId} className="text-xs font-medium">
-                  Stall / Delivery Address <span className="text-destructive">*</span>
-                </Label>
+                <Label htmlFor={cityInputId} className="text-xs font-medium">City</Label>
                 <Input
-                  id={addressInputId}
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Stall # 12, Expo Center / Address"
+                  id={cityInputId}
+                  value={city}
+                  onChange={(e) => setCity(e.target.value)}
+                  placeholder="Lahore"
                   className="mt-1 h-9 text-xs"
                 />
               </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <Label htmlFor={cityInputId} className="text-xs font-medium">City</Label>
-                  <Input
-                    id={cityInputId}
-                    value={city}
-                    onChange={(e) => setCity(e.target.value)}
-                    placeholder="Lahore"
-                    className="mt-1 h-9 text-xs"
-                  />
-                </div>
-                <div>
-                  <Label htmlFor={stateInputId} className="text-xs font-medium">State / Province</Label>
-                  <Input
-                    id={stateInputId}
-                    value={state}
-                    onChange={(e) => setState(e.target.value)}
-                    placeholder="Punjab"
-                    className="mt-1 h-9 text-xs"
-                  />
-                </div>
-              </div>
-
               <div>
-                <Label htmlFor={notesInputId} className="text-xs font-medium">Notes / Special Requests</Label>
+                <Label htmlFor={stateInputId} className="text-xs font-medium">State / Province</Label>
                 <Input
-                  id={notesInputId}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Handed over at stall #4..."
+                  id={stateInputId}
+                  value={state}
+                  onChange={(e) => setState(e.target.value)}
+                  placeholder="Punjab"
                   className="mt-1 h-9 text-xs"
                 />
               </div>
+            </div>
+
+            <div>
+              <Label htmlFor={notesInputId} className="text-xs font-medium">Notes / Special Requests</Label>
+              <Input
+                id={notesInputId}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Handed over at stall #4..."
+                className="mt-1 h-9 text-xs"
+              />
             </div>
           </div>
 
-          {/* Delivery & Email Preferences */}
-          <div className="rounded-xl border border-border bg-muted/20 p-5 space-y-4 shadow-sm">
-            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2 border-b border-border/60 pb-2.5">
+          {/* Delivery & Options */}
+          <div className="py-6 space-y-4">
+            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <Truck className="w-4 h-4 text-primary" /> Delivery & Options
             </h2>
 
-            <div className="space-y-4">
-              <div>
-                <Label className="text-xs font-medium text-foreground block mb-2">
-                  Delivery Charges Payer
-                </Label>
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryPaidByCustomer(true)}
-                    className={`px-3 py-2 text-xs font-medium rounded-md border transition-all text-left ${
-                      deliveryPaidByCustomer
-                        ? "bg-primary/10 border-primary text-primary"
-                        : "bg-background border-border text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Customer Pays
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setDeliveryPaidByCustomer(false)}
-                    className={`px-3 py-2 text-xs font-medium rounded-md border transition-all text-left ${
-                      !deliveryPaidByCustomer
-                        ? "bg-primary/10 border-primary text-primary"
-                        : "bg-background border-border text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    Free / We Pay
-                  </button>
-                </div>
-              </div>
-
-              {deliveryPaidByCustomer && (
-                <div>
-                  <Label htmlFor={deliveryChargeInputId} className="text-xs font-medium">Delivery Charges (Rs.)</Label>
-                  <Input
-                    id={deliveryChargeInputId}
-                    type="number"
-                    min="0"
-                    value={deliveryCharges}
-                    onChange={(e) => setDeliveryCharges(e.target.value)}
-                    className="mt-1 h-9 text-xs"
-                  />
-                </div>
-              )}
-
-              <div className="pt-2 border-t border-border/40">
-                <label className="flex items-center gap-2.5 cursor-pointer text-xs font-medium text-foreground">
-                  <Checkbox
-                    checked={sendEmail}
-                    onCheckedChange={(checked) => handleSendEmailChange(!!checked)}
-                  />
-                  <span>Send order email confirmation to customer</span>
-                </label>
-                <p className="text-[11px] text-muted-foreground pl-6 mt-0.5">
-                  (Preference is saved for future stall orders)
-                </p>
+            <div>
+              <Label className="text-xs font-medium text-foreground block mb-2">
+                Delivery Charges Payer
+              </Label>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setDeliveryPaidByCustomer(true)}
+                  className={`px-3 py-2 text-xs font-medium rounded-md border transition-all text-left ${
+                    deliveryPaidByCustomer
+                      ? "bg-primary/10 border-primary text-primary"
+                      : "bg-background border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Customer Pays
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setDeliveryPaidByCustomer(false)}
+                  className={`px-3 py-2 text-xs font-medium rounded-md border transition-all text-left ${
+                    !deliveryPaidByCustomer
+                      ? "bg-primary/10 border-primary text-primary"
+                      : "bg-background border-border text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  Free / We Pay
+                </button>
               </div>
             </div>
+
+            {deliveryPaidByCustomer && (
+              <div>
+                <Label htmlFor={deliveryChargeInputId} className="text-xs font-medium">Delivery Charges (Rs.)</Label>
+                <Input
+                  id={deliveryChargeInputId}
+                  type="number"
+                  min="0"
+                  value={deliveryCharges}
+                  onChange={(e) => setDeliveryCharges(e.target.value)}
+                  className="mt-1 h-9 text-xs"
+                />
+              </div>
+            )}
+
+            <div className="pt-1">
+              <label className="flex items-center gap-2.5 cursor-pointer text-xs font-medium text-foreground">
+                <Checkbox
+                  checked={sendEmail}
+                  onCheckedChange={(checked) => handleSendEmailChange(!!checked)}
+                />
+                <span>Send order email confirmation to customer</span>
+              </label>
+              <p className="text-[11px] text-muted-foreground pl-6 mt-0.5">
+                (Preference is saved for future stall orders)
+              </p>
+            </div>
+          </div>
+
+          {/* Gift Item (Optional) */}
+          <div className="pt-6 space-y-3">
+            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+              <Gift className="w-4 h-4 text-primary" /> Gift Item
+            </h2>
+
+            <label className="flex items-center gap-2.5 cursor-pointer text-xs font-medium text-foreground">
+              <Checkbox
+                checked={includeGift}
+                onCheckedChange={(checked) => {
+                  const isChecked = !!checked;
+                  setIncludeGift(isChecked);
+                  if (!isChecked) setGiftItemName("");
+                }}
+              />
+              <span>Include a free gift item with this order</span>
+            </label>
+
+            {includeGift && (
+              <div>
+                <Label htmlFor={giftItemInputId} className="text-xs font-medium">Gift Item Description</Label>
+                <Input
+                  id={giftItemInputId}
+                  value={giftItemName}
+                  onChange={(e) => setGiftItemName(e.target.value)}
+                  placeholder="e.g. Free Beaded Bracelet"
+                  className="mt-1 h-9 text-xs"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Added to the order at Rs. 0 and noted as a gift on the receipt.
+                </p>
+              </div>
+            )}
           </div>
         </div>
 
         {/* Right Column: Excel-style Item Grid & Summary */}
-        <div className="lg:col-span-8 space-y-6">
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
+        <div className="lg:col-span-8 space-y-8">
+          <div className="space-y-4">
             <div className="flex items-center justify-between border-b border-border/60 pb-3">
               <div>
                 <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
@@ -624,14 +673,14 @@ export function StallOrderClient() {
               <button
                 type="button"
                 onClick={addRow}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-border rounded-lg bg-background hover:bg-muted text-foreground transition-colors shadow-xs"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-border rounded-lg bg-background hover:bg-muted text-foreground transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" /> Add Row
               </button>
             </div>
 
             {/* Grid Table */}
-            <div className="overflow-x-auto rounded-lg border border-border">
+            <div className="overflow-x-auto border border-border rounded-md">
               <table className="w-full text-left text-xs border-collapse">
                 <thead>
                   <tr className="bg-muted/60 text-muted-foreground font-semibold border-b border-border">
@@ -723,30 +772,38 @@ export function StallOrderClient() {
             </div>
           </div>
 
-          {/* Pricing & Discount Summary Card */}
-          <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
-            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2 border-b border-border/60 pb-2.5">
+          {/* Pricing & Discount Summary */}
+          <div className="space-y-4">
+            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2 border-b border-border/60 pb-3">
               <Tag className="w-4 h-4 text-primary" /> Order Summary & Pricing Breakdown
             </h2>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-3">
-                <div>
-                  <Label htmlFor={discountInputId} className="text-xs font-medium">Order Discount (Rs.)</Label>
+              <div>
+                <Label htmlFor={discountInputId} className="text-xs font-medium">Order Discount (%)</Label>
+                <div className="flex items-center gap-2 mt-1">
                   <Input
                     id={discountInputId}
                     type="number"
                     min="0"
-                    value={discountAmount}
-                    onChange={(e) => setDiscountAmount(e.target.value)}
+                    max="100"
+                    step="0.01"
+                    value={discountPercent}
+                    onChange={(e) => setDiscountPercent(e.target.value)}
                     placeholder="0"
-                    className="mt-1 h-9 text-xs"
+                    className="h-9 text-xs"
                   />
+                  <span className="text-xs text-muted-foreground">%</span>
                 </div>
+                {numDiscountPercent > 0 && (
+                  <p className="text-[11px] text-muted-foreground mt-1">
+                    = {formatRs(numDiscount)} off subtotal
+                  </p>
+                )}
               </div>
 
               {/* Live Calculations Display */}
-              <div className="space-y-2.5 text-xs rounded-lg bg-muted/40 p-4 border border-border/60">
+              <div className="space-y-2.5 text-xs rounded-md bg-muted/40 p-4 border border-border/60">
                 <div className="flex justify-between text-muted-foreground">
                   <span>Subtotal ({items.filter(i => i.name.trim() !== "").length} items)</span>
                   <span className="font-semibold text-foreground tabular-nums">{formatRs(subtotal)}</span>
@@ -761,8 +818,15 @@ export function StallOrderClient() {
 
                 {numDiscount > 0 && (
                   <div className="flex justify-between text-emerald-600 font-medium">
-                    <span>Discount</span>
+                    <span>Discount ({numDiscountPercent}%)</span>
                     <span className="tabular-nums">-{formatRs(numDiscount)}</span>
+                  </div>
+                )}
+
+                {includeGift && giftItemName.trim() !== "" && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>Gift: {giftItemName.trim()}</span>
+                    <span className="tabular-nums">Rs. 0</span>
                   </div>
                 )}
 
@@ -777,15 +841,7 @@ export function StallOrderClient() {
             <div className="pt-4 border-t border-border/60 flex items-center justify-between">
               <button
                 type="button"
-                onClick={() => {
-                  setCustomerName("");
-                  setContactPhone("");
-                  setContactEmail("");
-                  setAddress("");
-                  setNotes("");
-                  setDiscountAmount("0");
-                  setItems([createEmptyRow(), createEmptyRow(), createEmptyRow()]);
-                }}
+                onClick={resetForm}
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
               >
                 <RotateCcw className="w-3.5 h-3.5" /> Clear Form
@@ -795,7 +851,7 @@ export function StallOrderClient() {
                 type="button"
                 onClick={handleSubmit}
                 disabled={isSubmitting}
-                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground transition-colors shadow-xs disabled:opacity-50 cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground transition-colors disabled:opacity-50 cursor-pointer"
               >
                 {isSubmitting ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
