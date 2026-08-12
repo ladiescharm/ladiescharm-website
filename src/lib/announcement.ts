@@ -66,7 +66,6 @@ export const DEFAULT_ANNOUNCEMENT_CONFIG: AnnouncementConfig = {
   bar: {
     enabled: true,
     items: [
-      { icon: "Sparkles", label: "3,000+ items across all categories available on", highlight: "20 Aug" },
       { icon: "MapPin", label: "Visit us at Expo Lahore", highlight: "14–16 Aug" },
       { icon: "Percent", label: "Exhibition special —", highlight: "Up to 50% Off" },
       { icon: "Gamepad2", label: "Fun", highlight: "Games", suffix: "at our stall" },

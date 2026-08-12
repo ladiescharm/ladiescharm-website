@@ -37,7 +37,7 @@ export function MainPageNoticeBar() {
         <div className="flex-1 flex items-center justify-center sm:justify-start gap-2 tracking-wide flex-wrap">
           <Sparkles className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
           <span>
-            <strong className="font-semibold text-white">3,000+ items</strong> across all categories will be available on <strong className="font-semibold text-emerald-300">20 Aug</strong> — until then you can place your order directly on WhatsApp!
+            <strong className="font-semibold text-white">4,000+ items</strong> across <strong className="font-semibold text-white">20+ new categories</strong> will be available on <strong className="font-semibold text-emerald-300">20 Aug</strong> — until then you can place your order directly on WhatsApp!
           </span>
         </div>
 
