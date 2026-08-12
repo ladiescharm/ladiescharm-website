@@ -34,8 +34,14 @@ import {
   MapPin,
   Plus,
   Star,
-  Pencil
+  Pencil,
+  Tag,
+  Percent,
+  CheckCircle2,
+  X,
+  Sparkles
 } from "lucide-react";
+import { validateCouponCode, isCouponExhausted, type CouponValidationResult } from "@/app/actions/coupons";
 
 const paymentMethods = [
   {
@@ -131,6 +137,36 @@ export default function CheckoutPage() {
   const [isSavingAddress, setIsSavingAddress] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState<number | null>(null);
 
+  // Coupon Code State
+  const [couponInput, setCouponInput] = useState("");
+  const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResult | null>(null);
+  const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
+  const [isCharm15Exhausted, setIsCharm15Exhausted] = useState(false);
+
+  // Check if CHARM15 is exhausted for this user/email/phone
+  useEffect(() => {
+    isCouponExhausted({
+      code: "CHARM15",
+      userId: user?.id,
+      email: formData.email,
+      phone: formData.phone,
+    }).then((exhausted) => {
+      setIsCharm15Exhausted(exhausted);
+    });
+  }, [user?.id, formData.email, formData.phone]);
+
+  // Auto-apply promo code if set from referral ?r=c or saved in localStorage
+  useEffect(() => {
+    try {
+      const savedCode = localStorage.getItem("applied_promo_code");
+      if (savedCode) {
+        setCouponInput(savedCode);
+      }
+    } catch (e) {
+      // ignore
+    }
+  }, []);
+
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) {
@@ -187,7 +223,50 @@ export default function CheckoutPage() {
   });
 
   const shippingCost = shippingBreakdown.total;
-  const total = subtotal + shippingCost;
+  const discountAmount = appliedCoupon?.valid ? (appliedCoupon.discountAmount || 0) : 0;
+  const total = Math.max(0, subtotal + shippingCost - discountAmount);
+
+  const handleApplyCoupon = async (codeToApply?: string) => {
+    const targetCode = (codeToApply || couponInput).trim();
+    if (!targetCode) {
+      toast.error("Please enter a coupon code.");
+      return;
+    }
+
+    setIsValidatingCoupon(true);
+    try {
+      const res = await validateCouponCode({
+        code: targetCode,
+        subtotal,
+        userId: user?.id,
+        email: formData.email,
+        phone: formData.phone,
+      });
+
+      if (res.valid) {
+        setAppliedCoupon(res);
+        try {
+          localStorage.setItem("applied_promo_code", res.code!);
+        } catch (e) { }
+      } else {
+        setAppliedCoupon(null);
+        toast.error(res.message || "Invalid coupon code.");
+      }
+    } catch (err) {
+      toast.error("Could not validate coupon code.");
+      console.error(err);
+    } finally {
+      setIsValidatingCoupon(false);
+    }
+  };
+
+  const handleRemoveCoupon = () => {
+    setAppliedCoupon(null);
+    setCouponInput("");
+    try {
+      localStorage.removeItem("applied_promo_code");
+    } catch (e) { }
+  };
 
   const handleInputChange = (
     e: React.ChangeEvent<
@@ -362,6 +441,8 @@ export default function CheckoutPage() {
           subtotal,
           shippingCost,
           paymentMethod,
+          discountAmount,
+          couponCode: appliedCoupon?.valid ? appliedCoupon.code : undefined,
         }),
       });
       const data = await res.json();
@@ -838,11 +919,84 @@ export default function CheckoutPage() {
 
                 <Separator className="my-4" />
 
+                {/* Coupon Code Section */}
+                <div className="mb-4 space-y-2">
+                  <label className="text-xs font-semibold text-charcoal flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-rose-petal" /> Coupon Code
+                  </label>
+
+                  {appliedCoupon?.valid ? (
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs">
+                      <div className="flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <div>
+                          <span className="font-mono font-bold text-emerald-800 uppercase">{appliedCoupon.code}</span>
+                          <span className="text-emerald-700 ml-1.5 font-medium">
+                            (-{formatPrice(discountAmount)})
+                          </span>
+                        </div>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleRemoveCoupon}
+                        className="text-muted-foreground hover:text-destructive p-1 transition-colors"
+                        title="Remove Coupon"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex gap-2">
+                      <Input
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
+                        placeholder="e.g. ABCXYZ"
+                        className="h-9 text-xs uppercase font-mono bg-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => handleApplyCoupon()}
+                        disabled={isValidatingCoupon || !couponInput.trim()}
+                        className="px-3.5 py-1.5 text-xs font-medium bg-charcoal text-ivory hover:bg-charcoal/90 rounded-lg disabled:opacity-50 transition-colors shrink-0 flex items-center gap-1"
+                      >
+                        {isValidatingCoupon ? <Loader2 className="w-3 h-3 animate-spin" /> : "Apply"}
+                      </button>
+                    </div>
+                  )}
+
+                  {!appliedCoupon && !isCharm15Exhausted && (
+                    <div className="pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setCouponInput("CHARM15");
+                          handleApplyCoupon("CHARM15");
+                        }}
+                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rose-petal/10 hover:bg-rose-petal/15 text-rose-petal text-xs font-medium transition-colors border border-rose-petal/20 cursor-pointer"
+                      >
+                        <Sparkles className="w-3.5 h-3.5 text-rose-petal shrink-0" />
+                        <span>Use code <span className="font-mono font-bold uppercase tracking-wider">CHARM15</span> for 15% OFF</span>
+                        <span className="text-[10px] bg-rose-petal text-white px-2 py-0.5 rounded-md font-medium ml-1">
+                          Apply
+                        </span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">Subtotal</span>
                     <span>{formatPrice(subtotal)}</span>
                   </div>
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between text-emerald-600 font-medium">
+                      <span className="inline-flex items-center gap-1">
+                        <Percent className="w-3.5 h-3.5" /> Discount ({appliedCoupon?.code})
+                      </span>
+                      <span>-{formatPrice(discountAmount)}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground inline-flex items-center gap-1.5">
                       Shipping

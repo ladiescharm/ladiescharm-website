@@ -29,12 +29,28 @@ export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popu
   }, [config.enabled, config.imageUrl]);
 
   useEffect(() => {
+    // Disable standard announcement popup when customer visits via ?r=c referral URL
+    const isReferralVisit =
+      typeof window !== "undefined" &&
+      (new URLSearchParams(window.location.search).get("r") === "c" ||
+        window.location.search.includes("r=c"));
+
+    if (isReferralVisit) {
+      setOpen(false);
+      return;
+    }
+
     if (config.enabled && imageLoaded && window.location.pathname === "/") {
       setOpen(true);
     }
   }, [config.enabled, imageLoaded]);
 
-  if (!config.enabled) return null;
+  const isReferralVisit =
+    typeof window !== "undefined" &&
+    (new URLSearchParams(window.location.search).get("r") === "c" ||
+      window.location.search.includes("r=c"));
+
+  if (!config.enabled || isReferralVisit) return null;
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>

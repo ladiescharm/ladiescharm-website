@@ -7,6 +7,7 @@ import { useCart } from "@/components/cart/CartProvider";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
+import { MainPageNoticeBar } from "@/components/layout/MainPageNoticeBar";
 import { AnnouncementPopup } from "@/components/layout/AnnouncementPopup";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -71,6 +72,7 @@ export function Header({
     <>
       <AnnouncementPopup config={announcementConfig.popup} />
       <AnnouncementBar config={announcementConfig.bar} />
+      <MainPageNoticeBar />
 
       {/* Main header */}
       <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border/50">

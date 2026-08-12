@@ -31,7 +31,7 @@ export async function POST(req: NextRequest) {
   let paymentMethodForCleanup = 'rapidpay';
 
   try {
-    const { amount, phone, email, orderId, formData, items, subtotal, shippingCost, paymentMethod = 'rapidpay' } = await req.json();
+    const { amount, phone, email, orderId, formData, items, subtotal, shippingCost, paymentMethod = 'rapidpay', discountAmount = 0, couponCode } = await req.json();
     paymentMethodForCleanup = paymentMethod;
 
     const env = process.env.RG_ENVIRONMENT || 'TEST';
@@ -61,13 +61,8 @@ export async function POST(req: NextRequest) {
         payment_status: 'pending',
         subtotal: subtotal,
         shipping_cost: shippingCost,
+        discount_amount: discountAmount || 0,
         total: amount,
-        // COD is a real, placed order immediately — starts `confirmed`.
-        // rapidpay starts `pending`: it's only a placeholder to give the
-        // gateway an order_number for its redirect URLs until payment is
-        // actually confirmed (see order/success/actions.ts, which promotes
-        // it to `confirmed`) or fails (payment/failure/actions.ts, which
-        // deletes the row instead of leaving it stuck).
         status: paymentMethod === 'cod' ? 'confirmed' : 'pending',
       })
       .select('id')
@@ -79,6 +74,18 @@ export async function POST(req: NextRequest) {
     }
 
     dbOrderId = orderData.id;
+
+    // Record coupon usage in DB if a coupon code was applied
+    if (couponCode) {
+      const { recordCouponUsage } = await import('@/app/actions/coupons');
+      await recordCouponUsage({
+        code: couponCode,
+        userId: user?.id || null,
+        email: email,
+        phone: phone,
+        orderId: dbOrderId,
+      });
+    }
 
     // Insert order items
     const orderItems = items.map((item: any) => {
