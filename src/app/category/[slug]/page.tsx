@@ -9,15 +9,31 @@ import {
 import { getProductsByCategory, getAllProducts } from "@/lib/data/products";
 import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
 import { CategorySearchBar } from "@/components/category/CategorySearchBar";
+import { CategoryPagination } from "@/components/category/CategoryPagination";
+import { CategorySidebar } from "@/components/category/CategorySidebar";
 import { CustomOrderBanner } from "@/components/custom-order/CustomOrderBanner";
 import type { Metadata } from "next";
 import type { Product, Category } from "@/lib/types";
-import { ChevronRight, SearchX, Grid } from "lucide-react";
+import { ChevronRight, SearchX, Grid, Filter } from "lucide-react";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import MiniSearch from "minisearch";
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
-  searchParams: Promise<{ q?: string; sort?: string }>;
+  searchParams: Promise<{
+    q?: string;
+    sort?: string;
+    page?: string;
+    minPrice?: string;
+    maxPrice?: string;
+    stock?: string;
+  }>;
 }
 
 export async function generateMetadata({
@@ -101,9 +117,18 @@ function sortProducts(products: Product[], sort: SortKey): Product[] {
   }
 }
 
+const ITEMS_PER_PAGE = 50;
+
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const { slug } = await params;
-  const { q: query, sort } = await searchParams;
+  const {
+    q: query,
+    sort,
+    page: rawPage,
+    minPrice,
+    maxPrice,
+    stock,
+  } = await searchParams;
   const isAllProducts = slug === "all";
 
   // 1. Handle "all" slug virtually or fetch specific category
@@ -138,15 +163,53 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     }
   }
 
-  // Deduplicate & restrict to in-stock items
+  // Deduplicate products
   products = Array.from(new Map(products.map((p) => [p.id, p])).values());
-  products = products.filter((p) => p.inStock);
+
+  // Calculate price bounds for category before price filtering
+  const allCategoryPrices = products.map((p) => p.price);
+  const minCategoryPrice =
+    allCategoryPrices.length > 0 ? Math.floor(Math.min(...allCategoryPrices)) : 0;
+  const maxCategoryPrice =
+    allCategoryPrices.length > 0 ? Math.ceil(Math.max(...allCategoryPrices)) : 0;
+
+  // Apply Stock status filter ('in_stock' default, 'out_of_stock', or 'all')
+  const currentStock = stock ?? "in_stock";
+  if (currentStock === "in_stock") {
+    products = products.filter((p) => p.inStock);
+  } else if (currentStock === "out_of_stock") {
+    products = products.filter((p) => !p.inStock);
+  }
+
+  // Apply Price Range filter
+  const parsedMinPrice = minPrice ? parseFloat(minPrice) : undefined;
+  const parsedMaxPrice = maxPrice ? parseFloat(maxPrice) : undefined;
+
+  if (parsedMinPrice !== undefined && !isNaN(parsedMinPrice)) {
+    products = products.filter((p) => p.price >= parsedMinPrice);
+  }
+  if (parsedMaxPrice !== undefined && !isNaN(parsedMaxPrice)) {
+    products = products.filter((p) => p.price <= parsedMaxPrice);
+  }
 
   // 3. Apply search (MiniSearch)
   const filteredProducts = query ? searchProducts(products, query) : products;
 
   // 4. Apply sort
   const sortedProducts = sortProducts(filteredProducts, (sort as SortKey) ?? "relevance");
+
+  // 5. Apply pagination (50 items per page)
+  const totalProducts = sortedProducts.length;
+  const totalPages = Math.ceil(totalProducts / ITEMS_PER_PAGE) || 1;
+  const currentPage = Math.min(
+    Math.max(1, parseInt(rawPage ?? "1", 10) || 1),
+    totalPages
+  );
+  const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
+  const paginatedProducts = sortedProducts.slice(
+    startIndex,
+    startIndex + ITEMS_PER_PAGE
+  );
 
   // 5. Handle Sidebar and Breadcrumbs navigation data
   const isTopLevel = category.parent_id === null;
@@ -221,73 +284,47 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="flex flex-col lg:flex-row gap-8">
-          {/* Sidebar: All Categories Tree View */}
-          <aside className="lg:w-64 shrink-0">
-            <div className="sticky top-3 lg:top-3 space-y-4 bg-white p-5 rounded-2xl border border-border/60 shadow-2xs">
-              <div className="flex items-center justify-between border-b border-border/50 pb-3">
-                <h3 className="text-xs font-semibold uppercase tracking-wider text-charcoal flex items-center gap-1.5">
-                  <Grid className="w-3.5 h-3.5 text-rose-petal" />
-                  All Categories
-                </h3>
-                <Link
-                  href="/category/all"
-                  className={`text-xs px-2 py-0.5 rounded-md transition-colors ${
-                    isAllProducts
-                      ? "bg-rose-petal/10 text-rose-petal font-medium"
-                      : "text-muted-foreground hover:text-charcoal"
-                  }`}
-                >
-                  View All
-                </Link>
-              </div>
-
-              <div className="space-y-3 max-h-[75vh] overflow-y-auto pr-1 scrollbar-thin">
-                {categoriesWithSubs.map((cat) => {
-                  const isMainActive = !isAllProducts && (cat.slug === slug || cat.id === category.parent_id);
-                  const subs = cat.subs || [];
-
-                  return (
-                    <div key={cat.id} className="space-y-1">
-                      <Link
-                        href={`/category/${cat.slug}`}
-                        className={`block py-1.5 px-2.5 text-sm font-medium rounded-lg transition-colors ${
-                          isMainActive && cat.slug === slug
-                            ? "bg-rose-petal/10 text-rose-petal font-semibold"
-                            : "text-charcoal hover:bg-blush/40 hover:text-rose-petal"
-                        }`}
-                      >
-                        {cat.name}
-                      </Link>
-
-                      {subs.length > 0 && (
-                        <div className="pl-3 border-l border-border/50 ml-3 space-y-0.5 my-1">
-                          {subs.map((sub) => {
-                            const isSubActive = sub.slug === slug;
-                            return (
-                              <Link
-                                key={sub.id}
-                                href={`/category/${sub.slug}`}
-                                className={`block py-1 px-2 text-xs rounded-md transition-colors ${
-                                  isSubActive
-                                    ? "bg-rose-petal/10 text-rose-petal font-semibold"
-                                    : "text-muted-foreground hover:text-charcoal hover:bg-blush/30"
-                                }`}
-                              >
-                                {sub.name}
-                              </Link>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+          {/* Desktop Left Sidebar */}
+          <div className="hidden lg:block lg:w-64 shrink-0">
+            <div className="sticky top-4">
+              <CategorySidebar
+                categoriesWithSubs={categoriesWithSubs}
+                currentSlug={slug}
+                parentCategoryId={category.parent_id}
+                minCategoryPrice={minCategoryPrice}
+                maxCategoryPrice={maxCategoryPrice}
+              />
             </div>
-          </aside>
+          </div>
 
-          {/* Products Grid */}
+          {/* Main Products Listing */}
           <div className="flex-1 min-w-0">
+            {/* Mobile Filter Button Drawer */}
+            <div className="lg:hidden mb-4">
+              <Sheet>
+                <SheetTrigger asChild>
+                  <button className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-white border border-border/60 rounded-xl shadow-2xs text-xs font-semibold text-charcoal hover:bg-blush/30 transition-colors">
+                    <Filter className="w-4 h-4 text-rose-petal" />
+                    Filter Products & Categories
+                  </button>
+                </SheetTrigger>
+                <SheetContent side="left" className="w-[300px] sm:w-[360px] overflow-y-auto p-6">
+                  <SheetHeader className="pb-4 mb-4 border-b border-border/40">
+                    <SheetTitle className="text-sm font-semibold uppercase tracking-wider text-charcoal flex items-center gap-2">
+                      <Filter className="w-4 h-4 text-rose-petal" />
+                      Filters & Categories
+                    </SheetTitle>
+                  </SheetHeader>
+                  <CategorySidebar
+                    categoriesWithSubs={categoriesWithSubs}
+                    currentSlug={slug}
+                    parentCategoryId={category.parent_id}
+                    minCategoryPrice={minCategoryPrice}
+                    maxCategoryPrice={maxCategoryPrice}
+                  />
+                </SheetContent>
+              </Sheet>
+            </div>
             {/* Custom Order Banner for Handmade Category */}
             {(slug.toLowerCase().includes("handmade") ||
               category.name.toLowerCase().includes("handmade") ||
@@ -299,7 +336,9 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
               <div className="flex items-center h-10 rounded-lg border border-border/60 bg-white shadow-none overflow-hidden divide-x divide-border/60">
                 {/* Product count */}
                 <span className="shrink-0 px-3 text-xs text-muted-foreground whitespace-nowrap hidden sm:block">
-                  {sortedProducts.length} {sortedProducts.length === 1 ? "product" : "products"}
+                  {totalProducts === 0
+                    ? "0 products"
+                    : `Showing ${startIndex + 1}–${Math.min(startIndex + ITEMS_PER_PAGE, totalProducts)} of ${totalProducts} ${totalProducts === 1 ? "product" : "products"}`}
                   {query && ` · "${query}"`}
                 </span>
                 {/* Search fills remaining space */}
@@ -340,11 +379,19 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 </div>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6">
-                {sortedProducts.map((product) => (
-                  <ProductCard key={product.id} product={product} />
-                ))}
-              </div>
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6">
+                  {paginatedProducts.map((product) => (
+                    <ProductCard key={product.id} product={product} />
+                  ))}
+                </div>
+                <CategoryPagination
+                  currentPage={currentPage}
+                  totalPages={totalPages}
+                  baseUrl={`/category/${slug}`}
+                  searchParams={{ q: query, sort }}
+                />
+              </>
             )}
           </div>
         </div>

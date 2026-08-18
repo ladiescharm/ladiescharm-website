@@ -26,6 +26,7 @@ export function CategorySortDropdown() {
     } else {
       params.set("sort", e.target.value);
     }
+    params.delete("page");
     router.push(`${pathname}?${params.toString()}`);
   };
 
