@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useCart } from "@/components/cart/CartProvider";
@@ -16,7 +16,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield } from "lucide-react";
+import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield, Sparkles, ChevronDown, Grid } from "lucide-react";
 import { Category } from "@/lib/types";
 import { User } from "@supabase/supabase-js";
 import {
@@ -51,9 +51,31 @@ export function Header({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [isVisible, setIsVisible] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
   const isCategoryPage = pathname.startsWith("/category");
+
+  useEffect(() => {
+    let prevScrollY = window.scrollY;
+
+    const handleScroll = () => {
+      const currentScrollY = window.scrollY;
+
+      if (currentScrollY <= 20) {
+        setIsVisible(true);
+      } else if (currentScrollY > prevScrollY && currentScrollY > 80) {
+        setIsVisible(false);
+      } else if (currentScrollY < prevScrollY) {
+        setIsVisible(true);
+      }
+
+      prevScrollY = currentScrollY;
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -68,6 +90,8 @@ export function Header({
     setSearchOpen(false);
   };
 
+  const isHeaderVisible = isVisible || mobileOpen || searchOpen;
+
   return (
     <>
       <AnnouncementPopup config={announcementConfig.popup} />
@@ -75,7 +99,9 @@ export function Header({
       <MainPageNoticeBar />
 
       {/* Main header */}
-      <header className="sticky top-0 z-40 bg-white/80 backdrop-blur-md border-b border-border/50">
+      <header className={`sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-border/50 overflow-visible transition-transform duration-300 ease-in-out ${
+        isHeaderVisible ? "translate-y-0" : "-translate-y-full"
+      }`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="relative flex items-center justify-between h-16 lg:h-20">
             {/* Left: Hamburger + Search (desktop) */}
@@ -163,7 +189,7 @@ export function Header({
                       </Avatar>
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56">
+                  <DropdownMenuContent align="end" className="w-56 z-[120]">
                     <div className="flex items-center justify-start gap-2 p-2">
                       <div className="flex flex-col space-y-1 leading-none">
                         {user.user_metadata?.full_name && (
@@ -224,32 +250,29 @@ export function Header({
           </div>
 
           {/* Desktop navigation */}
-          <nav className="hidden lg:flex items-center justify-center gap-8 pb-3 -mt-1">
-            <Link
-              href="/"
-              className="text-sm font-medium text-charcoal hover:text-rose-petal transition-colors"
-            >
-              Home
-            </Link>
+          <nav className="hidden lg:flex items-center justify-center gap-6 pb-3 -mt-1 relative z-40 overflow-visible flex-wrap whitespace-nowrap">
             {categories.map((cat) => {
               const subs = cat.subs || [];
               return (
-                <div key={cat.id} className="relative group">
+                <div key={cat.id} className="relative group shrink-0">
                   <Link
                     href={`/category/${cat.slug}`}
-                    className="text-sm font-medium text-charcoal hover:text-rose-petal transition-colors py-2"
+                    className="text-sm font-medium text-charcoal hover:text-rose-petal transition-colors py-2 whitespace-nowrap flex items-center gap-1"
                   >
                     {cat.name}
+                    {subs.length > 0 && (
+                      <ChevronDown className="w-3 h-3 text-muted-foreground opacity-60 group-hover:opacity-100 transition-opacity" />
+                    )}
                   </Link>
                   {/* Dropdown */}
                   {subs.length > 0 && (
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-50">
-                      <div className="bg-white rounded-xl shadow-xl border border-border/50 py-3 px-2 min-w-50">
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[100]">
+                      <div className="bg-white rounded-xl shadow-xl border border-border/60 py-3 px-2 min-w-52 max-h-[70vh] overflow-y-auto">
                         {subs.map((sub) => (
                           <Link
                             key={sub.id}
                             href={`/category/${sub.slug}`}
-                            className="block px-4 py-2 text-sm text-charcoal hover:text-rose-petal hover:bg-blush/50 rounded-lg transition-colors"
+                            className="block px-4 py-2 text-sm text-charcoal hover:text-rose-petal hover:bg-blush/50 rounded-lg transition-colors whitespace-nowrap"
                           >
                             {sub.name}
                           </Link>
@@ -260,18 +283,6 @@ export function Header({
                 </div>
               );
             })}
-            <Link
-              href="/about"
-              className="text-sm font-medium text-charcoal hover:text-rose-petal transition-colors"
-            >
-              About
-            </Link>
-            <Link
-              href="/contact"
-              className="text-sm font-medium text-charcoal hover:text-rose-petal transition-colors"
-            >
-              Contact
-            </Link>
           </nav>
         </div>
 

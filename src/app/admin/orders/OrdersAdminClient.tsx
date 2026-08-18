@@ -21,10 +21,13 @@ import {
   RefreshCw,
   Printer,
   X,
+  Sparkles,
+  Plus,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { formatPrice, toTitleCase } from "@/lib/utils";
+import { CreateCustomOrderModal } from "./CreateCustomOrderModal";
 
 interface OrdersAdminClientProps {
   initialOrders: any[];
@@ -59,6 +62,16 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
   const [expandedOrders, setExpandedOrders] = useState<Set<number>>(new Set());
   const [selectedForAwb, setSelectedForAwb] = useState<Set<number>>(new Set());
   const [isPrintingAwb, setIsPrintingAwb] = useState(false);
+  const [isCreateCustomOpen, setIsCreateCustomOpen] = useState(false);
+
+  const handleRefreshOrders = async () => {
+    try {
+      const freshOrders = await getAllOrdersAdmin();
+      setOrders(freshOrders);
+    } catch (e) {
+      console.error("Failed to refresh admin orders:", e);
+    }
+  };
 
   const handleSyncPostEx = async (showToast = true) => {
     setIsSyncingPostEx(true);
@@ -185,11 +198,20 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {/* Create Custom Order Button */}
+          <button
+            onClick={() => setIsCreateCustomOpen(true)}
+            className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground px-3.5 py-2 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Create Custom Order</span>
+          </button>
+
           {/* Sync PostEx Button */}
           <button
             onClick={() => handleSyncPostEx(true)}
             disabled={isSyncingPostEx}
-            className="flex items-center gap-2 rounded-md border border-border px-2 py-1 text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50"
+            className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50"
             title="Sync latest delivery statuses from PostEx API"
           >
             <RefreshCw className={`w-3.5 h-3.5 text-primary ${isSyncingPostEx ? "animate-spin" : ""}`} />
@@ -197,6 +219,12 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
           </button>
         </div>
       </div>
+
+      <CreateCustomOrderModal
+        isOpen={isCreateCustomOpen}
+        onClose={() => setIsCreateCustomOpen(false)}
+        onOrderCreated={handleRefreshOrders}
+      />
 
       {/* ── Controls: Tabs & Search ──────────────────────────────────────── */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

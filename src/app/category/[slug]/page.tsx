@@ -9,9 +9,10 @@ import {
 import { getProductsByCategory, getAllProducts } from "@/lib/data/products";
 import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
 import { CategorySearchBar } from "@/components/category/CategorySearchBar";
+import { CustomOrderBanner } from "@/components/custom-order/CustomOrderBanner";
 import type { Metadata } from "next";
 import type { Product, Category } from "@/lib/types";
-import { ChevronRight, SearchX } from "lucide-react";
+import { ChevronRight, SearchX, Grid } from "lucide-react";
 import MiniSearch from "minisearch";
 
 interface CategoryPageProps {
@@ -161,6 +162,12 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     !isTopLevel && category.parent_id ? await getSubcategories(category.parent_id) : [];
 
   const allTopCategories = await getTopCategories();
+  const categoriesWithSubs = await Promise.all(
+    allTopCategories.map(async (cat) => ({
+      ...cat,
+      subs: await getSubcategories(cat.id),
+    }))
+  );
 
   return (
     <div className="min-h-screen bg-ivory">
@@ -214,80 +221,82 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
         <div className="flex flex-col lg:flex-row gap-8">
-          {/* Sidebar */}
-          <aside className="lg:w-56 shrink-0">
-            <div className="sticky top-36 space-y-6">
-              {/* Subcategories */}
-              {!isAllProducts && (subcategories.length > 0 || siblingCategories.length > 0) && (
-                <div>
-                  <h3 className="text-sm font-semibold text-charcoal mb-3 uppercase tracking-wider">
-                    {isTopLevel ? "Subcategories" : "Categories"}
-                  </h3>
-                  <div className="space-y-1">
-                    {isTopLevel && (
-                      <Link
-                        href={`/category/${category.slug}`}
-                        className="block py-2 px-3 text-sm rounded-lg bg-rose-petal/10 text-rose-petal font-medium"
-                      >
-                        All {category.name}
-                      </Link>
-                    )}
-                    {(isTopLevel ? subcategories : siblingCategories).map((sub) => (
-                      <Link
-                        key={sub.id}
-                        href={`/category/${sub.slug}`}
-                        className={`block py-2 px-3 text-sm rounded-lg transition-colors ${
-                          sub.slug === slug
-                            ? "bg-rose-petal/10 text-rose-petal font-medium"
-                            : "text-charcoal/70 hover:bg-blush/50 hover:text-charcoal"
-                        }`}
-                      >
-                        {sub.name}
-                      </Link>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* All top categories */}
-              <div>
-                <h3 className="text-sm font-semibold text-charcoal mb-3 uppercase tracking-wider">
+          {/* Sidebar: All Categories Tree View */}
+          <aside className="lg:w-64 shrink-0">
+            <div className="sticky top-3 lg:top-3 space-y-4 bg-white p-5 rounded-2xl border border-border/60 shadow-2xs">
+              <div className="flex items-center justify-between border-b border-border/50 pb-3">
+                <h3 className="text-xs font-semibold uppercase tracking-wider text-charcoal flex items-center gap-1.5">
+                  <Grid className="w-3.5 h-3.5 text-rose-petal" />
                   All Categories
                 </h3>
-                <div className="space-y-1">
-                  <Link
-                    href="/category/all"
-                    className={`block py-2 px-3 text-sm rounded-lg transition-colors ${
-                      isAllProducts
-                        ? "bg-rose-petal/10 text-rose-petal font-medium"
-                        : "text-charcoal/70 hover:bg-blush/50 hover:text-charcoal"
-                    }`}
-                  >
-                    All Products
-                  </Link>
-                  {allTopCategories.map((cat) => (
-                    <Link
-                      key={cat.id}
-                      href={`/category/${cat.slug}`}
-                      className={`block py-2 px-3 text-sm rounded-lg transition-colors ${
-                        !isAllProducts && (cat.slug === slug || cat.id === category.parent_id)
-                          ? "bg-rose-petal/10 text-rose-petal font-medium"
-                          : "text-charcoal/70 hover:bg-blush/50 hover:text-charcoal"
-                      }`}
-                    >
-                      {cat.name}
-                    </Link>
-                  ))}
-                </div>
+                <Link
+                  href="/category/all"
+                  className={`text-xs px-2 py-0.5 rounded-md transition-colors ${
+                    isAllProducts
+                      ? "bg-rose-petal/10 text-rose-petal font-medium"
+                      : "text-muted-foreground hover:text-charcoal"
+                  }`}
+                >
+                  View All
+                </Link>
+              </div>
+
+              <div className="space-y-3 max-h-[75vh] overflow-y-auto pr-1 scrollbar-thin">
+                {categoriesWithSubs.map((cat) => {
+                  const isMainActive = !isAllProducts && (cat.slug === slug || cat.id === category.parent_id);
+                  const subs = cat.subs || [];
+
+                  return (
+                    <div key={cat.id} className="space-y-1">
+                      <Link
+                        href={`/category/${cat.slug}`}
+                        className={`block py-1.5 px-2.5 text-sm font-medium rounded-lg transition-colors ${
+                          isMainActive && cat.slug === slug
+                            ? "bg-rose-petal/10 text-rose-petal font-semibold"
+                            : "text-charcoal hover:bg-blush/40 hover:text-rose-petal"
+                        }`}
+                      >
+                        {cat.name}
+                      </Link>
+
+                      {subs.length > 0 && (
+                        <div className="pl-3 border-l border-border/50 ml-3 space-y-0.5 my-1">
+                          {subs.map((sub) => {
+                            const isSubActive = sub.slug === slug;
+                            return (
+                              <Link
+                                key={sub.id}
+                                href={`/category/${sub.slug}`}
+                                className={`block py-1 px-2 text-xs rounded-md transition-colors ${
+                                  isSubActive
+                                    ? "bg-rose-petal/10 text-rose-petal font-semibold"
+                                    : "text-muted-foreground hover:text-charcoal hover:bg-blush/30"
+                                }`}
+                              >
+                                {sub.name}
+                              </Link>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </div>
           </aside>
 
           {/* Products Grid */}
           <div className="flex-1 min-w-0">
+            {/* Custom Order Banner for Handmade Category */}
+            {(slug.toLowerCase().includes("handmade") ||
+              category.name.toLowerCase().includes("handmade") ||
+              category.name.toLowerCase().includes("bracelet") ||
+              slug.toLowerCase().includes("custom")) && <CustomOrderBanner />}
+
             {/* Controls toolbar */}
-            <div className="sticky top-16 lg:top-28 z-20 bg-ivory py-3 -mt-3">
-              <div className="flex items-center h-10 rounded-lg border border-border/60 bg-white shadow-sm overflow-hidden divide-x divide-border/60">
+            <div className="sticky top-0 lg:top-0 z-30 bg-ivory py-3 -mt-3">
+              <div className="flex items-center h-10 rounded-lg border border-border/60 bg-white shadow-none overflow-hidden divide-x divide-border/60">
                 {/* Product count */}
                 <span className="shrink-0 px-3 text-xs text-muted-foreground whitespace-nowrap hidden sm:block">
                   {sortedProducts.length} {sortedProducts.length === 1 ? "product" : "products"}
