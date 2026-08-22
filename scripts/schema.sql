@@ -118,3 +118,14 @@ create table if not exists public.store_settings (
 insert into public.store_settings (key, value)
 values ('auto_book_postex', 'true')
 on conflict (key) do nothing;
+
+
+create table if not exists public.daraz_tokens (
+  id                 int primary key default 1 check (id = 1),
+  account_id         text,
+  access_token       text not null,
+  refresh_token      text not null,
+  access_expires_at  timestamptz not null,
+  refresh_expires_at timestamptz,
+  updated_at         timestamptz not null default now()
+);
