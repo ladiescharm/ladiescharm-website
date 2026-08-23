@@ -108,7 +108,7 @@ export async function POST(req: NextRequest) {
   const darazId = await resolveThreadDarazId(inbound.quoted, phone);
   if (!darazId) {
     const help = "Sorry — I couldn't tell which Daraz product this is about. Reply directly to one of my listing messages.";
-    await sendAndRecord(phone, help, null);
+    await sendAndRecord(phone, help, null, inbound.messageId);
     return NextResponse.json({ ok: true, resolved: false });
   }
 
@@ -125,36 +125,46 @@ export async function POST(req: NextRequest) {
     if (/^(y|yes|haan|han|remove|delete|confirm|remove it)\b/.test(answer)) {
       try {
         await removeProductFromSite(darazId);
-        await sendAndRecord(phone, "Removed from ladiescharm.com ✅", darazId);
+        await sendAndRecord(phone, "Removed from ladiescharm.com ✅", darazId, inbound.messageId);
       } catch (err) {
         console.error("[WA Webhook] Removal failed:", err);
         const reason = err instanceof Error ? err.message : "unknown";
-        await sendAndRecord(phone, `Couldn't delete it (it may have orders attached). Remove it manually in /admin/products. (${reason})`, darazId);
+        await sendAndRecord(phone, `Couldn't delete it (it may have orders attached). Remove it manually in /admin/products. (${reason})`, darazId, inbound.messageId);
       }
     } else if (/^(n|no|nahi|keep|stay|rehtay|rakh)/.test(answer)) {
       await markDarazDecision(darazId, "discarded");
-      await sendAndRecord(phone, "Kept on the website.", darazId);
+      await sendAndRecord(phone, "Kept on the website.", darazId, inbound.messageId);
     } else {
-      await sendAndRecord(phone, "Reply YES to remove it from the website, or NO to keep it.", darazId);
+      await sendAndRecord(phone, "Reply YES to remove it from the website, or NO to keep it.", darazId, inbound.messageId);
     }
     return NextResponse.json({ ok: true, removal_thread: true });
   }
 
   try {
-    await runAssistantTurn(phone, darazId, inbound.text);
+    await runAssistantTurn(phone, darazId, inbound.text, inbound.messageId);
   } catch (err) {
     console.error("[WA Webhook] Assistant turn failed:", err);
-    await sendAndRecord(phone, `Something went wrong: ${err instanceof Error ? err.message : "unknown error"}`, darazId);
+    await sendAndRecord(phone, `Something went wrong: ${err instanceof Error ? err.message : "unknown error"}`, darazId, inbound.messageId);
   }
   return NextResponse.json({ ok: true });
 }
 
-async function sendAndRecord(phone: string, text: string, darazId: string | null) {
-  const waMessageId = await sendWhatsApp(phone, text);
-  await recordMessage({ direction: "out", phone, body: text, waMessageId, darazId });
+async function sendAndRecord(
+  phone: string,
+  text: string,
+  darazId: string | null,
+  replyToWaMessageId?: string | null
+) {
+  const waMessageId = await sendWhatsApp(phone, text, replyToWaMessageId);
+  await recordMessage({ direction: "out", phone, body: text, waMessageId, darazId, replyToWaMessageId });
 }
 
-async function runAssistantTurn(phone: string, darazId: string, adminText: string) {
+async function runAssistantTurn(
+  phone: string,
+  darazId: string,
+  adminText: string,
+  replyToWaMessageId?: string | null
+) {
   if (!GEMINI_MODEL || !GEMINI_KEY) throw new Error("Gemini env vars not configured");
   const admin = createAdminClient();
 
@@ -225,9 +235,9 @@ RULES:
     const { id: productId, slug } = await listProductOnSite(darazId, parsed.product as Record<string, unknown>);
     const msg = `${parsed.message ?? "Listed!"}\n\nLive at: https://ladiescharm.com/product/${slug}`;
     console.log(`[WA Webhook] Listed daraz ${darazId} as product ${productId}`);
-    await sendAndRecord(phone, msg.trim(), darazId);
+    await sendAndRecord(phone, msg.trim(), darazId, replyToWaMessageId);
   } else {
-    await sendAndRecord(phone, parsed.message ?? "(no response)", darazId);
+    await sendAndRecord(phone, parsed.message ?? "(no response)", darazId, replyToWaMessageId);
   }
 }
 

@@ -119,9 +119,15 @@ export function formatNewProductAsk(d: DarazProductSummary): string {
   return lines.filter((l) => l !== null).join("\n");
 }
 
-export async function sendWhatsApp(phone: string, body: string): Promise<string | null> {
+export async function sendWhatsApp(
+  phone: string,
+  body: string,
+  replyToMessageId?: string | null
+): Promise<string | null> {
   if (!whatsappConfigured()) throw new Error("WhatsApp bridge env vars not configured");
   const basicAuth = `Basic ${Buffer.from(`${WHATSAPP_API_USER}:${WHATSAPP_API_PASS}`).toString("base64")}`;
+  // reply_message_id makes the message show as a WhatsApp quote-reply to the
+  // admin's message, so inbound replies chain back to the right thread.
   const res = await fetch(WHATSAPP_API_URL!, {
     method: "POST",
     headers: {
@@ -129,7 +135,11 @@ export async function sendWhatsApp(phone: string, body: string): Promise<string 
       "X-Device-Id": WHATSAPP_DEVICE_ID!,
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ phone: `${phone}@s.whatsapp.net`, message: body }),
+    body: JSON.stringify({
+      phone: `${phone}@s.whatsapp.net`,
+      message: body,
+      ...(replyToMessageId ? { reply_message_id: replyToMessageId } : {}),
+    }),
     signal: AbortSignal.timeout(30_000),
   });
   const text = await res.text();
