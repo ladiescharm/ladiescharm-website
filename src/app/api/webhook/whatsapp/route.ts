@@ -16,6 +16,7 @@ import {
   sendWhatsApp,
   sendWhatsAppFile,
 } from "@/lib/daraz-sync";
+import { renderProductPreviewHtml } from "@/lib/product-preview";
 
 /**
  * Inbound WhatsApp webhook for the Daraz listing assistant.
@@ -256,13 +257,6 @@ Then end with what changed (one line) and "Anything else to change?".
     parsed = { message: aiRaw.slice(0, 1000), product: null, ready_to_list: false, discard: false };
   }
 
-  const baseUrl =
-    process.env.DARAZ_PREVIEW_BASE_URL ||
-    process.env.NEXT_PUBLIC_APP_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL ||
-    "https://ladiescharm.com";
-  const previewUrl = `${baseUrl}/api/daraz/preview/${darazId}/draft.html?token=${process.env.WHATSAPP_WEBHOOK_SECRET ?? ""}`;
-
   if (parsed.discard) {
     await markDarazDecision(darazId, "discarded");
     await sendAndRecord(phone, parsed.message ?? "Discarded — won't be listed.", darazId);
@@ -270,9 +264,15 @@ Then end with what changed (one line) and "Anything else to change?".
     // Draft revision — persist it and attach the styled HTML preview file.
     await saveDarazDraft(darazId, parsed.product as Record<string, unknown>);
     try {
+      const html = renderProductPreviewHtml({
+        darazId,
+        summary: detail,
+        draft: parsed.product as Record<string, unknown>,
+      });
       const waMessageId = await sendWhatsAppFile(
         phone,
-        previewUrl,
+        `daraz-draft-${darazId}.html`,
+        html,
         (parsed.message ?? "Updated draft").slice(0, 500),
         replyToWaMessageId
       );

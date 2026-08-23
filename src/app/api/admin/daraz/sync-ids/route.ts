@@ -5,6 +5,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { fetchAllDarazProducts } from "@/lib/daraz";
+import { renderProductPreviewHtml } from "@/lib/product-preview";
 import {
   getAllKnownDarazIds,
   getKnownDarazIds,
@@ -52,19 +53,12 @@ export async function POST() {
 
     const canNotify = adminNumbers.length > 0 && whatsappConfigured();
 
-    const baseUrl =
-      process.env.DARAZ_PREVIEW_BASE_URL ||
-      process.env.NEXT_PUBLIC_APP_URL ||
-      process.env.NEXT_PUBLIC_SITE_URL ||
-      "https://ladiescharm.com";
-    const token = process.env.WHATSAPP_WEBHOOK_SECRET ?? "";
-
     for (const darazId of newIds) {
       const detail = catalog.products[darazId];
       if (!detail) continue;
 
       if (canNotify) {
-        const previewUrl = `${baseUrl}/api/daraz/preview/${darazId}/draft.html?token=${token}`;
+        const html = renderProductPreviewHtml({ darazId, summary: detail, draft: detail });
         const caption = [
           "🆕 New Daraz product found!",
           `${detail.name_en ?? `(daraz_id ${darazId})`} — Rs. ${detail.special_price ?? detail.price ?? "?"}`,
@@ -74,7 +68,7 @@ export async function POST() {
 
         for (const number of adminNumbers) {
           try {
-            const waMessageId = await sendWhatsAppFile(number, previewUrl, caption);
+            const waMessageId = await sendWhatsAppFile(number, `daraz-draft-${darazId}.html`, html, caption);
             await recordMessage({ direction: "out", phone: number, body: `[HTML attached] ${caption}`, waMessageId, darazId });
           } catch (err) {
             console.error(`[Daraz Sync] WhatsApp send failed for ${darazId} → ${number}:`, err instanceof Error ? err.message : err);

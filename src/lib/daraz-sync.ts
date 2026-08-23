@@ -144,10 +144,15 @@ export async function sendWhatsApp(
   }
 }
 
-/** Send an HTML/file attachment via the bridge's /send/file endpoint. */
+/**
+ * Attach a generated HTML document via the bridge's /send/file endpoint,
+ * uploading the bytes directly (explicit .html filename + text/html MIME)
+ * so WhatsApp offers "open in browser" instead of treating it as text.
+ */
 export async function sendWhatsAppFile(
   phone: string,
-  fileUrl: string,
+  filename: string,
+  htmlContent: string,
   caption?: string,
   replyToMessageId?: string | null
 ): Promise<string | null> {
@@ -155,7 +160,11 @@ export async function sendWhatsAppFile(
   const basicAuth = `Basic ${Buffer.from(`${WHATSAPP_API_USER}:${WHATSAPP_API_PASS}`).toString("base64")}`;
   const form = new FormData();
   form.append("phone", `${phone}@s.whatsapp.net`);
-  form.append("file_url", fileUrl);
+  form.append(
+    "file",
+    new Blob([htmlContent], { type: "text/html" }),
+    filename.endsWith(".html") ? filename : `${filename}.html`
+  );
   if (caption) form.append("caption", caption);
   if (replyToMessageId) form.append("reply_message_id", replyToMessageId);
 
@@ -169,7 +178,7 @@ export async function sendWhatsAppFile(
     signal: AbortSignal.timeout(60_000),
   });
   const text = await res.text();
-  console.log(`[Daraz WA] file → ${phone}: ${fileUrl}\n[Daraz WA] ← ${res.status} ${text.slice(0, 300)}`);
+  console.log(`[Daraz WA] file ${filename} → ${phone}\n[Daraz WA] ← ${res.status} ${text.slice(0, 300)}`);
   if (!res.ok) throw new Error(`WhatsApp file send failed (${res.status}): ${text.slice(0, 200)}`);
   try {
     const json = JSON.parse(text);
