@@ -105,27 +105,3 @@ create table public.variant_images (
 ) TABLESPACE pg_default;
 
 create index IF not exists variant_images_variant_id_idx on public.variant_images using btree (variant_id) TABLESPACE pg_default;
-
-create table if not exists public.store_settings (
-  key text not null,
-  value text not null,
-  created_at timestamp with time zone not null default now(),
-  updated_at timestamp with time zone not null default now(),
-  constraint store_settings_pkey primary key (key)
-) TABLESPACE pg_default;
-
--- Initialize default settings
-insert into public.store_settings (key, value)
-values ('auto_book_postex', 'true')
-on conflict (key) do nothing;
-
-
-create table if not exists public.daraz_tokens (
-  id                 int primary key default 1 check (id = 1),
-  account_id         text,
-  access_token       text not null,
-  refresh_token      text not null,
-  access_expires_at  timestamptz not null,
-  refresh_expires_at timestamptz,
-  updated_at         timestamptz not null default now()
-);

@@ -15,6 +15,7 @@ import { AuthErrorHandler } from "@/utils/AuthErrorHandler";
 import { SupabaseAuthListener } from "@/components/auth/SupabaseAuthListener";
 import { NavigationProgressProvider } from "@/components/layout/NavigationProgress";
 import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
+import { ThemeProvider } from "@/components/layout/ThemeProvider";
 
 const playfair = Playfair_Display({
   variable: "--font-heading",
@@ -96,23 +97,26 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
+      suppressHydrationWarning
       className={`${playfair.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased`} data-scroll-behavior="smooth"
     >
       <body className="min-h-full flex flex-col">
-        <NavigationProgressProvider>
-          <CartProvider>
-            <WishlistProvider>
-              <SiteLayoutWrapper categories={categoriesWithSubs} user={realUser} announcementConfig={announcementConfig} isAdminUser={isAdmin}>
-                {children}
-              </SiteLayoutWrapper>
-            </WishlistProvider>
-          </CartProvider>
-          <Toaster />
-          <Suspense fallback={null}>
-            <AuthErrorHandler />
-          </Suspense>
-          <SupabaseAuthListener />
-        </NavigationProgressProvider>
+        <ThemeProvider>
+          <NavigationProgressProvider>
+            <CartProvider>
+              <WishlistProvider>
+                <SiteLayoutWrapper categories={categoriesWithSubs} user={realUser} announcementConfig={announcementConfig} isAdminUser={isAdmin}>
+                  {children}
+                </SiteLayoutWrapper>
+              </WishlistProvider>
+            </CartProvider>
+            <Toaster />
+            <Suspense fallback={null}>
+              <AuthErrorHandler />
+            </Suspense>
+            <SupabaseAuthListener />
+          </NavigationProgressProvider>
+        </ThemeProvider>
       </body>
     </html>
   );

@@ -1,0 +1,204 @@
+import { createAdminClient } from "@/utils/supabase/admin";
+import { fetchAllDarazProducts, type DarazProductSummary } from "@/lib/daraz";
+
+// Shared helpers for the Daraz → WhatsApp → AI listing pipeline.
+
+const WHATSAPP_API_URL = process.env.WHATSAPP_API_URL;
+const WHATSAPP_API_USER = process.env.WHATSAPP_API_USER;
+const WHATSAPP_API_PASS = process.env.WHATSAPP_API_PASS;
+const WHATSAPP_DEVICE_ID = process.env.WHATSAPP_DEVICE_ID;
+
+const detailCache = new Map<string, DarazProductSummary>();
+
+/** Detail for one daraz item — cached; pages through /products/get on miss. */
+export async function getDarazProductDetail(itemId: string): Promise<DarazProductSummary> {
+  const cached = detailCache.get(itemId);
+  if (cached) return cached;
+  const { products } = await fetchAllDarazProducts();
+  for (const p of Object.values(products)) detailCache.set(p.item_id, p);
+  const found = products[itemId];
+  if (!found) throw new Error(`daraz item ${itemId} not found in seller catalog`);
+  return found;
+}
+
+/** Ids already registered in daraz_ids (any status) — sync skips these. */
+export async function getKnownDarazIds(ids: string[]): Promise<Set<string>> {
+  const admin = createAdminClient();
+  if (ids.length === 0) return new Set();
+  const { data } = await admin
+    .from("daraz_ids")
+    .select("daraz_id")
+    .in("daraz_id", ids.map(Number));
+  return new Set((data ?? []).map((r) => String(r.daraz_id)));
+}
+
+/** Register newly discovered products as 'pending'. */
+export async function recordPendingDarazIds(ids: string[]) {
+  const admin = createAdminClient();
+  if (ids.length === 0) return;
+  const { error } = await admin
+    .from("daraz_ids")
+    .upsert(ids.map((id) => ({ daraz_id: Number(id), status: "pending" as const })), {
+      onConflict: "daraz_id",
+      ignoreDuplicates: true,
+    });
+  if (error) throw error;
+}
+
+/** Record the admin's decision or a sync finding ('missing'). */
+export async function markDarazDecision(
+  darazId: string,
+  status: "listed" | "discarded" | "missing",
+  productId?: number
+) {
+  const admin = createAdminClient();
+  const row: Record<string, unknown> = { daraz_id: Number(darazId), status };
+  if (productId != null) row.listed_product_id = productId;
+  const { error } = await admin.from("daraz_ids").upsert(row, { onConflict: "daraz_id" });
+  if (error) throw error;
+}
+
+/** All known ids with their status — used by sync to detect removals. */
+export async function getAllKnownDarazIds(): Promise<Map<string, string>> {
+  const admin = createAdminClient();
+  const { data } = await admin.from("daraz_ids").select("daraz_id, status");
+  return new Map((data ?? []).map((r) => [String(r.daraz_id), r.status as string]));
+}
+
+/** Delete a product (and its images) from the website + drop the tracking row. */
+export async function removeProductFromSite(darazId: string): Promise<boolean> {
+  const admin = createAdminClient();
+  const { data: row } = await admin
+    .from("daraz_ids")
+    .select("listed_product_id")
+    .eq("daraz_id", Number(darazId))
+    .maybeSingle<{ listed_product_id: number | null }>();
+
+  let deleted = false;
+  if (row?.listed_product_id) {
+    // product_images cascade via FK.
+    const { error } = await admin.from("products").delete().eq("id", row.listed_product_id);
+    if (error) throw new Error(error.message);
+    deleted = true;
+  } else {
+    const { error } = await admin.from("products").delete().eq("daraz_id", Number(darazId));
+    if (!error) deleted = true;
+  }
+  await admin.from("daraz_ids").delete().eq("daraz_id", Number(darazId));
+  console.log(`[Daraz Sync] Removed daraz ${darazId} from site (product deleted: ${deleted})`);
+  return deleted;
+}
+
+export function whatsappConfigured(): boolean {
+  return Boolean(WHATSAPP_API_URL && WHATSAPP_API_USER && WHATSAPP_API_PASS && WHATSAPP_DEVICE_ID);
+}
+
+function stripHtml(html: string, limit = 300): string {
+  const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+  return text.length > limit ? `${text.slice(0, limit)}…` : text;
+}
+
+/** Detailed "new product found" message so the admin can decide what to change. */
+export function formatNewProductAsk(d: DarazProductSummary): string {
+  const lines = [
+    "🆕 New Daraz product found!",
+    "",
+    `Item: ${d.name_en ?? "(no name)"}`,
+    d.brand ? `Brand: ${d.brand}` : null,
+    d.category_id ? `Daraz category: ${d.category_id}` : null,
+    `Price: Rs. ${d.price ?? "?"}${d.special_price != null ? ` (special: Rs. ${d.special_price})` : ""}`,
+    `Stock: ${d.stock}`,
+    d.sku ? `SKU: ${d.sku}` : null,
+    d.short_description_en ? `\nSummary: ${stripHtml(d.short_description_en)}` : null,
+    d.description_en ? `Description: ${stripHtml(d.description_en)}` : null,
+    d.images.length > 0 ? `\nImages (${d.images.length}):\n${d.images.slice(0, 3).join("\n")}` : null,
+    "",
+    `daraz_id: ${d.item_id}`,
+    "Reply to this message with changes to make — or say \"list it\" or \"discard\".",
+  ];
+  return lines.filter((l) => l !== null).join("\n");
+}
+
+export async function sendWhatsApp(phone: string, body: string): Promise<string | null> {
+  if (!whatsappConfigured()) throw new Error("WhatsApp bridge env vars not configured");
+  const basicAuth = `Basic ${Buffer.from(`${WHATSAPP_API_USER}:${WHATSAPP_API_PASS}`).toString("base64")}`;
+  const res = await fetch(WHATSAPP_API_URL!, {
+    method: "POST",
+    headers: {
+      Authorization: basicAuth,
+      "X-Device-Id": WHATSAPP_DEVICE_ID!,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({ phone: `${phone}@s.whatsapp.net`, message: body }),
+    signal: AbortSignal.timeout(30_000),
+  });
+  const text = await res.text();
+  console.log(`[Daraz WA] → ${phone}: ${body.slice(0, 120)}…\n[Daraz WA] ← ${res.status} ${text.slice(0, 300)}`);
+  if (!res.ok) throw new Error(`WhatsApp send failed (${res.status}): ${text.slice(0, 200)}`);
+  try {
+    const json = JSON.parse(text);
+    return json.message_id ?? json.results?.message_id ?? json.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+export async function recordMessage(m: {
+  direction: "in" | "out";
+  phone: string;
+  body: string;
+  waMessageId?: string | null;
+  replyToWaMessageId?: string | null;
+  darazId?: string | number | null;
+}) {
+  const admin = createAdminClient();
+  const { error } = await admin.from("daraz_messages").upsert(
+    {
+      wa_message_id: m.waMessageId ?? null,
+      direction: m.direction,
+      phone: m.phone,
+      body: m.body,
+      reply_to_wa_message_id: m.replyToWaMessageId ?? null,
+      daraz_id: m.darazId != null ? Number(m.darazId) : null,
+    },
+    { onConflict: "wa_message_id", ignoreDuplicates: true }
+  );
+  if (error) console.error("[Daraz WA] Failed to record message:", error.message);
+}
+
+/** Resolve which daraz product an inbound reply is about. */
+export async function resolveThreadDarazId(
+  quotedWaMessageId: string | null,
+  phone: string
+): Promise<string | null> {
+  const admin = createAdminClient();
+  if (quotedWaMessageId) {
+    const { data } = await admin
+      .from("daraz_messages")
+      .select("daraz_id")
+      .eq("wa_message_id", quotedWaMessageId)
+      .maybeSingle<{ daraz_id: number | null }>();
+    if (data?.daraz_id) return String(data.daraz_id);
+  }
+  // Fallback: most recent threaded message with this admin.
+  const { data } = await admin
+    .from("daraz_messages")
+    .select("daraz_id")
+    .eq("phone", phone)
+    .not("daraz_id", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle<{ daraz_id: number | null }>();
+  return data?.daraz_id ? String(data.daraz_id) : null;
+}
+
+/** Full conversation for one daraz product, oldest first. */
+export async function getThread(darazId: string): Promise<Array<{ direction: string; body: string; created_at: string }>> {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("daraz_messages")
+    .select("direction, body, created_at")
+    .eq("daraz_id", Number(darazId))
+    .order("created_at", { ascending: true });
+  return data ?? [];
+}

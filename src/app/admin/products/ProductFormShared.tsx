@@ -32,7 +32,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import type { Category, ProductVariant } from "@/lib/types";
+import type { Category, DimensionUnit, ProductVariant, WeightUnit } from "@/lib/types";
 import {
   uploadImage,
 } from "../actions";
@@ -47,8 +47,6 @@ import {
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { UnsavedChangesDialog } from "@/components/admin/UnsavedChangesDialog";
 
-type WeightUnit = "kg" | "g";
-type DimensionUnit = "cm" | "m" | "mm";
 
 function generateCombinations(options: OptionInput[]): Record<string, string>[] {
   if (options.length === 0) return [{}];

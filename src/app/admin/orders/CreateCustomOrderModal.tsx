@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useMemo, useRef, useEffect } from "react";
+import type { ManualOrderRow } from "@/lib/types";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -11,14 +12,8 @@ import { calculateShippingCost, PROVINCES } from "@/lib/shipping";
 import { toast } from "sonner";
 import { Search, Plus, Trash2, CheckCircle2, AlertCircle, ShoppingBag, Truck, Receipt } from "lucide-react";
 
-interface RowItem {
-  id: string;
-  name: string;
-  price: string;
-  quantity: string;
-}
 
-function createEmptyRow(): RowItem {
+function createEmptyRow(): ManualOrderRow {
   return {
     id: Math.random().toString(36).substring(2, 9),
     name: "",
@@ -55,7 +50,7 @@ export function CreateCustomOrderModal({
   const [state, setState] = useState("Punjab");
 
   // Items Grid (Product Name, Price, Quantity)
-  const [items, setItems] = useState<RowItem[]>([createEmptyRow()]);
+  const [items, setItems] = useState<ManualOrderRow[]>([createEmptyRow()]);
 
   // Admin Notes & Manual Shipping Fee Override
   const [adminNotes, setAdminNotes] = useState("");
@@ -74,7 +69,7 @@ export function CreateCustomOrderModal({
     inputRefs.current = inputRefs.current.slice(0, items.length);
   }, [items]);
 
-  const updateRow = (index: number, field: keyof RowItem, value: string) => {
+  const updateRow = (index: number, field: keyof ManualOrderRow, value: string) => {
     setItems((prev) => {
       const next = [...prev];
       next[index] = { ...next[index], [field]: value };

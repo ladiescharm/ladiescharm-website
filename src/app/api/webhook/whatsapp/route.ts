@@ -1,0 +1,307 @@
+export const maxDuration = 60;
+
+import { NextRequest, NextResponse } from "next/server";
+import { createAdminClient } from "@/utils/supabase/admin";
+import slugify from "slugify";
+import { generateSkuFromTitle } from "@/lib/sku";
+import {
+  getDarazProductDetail,
+  getThread,
+  markDarazDecision,
+  recordMessage,
+  removeProductFromSite,
+  resolveThreadDarazId,
+  sendWhatsApp,
+} from "@/lib/daraz-sync";
+
+/**
+ * Inbound WhatsApp webhook for the Daraz listing assistant.
+ *
+ * Configure the bridge (whatsapp-api-onqu.onrender.com) to POST received
+ * messages here. If WHATSAPP_WEBHOOK_SECRET is set, requests must include
+ * it as ?secret=… or an x-webhook-secret header.
+ *
+ * Flow: resolve which daraz product the reply refers to (quoted message id
+ * → daraz_messages, else latest thread with that number), rebuild the
+ * thread, let Gemini decide the next question or produce final product
+ * JSON, then either list the product on the website or reply with the next
+ * question. Loops until the admin approves.
+ */
+
+const GEMINI_MODEL = process.env.GEMINI_API_MODEL;
+const GEMINI_KEY = process.env.GEMINI_API_KEY;
+
+// Tolerant parse — matches the real bridge payload:
+// { device_id, event: "message", payload: { id, chat_id/from, body,
+//   quoted_body, replied_to_id, is_from_me, timestamp }, session_id }
+function parseInbound(root: Record<string, unknown>) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const pick = (...paths: Array<(b: any) => unknown>) => {
+    for (const p of paths) {
+      const v = p(root);
+      if (v != null && typeof v !== "object") return String(v);
+    }
+    return null;
+  };
+  return {
+    event: pick((b) => b.event),
+    messageId: pick(
+      (b) => b.payload?.id, (b) => b.message_id, (b) => b.id,
+      (b) => b.key?.id, (b) => b.results?.message_id
+    ),
+    phone: pick(
+      (b) => b.payload?.from, (b) => b.payload?.chat_id,
+      (b) => b.from, (b) => b.sender, (b) => b.phone, (b) => b.chat_id
+    ),
+    text: pick(
+      (b) => b.payload?.body, (b) => b.text?.body, (b) => b.text,
+      (b) => b.message?.text, (b) => b.message, (b) => b.body
+    ),
+    quoted: pick(
+      (b) => b.payload?.replied_to_id, (b) => b.context?.id,
+      (b) => b.quoted_message_id, (b) => b.reply_to, (b) => b.replied_to,
+      (b) => b.quoted?.id, (b) => b.replied_to_id
+    ),
+    isFromMe: (() => {
+      const v = root.is_from_me ?? (root.payload as Record<string, unknown> | undefined)?.is_from_me;
+      return v === true || v === "true";
+    })(),
+  };
+}
+
+export async function POST(req: NextRequest) {
+  const secret = process.env.WHATSAPP_WEBHOOK_SECRET;
+  if (secret && req.nextUrl.searchParams.get("secret") !== secret && req.headers.get("x-webhook-secret") !== secret) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await req.json();
+  } catch {
+    return NextResponse.json({ ok: true, ignored: "invalid json" });
+  }
+  console.log("[WA Webhook] payload:", JSON.stringify(body).slice(0, 2000));
+
+  const inbound = parseInbound(body);
+  if (inbound.event && inbound.event !== "message") {
+    return NextResponse.json({ ok: true, ignored: `event=${inbound.event}` });
+  }
+  if (inbound.isFromMe) {
+    // Echo of our own outbound messages — never respond to those.
+    return NextResponse.json({ ok: true, ignored: "is_from_me" });
+  }
+  if (!inbound.phone || !inbound.text) {
+    return NextResponse.json({ ok: true, ignored: "missing phone/text" });
+  }
+  const phone = inbound.phone.replace(/[^0-9]/g, "").split("@")[0];
+
+  // 1. Store the admin's message and figure out which product they mean.
+  await recordMessage({
+    direction: "in",
+    phone,
+    body: inbound.text,
+    waMessageId: inbound.messageId,
+    replyToWaMessageId: inbound.quoted,
+  });
+
+  const darazId = await resolveThreadDarazId(inbound.quoted, phone);
+  if (!darazId) {
+    const help = "Sorry — I couldn't tell which Daraz product this is about. Reply directly to one of my listing messages.";
+    await sendAndRecord(phone, help, null);
+    return NextResponse.json({ ok: true, resolved: false });
+  }
+
+  // Removal threads are binary — handle without the AI.
+  const admin = createAdminClient();
+  const { data: trackRow } = await admin
+    .from("daraz_ids")
+    .select("status")
+    .eq("daraz_id", Number(darazId))
+    .maybeSingle<{ status: string }>();
+
+  if (trackRow?.status === "missing") {
+    const answer = inbound.text.trim().toLowerCase();
+    if (/^(y|yes|haan|han|remove|delete|confirm|remove it)\b/.test(answer)) {
+      try {
+        await removeProductFromSite(darazId);
+        await sendAndRecord(phone, "Removed from ladiescharm.com ✅", darazId);
+      } catch (err) {
+        console.error("[WA Webhook] Removal failed:", err);
+        const reason = err instanceof Error ? err.message : "unknown";
+        await sendAndRecord(phone, `Couldn't delete it (it may have orders attached). Remove it manually in /admin/products. (${reason})`, darazId);
+      }
+    } else if (/^(n|no|nahi|keep|stay|rehtay|rakh)/.test(answer)) {
+      await markDarazDecision(darazId, "discarded");
+      await sendAndRecord(phone, "Kept on the website.", darazId);
+    } else {
+      await sendAndRecord(phone, "Reply YES to remove it from the website, or NO to keep it.", darazId);
+    }
+    return NextResponse.json({ ok: true, removal_thread: true });
+  }
+
+  try {
+    await runAssistantTurn(phone, darazId, inbound.text);
+  } catch (err) {
+    console.error("[WA Webhook] Assistant turn failed:", err);
+    await sendAndRecord(phone, `Something went wrong: ${err instanceof Error ? err.message : "unknown error"}`, darazId);
+  }
+  return NextResponse.json({ ok: true });
+}
+
+async function sendAndRecord(phone: string, text: string, darazId: string | null) {
+  const waMessageId = await sendWhatsApp(phone, text);
+  await recordMessage({ direction: "out", phone, body: text, waMessageId, darazId });
+}
+
+async function runAssistantTurn(phone: string, darazId: string, adminText: string) {
+  if (!GEMINI_MODEL || !GEMINI_KEY) throw new Error("Gemini env vars not configured");
+  const admin = createAdminClient();
+
+  const [detail, thread, categories] = await Promise.all([
+    getDarazProductDetail(darazId),
+    getThread(darazId),
+    admin.from("categories").select("id, name, slug"),
+  ]);
+
+  const transcript = thread
+    .map((m) => `${m.direction === "in" ? "ADMIN" : "YOU"}: ${m.body}`)
+    .join("\n");
+  const categoryList = (categories.data ?? [])
+    .map((c) => `${c.id}: ${c.name} (${c.slug})`)
+    .join("\n");
+
+  const systemPrompt = `You are the listing assistant for ladiescharm.com (a Pakistani jewelry/beads/crafts store).
+A new product was found on the seller's Daraz store. Your job: agree on a website version of it with the admin over WhatsApp, then list it.
+
+DARAZ PRODUCT DATA:
+${JSON.stringify(detail)}
+
+WEBSITE CATEGORIES (category_id MUST be one of these ids — the Daraz category id is NOT valid on the website; pick the closest match or null):
+${categoryList}
+
+WEBSITE PRODUCT SCHEMA — your "product" object must use EXACTLY these fields (they map 1:1 to the ladiescharm.com products table):
+{"name": string (required), "product_description": string|null, "highlights": string|null, "price": number, "special_price": number|null, "stock": number, "tags": string[], "category_id": number|null, "images": string[]}
+
+MAPPING RULES (Daraz data → website fields):
+- name: the ENGLISH name (name_en). Never output Urdu.
+- product_description / highlights: PLAIN TEXT converted from the Daraz HTML — no <article>/<img>/tags may survive. highlights = 3-6 short benefit bullets separated by \\n.
+- price/special_price: PKR as plain numbers, no symbols. Default to Daraz skus[0].special_price ?? price.
+- stock: total sellableStock across all skus. Do NOT output a sku — the website generates it from the title.
+- images: URLs from the Daraz images array (or newer ones if the admin supplies them).
+- Never invent fields outside the schema; slug/is_featured/etc. are handled by the website itself.
+
+CONVERSATION SO FAR:
+${transcript || "(you just sent the first ask)"}
+NEWEST ADMIN MESSAGE: ${adminText}
+
+RULES:
+- Reply with STRICT JSON only: {"message": "<whatsapp text to send>", "product": <object|null>, "ready_to_list": <bool>, "discard": <bool>}
+- The admin may say "discard"/"don't list": then set discard=true, ready_to_list=false, product=null, and confirm in "message".
+- If the admin asked questions or requested changes: apply them to your draft, put the updated draft in "product", set ready_to_list=false, and in "message" summarize what changed and ask if anything else should change.
+- If the admin clearly approves ("yes list it", "looks good", "done"): set ready_to_list=true with the FINAL draft in "product", and keep "message" as a short confirmation.
+- If the admin only says "yes" to the original ask without specifics: use sensible defaults from the Daraz data (English name, trimmed HTML description converted to plain text, first image set), ready_to_list=true.
+- Keep messages short and WhatsApp-friendly.`;
+
+  const aiRaw = await generateGemini(systemPrompt);
+  console.log(`[WA Webhook] AI raw response: ${aiRaw.slice(0, 1000)}`);
+
+  let parsed: {
+    message?: string;
+    product?: Record<string, unknown> | null;
+    ready_to_list?: boolean;
+    discard?: boolean;
+  };
+  try {
+    parsed = JSON.parse(aiRaw.replace(/^```json?\n?|```$/g, "").trim());
+  } catch {
+    parsed = { message: aiRaw.slice(0, 1000), product: null, ready_to_list: false, discard: false };
+  }
+
+  if (parsed.discard) {
+    await markDarazDecision(darazId, "discarded");
+    await sendAndRecord(phone, parsed.message ?? "Discarded — won't be listed.", darazId);
+  } else if (parsed.ready_to_list && parsed.product && typeof parsed.product === "object") {
+    const { id: productId, slug } = await listProductOnSite(darazId, parsed.product as Record<string, unknown>);
+    const msg = `${parsed.message ?? "Listed!"}\n\nLive at: https://ladiescharm.com/product/${slug}`;
+    console.log(`[WA Webhook] Listed daraz ${darazId} as product ${productId}`);
+    await sendAndRecord(phone, msg.trim(), darazId);
+  } else {
+    await sendAndRecord(phone, parsed.message ?? "(no response)", darazId);
+  }
+}
+
+async function listProductOnSite(
+  darazId: string,
+  draft: Record<string, unknown>
+): Promise<{ id: number; slug: string }> {
+  const admin = createAdminClient();
+  const name = String(draft.name ?? "").trim() || `Daraz item ${darazId}`;
+  const slug = `${slugify(name, { lower: true, strict: true }).slice(0, 80)}-${darazId}`;
+  const num = (v: unknown): number | null => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  // daraz_id has no unique constraint, so look up manually: update or insert.
+  // Only website-schema fields are accepted — anything else in the draft is
+  // ignored by construction.
+  const row = {
+    daraz_id: Number(darazId),
+    name,
+    slug,
+    product_description: (draft.product_description as string) ?? null,
+    highlights: (draft.highlights as string) ?? null,
+    price: num(draft.price) ?? 0,
+    special_price: num(draft.special_price),
+    stock: num(draft.stock) ?? 0,
+    sku: generateSkuFromTitle(name),
+    tags: Array.isArray(draft.tags) ? (draft.tags as string[]) : null,
+    category_id: num(draft.category_id),
+    is_new: true,
+  };
+  const { data: existing } = await admin
+    .from("products")
+    .select("id")
+    .eq("daraz_id", Number(darazId))
+    .maybeSingle<{ id: number }>();
+
+  let productId: number;
+  if (existing) {
+    const { error } = await admin.from("products").update(row).eq("id", existing.id);
+    if (error) throw new Error(`Product update failed: ${error.message}`);
+    productId = existing.id;
+  } else {
+    const { data: inserted, error } = await admin.from("products").insert(row).select("id").single<{ id: number }>();
+    if (error) throw new Error(`Product insert failed: ${error.message}`);
+    productId = inserted.id;
+  }
+
+  const images = Array.isArray(draft.images) ? (draft.images as string[]).filter((u) => typeof u === "string") : [];
+  if (images.length > 0) {
+    await admin.from("product_images").delete().eq("product_id", productId);
+    await admin.from("product_images").insert(images.map((url, i) => ({ product_id: productId, image_url: url, sort_order: i })));
+  }
+
+  await markDarazDecision(darazId, "listed", productId);
+  return { id: productId, slug };
+}
+
+async function generateGemini(systemPrompt: string): Promise<string> {
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_KEY}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: "Continue the conversation per the rules." }] }],
+        generationConfig: { temperature: 0.4, responseMimeType: "application/json" },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    }
+  );
+  if (!res.ok) throw new Error(`Gemini failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+  const json = await res.json();
+  return json.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+}

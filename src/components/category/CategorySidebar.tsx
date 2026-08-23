@@ -15,9 +15,8 @@ import {
 import { Slider } from "@/components/ui/slider";
 import type { Category } from "@/lib/types";
 
-export interface CategoryWithSubs extends Category {
-  subs: Category[];
-}
+import type { CategoryWithSubs } from "@/lib/types";
+export type { CategoryWithSubs };
 
 interface CategorySidebarProps {
   categoriesWithSubs: CategoryWithSubs[];

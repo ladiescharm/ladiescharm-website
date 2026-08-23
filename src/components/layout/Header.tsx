@@ -17,7 +17,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield, Sparkles, ChevronDown, Grid } from "lucide-react";
-import { Category } from "@/lib/types";
+import type { CategoryWithSubs } from "@/lib/types";
 import { User } from "@supabase/supabase-js";
 import {
   DropdownMenu,
@@ -31,9 +31,6 @@ import { LogoutButton } from "@/components/auth/LogoutButton";
 import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 import type { AnnouncementConfig } from "@/lib/announcement";
 
-interface CategoryWithSubs extends Category {
-  subs: Category[];
-}
 
 export function Header({
   categories,

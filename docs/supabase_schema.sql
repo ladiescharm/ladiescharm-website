@@ -355,3 +355,45 @@ create table public.store_settings (
 ) TABLESPACE pg_default;
 
 INSERT INTO "public"."store_settings" ("key", "value") VALUES ('auto_book_postex', 'true');
+
+create table if not exists public.store_settings (
+  key text not null,
+  value text not null,
+  created_at timestamp with time zone not null default now(),
+  updated_at timestamp with time zone not null default now(),
+  constraint store_settings_pkey primary key (key)
+) TABLESPACE pg_default;
+
+-- Initialize default settings
+insert into public.store_settings (key, value)
+values ('auto_book_postex', 'true')
+on conflict (key) do nothing;
+
+
+create table if not exists public.daraz_tokens (
+  id                 int primary key default 1 check (id = 1),
+  account_id         text,
+  access_token       text not null,
+  refresh_token      text not null,
+  access_expires_at  timestamptz not null,
+  refresh_expires_at timestamptz,
+  updated_at         timestamptz not null default now()
+);
+
+create table if not exists public.daraz_ids (
+  daraz_id          bigint primary key,
+  first_seen_at     timestamptz not null default now(),
+  status            public.daraz_status not null default 'pending',
+  listed_product_id bigint null
+);
+
+create table if not exists public.daraz_messages (
+  id                    bigint generated always as identity primary key,
+  wa_message_id         text unique,
+  direction             text not null check (direction in ('in','out')),
+  phone                 text not null,
+  body                  text not null,
+  reply_to_wa_message_id text null,
+  daraz_id              bigint null,
+  created_at            timestamptz not null default now()
+);

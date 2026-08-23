@@ -1,16 +1,9 @@
 import { createAdminClient } from "@/utils/supabase/admin";
 
-/**
- * Daraz Open Platform client (PK endpoint) — signing, OAuth token
- * exchange/refresh, and a signed GET helper.
- *
- * Docs: https://open.daraz.com — signature = uppercase HMAC-SHA256 over
- * (apiPath + sorted "keyvalue" concatenation of all params except `sign`),
- * keyed with the app secret.
- */
+// Daraz Open Platform (PK) client: signing, OAuth tokens, signed GET.
+// Signature = uppercase HMAC-SHA256 over apiPath + sorted "keyvalue" concat.
 
 const DARAZ_API_BASE = "https://api.daraz.pk/rest";
-
 const APP_KEY = process.env.DARAZ_APP_KEY;
 const APP_SECRET = process.env.DARAZ_APP_SECRET;
 
@@ -20,10 +13,11 @@ export function isDarazConfigured(): boolean {
 
 async function sign(apiPath: string, params: Record<string, string>): Promise<string> {
   if (!APP_KEY || !APP_SECRET) throw new Error("DARAZ_APP_KEY/DARAZ_APP_SECRET not configured");
-  const sorted = Object.entries(params)
+  const concat = Object.entries(params)
     .filter(([k]) => k !== "sign")
-    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-  const concat = sorted.map(([k, v]) => `${k}${v}`).join("");
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([k, v]) => `${k}${v}`)
+    .join("");
   const key = await crypto.subtle.importKey(
     "raw",
     new TextEncoder().encode(APP_SECRET),
@@ -38,30 +32,120 @@ async function sign(apiPath: string, params: Record<string, string>): Promise<st
     .toUpperCase();
 }
 
-/** Signed GET against the Daraz REST API. Returns parsed JSON. */
 export async function darazGet<T = unknown>(
   apiPath: string,
   businessParams: Record<string, string> = {},
-  accessToken?: string
+  accessToken?: string,
+  actionLabel?: string
 ): Promise<T> {
+  if (!APP_KEY) throw new Error("DARAZ_APP_KEY not configured");
   const params: Record<string, string> = {
-    app_key: APP_KEY!,
+    app_key: APP_KEY,
     timestamp: String(Date.now()),
     sign_method: "sha256",
     ...businessParams,
     ...(accessToken ? { access_token: accessToken } : {}),
   };
   const signValue = await sign(apiPath, params);
-  const qs = new URLSearchParams({ ...params, sign: signValue });
-  const res = await fetch(`${DARAZ_API_BASE}${apiPath}?${qs.toString()}`, {
-    cache: "no-store",
-  });
-  return (await res.json()) as T;
+  const url = `${DARAZ_API_BASE}${apiPath}?${new URLSearchParams({ ...params, sign: signValue })}`;
+  const action = actionLabel ?? apiPath;
+
+  console.log(`[Daraz] ${action} → GET ${url}`);
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(url, { cache: "no-store" });
+    const text = await res.text();
+    console.log(`[Daraz] ${action} ← ${res.status} (${Date.now() - startedAt}ms)\n[Daraz] response: ${text}`);
+    return JSON.parse(text) as T;
+  } catch (err) {
+    console.error(`[Daraz] ${action} ← FAILED (${Date.now() - startedAt}ms):`, err instanceof Error ? err.message : err);
+    throw err;
+  }
 }
 
-// ---------------------------------------------------------------------------
-// Tokens (stored in the `daraz_tokens` Supabase table)
-// ---------------------------------------------------------------------------
+type DarazRawProduct = Record<string, unknown>;
+
+export type DarazProductSummary = {
+  item_id: string;
+  name_en: string | null;
+  description_en: string | null;
+  short_description_en: string | null;
+  brand: string | null;
+  category_id: number | null;
+  status: string | null;
+  price: number | null;
+  special_price: number | null;
+  stock: number;
+  sku: string | null;
+  images: string[];
+};
+
+function summarizeProduct(raw: DarazRawProduct): DarazProductSummary {
+  const attrs = (raw.attributes ?? {}) as Record<string, unknown>;
+  const skus = Array.isArray(raw.skus) ? (raw.skus as Record<string, unknown>[]) : [];
+  const first = skus[0] ?? {};
+  return {
+    item_id: String(raw.item_id),
+    name_en: (attrs.name_en as string) ?? (attrs.name as string) ?? null,
+    description_en: (attrs.description_en as string) ?? (attrs.description as string) ?? null,
+    short_description_en: (attrs.short_description_en as string) ?? null,
+    brand: (attrs.brand as string) ?? null,
+    category_id: raw.primary_category != null ? Number(raw.primary_category) : null,
+    status: (raw.status as string) ?? null,
+    price: first.price != null ? Number(first.price) : null,
+    special_price: first.special_price != null ? Number(first.special_price) : null,
+    stock: skus.reduce((sum, s) => sum + (Number(s.sellableStock) || 0), 0),
+    sku: (first.SellerSku as string) ?? null,
+    images: Array.isArray(raw.images) ? (raw.images as string[]) : [],
+  };
+}
+
+// There is no single-product endpoint on Daraz (/product/get is Lazada-only),
+// so detail lookups page through /products/get — same walk, richer payload.
+export async function fetchAllDarazProducts(
+  filter = "all"
+): Promise<{ ids: string[]; pages: number; products: Record<string, DarazProductSummary> }> {
+  const accessToken = await getValidAccessToken();
+  const ids = new Set<string>();
+  const products: Record<string, DarazProductSummary> = {};
+  const limit = 50;
+  let total: number | null = null;
+  let pages = 0;
+
+  while (pages < 400 && !(total != null && pages * limit >= total)) {
+    const page = await darazGet<{ code?: string; message?: string; data?: { total_products?: number; products?: DarazRawProduct[] } }>(
+      "/products/get",
+      { filter, limit: String(limit), offset: String(pages * limit), options: "1" },
+      accessToken,
+      `products/get page ${pages + 1} (offset=${pages * limit})`
+    );
+    pages++;
+    if (page.code && page.message) {
+      throw new Error(`Daraz /products/get error ${page.code}: ${page.message}`);
+    }
+    const raw = page.data?.products ?? [];
+    for (const p of raw) {
+      const s = summarizeProduct(p);
+      ids.add(s.item_id);
+      products[s.item_id] = s;
+    }
+
+    if (page.data?.total_products != null && total == null) {
+      total = Number(page.data.total_products);
+      console.log(`[Daraz] total_products=${total} → ${Math.ceil(total / limit)} request(s) planned`);
+    }
+    console.log(`[Daraz] Page ${pages}: got ${raw.length} product(s), ${ids.size} id(s)/${total ?? "?"}`);
+
+    if (raw.length === 0) break;
+    if (total == null && raw.length < limit) break;
+  }
+  return { ids: Array.from(ids), pages, products };
+}
+
+export async function fetchAllDarazProductIds(filter = "all"): Promise<{ ids: string[]; pages: number }> {
+  const { ids, pages } = await fetchAllDarazProducts(filter);
+  return { ids, pages };
+}
 
 type TokenRow = {
   seller_name: string | null;
@@ -71,48 +155,32 @@ type TokenRow = {
   refresh_expires_at: string | null;
 };
 
-/** Exchange an OAuth code (from /api/daraz/callback) for access/refresh tokens. */
-export async function createTokenFromCode(code: string) {
-  const data = await darazGet<{
-    access_token: string;
-    refresh_token: string;
-    expires_in?: number;
-    refresh_expires_in?: number;
-    account_id?: string;
-    country?: string;
-    code?: string;
-    message?: string;
-  }>("/auth/token/create", { code });
-
-  if (!data.access_token) {
-    throw new Error(data.message ?? "token/create returned no access_token");
-  }
-
-  await persistTokens({
-    access_token: data.access_token,
-    refresh_token: data.refresh_token,
-    expires_in: data.expires_in,
-    refresh_expires_in: data.refresh_expires_in,
-    account_id: data.account_id,
-  });
-  return data;
-}
-
-async function persistTokens(t: {
-  access_token: string;
-  refresh_token: string;
+type TokenResponse = {
+  access_token?: string;
+  refresh_token?: string;
   expires_in?: number;
   refresh_expires_in?: number;
   account_id?: string;
-}) {
+  code?: string;
+  message?: string;
+};
+
+export async function createTokenFromCode(code: string) {
+  const data = await darazGet<TokenResponse>("/auth/token/create", { code });
+  if (!data.access_token) {
+    throw new Error(data.message ?? "token/create returned no access_token");
+  }
+  await persistTokens(data);
+  return data;
+}
+
+async function persistTokens(t: TokenResponse & { account_id?: string }) {
   const admin = createAdminClient();
-  // Daraz access tokens last ~7d; refresh tokens much longer. Store absolute
-  // expiry instants so getValidAccessToken can decide when to refresh.
   const accessExpiresIn = t.expires_in ?? 7 * 24 * 3600;
   const row = {
     account_id: t.account_id ?? null,
-    access_token: t.access_token,
-    refresh_token: t.refresh_token,
+    access_token: t.access_token!,
+    refresh_token: t.refresh_token!,
     access_expires_at: new Date(Date.now() + accessExpiresIn * 1000).toISOString(),
     refresh_expires_at:
       t.refresh_expires_in && t.refresh_expires_in > 0
@@ -124,10 +192,6 @@ async function persistTokens(t: {
   if (error) throw error;
 }
 
-/**
- * Access token for API calls — transparently refreshes via
- * /auth/token/refresh when within 10 minutes of expiry.
- */
 export async function getValidAccessToken(): Promise<string> {
   const admin = createAdminClient();
   const { data: row, error } = await admin
@@ -138,30 +202,17 @@ export async function getValidAccessToken(): Promise<string> {
   if (error) throw error;
   if (!row) throw new Error("No Daraz authorization yet — visit /api/daraz/authorize");
 
-  const expiresAt = new Date(row.access_expires_at).getTime();
-  if (Date.now() < expiresAt - 10 * 60 * 1000) return row.access_token;
-
+  if (Date.now() < new Date(row.access_expires_at).getTime() - 10 * 60 * 1000) {
+    return row.access_token;
+  }
   if (row.refresh_expires_at && Date.now() >= new Date(row.refresh_expires_at).getTime()) {
     throw new Error("Daraz refresh token expired — re-authorize at /api/daraz/authorize");
   }
 
-  const refreshed = await darazGet<{
-    access_token: string;
-    refresh_token: string;
-    expires_in?: number;
-    refresh_expires_in?: number;
-    code?: string;
-    message?: string;
-  }>("/auth/token/refresh", { refresh_token: row.refresh_token });
-
+  const refreshed = await darazGet<TokenResponse>("/auth/token/refresh", { refresh_token: row.refresh_token });
   if (!refreshed.access_token) {
     throw new Error(refreshed.message ?? "/auth/token/refresh failed");
   }
-  await persistTokens({
-    access_token: refreshed.access_token,
-    refresh_token: refreshed.refresh_token,
-    expires_in: refreshed.expires_in,
-    refresh_expires_in: refreshed.refresh_expires_in,
-  });
+  await persistTokens(refreshed);
   return refreshed.access_token;
 }

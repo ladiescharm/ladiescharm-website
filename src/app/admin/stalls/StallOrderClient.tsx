@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useState, useEffect, useRef, useId } from "react";
+import type { ManualOrderRow } from "@/lib/types";
 import { createStallOrder, StallOrderItemInput } from "./actions";
 import { toast } from "sonner";
 import {
@@ -23,14 +24,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 
-interface RowItem {
-  id: string;
-  name: string;
-  price: string;
-  quantity: string;
-}
 
-function createEmptyRow(): RowItem {
+function createEmptyRow(): ManualOrderRow {
   return {
     id: Math.random().toString(36).substring(2, 9),
     name: "",
@@ -60,7 +55,7 @@ export function StallOrderClient() {
   const [includeGift, setIncludeGift] = useState(false);
   const [giftItemName, setGiftItemName] = useState("");
 
-  const [items, setItems] = useState<RowItem[]>([createEmptyRow()]);
+  const [items, setItems] = useState<ManualOrderRow[]>([createEmptyRow()]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [lastSubmittedOrder, setLastSubmittedOrder] = useState<any | null>(null);
@@ -97,7 +92,7 @@ export function StallOrderClient() {
   }, [items]);
 
   // Ensure last row is empty or auto-add when typing in last row
-  const updateRow = (index: number, field: keyof RowItem, value: string) => {
+  const updateRow = (index: number, field: keyof ManualOrderRow, value: string) => {
     setItems((prev) => {
       const next = [...prev];
       next[index] = { ...next[index], [field]: value };

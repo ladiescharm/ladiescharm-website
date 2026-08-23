@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProductRowActions } from "./ProductRowActions";
 import { ProductToggleCell } from "./ProductToggleCell";
+import { DarazSyncButton } from "./DarazSyncButton";
 
 function formatCurrency(amount: number) {
   return `Rs. ${amount.toLocaleString()}`;
@@ -25,13 +26,16 @@ export default async function AdminProductsPage() {
           <h1 className="text-xl font-semibold text-foreground mb-1">Products</h1>
           <p className="text-sm text-muted-foreground">Manage your store's catalog</p>
         </div>
-        <Link
-          href="/admin/products/new"
-          className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-primary/80 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Add Product
-        </Link>
+        <div className="flex items-center gap-3">
+          <DarazSyncButton />
+          <Link
+            href="/admin/products/new"
+            className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-primary/80 transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            Add Product
+          </Link>
+        </div>
       </div>
 
       <Table>

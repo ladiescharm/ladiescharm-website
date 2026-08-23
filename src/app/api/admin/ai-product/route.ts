@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { OptionInput, VariantInput } from "@/app/admin/products/actions";
 import { requireAuthenticatedUser, generateGeminiJson } from "@/lib/ai/gemini";
+import { buildVariantSkuFromCombo, generateSkuFromTitle } from "@/lib/sku";
 
 // ── JSON schema Gemini must follow ──────────────────────────────────────────
 
@@ -49,9 +50,8 @@ const RESPONSE_SCHEMA = {
         width: { type: "number", nullable: true },
         height: { type: "number", nullable: true },
         stock: { type: "number" },
-        sku: { type: "string" },
       },
-      required: ["price", "stock", "sku"],
+      required: ["price", "stock"],
     },
     variants: {
       type: "array",
@@ -74,9 +74,8 @@ const RESPONSE_SCHEMA = {
           width: { type: "number", nullable: true },
           height: { type: "number", nullable: true },
           stock: { type: "number" },
-          sku: { type: "string" },
         },
-        required: ["optionValues", "price", "stock", "sku"],
+        required: ["optionValues", "price", "stock"],
       },
     },
   },
@@ -93,9 +92,8 @@ function buildSystemPrompt(categoryNames: string[]) {
     categoryNames.length
       ? `- category must be exactly one of these existing categories: ${categoryNames.join(", ")}. Pick the closest match.`
       : "- category should be a short, sensible category name.",
-    "- If the request describes variant options (e.g. color, size), fill options and generate one entry in variants for every combination, each with its own price/stock/sku.",
+    "- If the request describes variant options (e.g. color, size), fill options and generate one entry in variants for every combination, each with its own price/stock.",
     "- If no variant options are described, leave options and variants as empty arrays and put the single set of values in productDefaults instead.",
-    "- sku should be short, uppercase, and unique per variant (append the option values as a suffix).",
     "- highlights must be short plain-text bullet points, no HTML.",
     "- Never invent image URLs — leave images for the store owner to upload manually.",
   ].join("\n");
@@ -103,6 +101,7 @@ function buildSystemPrompt(categoryNames: string[]) {
 
 // ── Normalize Gemini's output into the shape ProductForm expects ───────────
 
+/* eslint-disable @typescript-eslint/no-explicit-any -- Gemini output is untyped until normalized */
 function normalizeGeneratedProduct(parsed: any) {
   const options: OptionInput[] = Array.isArray(parsed?.options)
     ? parsed.options
@@ -117,6 +116,8 @@ function normalizeGeneratedProduct(parsed: any) {
             : [],
         }))
     : [];
+
+  const baseSku = generateSkuFromTitle(String(parsed?.name ?? ""));
 
   const variants: VariantInput[] = Array.isArray(parsed?.variants)
     ? parsed.variants.map((variant: any) => {
@@ -135,7 +136,7 @@ function normalizeGeneratedProduct(parsed: any) {
           width: variant?.width == null ? null : Number(variant.width),
           height: variant?.height == null ? null : Number(variant.height),
           stock: Number(variant?.stock) || 0,
-          sku: String(variant?.sku ?? ""),
+          sku: buildVariantSkuFromCombo(optionValues, baseSku),
         };
       })
     : [];
@@ -158,12 +159,13 @@ function normalizeGeneratedProduct(parsed: any) {
       width: parsed?.productDefaults?.width != null ? Number(parsed.productDefaults.width) : undefined,
       height: parsed?.productDefaults?.height != null ? Number(parsed.productDefaults.height) : undefined,
       stock: parsed?.productDefaults?.stock != null ? Number(parsed.productDefaults.stock) : undefined,
-      sku: String(parsed?.productDefaults?.sku ?? ""),
+      sku: baseSku,
     },
     options,
     variants,
   };
 }
+/* eslint-enable @typescript-eslint/no-explicit-any */
 
 // ── Route handler ────────────────────────────────────────────────────────
 

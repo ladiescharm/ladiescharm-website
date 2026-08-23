@@ -4,7 +4,9 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "../actions";
 import { guardAdminApproveReview, guardAdminRejectReview, InvalidTransitionError } from "@/lib/order-state-machine";
 
-export type ReviewStatus = "pending" | "approved" | "rejected";
+import type { ReviewStatus } from "@/lib/order-state-machine";
+
+export type { ReviewStatus };
 
 export async function getAdminReviews(status: ReviewStatus | "all" = "pending") {
   await requireAdmin();

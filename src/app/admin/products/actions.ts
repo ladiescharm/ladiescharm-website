@@ -3,6 +3,7 @@
 import type { Product, ProductVariant } from "@/lib/types";
 import { createAdminClient } from "@/utils/supabase/admin";
 import slugify from "slugify";
+import { generateSkuFromTitle } from "@/lib/sku";
 import { requireAdmin } from "../actions";
 
 // ── Type helpers ──────────────────────────────────────────────────────────────
@@ -113,7 +114,7 @@ export async function createProduct(input: CreateProductInput) {
       width: input.width ?? null,
       height: input.height ?? null,
       stock: input.stock ?? 0,
-      sku: input.sku?.trim() || null,
+      sku: input.sku?.trim() || generateSkuFromTitle(input.name),
       weight_unit: input.weightUnit,
       dimension_unit: input.dimensionUnit,
       dimensions_at_variant_level: input.dimensionsAtVariantLevel,
@@ -255,7 +256,7 @@ export async function updateProduct(input: UpdateProductInput) {
       width: input.width ?? null,
       height: input.height ?? null,
       stock: input.stock ?? 0,
-      sku: input.sku?.trim() || null,
+      sku: input.sku?.trim() || generateSkuFromTitle(input.name),
       weight_unit: input.weightUnit,
       dimension_unit: input.dimensionUnit,
       dimensions_at_variant_level: input.dimensionsAtVariantLevel,

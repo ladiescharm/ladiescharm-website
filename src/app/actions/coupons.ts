@@ -1,6 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/utils/supabase/admin";
+import type { DiscountType } from "@/app/admin/discounts/actions";
 
 export interface ValidateCouponInput {
   code: string;
@@ -13,7 +14,7 @@ export interface ValidateCouponInput {
 export interface CouponValidationResult {
   valid: boolean;
   code?: string;
-  discountType?: "percentage" | "fixed_amount" | "free_shipping";
+  discountType?: DiscountType;
   discountValue?: number;
   discountAmount?: number;
   message?: string;

@@ -1,3 +1,6 @@
+export type WeightUnit = 'kg' | 'g';
+export type DimensionUnit = 'cm' | 'm' | 'mm';
+
 export interface Category {
   id: number;
   name: string;
@@ -30,11 +33,11 @@ export interface ProductVariant {
   price: number;
   special_price: number | null;
   weight: number | null;
-  weight_unit: 'kg' | 'g';
+  weight_unit: WeightUnit;
   length: number | null;
   width: number | null;
   height: number | null;
-  dimension_unit: 'cm' | 'm' | 'mm';
+  dimension_unit: DimensionUnit;
   stock: number;
   sku: string;
   availability: boolean; // false = exists but disabled ("Out of stock"); a combo with NO row at all is a separate, absence-based case the UI derives itself
@@ -56,11 +59,11 @@ export interface Product {
   price: number; // Lowest variant price for display
   special_price: number | null;
   weight: number | null;
-  weight_unit: 'kg' | 'g';
+  weight_unit: WeightUnit;
   length: number | null;
   width: number | null;
   height: number | null;
-  dimension_unit: 'cm' | 'm' | 'mm';
+  dimension_unit: DimensionUnit;
   compareAtPrice?: number;
   daraz_id: number | null;
   category_id: number | null;
@@ -104,21 +107,18 @@ export interface CartItem {
   cartItemId: string;
 }
 
-export interface Order {
+
+/** Sidebar/header view-model: a category plus its direct children. */
+export interface CategoryWithSubs extends Category {
+  subs: Category[];
+}
+
+/** Shared manual-order form row (stall orders + custom order modal). */
+export interface ManualOrderRow {
   id: string;
-  customerName: string;
-  customerEmail: string;
-  customerPhone: string;
-  shippingAddress: string;
-  city: string;
-  notes: string;
-  paymentMethod: "cod" | "rapidpay";
-  subtotal: number;
-  shippingCost: number;
-  total: number;
-  status: "pending" | "confirmed" | "processing" | "shipped" | "delivered" | "cancelled_by_admin" | "cancelled_by_customer" | "return_requested" | "returned";
-  items: CartItem[];
-  createdAt: string;
+  name: string;
+  price: string;
+  quantity: string;
 }
 
 export interface Address {

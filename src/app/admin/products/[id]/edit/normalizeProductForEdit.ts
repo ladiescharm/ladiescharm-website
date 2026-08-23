@@ -1,3 +1,4 @@
+import type { DimensionUnit, WeightUnit } from "@/lib/types";
 import type { OptionInput } from "../../actions";
 import type { ExistingProductData } from "../../ProductFormShared";
 
@@ -24,8 +25,8 @@ interface RawProductRow {
   height: number | null;
   stock: number;
   sku: string | null;
-  weight_unit: "kg" | "g";
-  dimension_unit: "cm" | "m" | "mm";
+  weight_unit: WeightUnit;
+  dimension_unit: DimensionUnit;
   dimensions_at_variant_level: boolean;
   product_images: { image_url: string; sort_order: number }[];
   product_options: {
@@ -47,8 +48,8 @@ interface RawProductRow {
     height: number | null;
     stock: number;
     sku: string | null;
-    weight_unit: "kg" | "g";
-    dimension_unit: "cm" | "m" | "mm";
+    weight_unit: WeightUnit;
+    dimension_unit: DimensionUnit;
     variant_options: {
       product_option_values: {
         value: string;
