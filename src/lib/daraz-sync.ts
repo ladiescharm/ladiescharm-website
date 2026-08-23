@@ -33,15 +33,22 @@ export async function getKnownDarazIds(ids: string[]): Promise<Set<string>> {
 }
 
 /** Register newly discovered products as 'pending'. */
-export async function recordPendingDarazIds(ids: string[]) {
+export async function recordPendingDarazIds(
+  ids: string[],
+  products?: Record<string, DarazProductSummary>
+) {
   const admin = createAdminClient();
   if (ids.length === 0) return;
   const { error } = await admin
     .from("daraz_ids")
-    .upsert(ids.map((id) => ({ daraz_id: Number(id), status: "pending" as const })), {
-      onConflict: "daraz_id",
-      ignoreDuplicates: true,
-    });
+    .upsert(
+      ids.map((id) => ({
+        daraz_id: Number(id),
+        status: "pending" as const,
+        ...(products?.[id] ? { draft: products[id] } : {}),
+      })),
+      { onConflict: "daraz_id", ignoreDuplicates: true }
+    );
   if (error) throw error;
 }
 
@@ -102,31 +109,6 @@ export function whatsappConfigured(): boolean {
   return Boolean(WHATSAPP_API_URL && WHATSAPP_API_USER && WHATSAPP_API_PASS && WHATSAPP_DEVICE_ID);
 }
 
-function stripHtml(html: string, limit = 300): string {
-  const text = html.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
-  return text.length > limit ? `${text.slice(0, limit)}…` : text;
-}
-
-/** Detailed "new product found" message so the admin can decide what to change. */
-export function formatNewProductAsk(d: DarazProductSummary): string {
-  const lines = [
-    "🆕 New Daraz product found!",
-    "",
-    `Item: ${d.name_en ?? "(no name)"}`,
-    d.brand ? `Brand: ${d.brand}` : null,
-    d.category_id ? `Daraz category: ${d.category_id}` : null,
-    `Price: Rs. ${d.price ?? "?"}${d.special_price != null ? ` (special: Rs. ${d.special_price})` : ""}`,
-    `Stock: ${d.stock}`,
-    d.sku ? `SKU: ${d.sku}` : null,
-    d.short_description_en ? `\nSummary: ${stripHtml(d.short_description_en)}` : null,
-    d.description_en ? `Description: ${stripHtml(d.description_en)}` : null,
-    d.images.length > 0 ? `\nImages (${d.images.length}):\n${d.images.slice(0, 3).join("\n")}` : null,
-    "",
-    `daraz_id: ${d.item_id}`,
-    "Reply to this message with changes to make — or say \"list it\" or \"discard\".",
-  ];
-  return lines.filter((l) => l !== null).join("\n");
-}
 
 export async function sendWhatsApp(
   phone: string,

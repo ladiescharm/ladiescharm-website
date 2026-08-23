@@ -1,4 +1,4 @@
-
+// Allow up to 5 min on Vercel (Pro plan) — catalog walks + AI turns are slow.
 export const maxDuration = 60;
 
 import { NextResponse } from "next/server";
@@ -6,19 +6,20 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { fetchAllDarazProducts } from "@/lib/daraz";
 import {
-  formatNewProductAsk,
   getAllKnownDarazIds,
   getKnownDarazIds,
   markDarazDecision,
   recordMessage,
   recordPendingDarazIds,
   sendWhatsApp,
+  sendWhatsAppFile,
   whatsappConfigured,
 } from "@/lib/daraz-sync";
 
 /**
  * Daraz sync (button lives on /admin/products), two directions:
- * - NEW daraz products → register 'pending' + WhatsApp ask about listing.
+ * - NEW daraz products → register 'pending' + WhatsApp the draft preview
+ *   HTML file asking whether to list.
  * - KNOWN ids that vanished from Daraz → mark 'missing' + WhatsApp yes/no
  *   on removing them from the website ("yes" deletes product + tracking row).
  */
@@ -38,7 +39,7 @@ export async function POST() {
     const catalog = await fetchAllDarazProducts();
     const known = await getKnownDarazIds(catalog.ids);
     const newIds = catalog.ids.filter((id) => !known.has(id));
-    await recordPendingDarazIds(newIds);
+    await recordPendingDarazIds(newIds, catalog.products);
 
     const allKnown = await getAllKnownDarazIds();
     const catalogSet = new Set(catalog.ids);
@@ -51,16 +52,33 @@ export async function POST() {
 
     const canNotify = adminNumbers.length > 0 && whatsappConfigured();
 
+    const baseUrl =
+      process.env.DARAZ_PREVIEW_BASE_URL ||
+      process.env.NEXT_PUBLIC_APP_URL ||
+      process.env.NEXT_PUBLIC_SITE_URL ||
+      "https://ladiescharm.com";
+    const token = process.env.WHATSAPP_WEBHOOK_SECRET ?? "";
+
     for (const darazId of newIds) {
       const detail = catalog.products[darazId];
-      if (!detail || !canNotify) continue;
-      const body = formatNewProductAsk(detail);
-      for (const number of adminNumbers) {
-        try {
-          const waMessageId = await sendWhatsApp(number, body);
-          await recordMessage({ direction: "out", phone: number, body, waMessageId, darazId });
-        } catch (err) {
-          console.error(`[Daraz Sync] WhatsApp send failed for ${darazId} → ${number}:`, err instanceof Error ? err.message : err);
+      if (!detail) continue;
+
+      if (canNotify) {
+        const previewUrl = `${baseUrl}/api/daraz/preview/${darazId}?token=${token}`;
+        const caption = [
+          "🆕 New Daraz product found!",
+          `${detail.name_en ?? `(daraz_id ${darazId})`} — Rs. ${detail.special_price ?? detail.price ?? "?"}`,
+          "",
+          "Full details in the attached file. Reply to this message with changes to make — or say \"list it\" or \"discard\".",
+        ].join("\n");
+
+        for (const number of adminNumbers) {
+          try {
+            const waMessageId = await sendWhatsAppFile(number, previewUrl, caption);
+            await recordMessage({ direction: "out", phone: number, body: `[HTML attached] ${caption}`, waMessageId, darazId });
+          } catch (err) {
+            console.error(`[Daraz Sync] WhatsApp send failed for ${darazId} → ${number}:`, err instanceof Error ? err.message : err);
+          }
         }
       }
       notified.push({ darazId, name: detail.name_en });
