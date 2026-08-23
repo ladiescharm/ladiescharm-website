@@ -202,3 +202,67 @@ export async function getThread(darazId: string): Promise<Array<{ direction: str
     .order("created_at", { ascending: true });
   return data ?? [];
 }
+
+// ---------------------------------------------------------------------------
+// Stock sync
+// ---------------------------------------------------------------------------
+
+export type StockSyncResult = {
+  checked: number;
+  updated: Array<{
+    productId: number;
+    darazId: string;
+    name: string | null;
+    from: number;
+    to: number;
+  }>;
+  not_in_catalog: string[];
+};
+
+/**
+ * Pushes Daraz's live stock onto every website product linked via
+ * products.daraz_id. Product-level `stock` is set to the TOTAL sellable
+ * stock across all Daraz skus — per-variant stocks on the website are not
+ * mapped (no variant↔sku linkage exists), so adjust those manually if a
+ * product uses variants.
+ */
+export async function syncListedProductStock(): Promise<StockSyncResult> {
+  const admin = createAdminClient();
+  const { data: linked, error } = await admin
+    .from("products")
+    .select("id, name, stock, daraz_id")
+    .not("daraz_id", "is", null);
+  if (error) throw error;
+
+  const catalog = await fetchAllDarazProducts();
+  const result: StockSyncResult = { checked: 0, updated: [], not_in_catalog: [] };
+
+  for (const p of linked ?? []) {
+    result.checked++;
+    const darazId = String(p.daraz_id);
+    const summary = catalog.products[darazId];
+    if (!summary) {
+      // Vanished from Daraz — the removal flow (sync-ids → webhook) owns that.
+      result.not_in_catalog.push(darazId);
+      continue;
+    }
+    const from = p.stock ?? 0;
+    const to = summary.stock;
+    if (from === to) continue;
+    const { error: updErr } = await admin.from("products").update({ stock: to }).eq("id", p.id);
+    if (updErr) throw new Error(`Stock update failed for product ${p.id}: ${updErr.message}`);
+    result.updated.push({
+      productId: p.id,
+      darazId,
+      name: summary.name_en,
+      from,
+      to,
+    });
+    console.log(`[Daraz Stock] product ${p.id} (${darazId}): ${from} -> ${to}`);
+  }
+
+  console.log(
+    `[Daraz Stock] synced ${result.checked} linked product(s): ${result.updated.length} updated, ${result.not_in_catalog.length} not in catalog`
+  );
+  return result;
+}
