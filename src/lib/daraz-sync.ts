@@ -89,6 +89,15 @@ export async function removeProductFromSite(darazId: string): Promise<boolean> {
   return deleted;
 }
 
+/** Persist the AI's proposed listing draft so /api/daraz/preview can render it. */
+export async function saveDarazDraft(darazId: string, product: Record<string, unknown>) {
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("daraz_ids")
+    .upsert({ daraz_id: Number(darazId), draft: product }, { onConflict: "daraz_id" });
+  if (error) throw error;
+}
+
 export function whatsappConfigured(): boolean {
   return Boolean(WHATSAPP_API_URL && WHATSAPP_API_USER && WHATSAPP_API_PASS && WHATSAPP_DEVICE_ID);
 }
@@ -145,6 +154,41 @@ export async function sendWhatsApp(
   const text = await res.text();
   console.log(`[Daraz WA] → ${phone}: ${body.slice(0, 120)}…\n[Daraz WA] ← ${res.status} ${text.slice(0, 300)}`);
   if (!res.ok) throw new Error(`WhatsApp send failed (${res.status}): ${text.slice(0, 200)}`);
+  try {
+    const json = JSON.parse(text);
+    return json.message_id ?? json.results?.message_id ?? json.id ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** Send an HTML/file attachment via the bridge's /send/file endpoint. */
+export async function sendWhatsAppFile(
+  phone: string,
+  fileUrl: string,
+  caption?: string,
+  replyToMessageId?: string | null
+): Promise<string | null> {
+  if (!whatsappConfigured()) throw new Error("WhatsApp bridge env vars not configured");
+  const basicAuth = `Basic ${Buffer.from(`${WHATSAPP_API_USER}:${WHATSAPP_API_PASS}`).toString("base64")}`;
+  const form = new FormData();
+  form.append("phone", `${phone}@s.whatsapp.net`);
+  form.append("file_url", fileUrl);
+  if (caption) form.append("caption", caption);
+  if (replyToMessageId) form.append("reply_message_id", replyToMessageId);
+
+  const res = await fetch(new URL(WHATSAPP_API_URL!).origin + "/send/file", {
+    method: "POST",
+    headers: {
+      Authorization: basicAuth,
+      "X-Device-Id": WHATSAPP_DEVICE_ID!,
+    },
+    body: form,
+    signal: AbortSignal.timeout(60_000),
+  });
+  const text = await res.text();
+  console.log(`[Daraz WA] file → ${phone}: ${fileUrl}\n[Daraz WA] ← ${res.status} ${text.slice(0, 300)}`);
+  if (!res.ok) throw new Error(`WhatsApp file send failed (${res.status}): ${text.slice(0, 200)}`);
   try {
     const json = JSON.parse(text);
     return json.message_id ?? json.results?.message_id ?? json.id ?? null;

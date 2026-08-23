@@ -395,5 +395,6 @@ create table if not exists public.daraz_messages (
   body                  text not null,
   reply_to_wa_message_id text null,
   daraz_id              bigint null,
+  draft jsonb,  
   created_at            timestamptz not null default now()
 );

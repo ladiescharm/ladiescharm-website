@@ -12,7 +12,9 @@ import {
   recordMessage,
   removeProductFromSite,
   resolveThreadDarazId,
+  saveDarazDraft,
   sendWhatsApp,
+  sendWhatsAppFile,
 } from "@/lib/daraz-sync";
 
 /**
@@ -217,10 +219,27 @@ NEWEST ADMIN MESSAGE: ${adminText}
 RULES:
 - Reply with STRICT JSON only: {"message": "<whatsapp text to send>", "product": <object|null>, "ready_to_list": <bool>, "discard": <bool>}
 - The admin may say "discard"/"don't list": then set discard=true, ready_to_list=false, product=null, and confirm in "message".
-- If the admin asked questions or requested changes: apply them to your draft, put the updated draft in "product", set ready_to_list=false, and in "message" summarize what changed and ask if anything else should change.
-- If the admin clearly approves ("yes list it", "looks good", "done"): set ready_to_list=true with the FINAL draft in "product", and keep "message" as a short confirmation.
-- If the admin only says "yes" to the original ask without specifics: use sensible defaults from the Daraz data (English name, trimmed HTML description converted to plain text, first image set), ready_to_list=true.
-- Keep messages short and WhatsApp-friendly.`;
+- The "message" you produce MUST contain the COMPLETE current listing preview, formatted for WhatsApp, EVERY time you propose or revise a draft — never just describe the change. Format:
+
+\ud83d\udce6 <name>
+\ud83d\udcb0 Price: Rs. <price> (sale: Rs. <special_price>)
+\ud83d\udcc2 Category: <category name>
+\ud83c\udff7 Tags: <comma-separated>
+\ud83d\udcbc Stock: <stock>
+\ud83e\uddea Images (<count>): <first 2 URLs>
+
+<full product_description plain text>
+
+\u2728 Highlights:
+- <bullet>
+- <bullet>
+…
+
+Then end with what changed (one line) and "Anything else to change?".
+- If the admin requested changes: apply them to the draft, set ready_to_list=false. The app attaches the full draft as an HTML FILE automatically — keep "message" SHORT (1-2 lines: what changed + "see attached"). Do not paste the listing into "message".
+- If the admin asks to see the draft ("what did you write", "show me"): return the unchanged draft in "product" with ready_to_list=false and a short message like "Attached the current draft."
+- If the admin clearly approves ("yes list it", "looks good", "done"): set ready_to_list=true with the FINAL draft in "product"; "message" may then be just a short confirmation.
+- If the admin only says "yes" to the original ask without specifics: use sensible defaults from the Daraz data (English name, trimmed HTML description converted to plain text, first image set), ready_to_list=true.`;
 
   const aiRaw = await generateGemini(systemPrompt);
   console.log(`[WA Webhook] AI raw response: ${aiRaw.slice(0, 1000)}`);
@@ -237,10 +256,40 @@ RULES:
     parsed = { message: aiRaw.slice(0, 1000), product: null, ready_to_list: false, discard: false };
   }
 
+  const baseUrl =
+    process.env.DARAZ_PREVIEW_BASE_URL ||
+    process.env.NEXT_PUBLIC_APP_URL ||
+    process.env.NEXT_PUBLIC_SITE_URL ||
+    "https://ladiescharm.com";
+  const previewUrl = `${baseUrl}/api/daraz/preview/${darazId}?token=${process.env.WHATSAPP_WEBHOOK_SECRET ?? ""}`;
+
   if (parsed.discard) {
     await markDarazDecision(darazId, "discarded");
     await sendAndRecord(phone, parsed.message ?? "Discarded — won't be listed.", darazId);
+  } else if (parsed.product && typeof parsed.product === "object" && !parsed.ready_to_list) {
+    // Draft revision — persist it and attach the styled HTML preview file.
+    await saveDarazDraft(darazId, parsed.product as Record<string, unknown>);
+    try {
+      const waMessageId = await sendWhatsAppFile(
+        phone,
+        previewUrl,
+        (parsed.message ?? "Updated draft").slice(0, 500),
+        replyToWaMessageId
+      );
+      await recordMessage({
+        direction: "out",
+        phone,
+        body: `[HTML draft attached] ${parsed.message ?? ""}`,
+        waMessageId,
+        darazId,
+        replyToWaMessageId,
+      });
+    } catch (err) {
+      console.error("[WA Webhook] File send failed, falling back to text:", err);
+      await sendAndRecord(phone, parsed.message ?? "(draft updated)", darazId, replyToWaMessageId);
+    }
   } else if (parsed.ready_to_list && parsed.product && typeof parsed.product === "object") {
+    await saveDarazDraft(darazId, parsed.product as Record<string, unknown>);
     const { id: productId, slug } = await listProductOnSite(darazId, parsed.product as Record<string, unknown>);
     const msg = `${parsed.message ?? "Listed!"}\n\nLive at: https://ladiescharm.com/product/${slug}`;
     console.log(`[WA Webhook] Listed daraz ${darazId} as product ${productId}`);
