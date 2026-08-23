@@ -203,41 +203,65 @@ export async function recordInboundMessage(m: {
   throw error;
 }
 
-/** Resolve which daraz product an inbound reply is about. */
+/**
+ * Resolve which daraz product an inbound reply is about — ONLY by following
+ * the quoted message id. Messages sent without replying are deliberately
+ * unresolvable: quoting is the sole thread mechanism.
+ */
 export async function resolveThreadDarazId(
-  quotedWaMessageId: string | null,
-  phone: string
+  quotedWaMessageId: string | null
 ): Promise<string | null> {
+  if (!quotedWaMessageId) return null;
   const admin = createAdminClient();
-  if (quotedWaMessageId) {
-    const { data } = await admin
-      .from("daraz_messages")
-      .select("daraz_id")
-      .eq("wa_message_id", quotedWaMessageId)
-      .maybeSingle<{ daraz_id: number | null }>();
-    if (data?.daraz_id) return String(data.daraz_id);
-  }
-  // Fallback: most recent threaded message with this admin.
   const { data } = await admin
     .from("daraz_messages")
     .select("daraz_id")
-    .eq("phone", phone)
-    .not("daraz_id", "is", null)
-    .order("created_at", { ascending: false })
-    .limit(1)
+    .eq("wa_message_id", quotedWaMessageId)
     .maybeSingle<{ daraz_id: number | null }>();
   return data?.daraz_id ? String(data.daraz_id) : null;
 }
 
-/** Full conversation for one daraz product, oldest first. */
-export async function getThread(darazId: string): Promise<Array<{ direction: string; body: string; created_at: string }>> {
+/**
+ * Walk the WhatsApp quote-reply chain backwards from the newest reply
+ * (each stored row knows the message it replied to) and return exactly
+ * those messages, oldest first. This is the ONLY conversation context the
+ * assistant receives — never the full history for a daraz_id.
+ */
+export async function getReplyChain(
+  quotedWaMessageId: string | null,
+  maxHops = 20
+): Promise<Array<{ direction: string; body: string; created_at: string }>> {
   const admin = createAdminClient();
-  const { data } = await admin
-    .from("daraz_messages")
-    .select("direction, body, created_at")
-    .eq("daraz_id", Number(darazId))
-    .order("created_at", { ascending: true });
-  return data ?? [];
+  const chain: Array<{
+    direction: string;
+    body: string;
+    created_at: string;
+    reply_to_wa_message_id: string | null;
+  }> = [];
+  const seen = new Set<string>();
+  let nextId = quotedWaMessageId ?? null;
+
+  while (nextId && !seen.has(nextId) && seen.size < maxHops) {
+    seen.add(nextId);
+    const { data } = await admin
+      .from("daraz_messages")
+      .select("direction, body, created_at, reply_to_wa_message_id")
+      .eq("wa_message_id", nextId)
+      .maybeSingle<{
+        direction: string;
+        body: string;
+        created_at: string;
+        reply_to_wa_message_id: string | null;
+      }>();
+    if (!data) break;
+    chain.push(data);
+    nextId = data.reply_to_wa_message_id;
+  }
+
+  if (nextId && !seen.has(nextId)) {
+    console.log(`[Daraz WA] Reply chain truncated at ${seen.size} hop(s); older ancestor not found`);
+  }
+  return chain.reverse().map(({ direction, body, created_at }) => ({ direction, body, created_at }));
 }
 
 // ---------------------------------------------------------------------------

@@ -6,7 +6,7 @@ import slugify from "slugify";
 import { generateSkuFromTitle } from "@/lib/sku";
 import {
   getDarazProductDetail,
-  getThread,
+  getReplyChain,
   markDarazDecision,
   recordInboundMessage,
   recordMessage,
@@ -22,11 +22,12 @@ import {
  * messages here. If WHATSAPP_WEBHOOK_SECRET is set, requests must include
  * it as ?secret=… or an x-webhook-secret header.
  *
- * Flow: resolve which daraz product the reply refers to (quoted message id
- * → daraz_messages, else latest thread with that number), rebuild the
- * thread, let Gemini decide the next question or produce final product
- * JSON, then either list the product on the website or reply with the next
- * question. Loops until the admin approves.
+ * Flow: the admin's WhatsApp quote-reply (replied_to_id → daraz_messages)
+ * resolves which daraz product they mean — quoting is the ONLY thread
+ * mechanism. The AI then receives just that quote-chain as context, decides
+ * the next question or produces final product JSON, and either lists the
+ * product on the website or replies with the next question. Loops until the
+ * admin approves.
  */
 
 const GEMINI_MODEL = process.env.GEMINI_API_MODEL;
@@ -111,9 +112,10 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: true, ignored: "duplicate" });
   }
 
-  const darazId = await resolveThreadDarazId(inbound.quoted, phone);
+  // Quote-reply is the only thread mechanism: no quote → nothing to do.
+  const darazId = await resolveThreadDarazId(inbound.quoted);
   if (!darazId) {
-    const help = "Sorry — I couldn't tell which Daraz product this is about. Reply directly to one of my listing messages.";
+    const help = "I can only work with replies — please reply directly (swipe → reply) to one of my messages about the product.";
     await sendAndRecord(phone, help, null, inbound.messageId);
     return NextResponse.json({ ok: true, resolved: false });
   }
@@ -174,13 +176,14 @@ async function runAssistantTurn(
   if (!GEMINI_MODEL || !GEMINI_KEY) throw new Error("Gemini env vars not configured");
   const admin = createAdminClient();
 
-  const [detail, thread, categories] = await Promise.all([
+  const [detail, replyChain, categories] = await Promise.all([
     getDarazProductDetail(darazId),
-    getThread(darazId),
+    getReplyChain(replyToWaMessageId ?? null),
     admin.from("categories").select("id, name, slug"),
   ]);
 
-  const transcript = thread
+  // Only the quoted reply-chain is shown to the model — never full history.
+  const transcript = replyChain
     .map((m) => `${m.direction === "in" ? "ADMIN" : "YOU"}: ${m.body}`)
     .join("\n");
   const categoryList = (categories.data ?? [])
