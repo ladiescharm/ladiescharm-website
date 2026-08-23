@@ -261,7 +261,7 @@ Then end with what changed (one line) and "Anything else to change?".
     process.env.NEXT_PUBLIC_APP_URL ||
     process.env.NEXT_PUBLIC_SITE_URL ||
     "https://ladiescharm.com";
-  const previewUrl = `${baseUrl}/api/daraz/preview/${darazId}?token=${process.env.WHATSAPP_WEBHOOK_SECRET ?? ""}`;
+  const previewUrl = `${baseUrl}/api/daraz/preview/${darazId}/draft.html?token=${process.env.WHATSAPP_WEBHOOK_SECRET ?? ""}`;
 
   if (parsed.discard) {
     await markDarazDecision(darazId, "discarded");

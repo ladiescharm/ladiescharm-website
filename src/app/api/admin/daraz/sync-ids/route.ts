@@ -64,7 +64,7 @@ export async function POST() {
       if (!detail) continue;
 
       if (canNotify) {
-        const previewUrl = `${baseUrl}/api/daraz/preview/${darazId}?token=${token}`;
+        const previewUrl = `${baseUrl}/api/daraz/preview/${darazId}/draft.html?token=${token}`;
         const caption = [
           "🆕 New Daraz product found!",
           `${detail.name_en ?? `(daraz_id ${darazId})`} — Rs. ${detail.special_price ?? detail.price ?? "?"}`,
