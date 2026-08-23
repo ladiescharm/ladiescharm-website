@@ -2,7 +2,8 @@ import Link from "next/link";
 import Image from "next/image";
 import { Star, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { getAdminReviews, type ReviewStatus } from "./actions";
+import type { ReviewStatus } from "@/lib/order-state-machine";
+import { getAdminReviews } from "./actions";
 import { ReviewRowActions } from "./ReviewRowActions";
 
 const tabs: { value: ReviewStatus | "all"; label: string }[] = [

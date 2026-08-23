@@ -6,8 +6,6 @@ import { guardAdminApproveReview, guardAdminRejectReview, InvalidTransitionError
 
 import type { ReviewStatus } from "@/lib/order-state-machine";
 
-export type { ReviewStatus };
-
 export async function getAdminReviews(status: ReviewStatus | "all" = "pending") {
   await requireAdmin();
   const admin = createAdminClient();
