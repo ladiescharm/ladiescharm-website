@@ -8,17 +8,13 @@ import { Button } from "@/components/ui/button";
 
 type SyncResponse = {
   total_ids?: number;
-  pages?: number;
   new_ids?: string[];
   missing_ids?: string[];
-  removals_asked_count?: number;
-  notified_count?: number;
-  already_known?: number;
   whatsapp_skipped?: boolean;
   error?: string;
 };
 
-/** Pulls the Daraz catalog, registers/asks about new products, and asks
+/** Pulls the Daraz catalog, registers/asks about new products and asks
  *  about removing ones that vanished — see /api/admin/daraz/sync-ids. */
 export function DarazSyncButton() {
   const router = useRouter();
@@ -35,9 +31,7 @@ export function DarazSyncButton() {
       const missingCount = data.missing_ids?.length ?? 0;
 
       if (data.whatsapp_skipped) {
-        toast.warning(
-          `Synced ${data.total_ids} id(s) (${newCount} new) — but WhatsApp is not configured`
-        );
+        toast.warning(`Synced ${data.total_ids} id(s) (${newCount} new) — but WhatsApp is not configured`);
       } else if (newCount === 0 && missingCount === 0) {
         toast.success(`Everything in sync — ${data.total_ids} daraz product(s), nothing new`);
       } else {

@@ -23,33 +23,33 @@ export async function adjustStockForOrderItems(
   items: StockAdjustItem[],
   sign: 1 | -1
 ) {
-  // await Promise.all(
-  //   items.map(async (item) => {
-  //     if (item.variant_id) {
-  //       const { data } = await admin
-  //         .from("product_variants")
-  //         .select("stock")
-  //         .eq("id", item.variant_id)
-  //         .single();
-  //       if (!data) return;
-  //       const newStock = Math.max(data.stock + sign * item.quantity, 0);
-  //       await admin
-  //         .from("product_variants")
-  //         .update({ stock: newStock })
-  //         .eq("id", item.variant_id);
-  //     } else if (item.product_id) {
-  //       const { data } = await admin
-  //         .from("products")
-  //         .select("stock")
-  //         .eq("id", item.product_id)
-  //         .single();
-  //       if (!data) return;
-  //       const newStock = Math.max(data.stock + sign * item.quantity, 0);
-  //       await admin
-  //         .from("products")
-  //         .update({ stock: newStock })
-  //         .eq("id", item.product_id);
-  //     }
-  //   })
-  // );
+  await Promise.all(
+    items.map(async (item) => {
+      if (item.variant_id) {
+        const { data } = await admin
+          .from("product_variants")
+          .select("stock")
+          .eq("id", item.variant_id)
+          .single();
+        if (!data) return;
+        const newStock = Math.max(data.stock + sign * item.quantity, 0);
+        await admin
+          .from("product_variants")
+          .update({ stock: newStock })
+          .eq("id", item.variant_id);
+      } else if (item.product_id) {
+        const { data } = await admin
+          .from("products")
+          .select("stock")
+          .eq("id", item.product_id)
+          .single();
+        if (!data) return;
+        const newStock = Math.max(data.stock + sign * item.quantity, 0);
+        await admin
+          .from("products")
+          .update({ stock: newStock })
+          .eq("id", item.product_id);
+      }
+    })
+  );
 }

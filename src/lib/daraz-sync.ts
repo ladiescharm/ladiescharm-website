@@ -237,6 +237,7 @@ export async function syncListedProductStock(): Promise<StockSyncResult> {
   const catalog = await fetchAllDarazProducts();
   const result: StockSyncResult = { checked: 0, updated: [], not_in_catalog: [] };
 
+  const changed: Array<{ id: number; stock: number }> = [];
   for (const p of linked ?? []) {
     result.checked++;
     const darazId = String(p.daraz_id);
@@ -249,8 +250,7 @@ export async function syncListedProductStock(): Promise<StockSyncResult> {
     const from = p.stock ?? 0;
     const to = summary.stock;
     if (from === to) continue;
-    const { error: updErr } = await admin.from("products").update({ stock: to }).eq("id", p.id);
-    if (updErr) throw new Error(`Stock update failed for product ${p.id}: ${updErr.message}`);
+    changed.push({ id: p.id, stock: to });
     result.updated.push({
       productId: p.id,
       darazId,
@@ -259,6 +259,26 @@ export async function syncListedProductStock(): Promise<StockSyncResult> {
       to,
     });
     console.log(`[Daraz Stock] product ${p.id} (${darazId}): ${from} -> ${to}`);
+  }
+
+  // One batched upsert per 100 rows instead of N round-trips — fewer sockets,
+  // far less wall time, and a transient blip costs one retry, not the run.
+  for (let i = 0; i < changed.length; i += 100) {
+    const chunk = changed.slice(i, i + 100);
+    let lastErr: unknown = null;
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const { error } = await admin
+        .from("products")
+        .upsert(chunk.map((c) => ({ id: c.id, stock: c.stock })));
+      lastErr = error;
+      if (!error) break;
+      console.error(`[Daraz Stock] batch ${Math.floor(i / 100) + 1} attempt ${attempt} failed:`, error.message);
+      await new Promise((r) => setTimeout(r, 1000 * attempt));
+    }
+    if (lastErr) {
+      const failedIds = chunk.map((c) => c.id).join(", ");
+      throw new Error(`Stock update failed after retries for product(s) ${failedIds}: ${(lastErr as Error).message}`);
+    }
   }
 
   console.log(

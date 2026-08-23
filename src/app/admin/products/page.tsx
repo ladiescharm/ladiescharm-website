@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { ProductRowActions } from "./ProductRowActions";
 import { ProductToggleCell } from "./ProductToggleCell";
 import { DarazSyncButton } from "./DarazSyncButton";
+import { SyncStockButton } from "./SyncStockButton";
 
 function formatCurrency(amount: number) {
   return `Rs. ${amount.toLocaleString()}`;
@@ -28,6 +29,7 @@ export default async function AdminProductsPage() {
         </div>
         <div className="flex items-center gap-3">
           <DarazSyncButton />
+          <SyncStockButton />
           <Link
             href="/admin/products/new"
             className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-primary/80 transition-colors"
