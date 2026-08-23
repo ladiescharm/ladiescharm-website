@@ -146,7 +146,7 @@ export async function sendWhatsApp(
 
 /**
  * Attach a generated HTML document via the bridge's /send/file endpoint,
- * uploading the bytes directly (explicit .html filename + text/html MIME)
+ * uploading the bytes directly (explicit .html filename + application/octet-stream MIME)
  * so WhatsApp offers "open in browser" instead of treating it as text.
  */
 export async function sendWhatsAppFile(
@@ -162,7 +162,7 @@ export async function sendWhatsAppFile(
   form.append("phone", `${phone}@s.whatsapp.net`);
   form.append(
     "file",
-    new Blob([htmlContent], { type: "text/html" }),
+    new Blob([htmlContent], { type: "application/octet-stream" }),
     filename.endsWith(".html") ? filename : `${filename}.html`
   );
   if (caption) form.append("caption", caption);
