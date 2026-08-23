@@ -322,24 +322,29 @@ export async function syncListedProductStock(): Promise<StockSyncResult> {
     console.log(`[Daraz Stock] product ${p.id} (${darazId}): ${from} -> ${to}`);
   }
 
-  // One batched upsert per 100 rows instead of N round-trips — fewer sockets,
-  // far less wall time, and a transient blip costs one retry, not the run.
-  for (let i = 0; i < changed.length; i += 100) {
-    const chunk = changed.slice(i, i + 100);
-    let lastErr: unknown = null;
-    for (let attempt = 1; attempt <= 3; attempt++) {
-      const { error } = await admin
-        .from("products")
-        .upsert(chunk.map((c) => ({ id: c.id, stock: c.stock })));
-      lastErr = error;
-      if (!error) break;
-      console.error(`[Daraz Stock] batch ${Math.floor(i / 100) + 1} attempt ${attempt} failed:`, error.message);
-      await new Promise((r) => setTimeout(r, 1000 * attempt));
-    }
-    if (lastErr) {
-      const failedIds = chunk.map((c) => c.id).join(", ");
-      throw new Error(`Stock update failed after retries for product(s) ${failedIds}: ${(lastErr as Error).message}`);
-    }
+  // Targeted UPDATEs (rows were selected moments earlier, so they exist).
+  // NOTE: upsert() is unusable against this database right now — even
+  // brand-new tables fail ON CONFLICT probes with bogus not-null errors
+  // (Supabase platform ticket pending). Updates with bounded concurrency
+  // + retries are verified to work.
+  const failedIds: number[] = [];
+  const CHUNK = 25;
+  for (let i = 0; i < changed.length; i += CHUNK) {
+    const chunk = changed.slice(i, i + CHUNK);
+    await Promise.all(
+      chunk.map(async ({ id, stock }) => {
+        for (let attempt = 1; attempt <= 3; attempt++) {
+          const { error } = await admin.from("products").update({ stock }).eq("id", id);
+          if (!error) return;
+          console.error(`[Daraz Stock] product ${id} attempt ${attempt} failed:`, error.message);
+          await new Promise((r) => setTimeout(r, 500 * attempt));
+        }
+        failedIds.push(id);
+      })
+    );
+  }
+  if (failedIds.length > 0) {
+    throw new Error(`Stock update failed after retries for product(s): ${failedIds.join(", ")}`);
   }
 
   console.log(
