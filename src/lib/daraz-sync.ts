@@ -144,15 +144,10 @@ export async function sendWhatsApp(
   }
 }
 
-/**
- * Attach a generated HTML document via the bridge's /send/file endpoint,
- * uploading the bytes directly (explicit .html filename + application/octet-stream MIME)
- * so WhatsApp offers "open in browser" instead of treating it as text.
- */
-export async function sendWhatsAppFile(
+/** Send a PNG image via the bridge's /send/image endpoint. */
+export async function sendWhatsAppImage(
   phone: string,
-  filename: string,
-  htmlContent: string,
+  image: Buffer,
   caption?: string,
   replyToMessageId?: string | null
 ): Promise<string | null> {
@@ -160,15 +155,15 @@ export async function sendWhatsAppFile(
   const basicAuth = `Basic ${Buffer.from(`${WHATSAPP_API_USER}:${WHATSAPP_API_PASS}`).toString("base64")}`;
   const form = new FormData();
   form.append("phone", `${phone}@s.whatsapp.net`);
-  form.append(
-    "file",
-    new Blob([htmlContent], { type: "application/octet-stream" }),
-    filename.endsWith(".html") ? filename : `${filename}.html`
-  );
+  form.append("image", new Blob([new Uint8Array(image)], { type: "image/png" }), "daraz-draft.png");
   if (caption) form.append("caption", caption);
   if (replyToMessageId) form.append("reply_message_id", replyToMessageId);
+  form.append("view_once", "false");
+  form.append("compress", "true");
+  form.append("hd", "false");
+  form.append("is_forwarded", "false");
 
-  const res = await fetch(new URL(WHATSAPP_API_URL!).origin + "/send/file", {
+  const res = await fetch(new URL(WHATSAPP_API_URL!).origin + "/send/image", {
     method: "POST",
     headers: {
       Authorization: basicAuth,
@@ -178,8 +173,8 @@ export async function sendWhatsAppFile(
     signal: AbortSignal.timeout(60_000),
   });
   const text = await res.text();
-  console.log(`[Daraz WA] file ${filename} → ${phone}\n[Daraz WA] ← ${res.status} ${text.slice(0, 300)}`);
-  if (!res.ok) throw new Error(`WhatsApp file send failed (${res.status}): ${text.slice(0, 200)}`);
+  console.log(`[Daraz WA] image → ${phone}\n[Daraz WA] ← ${res.status} ${text.slice(0, 300)}`);
+  if (!res.ok) throw new Error(`WhatsApp image send failed (${res.status}): ${text.slice(0, 200)}`);
   try {
     const json = JSON.parse(text);
     return json.message_id ?? json.results?.message_id ?? json.id ?? null;

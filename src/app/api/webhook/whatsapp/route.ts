@@ -14,9 +14,9 @@ import {
   resolveThreadDarazId,
   saveDarazDraft,
   sendWhatsApp,
-  sendWhatsAppFile,
+  sendWhatsAppImage,
 } from "@/lib/daraz-sync";
-import { renderProductPreviewHtml } from "@/lib/product-preview";
+import { renderProductPreviewImage } from "@/lib/product-preview-image";
 
 /**
  * Inbound WhatsApp webhook for the Daraz listing assistant.
@@ -264,15 +264,14 @@ Then end with what changed (one line) and "Anything else to change?".
     // Draft revision — persist it and attach the styled HTML preview file.
     await saveDarazDraft(darazId, parsed.product as Record<string, unknown>);
     try {
-      const html = renderProductPreviewHtml({
+      const png = await renderProductPreviewImage({
         darazId,
         summary: detail,
         draft: parsed.product as Record<string, unknown>,
       });
-      const waMessageId = await sendWhatsAppFile(
+      const waMessageId = await sendWhatsAppImage(
         phone,
-        `daraz-draft-${darazId}.html`,
-        html,
+        png,
         (parsed.message ?? "Updated draft").slice(0, 500),
         replyToWaMessageId
       );

@@ -72,7 +72,7 @@ export async function GET(
 
   return new NextResponse(html, {
     headers: {
-      "Content-Type": "application/octet-stream; charset=utf-8",
+      "Content-Type": "text/html; charset=utf-8",
       "Content-Disposition": `attachment; filename="daraz-draft-${darazId}.html"`,
       "Cache-Control": "no-store",
     },

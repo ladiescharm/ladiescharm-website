@@ -5,7 +5,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { fetchAllDarazProducts } from "@/lib/daraz";
-import { renderProductPreviewHtml } from "@/lib/product-preview";
+import { renderProductPreviewImage } from "@/lib/product-preview-image";
 import {
   getAllKnownDarazIds,
   getKnownDarazIds,
@@ -13,7 +13,7 @@ import {
   recordMessage,
   recordPendingDarazIds,
   sendWhatsApp,
-  sendWhatsAppFile,
+  sendWhatsAppImage,
   whatsappConfigured,
 } from "@/lib/daraz-sync";
 
@@ -58,7 +58,7 @@ export async function POST() {
       if (!detail) continue;
 
       if (canNotify) {
-        const html = renderProductPreviewHtml({ darazId, summary: detail, draft: detail });
+        const png = await renderProductPreviewImage({ darazId, summary: detail, draft: detail });
         const caption = [
           "🆕 New Daraz product found!",
           `${detail.name_en ?? `(daraz_id ${darazId})`} — Rs. ${detail.special_price ?? detail.price ?? "?"}`,
@@ -68,7 +68,7 @@ export async function POST() {
 
         for (const number of adminNumbers) {
           try {
-            const waMessageId = await sendWhatsAppFile(number, `daraz-draft-${darazId}.html`, html, caption);
+            const waMessageId = await sendWhatsAppImage(number, png, caption);
             await recordMessage({ direction: "out", phone: number, body: `[HTML attached] ${caption}`, waMessageId, darazId });
           } catch (err) {
             console.error(`[Daraz Sync] WhatsApp send failed for ${darazId} → ${number}:`, err instanceof Error ? err.message : err);
