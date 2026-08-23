@@ -176,6 +176,33 @@ export async function recordMessage(m: {
   if (error) console.error("[Daraz WA] Failed to record message:", error.message);
 }
 
+/**
+ * Records an inbound admin message exactly once. Returns false when a row
+ * with the same wa_message_id already exists — the unique constraint acts
+ * as an atomic guard against bridge webhook retries delivering duplicates.
+ */
+export async function recordInboundMessage(m: {
+  phone: string;
+  body: string;
+  waMessageId?: string | null;
+  replyToWaMessageId?: string | null;
+  darazId?: string | number | null;
+}): Promise<boolean> {
+  const admin = createAdminClient();
+  const { error } = await admin.from("daraz_messages").insert({
+    wa_message_id: m.waMessageId ?? null,
+    direction: "in",
+    phone: m.phone,
+    body: m.body,
+    reply_to_wa_message_id: m.replyToWaMessageId ?? null,
+    daraz_id: m.darazId != null ? Number(m.darazId) : null,
+  });
+  if (!error) return true;
+  // 23505 = unique_violation → this exact message was already processed.
+  if ((error as { code?: string }).code === "23505") return false;
+  throw error;
+}
+
 /** Resolve which daraz product an inbound reply is about. */
 export async function resolveThreadDarazId(
   quotedWaMessageId: string | null,

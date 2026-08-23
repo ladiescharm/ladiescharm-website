@@ -8,6 +8,7 @@ import {
   getDarazProductDetail,
   getThread,
   markDarazDecision,
+  recordInboundMessage,
   recordMessage,
   removeProductFromSite,
   resolveThreadDarazId,
@@ -96,14 +97,19 @@ export async function POST(req: NextRequest) {
   }
   const phone = inbound.phone.replace(/[^0-9]/g, "").split("@")[0];
 
-  // 1. Store the admin's message and figure out which product they mean.
-  await recordMessage({
-    direction: "in",
+  // 1. Store the admin's message — atomically once. Bridge retries (our
+  // Gemini turns can be slow) land here and exit with a fast 200 instead of
+  // triggering duplicate AI replies.
+  const inserted = await recordInboundMessage({
     phone,
     body: inbound.text,
     waMessageId: inbound.messageId,
     replyToWaMessageId: inbound.quoted,
   });
+  if (!inserted) {
+    console.log("[WA Webhook] duplicate delivery ignored:", inbound.messageId);
+    return NextResponse.json({ ok: true, ignored: "duplicate" });
+  }
 
   const darazId = await resolveThreadDarazId(inbound.quoted, phone);
   if (!darazId) {
