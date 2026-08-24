@@ -220,26 +220,10 @@ NEWEST ADMIN MESSAGE: ${adminText}
 RULES:
 - Reply with STRICT JSON only: {"message": "<whatsapp text to send>", "product": <object|null>, "ready_to_list": <bool>, "discard": <bool>}
 - The admin may say "discard"/"don't list": then set discard=true, ready_to_list=false, product=null, and confirm in "message".
-- The "message" you produce MUST contain the COMPLETE current listing preview, formatted for WhatsApp, EVERY time you propose or revise a draft — never just describe the change. Format:
-
-\ud83d\udce6 <name>
-\ud83d\udcb0 Price: Rs. <price> (sale: Rs. <special_price>)
-\ud83d\udcc2 Category: <category name>
-\ud83c\udff7 Tags: <comma-separated>
-\ud83d\udcbc Stock: <stock>
-\ud83e\uddea Images (<count>): <first 2 URLs>
-
-<full product_description plain text>
-
-\u2728 Highlights:
-- <bullet>
-- <bullet>
-…
-
-Then end with what changed (one line) and "Anything else to change?".
-- If the admin requested changes: apply them to the draft, set ready_to_list=false. The app attaches the full draft as a PNG IMAGE automatically — keep "message" SHORT (1-2 lines: what changed + "see attached"). Do not paste the listing into "message".
-- If the admin asks to see the draft ("what did you write", "show me"): return the unchanged draft in "product" with ready_to_list=false and a short message like "Attached the current draft."
-- If the admin clearly approves ("yes list it", "looks good", "done"): set ready_to_list=true with the FINAL draft in "product"; "message" may then be just a short confirmation.
+- MESSAGE LENGTH — NEVER paste the product listing (name/price/description/highlights) into "message"; the app attaches the full draft as a PNG IMAGE automatically:
+  - Admin requested changes: apply them to the draft, set ready_to_list=false. "message" = 1-2 lines: what changed + "Anything else to change?".
+  - Admin asks to see the draft ("what did you write", "show me"): return the unchanged draft in "product" with ready_to_list=false; "message" like "Attached the current draft."
+  - Admin clearly approves ("yes list it", "looks good", "done"): set ready_to_list=true with the FINAL draft in "product". "message" is ONLY a short confirmation such as "Listed ✅" — no product details.
 - If the admin only says "yes" to the original ask without specifics: use sensible defaults from the Daraz data (English name, first image set, price/stock) plus YOUR OWN REWRITTEN description and highlights per MAPPING RULES — never the raw Daraz text — ready_to_list=true.`;
 
   const aiRaw = await generateGemini(systemPrompt);

@@ -9,7 +9,7 @@ export function FloatingWhatsAppButton() {
     encodeURIComponent("Hi Ladies Charm! I would like to inquire / place an order.");
 
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex items-center group">
+    <div className="fixed right-5 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-50 flex items-center group lg:right-6 lg:bottom-6">
       {/* Tooltip text bubble */}
       <span className="mr-3 px-3 py-1.5 rounded-xl bg-charcoal text-white text-xs font-semibold shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none hidden sm:inline-block whitespace-nowrap">
         Order via WhatsApp
