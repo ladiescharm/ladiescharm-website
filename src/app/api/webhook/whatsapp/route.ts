@@ -17,6 +17,7 @@ import {
   sendWhatsAppImage,
 } from "@/lib/daraz-sync";
 import { renderProductPreviewImage } from "@/lib/product-preview-image";
+import type { DarazProductSummary } from "@/lib/daraz";
 
 /**
  * Inbound WhatsApp webhook for the Daraz listing assistant.
@@ -170,6 +171,21 @@ async function sendAndRecord(
   await recordMessage({ direction: "out", phone, body: text, waMessageId, darazId, replyToWaMessageId });
 }
 
+/**
+ * The AI sometimes drops or empties "images" in its product JSON — never let
+ * a saved draft or listing lose them: keep every valid URL the admin/AI
+ * provided, otherwise fall back to the fresh Daraz catalog URLs.
+ */
+function ensureImages(
+  product: Record<string, unknown>,
+  detail: DarazProductSummary
+): Record<string, unknown> {
+  const imgs = Array.isArray(product.images)
+    ? (product.images as unknown[]).map(String).filter((u) => /^https?:\/\//i.test(u))
+    : [];
+  return { ...product, images: imgs.length > 0 ? imgs : detail.images };
+}
+
 async function runAssistantTurn(
   phone: string,
   darazId: string,
@@ -210,7 +226,7 @@ MAPPING RULES (Daraz data → website fields):
 - product_description / highlights: REWRITE the Daraz HTML into polished original English marketing copy — plain text only, no <article>/<img>/tags may survive. NEVER copy the Daraz description verbatim or near-verbatim; always produce your own improved wording. highlights = 3-6 short benefit bullets separated by \\n.
 - price/special_price: PKR as plain numbers, no symbols. Default to Daraz skus[0].special_price ?? price.
 - stock: total sellableStock across all skus. Do NOT output a sku — the website generates it from the title.
-- images: URLs from the Daraz images array (or newer ones if the admin supplies them).
+- images: copy ALL URLs from the Daraz images array UNCHANGED (replacements only if the admin supplies new URLs). Never drop, truncate, or invent image URLs.
 - Never invent fields outside the schema; slug/is_featured/etc. are handled by the website itself.
 
 CONVERSATION SO FAR:
@@ -245,13 +261,16 @@ RULES:
     await markDarazDecision(darazId, "discarded");
     await sendAndRecord(phone, parsed.message ?? "Discarded — won't be listed.", darazId);
   } else if (parsed.product && typeof parsed.product === "object" && !parsed.ready_to_list) {
-    // Draft revision — persist it and attach the styled HTML preview file.
-    await saveDarazDraft(darazId, parsed.product as Record<string, unknown>);
+    // Draft revision — persist it and attach the styled preview image.
+    const product = ensureImages(parsed.product as Record<string, unknown>, detail);
+    await saveDarazDraft(darazId, product);
     try {
       const png = await renderProductPreviewImage({
         darazId,
         summary: detail,
-        draft: parsed.product as Record<string, unknown>,
+        draft: product,
+        categoryName:
+          (categories.data ?? []).find((c) => c.id === Number(product.category_id))?.name ?? null,
       });
       const waMessageId = await sendWhatsAppImage(
         phone,
@@ -272,8 +291,9 @@ RULES:
       await sendAndRecord(phone, parsed.message ?? "(draft updated)", darazId, replyToWaMessageId);
     }
   } else if (parsed.ready_to_list && parsed.product && typeof parsed.product === "object") {
-    await saveDarazDraft(darazId, parsed.product as Record<string, unknown>);
-    const { id: productId, slug } = await listProductOnSite(darazId, parsed.product as Record<string, unknown>);
+    const product = ensureImages(parsed.product as Record<string, unknown>, detail);
+    await saveDarazDraft(darazId, product);
+    const { id: productId, slug } = await listProductOnSite(darazId, product);
     const msg = `${parsed.message ?? "Listed!"}\n\nLive at: https://ladiescharm.com/product/${slug}`;
     console.log(`[WA Webhook] Listed daraz ${darazId} as product ${productId}`);
     await sendAndRecord(phone, msg.trim(), darazId, replyToWaMessageId);

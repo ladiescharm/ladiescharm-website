@@ -1,6 +1,4 @@
-// Allow up to 5 min on Vercel (Pro plan) — catalog walk + batched AI rewrite
-// + per-product PNG render/upload are all slow.
-export const maxDuration = 300;
+export const maxDuration = 60;
 
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";

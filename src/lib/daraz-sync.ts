@@ -144,16 +144,26 @@ export async function sendWhatsApp(
   }
 }
 
+export type RewrittenListing = {
+  product_description: string;
+  highlights: string;
+  tags: string[];
+  category_id: number | null;
+  category_name: string | null;
+};
+
 /**
- * Rewrite descriptions + highlights for ALL newly discovered products in one
- * batched Gemini call, before their WhatsApp asks go out. Returns a map of
- * darazId → rewritten fields; products missing from the response (or a total
- * failure) fall back to raw Daraz data — the ask still goes out either way.
+ * Rewrite descriptions + highlights AND assign website category + tags for
+ * ALL newly discovered products in one batched Gemini call, before their
+ * WhatsApp asks go out. Website categories are prefetched here and included
+ * in the prompt (the Daraz category id is NOT valid on the website). Returns
+ * a map of darazId → rewritten fields; products missing from the response
+ * (or a total failure) fall back to raw Daraz data — the ask still goes out.
  */
 export async function rewriteDarazDescriptions(
   products: Record<string, DarazProductSummary>,
   ids: string[]
-): Promise<Map<string, { product_description: string; highlights: string }>> {
+): Promise<Map<string, RewrittenListing>> {
   const items = ids
     .map((id) => products[id])
     .filter((p): p is DarazProductSummary => Boolean(p));
@@ -162,22 +172,28 @@ export async function rewriteDarazDescriptions(
     // Dynamic import: gemini.ts throws at import time when GEMINI_API_MODEL
     // is unset, and this module is imported by routes that don't need AI.
     const { generateGeminiJson } = await import("@/lib/ai/gemini");
+    const admin = createAdminClient();
+    const { data: cats } = await admin.from("categories").select("id, name");
+    const categories = cats ?? [];
     const result = await generateGeminiJson({
       systemPrompt: [
         "You write product copy for ladiescharm.com, a Pakistani jewelry/beads/crafts store.",
-        "For each product, rewrite the raw Daraz catalog description as polished original English marketing copy.",
+        "For each product: rewrite the raw Daraz catalog description as polished original English marketing copy, assign the best website category, and produce search tags.",
         "Rules:",
         "- product_description: plain text only — no HTML tags, no URLs, no verbatim copying of the source; always your own improved wording.",
         "- highlights: 3-6 short benefit bullets separated by \\n.",
+        "- category_id: MUST be one of the provided WEBSITE CATEGORY ids — never the Daraz category id. Pick the closest match, or \"\" only if nothing fits.",
+        "- tags: 6-10 short buyer/search-friendly tags (material, shape, color, size, use case).",
         "- Keep every id exactly as given. Never invent products.",
       ].join("\n"),
-      userPrompt: JSON.stringify(
-        items.map((p) => ({
+      userPrompt: JSON.stringify({
+        categories: categories.map((c) => ({ id: c.id, name: c.name })),
+        products: items.map((p) => ({
           id: p.item_id,
           name: p.name_en,
           description: p.description_en ?? p.short_description_en ?? "",
-        }))
-      ),
+        })),
+      }),
       responseSchema: {
         type: "object",
         properties: {
@@ -189,8 +205,10 @@ export async function rewriteDarazDescriptions(
                 id: { type: "string" },
                 product_description: { type: "string" },
                 highlights: { type: "string", description: "3-6 bullets separated by \\n" },
+                tags: { type: "array", items: { type: "string" } },
+                category_id: { type: "string", description: "an id from the WEBSITE CATEGORIES list, or empty string" },
               },
-              required: ["id", "product_description", "highlights"],
+              required: ["id", "product_description", "highlights", "tags"],
             },
           },
         },
@@ -199,18 +217,29 @@ export async function rewriteDarazDescriptions(
     });
     if (!result.ok) throw new Error(result.error);
     const parsed = result.data as {
-      products?: Array<{ id?: string; product_description?: string; highlights?: string }>;
+      products?: Array<{
+        id?: string;
+        product_description?: string;
+        highlights?: string;
+        tags?: unknown;
+        category_id?: string | number;
+      }>;
     };
-    const rewrites = new Map<string, { product_description: string; highlights: string }>();
+    const catNames = new Map(categories.map((c) => [Number(c.id), c.name]));
+    const rewrites = new Map<string, RewrittenListing>();
     for (const p of parsed.products ?? []) {
-      if (p?.id && p.product_description) {
-        rewrites.set(String(p.id), {
-          product_description: String(p.product_description),
-          highlights: String(p.highlights ?? ""),
-        });
-      }
+      if (!p?.id || !p.product_description) continue;
+      const categoryIdNum = Number(p.category_id);
+      const category_id = Number.isFinite(categoryIdNum) && catNames.has(categoryIdNum) ? categoryIdNum : null;
+      rewrites.set(String(p.id), {
+        product_description: String(p.product_description),
+        highlights: String(p.highlights ?? ""),
+        tags: Array.isArray(p.tags) ? p.tags.map(String).filter(Boolean).slice(0, 12) : [],
+        category_id,
+        category_name: category_id != null ? (catNames.get(category_id) ?? null) : null,
+      });
     }
-    console.log(`[Daraz Sync] AI rewrote ${rewrites.size}/${items.length} new product description(s)`);
+    console.log(`[Daraz Sync] AI rewrote ${rewrites.size}/${items.length} new product listing(s)`);
     return rewrites;
   } catch (err) {
     console.error(

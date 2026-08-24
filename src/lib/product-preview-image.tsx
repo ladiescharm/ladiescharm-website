@@ -9,6 +9,7 @@ export async function renderProductPreviewImage(opts: {
   darazId: string;
   summary?: DarazProductSummary | null;
   draft: Partial<Record<string, unknown>>;
+  categoryName?: string | null;
 }): Promise<Buffer> {
   const { darazId } = opts;
   const d = opts.draft;
@@ -31,6 +32,12 @@ export async function renderProductPreviewImage(opts: {
     .filter(Boolean)
     .slice(0, 6);
   const images = Array.isArray(d.images) ? (d.images as string[]) : (s?.images ?? []);
+  const tags = Array.isArray(d.tags)
+    ? (d.tags as unknown[]).map(String).filter(Boolean).slice(0, 12)
+    : [];
+  // Sync-time drafts carry category_name from the rewrite; conversation
+  // drafts carry only category_id — the webhook caller resolves the name.
+  const categoryName = String(d.category_name ?? opts.categoryName ?? "");
 
   // Fixed-height estimate (satori needs dimensions up front). Lines are
   // counted the way the renderer actually breaks them: explicit \n first,
@@ -45,8 +52,14 @@ export async function renderProductPreviewImage(opts: {
     0
   );
   const imgRows = Math.ceil(images.length / 4);
+  const metaText = [
+    categoryName ? `Category: ${categoryName}` : "",
+    tags.length ? `Tags: ${tags.join(", ")}` : "",
+  ].filter(Boolean).join("\n");
+  const metaLines = metaText ? countLines(metaText, 80) : 0;
   const height =
-    60 + titleLines * 40 + 8 + 52 + 52 + (images.length ? imgRows * 190 + 16 : 0) +
+    60 + titleLines * 40 + 8 + 52 + 52 + (metaLines ? metaLines * 22 + 14 : 0) +
+    (images.length ? imgRows * 190 + 16 : 0) +
     (highlights.length ? 46 + highlightLines * 30 : 0) +
     (description ? 46 + descLines * 24 + 10 : 0) +
     78 + 40 + 30;
@@ -114,6 +127,13 @@ export async function renderProductPreviewImage(opts: {
         >
           {stock > 0 ? `${stock} in stock` : "Out of stock"}
         </div>
+
+        {/* category + tags */}
+        {metaText && (
+          <div style={{ display: "flex", flexDirection: "column", marginBottom: 14, fontSize: 15, lineHeight: "22px", color: "#6B5E5E" }}>
+            <div style={{ whiteSpace: "pre-wrap" }}>{metaText}</div>
+          </div>
+        )}
 
         {/* images — every product photo, uniform squares, 4 per row */}
         {images.length > 0 && (
