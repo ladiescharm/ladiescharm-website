@@ -1,4 +1,6 @@
-import Link from "next/link";
+"use client";
+
+import { AdminNavLink } from "./AdminNavLink";
 import {
   LayoutDashboard,
   Package,
@@ -69,14 +71,7 @@ export function AdminSidebarContent({ userEmail }: { userEmail: string }) {
             </p>
             <div className="space-y-0.5">
               {links.map(({ href, label, icon: Icon }) => (
-                <Link
-                  key={href}
-                  href={href}
-                  className="flex items-center gap-3 px-3 py-2 rounded-md text-sm text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-                >
-                  <Icon className="w-4 h-4 shrink-0" />
-                  {label}
-                </Link>
+                <AdminNavLink key={href} href={href} label={label} icon={Icon} />
               ))}
             </div>
           </div>

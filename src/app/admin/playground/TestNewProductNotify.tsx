@@ -45,16 +45,16 @@ export function TestNewProductNotify() {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Sends the exact &quot;new product found&quot; WhatsApp message the sync sends —
-        rendered draft image + caption — without touching sync state. Leave the
-        id blank to use the first product in your Daraz catalog.
+        Sends one sample &quot;new product found&quot; WhatsApp message using built-in
+        sample data — no Daraz API calls. Optionally pass a daraz_id to reuse
+        its stored draft instead.
       </p>
       <div className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
           <Label htmlFor="test-daraz-id">daraz_id (optional)</Label>
           <Input
             id="test-daraz-id"
-            placeholder="e.g. 646870191"
+            placeholder="optional: stored daraz_id"
             value={darazId}
             onChange={(e) => setDarazId(e.target.value)}
             className="w-[220px]"

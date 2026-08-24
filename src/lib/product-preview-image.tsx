@@ -80,11 +80,13 @@ export async function renderProductPreviewImage(opts: {
 
         {/* prices */}
         <div style={{ display: "flex", alignItems: "baseline", gap: 14, marginBottom: 10 }}>
-          <div style={{ fontSize: 34, fontWeight: 700, color: "#8B3A62" }}>
+          <div style={{ display: "flex", fontSize: 34, fontWeight: 700, color: "#8B3A62" }}>
             Rs. {special ?? price}
           </div>
           {special != null && (
-            <div style={{ fontSize: 22, color: "#6B5E5E", textDecoration: "line-through" }}>Rs. {price}</div>
+            <div style={{ display: "flex", fontSize: 22, color: "#6B5E5E", textDecoration: "line-through" }}>
+              Rs. {price}
+            </div>
           )}
         </div>
 
@@ -145,6 +147,7 @@ export async function renderProductPreviewImage(opts: {
         {/* details bar */}
         <div
           style={{
+            display: "flex",
             marginTop: "auto",
             backgroundColor: "#f5ebe0",
             borderRadius: 10,
