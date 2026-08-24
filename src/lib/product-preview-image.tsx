@@ -30,13 +30,14 @@ export async function renderProductPreviewImage(opts: {
     .map((l) => l.replace(/^[-*•\d.\s]+/, "").trim())
     .filter(Boolean)
     .slice(0, 6);
-  const images = (Array.isArray(d.images) ? (d.images as string[]) : (s?.images ?? [])).slice(0, 4);
+  const images = Array.isArray(d.images) ? (d.images as string[]) : (s?.images ?? []);
 
   // Fixed-height estimate (satori needs dimensions up front).
   const titleLines = Math.ceil(name.length / 38);
   const descLines = Math.ceil(description.length / 78);
+  const imgRows = Math.ceil(images.length / 4);
   const height =
-    60 + titleLines * 40 + 8 + 52 + 52 + (images.length ? 210 : 0) +
+    60 + titleLines * 40 + 8 + 52 + 52 + (images.length ? imgRows * 190 + 16 : 0) +
     (highlights.length ? 46 + highlights.length * 30 : 0) +
     (description ? 46 + descLines * 24 + 10 : 0) +
     78 + 40;
@@ -103,9 +104,9 @@ export async function renderProductPreviewImage(opts: {
           {stock > 0 ? `${stock} in stock` : "Out of stock"}
         </div>
 
-        {/* images */}
+        {/* images — every product photo, uniform squares, 4 per row */}
         {images.length > 0 && (
-          <div style={{ display: "flex", gap: 12, marginBottom: 16 }}>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
             {images.map((u, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <img
@@ -122,7 +123,7 @@ export async function renderProductPreviewImage(opts: {
 
         {/* highlights */}
         {highlights.length > 0 && (
-          <div style={{ marginBottom: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", marginBottom: 12 }}>
             <div style={{ fontFamily: "serif", fontSize: 21, color: "#8B3A62", marginBottom: 8 }}>Highlights</div>
             {highlights.map((h, i) => (
               <div key={i} style={{ display: "flex", marginBottom: 5 }}>
@@ -135,7 +136,7 @@ export async function renderProductPreviewImage(opts: {
 
         {/* description */}
         {description && (
-          <div style={{ marginBottom: 12 }}>
+          <div style={{ display: "flex", flexDirection: "column", marginBottom: 12 }}>
             <div style={{ fontFamily: "serif", fontSize: 21, color: "#8B3A62", marginBottom: 8 }}>Description</div>
             <div style={{ whiteSpace: "pre-wrap", lineHeight: "24px" }}>{description}</div>
           </div>

@@ -10,6 +10,7 @@ import {
   ShoppingBag,
   Settings,
   Store,
+  FlaskConical,
 } from "lucide-react";
 import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 import { LogoutButton } from "@/components/auth/LogoutButton";
@@ -39,7 +40,10 @@ export const adminNavLinks = [
   },
   {
     title: "Configuration",
-    links: [{ href: "/admin/settings", label: "Settings", icon: Settings }],
+    links: [
+      { href: "/admin/settings", label: "Settings", icon: Settings },
+      { href: "/admin/playground", label: "Playground", icon: FlaskConical },
+    ],
   },
 ];
 

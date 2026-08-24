@@ -5,15 +5,14 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { fetchAllDarazProducts } from "@/lib/daraz";
-import { renderProductPreviewImage } from "@/lib/product-preview-image";
 import {
   getAllKnownDarazIds,
   getKnownDarazIds,
   markDarazDecision,
   recordMessage,
   recordPendingDarazIds,
+  renderAndSendNewProductAsk,
   sendWhatsApp,
-  sendWhatsAppImage,
   whatsappConfigured,
 } from "@/lib/daraz-sync";
 
@@ -58,22 +57,7 @@ export async function POST() {
       if (!detail) continue;
 
       if (canNotify) {
-        const png = await renderProductPreviewImage({ darazId, summary: detail, draft: detail });
-        const caption = [
-          "🆕 New Daraz product found!",
-          `${detail.name_en ?? `(daraz_id ${darazId})`} — Rs. ${detail.special_price ?? detail.price ?? "?"}`,
-          "",
-          "Full details in the attached file. Reply to this message with changes to make — or say \"list it\" or \"discard\".",
-        ].join("\n");
-
-        for (const number of adminNumbers) {
-          try {
-            const waMessageId = await sendWhatsAppImage(number, png, caption);
-            await recordMessage({ direction: "out", phone: number, body: `[HTML attached] ${caption}`, waMessageId, darazId });
-          } catch (err) {
-            console.error(`[Daraz Sync] WhatsApp send failed for ${darazId} → ${number}:`, err instanceof Error ? err.message : err);
-          }
-        }
+        await renderAndSendNewProductAsk(darazId, detail, adminNumbers);
       }
       notified.push({ darazId, name: detail.name_en });
     }

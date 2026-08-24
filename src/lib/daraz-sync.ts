@@ -144,6 +144,46 @@ export async function sendWhatsApp(
   }
 }
 
+/**
+ * The canonical "new product found" ask: renders the catalog summary as the
+ * draft image and sends it to every admin number, recording each message.
+ * Used by sync-ids and the playground test — one code path for both.
+ */
+export async function renderAndSendNewProductAsk(
+  darazId: string,
+  detail: DarazProductSummary,
+  adminNumbers: string[]
+): Promise<Array<{ phone: string; ok: boolean; error?: string }>> {
+  const { renderProductPreviewImage } = await import("@/lib/product-preview-image");
+  const png = await renderProductPreviewImage({ darazId, summary: detail, draft: detail });
+  const caption = [
+    "🆕 New Daraz product found!",
+    `${detail.name_en ?? `(daraz_id ${darazId})`} — Rs. ${detail.special_price ?? detail.price ?? "?"}`,
+    "",
+    'Full details in the attached image. Reply to this message with changes to make — or say "list it" or "discard".',
+  ].join("\n");
+
+  const results: Array<{ phone: string; ok: boolean; error?: string }> = [];
+  for (const number of adminNumbers) {
+    try {
+      const waMessageId = await sendWhatsAppImage(number, png, caption);
+      await recordMessage({
+        direction: "out",
+        phone: number,
+        body: `[Image attached] ${caption}`,
+        waMessageId,
+        darazId,
+      });
+      results.push({ phone: number, ok: true });
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      console.error(`[Daraz Sync] WhatsApp send failed for ${darazId} → ${number}:`, error);
+      results.push({ phone: number, ok: false, error });
+    }
+  }
+  return results;
+}
+
 /** Send a PNG image via the bridge's /send/image endpoint. */
 export async function sendWhatsAppImage(
   phone: string,
