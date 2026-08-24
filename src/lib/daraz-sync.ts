@@ -145,17 +145,99 @@ export async function sendWhatsApp(
 }
 
 /**
+ * Rewrite descriptions + highlights for ALL newly discovered products in one
+ * batched Gemini call, before their WhatsApp asks go out. Returns a map of
+ * darazId → rewritten fields; products missing from the response (or a total
+ * failure) fall back to raw Daraz data — the ask still goes out either way.
+ */
+export async function rewriteDarazDescriptions(
+  products: Record<string, DarazProductSummary>,
+  ids: string[]
+): Promise<Map<string, { product_description: string; highlights: string }>> {
+  const items = ids
+    .map((id) => products[id])
+    .filter((p): p is DarazProductSummary => Boolean(p));
+  if (items.length === 0) return new Map();
+  try {
+    // Dynamic import: gemini.ts throws at import time when GEMINI_API_MODEL
+    // is unset, and this module is imported by routes that don't need AI.
+    const { generateGeminiJson } = await import("@/lib/ai/gemini");
+    const result = await generateGeminiJson({
+      systemPrompt: [
+        "You write product copy for ladiescharm.com, a Pakistani jewelry/beads/crafts store.",
+        "For each product, rewrite the raw Daraz catalog description as polished original English marketing copy.",
+        "Rules:",
+        "- product_description: plain text only — no HTML tags, no URLs, no verbatim copying of the source; always your own improved wording.",
+        "- highlights: 3-6 short benefit bullets separated by \\n.",
+        "- Keep every id exactly as given. Never invent products.",
+      ].join("\n"),
+      userPrompt: JSON.stringify(
+        items.map((p) => ({
+          id: p.item_id,
+          name: p.name_en,
+          description: p.description_en ?? p.short_description_en ?? "",
+        }))
+      ),
+      responseSchema: {
+        type: "object",
+        properties: {
+          products: {
+            type: "array",
+            items: {
+              type: "object",
+              properties: {
+                id: { type: "string" },
+                product_description: { type: "string" },
+                highlights: { type: "string", description: "3-6 bullets separated by \\n" },
+              },
+              required: ["id", "product_description", "highlights"],
+            },
+          },
+        },
+        required: ["products"],
+      },
+    });
+    if (!result.ok) throw new Error(result.error);
+    const parsed = result.data as {
+      products?: Array<{ id?: string; product_description?: string; highlights?: string }>;
+    };
+    const rewrites = new Map<string, { product_description: string; highlights: string }>();
+    for (const p of parsed.products ?? []) {
+      if (p?.id && p.product_description) {
+        rewrites.set(String(p.id), {
+          product_description: String(p.product_description),
+          highlights: String(p.highlights ?? ""),
+        });
+      }
+    }
+    console.log(`[Daraz Sync] AI rewrote ${rewrites.size}/${items.length} new product description(s)`);
+    return rewrites;
+  } catch (err) {
+    console.error(
+      "[Daraz Sync] Description rewrite failed, sending raw Daraz text:",
+      err instanceof Error ? err.message : err
+    );
+    return new Map();
+  }
+}
+
+/**
  * The canonical "new product found" ask: renders the catalog summary as the
  * draft image and sends it to every admin number, recording each message.
  * Used by sync-ids and the playground test — one code path for both.
+ * When `draftOverride` carries an AI-rewritten draft it wins for rendering
+ * and is persisted so the later conversation starts from it.
  */
 export async function renderAndSendNewProductAsk(
   darazId: string,
   detail: DarazProductSummary,
-  adminNumbers: string[]
+  adminNumbers: string[],
+  draftOverride?: Record<string, unknown> | null
 ): Promise<Array<{ phone: string; ok: boolean; error?: string }>> {
   const { renderProductPreviewImage } = await import("@/lib/product-preview-image");
-  const png = await renderProductPreviewImage({ darazId, summary: detail, draft: detail });
+  const draft = draftOverride ? { ...detail, ...draftOverride } : detail;
+  if (draftOverride) await saveDarazDraft(darazId, draft);
+  const png = await renderProductPreviewImage({ darazId, summary: detail, draft });
   const caption = [
     "🆕 New Daraz product found!",
     `${detail.name_en ?? `(daraz_id ${darazId})`} — Rs. ${detail.special_price ?? detail.price ?? "?"}`,

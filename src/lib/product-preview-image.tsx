@@ -32,15 +32,24 @@ export async function renderProductPreviewImage(opts: {
     .slice(0, 6);
   const images = Array.isArray(d.images) ? (d.images as string[]) : (s?.images ?? []);
 
-  // Fixed-height estimate (satori needs dimensions up front).
-  const titleLines = Math.ceil(name.length / 38);
-  const descLines = Math.ceil(description.length / 78);
+  // Fixed-height estimate (satori needs dimensions up front). Lines are
+  // counted the way the renderer actually breaks them: explicit \n first,
+  // then a conservative wrap estimate per paragraph — undercounting here is
+  // what made text overflow onto the footer bar.
+  const countLines = (text: string, charsPerLine: number) =>
+    text.split("\n").reduce((n, line) => n + Math.max(1, Math.ceil(line.length / charsPerLine)), 0);
+  const titleLines = countLines(name, 38);
+  const descLines = description ? countLines(description, 70) : 0;
+  const highlightLines = highlights.reduce(
+    (n, h) => n + Math.max(1, Math.ceil(h.length / 65)),
+    0
+  );
   const imgRows = Math.ceil(images.length / 4);
   const height =
     60 + titleLines * 40 + 8 + 52 + 52 + (images.length ? imgRows * 190 + 16 : 0) +
-    (highlights.length ? 46 + highlights.length * 30 : 0) +
+    (highlights.length ? 46 + highlightLines * 30 : 0) +
     (description ? 46 + descLines * 24 + 10 : 0) +
-    78 + 40;
+    78 + 40 + 30;
 
   const png = await new ImageResponse(
     (

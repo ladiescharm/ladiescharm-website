@@ -207,7 +207,7 @@ WEBSITE PRODUCT SCHEMA — your "product" object must use EXACTLY these fields (
 
 MAPPING RULES (Daraz data → website fields):
 - name: the ENGLISH name (name_en). Never output Urdu.
-- product_description / highlights: PLAIN TEXT converted from the Daraz HTML — no <article>/<img>/tags may survive. highlights = 3-6 short benefit bullets separated by \\n.
+- product_description / highlights: REWRITE the Daraz HTML into polished original English marketing copy — plain text only, no <article>/<img>/tags may survive. NEVER copy the Daraz description verbatim or near-verbatim; always produce your own improved wording. highlights = 3-6 short benefit bullets separated by \\n.
 - price/special_price: PKR as plain numbers, no symbols. Default to Daraz skus[0].special_price ?? price.
 - stock: total sellableStock across all skus. Do NOT output a sku — the website generates it from the title.
 - images: URLs from the Daraz images array (or newer ones if the admin supplies them).
@@ -240,7 +240,7 @@ Then end with what changed (one line) and "Anything else to change?".
 - If the admin requested changes: apply them to the draft, set ready_to_list=false. The app attaches the full draft as an HTML FILE automatically — keep "message" SHORT (1-2 lines: what changed + "see attached"). Do not paste the listing into "message".
 - If the admin asks to see the draft ("what did you write", "show me"): return the unchanged draft in "product" with ready_to_list=false and a short message like "Attached the current draft."
 - If the admin clearly approves ("yes list it", "looks good", "done"): set ready_to_list=true with the FINAL draft in "product"; "message" may then be just a short confirmation.
-- If the admin only says "yes" to the original ask without specifics: use sensible defaults from the Daraz data (English name, trimmed HTML description converted to plain text, first image set), ready_to_list=true.`;
+- If the admin only says "yes" to the original ask without specifics: use sensible defaults from the Daraz data (English name, first image set, price/stock) plus YOUR OWN REWRITTEN description and highlights per MAPPING RULES — never the raw Daraz text — ready_to_list=true.`;
 
   const aiRaw = await generateGemini(systemPrompt);
   console.log(`[WA Webhook] AI raw response: ${aiRaw.slice(0, 1000)}`);

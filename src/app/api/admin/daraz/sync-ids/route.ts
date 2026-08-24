@@ -12,6 +12,7 @@ import {
   recordMessage,
   recordPendingDarazIds,
   renderAndSendNewProductAsk,
+  rewriteDarazDescriptions,
   sendWhatsApp,
   whatsappConfigured,
 } from "@/lib/daraz-sync";
@@ -52,12 +53,19 @@ export async function POST() {
 
     const canNotify = adminNumbers.length > 0 && whatsappConfigured();
 
+    // Rewrite every new product's description in one batched AI call before
+    // any ask goes out — the WhatsApp images show rewritten copy, not raw
+    // Daraz text.
+    const rewrites = canNotify && newIds.length > 0
+      ? await rewriteDarazDescriptions(catalog.products, newIds)
+      : new Map<string, { product_description: string; highlights: string }>();
+
     for (const darazId of newIds) {
       const detail = catalog.products[darazId];
       if (!detail) continue;
 
       if (canNotify) {
-        await renderAndSendNewProductAsk(darazId, detail, adminNumbers);
+        await renderAndSendNewProductAsk(darazId, detail, adminNumbers, rewrites.get(darazId) ?? null);
       }
       notified.push({ darazId, name: detail.name_en });
     }
