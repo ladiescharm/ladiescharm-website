@@ -546,7 +546,7 @@ export function CreateCustomOrderModal({
                 value={adminNotes}
                 onChange={(e) => setAdminNotes(e.target.value)}
                 placeholder="Internal notes for this order..."
-                className="text-xs min-h-[50px]"
+                className="text-xs min-h-12.5"
               />
             </div>
           </div>

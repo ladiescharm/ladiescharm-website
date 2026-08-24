@@ -186,7 +186,7 @@ export function Header({
                       </Avatar>
                     </button>
                   </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56 z-[120]">
+                  <DropdownMenuContent align="end" className="w-56 z-120">
                     <div className="flex items-center justify-start gap-2 p-2">
                       <div className="flex flex-col space-y-1 leading-none">
                         {user.user_metadata?.full_name && (
@@ -263,7 +263,7 @@ export function Header({
                   </Link>
                   {/* Dropdown */}
                   {subs.length > 0 && (
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-[100]">
+                    <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-100">
                       <div className="bg-white rounded-xl shadow-xl border border-border/60 py-3 px-2 min-w-52 max-h-[70vh] overflow-y-auto">
                         {subs.map((sub) => (
                           <Link

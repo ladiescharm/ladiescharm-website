@@ -1031,7 +1031,7 @@ export function ProductFormShared({
                               const val = e.target.value;
                               setProductImages(prev => prev.map((img, i) => i === index ? val : img));
                             }}
-                            className="h-6 text-[10px] px-1 font-mono rounded-[4px]"
+                            className="h-6 text-[10px] px-1 font-mono rounded-lg"
                             title="Edit or copy URL"
                           />
                         </div>
@@ -1386,7 +1386,7 @@ export function ProductFormShared({
                           </label>
                         </div>
                         <div 
-                          className={`flex flex-wrap gap-2 p-1 min-h-[5rem] rounded-md border border-dashed border-border/50 ${images.length === 0 ? "items-center justify-center bg-muted/10" : ""}`}
+                          className={`flex flex-wrap gap-2 p-1 min-h-20 rounded-md border border-dashed border-border/50 ${images.length === 0 ? "items-center justify-center bg-muted/10" : ""}`}
                           onDragOver={e => e.preventDefault()}
                           onDrop={e => {
                             e.preventDefault();
