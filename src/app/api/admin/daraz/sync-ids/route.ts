@@ -1,5 +1,6 @@
-// Allow up to 5 min on Vercel (Pro plan) — catalog walks + AI turns are slow.
-export const maxDuration = 60;
+// Allow up to 5 min on Vercel (Pro plan) — catalog walk + batched AI rewrite
+// + per-product PNG render/upload are all slow.
+export const maxDuration = 300;
 
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
@@ -9,20 +10,22 @@ import {
   getAllKnownDarazIds,
   getKnownDarazIds,
   markDarazDecision,
+  notifyPendingProducts,
   recordMessage,
   recordPendingDarazIds,
-  renderAndSendNewProductAsk,
-  rewriteDarazDescriptions,
   sendWhatsApp,
   whatsappConfigured,
 } from "@/lib/daraz-sync";
 
 /**
- * Daraz sync (button lives on /admin/products), two directions:
- * - NEW daraz products → register 'pending' + WhatsApp the draft preview
- *   HTML file asking whether to list.
- * - KNOWN ids that vanished from Daraz → mark 'missing' + WhatsApp yes/no
- *   on removing them from the website ("yes" deletes product + tracking row).
+ * Daraz sync (button lives on /admin/products), rigid linear phases:
+ * 1. FLUSH  — items still 'pending' from earlier runs (= their ask never
+ *             went out) are retried FIRST.
+ * 2. SCAN   — brand-new catalog ids are registered 'pending' and queued too.
+ * 3. NOTIFY — one batched AI rewrite, then per-item WhatsApp ask; each item
+ *             is isolated, failures stay 'pending' for the next sync.
+ * 4. REMOVAL— known ids that vanished from Daraz → 'missing' + yes/no ask
+ *             on removing them from the website.
  */
 export async function POST() {
   const cookieStore = await cookies();
@@ -38,38 +41,29 @@ export async function POST() {
 
   try {
     const catalog = await fetchAllDarazProducts();
+
+    // Phase 1+2: build the notify queue.
+    const allKnown = await getAllKnownDarazIds();
+    const flushIds = [...allKnown.entries()].filter(([, status]) => status === "pending").map(([id]) => id);
+
     const known = await getKnownDarazIds(catalog.ids);
     const newIds = catalog.ids.filter((id) => !known.has(id));
     await recordPendingDarazIds(newIds, catalog.products);
 
-    const allKnown = await getAllKnownDarazIds();
+    // Phase 3: notify everything outstanding (flush first, then new).
+    const canNotify = adminNumbers.length > 0 && whatsappConfigured();
+    let notified = { sent: [] as string[], failed: [] as Array<{ darazId: string; error: string }> };
     const catalogSet = new Set(catalog.ids);
     const missingIds = [...allKnown.entries()]
       .filter(([id, status]) => status !== "missing" && !catalogSet.has(id))
       .map(([id]) => id);
-
-    const notified: Array<{ darazId: string; name: string | null }> = [];
-    const removalsAsked: string[] = [];
-
-    const canNotify = adminNumbers.length > 0 && whatsappConfigured();
-
-    // Rewrite every new product's description in one batched AI call before
-    // any ask goes out — the WhatsApp images show rewritten copy, not raw
-    // Daraz text.
-    const rewrites = canNotify && newIds.length > 0
-      ? await rewriteDarazDescriptions(catalog.products, newIds)
-      : new Map<string, { product_description: string; highlights: string }>();
-
-    for (const darazId of newIds) {
-      const detail = catalog.products[darazId];
-      if (!detail) continue;
-
-      if (canNotify) {
-        await renderAndSendNewProductAsk(darazId, detail, adminNumbers, rewrites.get(darazId) ?? null);
-      }
-      notified.push({ darazId, name: detail.name_en });
+    const notifyIds = [...flushIds, ...newIds].filter((id) => !missingIds.includes(id));
+    if (canNotify && notifyIds.length > 0) {
+      notified = await notifyPendingProducts(notifyIds, catalog.products, adminNumbers);
     }
 
+    // Phase 4: removal asks.
+    const removalsAsked: string[] = [];
     for (const darazId of missingIds) {
       await markDarazDecision(darazId, "missing");
       if (!canNotify) continue;
@@ -98,11 +92,13 @@ export async function POST() {
       total_ids: catalog.ids.length,
       pages: catalog.pages,
       new_ids: newIds,
+      flushed_ids: flushIds,
+      notify_sent: notified.sent,
+      notify_failed: notified.failed,
       missing_ids: missingIds,
       removals_asked_count: removalsAsked.length,
       already_known: known.size,
-      notified_count: notified.length,
-      whatsapp_skipped: !whatsappConfigured() || adminNumbers.length === 0,
+      whatsapp_skipped: !canNotify,
     });
   } catch (err) {
     console.error("[Daraz Sync] Failed:", err);

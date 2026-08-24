@@ -96,7 +96,7 @@ export async function removeProductFromSite(darazId: string): Promise<boolean> {
   return deleted;
 }
 
-/** Persist the AI's proposed listing draft so /api/daraz/preview can render it. */
+/** Persist the AI's proposed listing draft so later turns build on it. */
 export async function saveDarazDraft(darazId: string, product: Record<string, unknown>) {
   const admin = createAdminClient();
   const { error } = await admin
@@ -219,6 +219,72 @@ export async function rewriteDarazDescriptions(
     );
     return new Map();
   }
+}
+
+/** Rows still awaiting their WhatsApp ask — 'pending' means "never notified". */
+export async function getPendingDarazRows(): Promise<Map<string, Record<string, unknown> | null>> {
+  const admin = createAdminClient();
+  const { data, error } = await admin.from("daraz_ids").select("daraz_id, draft").eq("status", "pending");
+  if (error) throw error;
+  return new Map((data ?? []).map((r) => [String(r.daraz_id), (r.draft as Record<string, unknown>) ?? null]));
+}
+
+/** Ask delivered to at least one admin number — stop retrying it on future syncs. */
+export async function markDarazAsked(darazId: string) {
+  const admin = createAdminClient();
+  const { error } = await admin
+    .from("daraz_ids")
+    .update({ status: "asked" })
+    .eq("daraz_id", Number(darazId));
+  if (error) throw error;
+}
+
+/**
+ * Notify every pending product: one batched AI rewrite for all items that
+ * don't have rewritten copy yet, then per item — save draft, render PNG,
+ * send to each admin number, mark 'asked'. Items are isolated: any failure
+* is logged and the loop continues; failed items stay 'pending' and are
+ * retried by the next sync run.
+ */
+export async function notifyPendingProducts(
+  ids: string[],
+  products: Record<string, DarazProductSummary>,
+  adminNumbers: string[]
+): Promise<{ sent: string[]; failed: Array<{ darazId: string; error: string }> }> {
+  const sent: string[] = [];
+  const failed: Array<{ darazId: string; error: string }> = [];
+  if (ids.length === 0 || adminNumbers.length === 0) return { sent, failed };
+
+  const rows = await getPendingDarazRows();
+  // Rewrite only items whose stored draft has no AI copy yet (raw summaries
+  // carry description_en; rewritten drafts carry product_description).
+  const needRewrite = ids.filter((id) => {
+    const draft = rows.get(id);
+    return !draft || !("product_description" in draft);
+  });
+  const rewrites = await rewriteDarazDescriptions(products, needRewrite);
+
+  for (const darazId of ids) {
+    const detail = products[darazId];
+    try {
+      if (!detail) throw new Error("not found in Daraz catalog");
+      const rewrite = rewrites.get(darazId);
+      const results = await renderAndSendNewProductAsk(
+        darazId,
+        detail,
+        adminNumbers,
+        rewrite ?? rows.get(darazId) ?? null
+      );
+      if (!results.some((r) => r.ok)) throw new Error(results[0]?.error ?? "all sends failed");
+      await markDarazAsked(darazId);
+      sent.push(darazId);
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err);
+      console.error(`[Daraz Sync] ask failed for ${darazId} (will retry next sync):`, error);
+      failed.push({ darazId, error });
+    }
+  }
+  return { sent, failed };
 }
 
 /**

@@ -8,7 +8,7 @@ create type public.payment_status as enum ('pending', 'paid', 'failed', 'refund_
 create type public.order_status as enum ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled_by_admin', 'cancelled_by_customer', 'return_requested', 'returned');
 create type public.return_status as enum ('pending', 'approved', 'rejected', 'completed');
 create type public.review_status as enum ('pending', 'approved', 'rejected');
-create type public.daraz_status as enum ('pending', 'listed', 'missing');
+create type public.daraz_status as enum ('pending', 'listed', 'missing', 'asked');
 
 -- --------------------------------------------------------
 -- ADDRESS BOOK

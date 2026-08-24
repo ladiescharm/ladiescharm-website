@@ -237,7 +237,7 @@ RULES:
 …
 
 Then end with what changed (one line) and "Anything else to change?".
-- If the admin requested changes: apply them to the draft, set ready_to_list=false. The app attaches the full draft as an HTML FILE automatically — keep "message" SHORT (1-2 lines: what changed + "see attached"). Do not paste the listing into "message".
+- If the admin requested changes: apply them to the draft, set ready_to_list=false. The app attaches the full draft as a PNG IMAGE automatically — keep "message" SHORT (1-2 lines: what changed + "see attached"). Do not paste the listing into "message".
 - If the admin asks to see the draft ("what did you write", "show me"): return the unchanged draft in "product" with ready_to_list=false and a short message like "Attached the current draft."
 - If the admin clearly approves ("yes list it", "looks good", "done"): set ready_to_list=true with the FINAL draft in "product"; "message" may then be just a short confirmation.
 - If the admin only says "yes" to the original ask without specifics: use sensible defaults from the Daraz data (English name, first image set, price/stock) plus YOUR OWN REWRITTEN description and highlights per MAPPING RULES — never the raw Daraz text — ready_to_list=true.`;
