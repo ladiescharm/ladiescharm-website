@@ -13,7 +13,6 @@ import {
   Settings,
   Store,
   FlaskConical,
-  ArrowRightLeft,
 } from "lucide-react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -49,7 +48,6 @@ const adminNavLinks = [
     title: "Configuration",
     links: [
       { href: "/admin/settings", label: "Settings", icon: Settings },
-      { href: "/admin/migration", label: "Migration", icon: ArrowRightLeft },
       { href: "/admin/playground", label: "Playground", icon: FlaskConical },
     ],
   },

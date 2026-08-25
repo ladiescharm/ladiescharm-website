@@ -4,6 +4,7 @@ import * as React from "react";
 import Image from "next/image";
 import { ChevronRight, Package } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Checkbox } from "@/components/ui/checkbox";
 import { DataGridCellWrapper } from "@/components/data-grid/data-grid-cell-wrapper";
 import type { DataGridCellProps } from "@/types/data-grid";
 
@@ -21,6 +22,7 @@ export interface GridRowContextValue {
   renderActions?: (row: Record<string, unknown>) => React.ReactNode;
   onToggleExpand?: (id: number) => void;
   isExpanded?: (id: number) => boolean;
+  onPreviewImage?: (url: string) => void;
 }
 
 const GridRowContext = React.createContext<GridRowContextValue>({});
@@ -53,17 +55,77 @@ function StaticWrapper<TData>({
 
 // ── Product image preview cell ──────────────────────────────────────────────
 
+const IMAGE_SIZES: Record<string, string> = {
+  short: "h-6 w-6",
+  medium: "h-11 w-11",
+  tall: "h-16 w-16",
+  "extra-tall": "h-21 w-21",
+};
+
 export function ImageCell<TData>(props: DataGridCellProps<TData>) {
+  const { onPreviewImage } = React.useContext(GridRowContext);
   const row = props.cell.row.original as { image?: string | null; name?: string };
+  const boxSize = IMAGE_SIZES[props.rowHeight] ?? IMAGE_SIZES.medium;
   return (
     <StaticWrapper {...props}>
-      <div className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted/20">
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={(e) => {
+          stop(e);
+          if (row.image) onPreviewImage?.(row.image);
+        }}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" && row.image) {
+            stop(e);
+            onPreviewImage?.(row.image);
+          }
+        }}
+        title={row.image ? "Click to preview" : undefined}
+        className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted/20 ${boxSize} ${row.image ? "cursor-zoom-in hover:border-primary/50 transition-colors" : ""}`}
+      >
         {row.image ? (
-          <Image src={row.image} alt={row.name ?? ""} fill sizes="36px" className="object-cover" />
+          <Image src={row.image} alt={row.name ?? ""} fill sizes="64px" className="object-cover" />
         ) : (
           <Package className="h-3.5 w-3.5 text-muted-foreground/50" />
         )}
       </div>
+    </StaticWrapper>
+  );
+}
+
+// ── Row selector + ID combined cell ─────────────────────────────────────────
+
+export function SelectIdCell<TData>(props: DataGridCellProps<TData>) {
+  const { tableMeta } = props;
+  const row = props.cell.row;
+  const checked = row.getIsSelected();
+
+  return (
+    <StaticWrapper {...props}>
+      <label className="flex items-center gap-2 cursor-pointer select-none">
+        <Checkbox
+          checked={checked}
+          onClick={(e) => {
+            if (e.shiftKey) {
+              e.preventDefault();
+              tableMeta?.onRowSelect?.(row.id, !checked, true);
+            }
+          }}
+          onCheckedChange={(value) => {
+            if (tableMeta?.onRowSelect) {
+              tableMeta.onRowSelect(row.id, value === true, false);
+            } else {
+              row.toggleSelected(value === true);
+            }
+          }}
+          aria-label="Select row"
+          className="relative transition-[shadow,border] hover:border-primary/40"
+        />
+        <span className="text-xs tabular-nums text-muted-foreground">
+          {Number(props.cell.getValue()).toLocaleString()}
+        </span>
+      </label>
     </StaticWrapper>
   );
 }

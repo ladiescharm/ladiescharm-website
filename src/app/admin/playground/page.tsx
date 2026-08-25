@@ -1,4 +1,5 @@
 import { TestNewProductNotify } from "./TestNewProductNotify";
+import { CheckListedIds } from "./CheckListedIds";
 
 export default function AdminPlaygroundPage() {
   return (
@@ -19,6 +20,17 @@ export default function AdminPlaygroundPage() {
           </p>
         </div>
         <TestNewProductNotify />
+      </section>
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-sm font-medium text-foreground">Daraz — listed ID audit</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Checks every daraz_ids row marked &quot;listed&quot; and reports whether the
+            product it points at still exists on the site.
+          </p>
+        </div>
+        <CheckListedIds />
       </section>
     </div>
   );

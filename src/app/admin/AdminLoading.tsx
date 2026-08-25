@@ -1,68 +1,78 @@
-// Shared loading fallbacks for admin route segments — shown instantly on
-// navigation while the server component fetches (Suspense streaming).
+import { Skeleton } from "@/components/ui/skeleton";
 
-function Line({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded bg-muted ${className}`} />;
-}
+// Shared loading fallbacks for admin route segments — each variant mirrors
+// its page's real layout (full-bleed table pages, dashboard, centered form)
+// using the shadcn Skeleton primitive.
 
 export function AdminLoading({ variant = "table" }: { variant?: "table" | "dashboard" | "form" }) {
-  return (
-    <div className="px-6 py-8 md:px-10 md:py-10 max-w-6xl mx-auto" aria-busy="true" aria-label="Loading">
-      {/* page header */}
-      <div className="mb-8">
-        <Line className="h-6 w-48 mb-2" />
-        <Line className="h-4 w-72" />
-      </div>
-
-      {variant === "dashboard" && (
-        <div className="space-y-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-            {[0, 1, 2, 3].map((i) => (
-              <div key={i} className="rounded-lg border border-border bg-card p-5 space-y-3">
-                <Line className="h-3 w-24" />
-                <Line className="h-7 w-16" />
-              </div>
-            ))}
-          </div>
-          <div className="rounded-lg border border-border bg-card p-5 space-y-3">
-            <Line className="h-4 w-32 mb-4" />
-            {[0, 1, 2, 3, 4].map((i) => (
-              <Line key={i} className="h-10 w-full" />
-            ))}
-          </div>
-        </div>
-      )}
-
-      {variant === "form" && (
-        <div className="space-y-5 max-w-2xl">
-          {[0, 1, 2, 3, 4].map((i) => (
+  if (variant === "dashboard") {
+    return (
+      <div className="px-10 py-10 space-y-12 max-w-6xl" aria-busy="true">
+        <Skeleton className="h-6 w-40" />
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-10 gap-y-8">
+          {[0, 1, 2, 3].map((i) => (
             <div key={i} className="space-y-2">
-              <Line className="h-3 w-28" />
-              <Line className="h-10 w-full" />
+              <Skeleton className="h-3 w-24" />
+              <Skeleton className="h-8 w-16" />
             </div>
           ))}
-          <Line className="h-10 w-32 mt-6" />
         </div>
-      )}
+        <div className="space-y-3">
+          {[0, 1, 2, 3, 4].map((i) => (
+            <Skeleton key={i} className="h-10 w-full" />
+          ))}
+        </div>
+      </div>
+    );
+  }
 
-      {variant === "table" && (
-        <div className="rounded-lg border border-border bg-card overflow-hidden">
-          <div className="flex gap-4 px-4 py-3 border-b border-border bg-muted/40">
-            {[0, 1, 2, 3, 4].map((i) => (
-              <Line key={i} className="h-3 flex-1" />
-            ))}
-          </div>
-          {[0, 1, 2, 3, 4, 5, 6].map((row) => (
-            <div key={row} className="flex gap-4 items-center px-4 py-3.5 border-b border-border/60 last:border-0">
-              <Line className="h-10 w-10 rounded-md shrink-0" />
-              <Line className="h-3 flex-[2]" />
-              <Line className="h-3 flex-1" />
-              <Line className="h-3 flex-1" />
-              <Line className="h-5 w-16 rounded-full" />
+  if (variant === "form") {
+    return (
+      <div className="px-6 py-8 md:px-10 md:py-10 max-w-4xl mx-auto space-y-6" aria-busy="true">
+        <div className="pb-4 border-b border-border space-y-2">
+          <Skeleton className="h-5 w-36" />
+          <Skeleton className="h-3 w-72" />
+        </div>
+        <div className="flex gap-2">
+          <Skeleton className="h-8 w-24 rounded-md" />
+          <Skeleton className="h-8 w-20 rounded-md" />
+        </div>
+        <div className="space-y-5 max-w-xl pt-2">
+          {[0, 1, 2, 3].map((i) => (
+            <div key={i} className="grid grid-cols-[200px_1fr] gap-6 items-center">
+              <Skeleton className="h-4 w-32" />
+              <Skeleton className="h-9 w-full rounded-md" />
             </div>
           ))}
         </div>
-      )}
+      </div>
+    );
+  }
+
+  // table — matches the full-bleed grid pages (products/categories/discounts/orders/...)
+  return (
+    <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh flex-col" aria-busy="true">
+      <div className="shrink-0 border-b border-border bg-background px-6 h-20 flex items-center">
+        <div className="space-y-2">
+          <Skeleton className="h-5 w-44" />
+          <Skeleton className="h-3 w-72" />
+        </div>
+      </div>
+      <div className="flex items-center justify-end gap-2 px-4 py-3 md:px-6 shrink-0">
+        <Skeleton className="h-8 w-24 rounded-md" />
+        <Skeleton className="h-8 w-16 rounded-md" />
+        <Skeleton className="h-8 w-16 rounded-md" />
+      </div>
+      <div className="flex-1 min-h-0 border-t border-border overflow-hidden">
+        {Array.from({ length: 11 }).map((_, i) => (
+          <div key={i} className="flex items-center gap-4 px-6 h-[52px] border-b border-border/60">
+            <Skeleton className="h-3 flex-[2] max-w-xs" />
+            <Skeleton className="h-3 flex-1 hidden sm:block" />
+            <Skeleton className="h-3 flex-1 hidden md:block" />
+            <Skeleton className="h-5 w-16 rounded-full ml-auto" />
+          </div>
+        ))}
+      </div>
     </div>
   );
 }

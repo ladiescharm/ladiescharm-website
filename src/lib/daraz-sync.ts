@@ -181,7 +181,7 @@ async function rewriteDarazDescriptions(
         "For each product: rewrite the raw Daraz catalog description as polished original English marketing copy, assign the best website category, and produce search tags.",
         "Rules:",
         "- product_description: plain text only — no HTML tags, no URLs, no verbatim copying of the source; always your own improved wording.",
-        "- highlights: 3-6 short benefit bullets separated by \\n.",
+        "- highlights: 3-6 short benefit bullets separated by \\n without '-'.",
         "- category_id: MUST be one of the provided WEBSITE CATEGORY ids — never the Daraz category id. Pick the closest match, or \"\" only if nothing fits.",
         "- tags: 6-10 short buyer/search-friendly tags (material, shape, color, size, use case).",
         "- Keep every id exactly as given. Never invent products.",
@@ -549,7 +549,12 @@ export async function syncListedProductStock(
 
   const linkedCount = linked?.length ?? 0;
   onProgress?.({ phase: "catalog", done: 0, total: linkedCount });
-  const catalog = await fetchAllDarazProducts();
+  const catalog = await fetchAllDarazProducts("all", (p) => {
+    // Forward page-by-page fetch progress so the UI bar crawls while the
+    // (slow) Daraz catalog paginates in.
+    const totalPages = p.total != null ? Math.ceil(p.total / 50) : p.page + 1;
+    onProgress?.({ phase: "catalog", done: p.page, total: totalPages });
+  });
   const result: StockSyncResult = { checked: 0, updated: [], not_in_catalog: [] };
 
   const changed: Array<{ id: number; stock: number }> = [];

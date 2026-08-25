@@ -1,18 +1,18 @@
 import { getAdminProducts } from "./actions";
-import { getAdminCategories } from "../categories/actions";
+import { getAdminCategoriesDetailed } from "../categories/actions";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DarazSyncButton } from "./DarazSyncButton";
-import { SyncStockButton } from "./SyncStockButton";
+import { DarazSyncAllButton } from "./DarazSyncAllButton";
 import { ProductsGridClient, type ProductRow } from "./ProductsGridClient";
 import { deriveStatus } from "@/lib/product-status";
 
 export default async function AdminProductsPage() {
-  const [{ products, error }, categories] = await Promise.all([
+  const [{ products, error }, categoriesResult] = await Promise.all([
     getAdminProducts(),
-    getAdminCategories(),
+    getAdminCategoriesDetailed(),
   ]);
+  const categories = categoriesResult.categories ?? [];
 
   if (error) {
     return <div className="px-10 py-10 text-destructive text-sm">Error loading products: {error}</div>;
@@ -29,7 +29,8 @@ export default async function AdminProductsPage() {
     categoryId: p.category_id != null ? String(p.category_id) : "",
     variantCount: p.variants.length,
     stock: p.stockQuantity,
-    price: p.price,
+    price: p.compareAtPrice ?? p.price,
+    discountedPrice: p.compareAtPrice != null ? p.price : null,
     description: p.product_description ?? "",
     highlights: p.highlights ?? "",
     tagsString: p.tags.join(", "),
@@ -38,7 +39,13 @@ export default async function AdminProductsPage() {
     ...deriveStatus(p.stockQuantity),
   }));
 
-  const categoryOptions = categories.map((c) => ({ id: Number(c.id), name: String(c.name) }));
+  // Subcategories read as "Parent › Child" so hierarchy is visible in the cell
+  const categoryOptions = categories
+    .map((c) => ({
+      id: Number(c.id),
+      name: c.parent ? `${c.parent.name} › ${c.name}` : String(c.name),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh flex-col">
@@ -56,8 +63,7 @@ export default async function AdminProductsPage() {
         categories={categoryOptions}
         toolbarActions={
           <>
-            <DarazSyncButton />
-            <SyncStockButton />
+            <DarazSyncAllButton />
             <Button variant="outline" size="sm" asChild className="gap-2">
               <Link href="/admin/products/new">
                 <Plus className="w-3.5 h-3.5" />

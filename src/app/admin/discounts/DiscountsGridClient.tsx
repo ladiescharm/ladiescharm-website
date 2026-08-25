@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { DataGrid } from "@/components/data-grid/data-grid";
 import { DataGridFilterMenu } from "@/components/data-grid/data-grid-filter-menu";
+import { DataGridRowHeightMenu } from "@/components/data-grid/data-grid-row-height-menu";
 import { DataGridSortMenu } from "@/components/data-grid/data-grid-sort-menu";
 import { DataGridViewMenu } from "@/components/data-grid/data-grid-view-menu";
 import { useDataGrid } from "@/hooks/use-data-grid";
@@ -224,11 +225,11 @@ export function DiscountsGridClient({
     columns,
     onDataChange: handleDataChange,
     getRowId: (row) => String(row.id),
-    rowHeight: "tall",
+    rowHeight: "medium",
     enableSearch: true,
     initialState: {
       sorting: [{ id: "code", desc: false }],
-      columnPinning: { right: ["actions"] },
+      columnPinning: { left: ["code"], right: ["actions"] },
     },
   });
 
@@ -236,14 +237,15 @@ export function DiscountsGridClient({
 
   return (
     <GridRowProvider value={gridContext}>
-      <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <div role="toolbar" className="flex items-center gap-2 shrink-0 px-4 pt-4 pb-2 md:px-6">
+      <div className="flex min-h-0 flex-1 flex-col">
+        <div role="toolbar" className="flex items-center gap-2 shrink-0 p-4 md:px-6">
           {toolbarActions && (
             <div className="flex items-center gap-2 flex-wrap">{toolbarActions}</div>
           )}
           <div className="ml-auto flex items-center gap-2">
             <DataGridFilterMenu table={table} />
             <DataGridSortMenu table={table} />
+            <DataGridRowHeightMenu table={table} />
             <DataGridViewMenu table={table} />
           </div>
         </div>

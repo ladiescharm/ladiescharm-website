@@ -489,8 +489,26 @@ export async function deleteProduct(productId: number) {
     }
   }
 
+  // Capture daraz link before deletion
+  const { data: product } = await admin
+    .from("products")
+    .select("daraz_id")
+    .eq("id", productId)
+    .maybeSingle<{ daraz_id: number | null }>();
+
   const { error } = await admin.from("products").delete().eq("id", productId);
   if (error) return { error: error.message };
+
+  // Mark the Daraz listing as discarded so catalog sync stops offering it
+  if (product?.daraz_id != null) {
+    try {
+      const { markDarazDecision } = await import("@/lib/daraz-sync");
+      await markDarazDecision(String(product.daraz_id), "discarded", productId);
+    } catch (err) {
+      console.error("[deleteProduct] failed to mark daraz id discarded:", err);
+    }
+  }
+
   return { success: true };
 }
 
@@ -554,6 +572,8 @@ export interface ProductCellPatch {
   sku?: string;
   category_id?: string | null;
   price?: number;
+  special_price?: number | null;
+  daraz_id?: number | null;
   stock?: number;
   product_description?: string;
   highlights?: string;
@@ -581,6 +601,20 @@ export async function updateProductCells(productId: number, patch: ProductCellPa
   }
   if (patch.sku !== undefined) {
     updates.sku = patch.sku.trim() || null;
+  }
+  if (patch.special_price !== undefined) {
+    const v = patch.special_price;
+    updates.special_price = v === null ? null : Number(v);
+  }
+  if (patch.daraz_id !== undefined) {
+    const v = patch.daraz_id;
+    if (v === null || v === 0) {
+      updates.daraz_id = null;
+    } else {
+      const id = Math.trunc(Number(v));
+      if (!Number.isFinite(id) || id < 0) return { error: "Invalid Daraz ID" };
+      updates.daraz_id = id;
+    }
   }
   if (patch.category_id !== undefined) {
     const raw = patch.category_id;

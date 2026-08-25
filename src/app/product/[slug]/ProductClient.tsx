@@ -36,8 +36,6 @@ import {
   Heart,
   Ruler,
   Weight,
-  ZoomIn,
-  X,
   Check,
   Share2,
   ExternalLink,
@@ -78,11 +76,6 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
   // thumbnail regardless of what's currently the hero.
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
-  const [zoomLevel, setZoomLevel] = useState(1);
-  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
-  const isDraggingRef = useRef(false);
-  const dragStartRef = useRef({ x: 0, y: 0 });
-  const panStartRef = useRef({ x: 0, y: 0 });
 
   const galleryRef = useRef<HTMLDivElement>(null);
   const variantImagesRef = useRef<HTMLDivElement>(null);
@@ -393,8 +386,6 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
   const openLightbox = (index: number) => {
     stopAutoScroll();
     setLightboxIndex(index);
-    setZoomLevel(1);
-    setPanOffset({ x: 0, y: 0 });
     setLightboxOpen(true);
   };
 
@@ -402,44 +393,11 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
     setLightboxOpen(false);
   };
 
-  // Click-to-cycle zoom: 1x -> 2x -> 3x -> back to 1x. Resets pan each time
-  // so zooming back out doesn't leave the image dragged off-center.
-  const handleLightboxImageClick = (e: React.MouseEvent) => {
-    e.stopPropagation();
-    setZoomLevel((prev) => {
-      const next = prev >= 3 ? 1 : prev + 1;
-      if (next === 1) setPanOffset({ x: 0, y: 0 });
-      return next;
-    });
-  };
-
-  const handlePointerDown = (e: React.PointerEvent) => {
-    if (zoomLevel === 1) return;
-    isDraggingRef.current = true;
-    dragStartRef.current = { x: e.clientX, y: e.clientY };
-    panStartRef.current = { ...panOffset };
-  };
-
-  const handlePointerMove = (e: React.PointerEvent) => {
-    if (!isDraggingRef.current || zoomLevel === 1) return;
-    const dx = e.clientX - dragStartRef.current.x;
-    const dy = e.clientY - dragStartRef.current.y;
-    setPanOffset({ x: panStartRef.current.x + dx, y: panStartRef.current.y + dy });
-  };
-
-  const handlePointerUp = () => {
-    isDraggingRef.current = false;
-  };
-
   const lightboxImages = galleryImages;
   const goToPrevImage = () => {
-    setZoomLevel(1);
-    setPanOffset({ x: 0, y: 0 });
     setLightboxIndex((prev) => (prev === 0 ? lightboxImages.length - 1 : prev - 1));
   };
   const goToNextImage = () => {
-    setZoomLevel(1);
-    setPanOffset({ x: 0, y: 0 });
     setLightboxIndex((prev) => (prev === lightboxImages.length - 1 ? 0 : prev + 1));
   };
 
@@ -534,7 +492,7 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
           {/* Left: Product Image Gallery — product images first, variant images appended */}
           <div className="min-w-0">
             <div
-              className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60 aspect-4/3 sm:aspect-square cursor-zoom-in"
+              className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60 aspect-4/3 sm:aspect-square"
               onClick={() => {
                 if (!heroImage) return;
                 // One click, straight to the one true popup — the fullscreen
@@ -598,15 +556,6 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                   ) : (
                     <p className="text-white/80 text-[10px] sm:text-xs">{formatPrice(currentPrice)}</p>
                   )}
-                </div>
-              )}
-
-              {/* Zoom hint on hover */}
-              {heroImage && (
-                <div className="absolute inset-0 flex items-center justify-center bg-charcoal/0 group-hover:bg-charcoal/10 transition-colors">
-                  <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/0 group-hover:bg-white/90 flex items-center justify-center transition-all scale-90 group-hover:scale-100 opacity-0 group-hover:opacity-100">
-                    <ZoomIn className="w-4 h-4 sm:w-5 sm:h-5 text-charcoal" />
-                  </div>
                 </div>
               )}
 
@@ -1185,7 +1134,7 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
       {/* Zoomable image lightbox */}
       {lightboxOpen && lightboxImages[lightboxIndex] && (
         <div
-          className="fixed inset-0 z-50 bg-charcoal/95 flex items-center justify-center"
+          className="fixed inset-0 z-50 bg-charcoal/80 backdrop-blur-sm flex items-center justify-center p-8 cursor-zoom-out"
           onClick={closeLightbox}
           onKeyDown={(e) => {
             if (e.key === "Escape") closeLightbox();
@@ -1195,26 +1144,6 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
           tabIndex={-1}
           ref={(el) => el?.focus()}
         >
-          {/* Close */}
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              closeLightbox();
-            }}
-            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
-            aria-label="Close zoomed image"
-          >
-            <X className="w-5 h-5 text-white" />
-          </button>
-
-          {/* Index counter */}
-          {lightboxImages.length > 1 && (
-            <div className="absolute top-4 left-4 text-white/70 text-sm z-10">
-              {lightboxIndex + 1} / {lightboxImages.length}
-            </div>
-          )}
-
-          {/* Prev/Next */}
           {lightboxImages.length > 1 && (
             <>
               <button
@@ -1239,35 +1168,14 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
               </button>
             </>
           )}
-
-          {/* Image: click to cycle zoom, drag to pan while zoomed */}
-          <div
-            className="w-full h-full flex items-center justify-center overflow-hidden px-16 py-12"
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src={lightboxImages[lightboxIndex]}
+            alt={product.name}
+            draggable={false}
             onClick={(e) => e.stopPropagation()}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={lightboxImages[lightboxIndex]}
-              alt={product.name}
-              draggable={false}
-              onClick={handleLightboxImageClick}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerLeave={handlePointerUp}
-              className={`max-w-full max-h-full object-contain select-none transition-transform ${
-                zoomLevel > 1 ? "cursor-grab active:cursor-grabbing" : "cursor-zoom-in"
-              } ${isDraggingRef.current ? "" : "duration-200"}`}
-              style={{
-                transform: `scale(${zoomLevel}) translate(${panOffset.x / zoomLevel}px, ${panOffset.y / zoomLevel}px)`,
-              }}
-            />
-          </div>
-
-          {/* Zoom hint */}
-          <div className="absolute bottom-4 left-1/2 -translate-x-1/2 text-white/50 text-xs">
-            {zoomLevel === 1 ? "Click image to zoom" : `${zoomLevel}× — drag to pan, click to zoom further`}
-          </div>
+            className="max-w-full max-h-full object-contain rounded-xl shadow-2xl select-none"
+          />
         </div>
       )}
     </div>

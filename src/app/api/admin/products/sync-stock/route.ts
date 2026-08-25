@@ -35,14 +35,19 @@ export async function POST() {
 
         const result = await syncListedProductStock(({ phase, done, total }) => {
           const messages = {
-            catalog: "Fetching Daraz catalog...",
+            catalog: `Fetching Daraz catalog: page ${done}${total ? `/${total}` : ""}`,
             compare: `Comparing stock: ${done}/${total}`,
             update: `Updating products: ${done}/${total}`,
           };
-          // Catalog fetch is the slow unknown-length part; give it a
-          // crawling bar so it's clearly alive rather than stuck.
+          // Catalog pages crawl 2→10%, compare 10→90%, updates 90→100%
           const progress =
-            phase === "catalog" ? 5 : phase === "compare" ? Math.round(10 + (total ? (done / total) * 80 : 80)) : total ? Math.round(90 + (done / total) * 10) : 100;
+            phase === "catalog"
+              ? Math.round(2 + (total ? (done / total) * 8 : 0))
+              : phase === "compare"
+                ? Math.round(10 + (total ? (done / total) * 80 : 80))
+                : total
+                  ? Math.round(90 + (done / total) * 10)
+                  : 100;
           send({ type: "step_progress", step: 0, progress, message: messages[phase] });
         });
 

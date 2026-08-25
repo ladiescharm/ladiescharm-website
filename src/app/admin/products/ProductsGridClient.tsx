@@ -2,9 +2,12 @@
 
 import * as React from "react";
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { DataGrid } from "@/components/data-grid/data-grid";
 import { DataGridFilterMenu } from "@/components/data-grid/data-grid-filter-menu";
+import { DataGridRowHeightMenu } from "@/components/data-grid/data-grid-row-height-menu";
 import { DataGridSortMenu } from "@/components/data-grid/data-grid-sort-menu";
 import { DataGridViewMenu } from "@/components/data-grid/data-grid-view-menu";
 import { useDataGrid } from "@/hooks/use-data-grid";
@@ -12,6 +15,8 @@ import { getFilterFn } from "@/lib/data-grid-filters";
 import { useElementHeight } from "@/hooks/use-element-height";
 import type { ColumnDef } from "@tanstack/react-table";
 import { GridRowProvider, type GridRowContextValue } from "@/components/admin/grid-cells";
+import { getDataGridSelectColumn } from "@/components/data-grid/data-grid-select-column";
+import { CellHighlightProvider, useCellHighlights, cellHighlightKey } from "@/components/admin/grid-highlight";
 import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { DarazIcon } from "@/components/svg/DarazIcon";
@@ -35,6 +40,7 @@ export interface ProductRow {
   variantCount: number;
   stock: number;
   price: number | null;
+  discountedPrice: number | null;
   description: string;
   highlights: string;
   tagsString: string;
@@ -66,6 +72,140 @@ export function ProductsGridClient({
     setData(initialRows);
   }
 
+  // ── AI / Daraz batch rewrite ──────────────────────────────────────────────
+  const [rewriteSource, setRewriteSource] = React.useState<"ai" | "daraz">("ai");
+  const [rewriteAction, setRewriteAction] = React.useState("rewrite_descriptions");
+  const [batchSize, setBatchSize] = React.useState(10);
+  const [rewriting, setRewriting] = React.useState(false);
+  const [rewriteMessage, setRewriteMessage] = React.useState("");
+  const [highlights, markHighlights, clearHighlights] = useCellHighlights();
+
+  // Which grid columns each action writes to (for cell highlighting)
+  const ACTION_FIELD_BY_ID: Record<string, string> = {
+    rewrite_titles: "name",
+    recategorize: "categoryId",
+    rewrite_descriptions: "description",
+    rewrite_highlights: "highlights",
+    generate_tags: "tagsString",
+    rewrite_skus: "sku",
+  };
+
+  /** Streams one SSE chunk from the migration ai-batch endpoint. */
+  function runAiChunk(ids: number[], signal: AbortSignal): Promise<number[]> {
+    return new Promise((resolve, reject) => {
+      fetch(`/api/admin/products/ai-batch?action=${rewriteAction}&ids=${ids.join(",")}&offset=0`, {
+        method: "POST",
+        signal,
+      })
+        .then(async (res) => {
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const reader = res.body!.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+          const updatedIds: number[] = [];
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop()!;
+            for (const line of lines) {
+              if (!line.startsWith("data: ")) continue;
+              try {
+                const e = JSON.parse(line.slice(6));
+                if (e.type === "done") {
+                  for (const r of e.data?.results ?? []) {
+                    if (r.updated) updatedIds.push(Number(r.id));
+                  }
+                } else if (e.type === "quota_exceeded") {
+                  reject(new Error("Gemini quota reached"));
+                  return;
+                } else if (e.type === "error") {
+                  reject(new Error(e.message ?? "AI failed"));
+                  return;
+                }
+              } catch {}
+            }
+          }
+          resolve(updatedIds);
+        })
+        .catch(reject);
+    });
+  }
+
+  function handleRewrite() {
+    const ids = table.getSelectedRowModel().rows.map((r) => r.original.id);
+    void runRewrite(ids);
+  }
+
+  async function runRewrite(ids: number[]) {
+    if (ids.length === 0 || rewriting) return;
+    setRewriting(true);
+    setRewriteMessage("");
+    const field = ACTION_FIELD_BY_ID[rewriteAction];
+    const touched: string[] = [];
+
+    try {
+      if (rewriteSource === "daraz") {
+        // Grid column id → DB column name for the import endpoint
+        const dbField = { description: "product_description" }[field] ?? field;
+        setRewriteMessage(`Importing ${dbField} from Daraz for ${ids.length} product(s)...`);
+        const res = await fetch("/api/admin/products/import-daraz", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ids, field: dbField }),
+        });
+        const d = await res.json();
+        if (!res.ok) throw new Error(d.error ?? `HTTP ${res.status}`);
+        const doneKeys = (d.updatedIds ?? []).map((id: number) => cellHighlightKey(id, field));
+        touched.push(...doneKeys);
+        // Highlight as soon as this batch lands, not at the very end
+        if (doneKeys.length > 0) markHighlights(doneKeys);
+        if (d.skipped) toast.warning(`${d.skipped} skipped (no Daraz link or empty value)`);
+      } else if (rewriteAction === "rewrite_skus") {
+        setRewriteMessage(`Regenerating SKUs from titles for ${ids.length} product(s)...`);
+        const { generateSkuFromTitle } = await import("@/lib/sku");
+        const byId = new Map(data.map((r) => [r.id, r]));
+        for (const id of ids) {
+          const row = byId.get(id);
+          if (!row) continue;
+          const sku = generateSkuFromTitle(row.name);
+          const res = await updateProductCells(id, { sku });
+          if (res?.error) toast.error(`${row.name}: ${res.error}`);
+          else {
+            const key = cellHighlightKey(id, "sku");
+            touched.push(key);
+            markHighlights([key]);
+          }
+        }
+      } else {
+        const size = Math.max(1, Math.min(50, batchSize || 10));
+        let done = 0;
+        for (let i = 0; i < ids.length; i += size) {
+          const chunk = ids.slice(i, i + size);
+          setRewriteMessage(`AI processing ${done + 1}–${done + chunk.length} of ${ids.length}...`);
+          const updatedIds = await runAiChunk(chunk, new AbortController().signal);
+          done += chunk.length;
+          const chunkKeys = updatedIds.map((id) => cellHighlightKey(id, field));
+          touched.push(...chunkKeys);
+          // Live highlight the moment a chunk finishes writing
+          if (chunkKeys.length > 0) markHighlights(chunkKeys);
+        }
+      }
+      toast.success(
+        touched.length > 0
+          ? `${touched.length} product(s) rewritten — changed cells are highlighted`
+          : "No changes were made"
+      );
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Rewrite failed");
+    } finally {
+      setRewriting(false);
+      setRewriteMessage("");
+    }
+  }
+
   const persistDiffs = React.useCallback(
     async (prev: ProductRow[], next: ProductRow[]) => {
       const prevById = new Map(prev.map((r) => [r.id, r]));
@@ -81,6 +221,10 @@ export function ProductsGridClient({
         if (row.categoryId !== before.categoryId) patch.category_id = row.categoryId || null;
         if (row.stock !== before.stock) patch.stock = row.stock;
         if (row.price !== before.price) patch.price = row.price ?? undefined;
+        if (row.discountedPrice !== before.discountedPrice)
+          patch.special_price = row.discountedPrice ?? null;
+        if ((row.daraz_id ?? null) !== (before.daraz_id ?? null))
+          patch.daraz_id = row.daraz_id ?? null;
         if (row.description !== before.description) patch.product_description = row.description;
         if (row.highlights !== before.highlights) patch.highlights = row.highlights;
         if (row.tagsString !== before.tagsString) patch.tags = row.tagsString;
@@ -114,6 +258,15 @@ export function ProductsGridClient({
   const columns = React.useMemo<ColumnDef<ProductRow>[]>(() => {
     const filterFn = getFilterFn<ProductRow>();
     return [
+      getDataGridSelectColumn<ProductRow>({ enableRowMarkers: true }),
+      {
+        accessorKey: "id",
+        header: "ID",
+        meta: { label: "ID", cell: { variant: "ro-number" } },
+        filterFn,
+        enableEditing: false,
+        size: 90,
+      },
       {
         id: "image",
         header: "",
@@ -166,6 +319,13 @@ export function ProductsGridClient({
         size: 110,
       },
       {
+        accessorKey: "discountedPrice",
+        header: "Discounted",
+        meta: { label: "Discounted price", cell: { variant: "number", min: 0, step: 0.01 } },
+        filterFn,
+        size: 110,
+      },
+      {
         accessorKey: "description",
         header: "Description",
         meta: { label: "Description", cell: { variant: "long-text" } },
@@ -209,6 +369,13 @@ export function ProductsGridClient({
         size: 90,
       },
       {
+        accessorKey: "daraz_id",
+        header: "Daraz ID",
+        meta: { label: "Daraz ID", cell: { variant: "number", min: 0, step: 1 } },
+        filterFn,
+        size: 120,
+      },
+      {
         accessorKey: "status_label",
         header: "Status",
         meta: { label: "Status", cell: { variant: "badge" } },
@@ -227,8 +394,20 @@ export function ProductsGridClient({
     ];
   }, [categories]);
 
+  // Fullscreen image preview from the grid's image cell
+  const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
+  React.useEffect(() => {
+    if (!previewUrl) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setPreviewUrl(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [previewUrl]);
+
   const gridContext = React.useMemo<GridRowContextValue>(
     () => ({
+      onPreviewImage: (url) => setPreviewUrl(url),
       renderActions: (row) => (
         <>
           <Link
@@ -253,7 +432,7 @@ export function ProductsGridClient({
         </>
       ),
     }),
-    [],
+    [setPreviewUrl],
   );
 
   const { table, ...dataGridProps } = useDataGrid<ProductRow>({
@@ -261,33 +440,119 @@ export function ProductsGridClient({
     columns,
     onDataChange: handleDataChange,
     getRowId: (row) => String(row.id),
-    rowHeight: "tall",
+    rowHeight: "extra-tall",
     enableSearch: true,
     initialState: {
-      sorting: [{ id: "product", desc: false }],
-      columnPinning: { left: ["image"], right: ["actions"] },
+      sorting: [{ id: "name", desc: false }],
+      columnPinning: { left: [], right: ["actions"] },
     },
   });
+
+  // Selection lives in the grid's own store; the hook re-renders us on change.
+  const selectedIds = table.getSelectedRowModel().rows.map((r) => r.original.id);
 
   const [fillRef, fillHeight] = useElementHeight<HTMLDivElement>();
 
   return (
-    <GridRowProvider value={gridContext}>
-      <div className="flex min-h-0 flex-1 flex-col gap-3">
-        <div role="toolbar" className="flex items-center gap-2 shrink-0 px-4 pt-4 pb-2 md:px-6">
-          {toolbarActions && (
-            <div className="flex items-center gap-2 flex-wrap">{toolbarActions}</div>
+    <CellHighlightProvider highlights={highlights}>
+      <GridRowProvider value={gridContext}>
+        {/* AI / Daraz batch rewrite controls */}
+        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 px-6 pt-4 flex-wrap">
+          <select
+            value={rewriteSource}
+            onChange={(e) => setRewriteSource(e.target.value as typeof rewriteSource)}
+            disabled={rewriting}
+            aria-label="Rewrite source"
+            className="h-8 text-xs rounded-md border border-border bg-background px-2 text-foreground"
+          >
+            <option value="ai">Rewrite with AI</option>
+            <option value="daraz">Import from Daraz</option>
+          </select>
+          <select
+            value={rewriteAction}
+            onChange={(e) => setRewriteAction(e.target.value)}
+            disabled={rewriting}
+            aria-label="Field to rewrite"
+            className="h-8 text-xs rounded-md border border-border bg-background px-2 text-foreground"
+          >
+            <option value="rewrite_skus">SKUs</option>
+          <option value="rewrite_titles">Titles</option>
+            <option value="recategorize">Category</option>
+            <option value="rewrite_descriptions">Descriptions</option>
+            <option value="rewrite_highlights">Highlights</option>
+            <option value="generate_tags">Tags</option>
+          </select>
+          {rewriteSource === "ai" && (
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              Batch size
+              <input
+                type="number"
+                min={1}
+                max={50}
+                value={batchSize}
+                onChange={(e) => setBatchSize(Number(e.target.value))}
+                disabled={rewriting}
+                className="h-8 w-16 text-xs rounded-md border border-border bg-background px-2 text-foreground"
+              />
+            </label>
           )}
-          <div className="ml-auto flex items-center gap-2">
-            <DataGridFilterMenu table={table} />
-            <DataGridSortMenu table={table} />
-            <DataGridViewMenu table={table} />
+          {rewriteSource === "daraz" && (rewriteAction === "recategorize" || rewriteAction === "generate_tags") && (
+            <span className="text-[11px] text-amber-600">No Daraz data for this field — switch to AI.</span>
+          )}
+          <Button onClick={handleRewrite} disabled={rewriting || selectedIds.length === 0} size="sm" className="gap-2">
+            {rewriting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+            {rewriting ? "Rewriting..." : `Rewrite Selected (${selectedIds.length})`}
+          </Button>
+          {rewriteMessage && <span className="text-xs text-muted-foreground">{rewriteMessage}</span>}
+          {!rewriting && Object.keys(highlights).length > 0 && (
+            <>
+              <span className="text-xs text-muted-foreground">
+                {Object.keys(highlights).length} cell(s) highlighted this session
+              </span>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  clearHighlights();
+                  toast.success("Highlights cleared");
+                }}
+              >
+                Clear highlights
+              </Button>
+            </>
+          )}
+        </div>
+        <div className="flex min-h-0 flex-1 flex-col">
+          <div role="toolbar" className="flex items-center gap-2 shrink-0 p-4 md:px-6">
+            {toolbarActions && (
+              <div className="flex items-center gap-2 flex-wrap">{toolbarActions}</div>
+            )}
+            <div className="ml-auto flex items-center gap-2">
+              <DataGridFilterMenu table={table} />
+              <DataGridSortMenu table={table} />
+              <DataGridRowHeightMenu table={table} />
+              <DataGridViewMenu table={table} />
+            </div>
+          </div>
+          <div ref={fillRef} className="min-h-0 flex-1">
+            <DataGrid table={table} {...dataGridProps} height={fillHeight} stretchColumns />
           </div>
         </div>
-        <div ref={fillRef} className="min-h-0 flex-1">
-          <DataGrid table={table} {...dataGridProps} height={fillHeight} stretchColumns />
-        </div>
-      </div>
-    </GridRowProvider>
+        {previewUrl && (
+          <div
+            className="fixed inset-0 z-50 bg-charcoal/80 backdrop-blur-sm flex items-center justify-center p-8 cursor-zoom-out"
+            onClick={() => setPreviewUrl(null)}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src={previewUrl}
+              alt=""
+              className="max-w-full max-h-full object-contain rounded-xl shadow-2xl"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+        )}
+      </GridRowProvider>
+    </CellHighlightProvider>
   );
 }

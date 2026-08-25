@@ -13,6 +13,9 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
       attribute="class"
       defaultTheme="light"
       enableSystem={false}
+      // New storage key: browsers that stored "dark" under the old key
+      // fall back to the light default instead of keeping it.
+      storageKey="lc-theme"
       disableTransitionOnChange
     >
       {children}

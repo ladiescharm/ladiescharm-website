@@ -15,6 +15,7 @@ import {
 } from "@/components/data-grid/data-grid-cell-variants";
 import {
   ImageCell,
+  SelectIdCell,
   ReadOnlyNumberCell,
   ReadOnlyTextCell,
   RowActionsCell,
@@ -118,6 +119,9 @@ function DataGridCellImpl<TData>({
       break;
     case "ro-number":
       Comp = ReadOnlyNumberCell as React.ComponentType<DataGridCellProps<TData>>;
+      break;
+    case "select-id":
+      Comp = SelectIdCell as React.ComponentType<DataGridCellProps<TData>>;
       break;
 
     default:

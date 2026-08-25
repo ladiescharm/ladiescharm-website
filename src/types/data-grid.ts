@@ -26,6 +26,9 @@ export type CellOpts =
       variant: "ro-image";
     }
   | {
+      variant: "select-id";
+    }
+  | {
       variant: "ro-text" | "ro-number";
     }
   | {

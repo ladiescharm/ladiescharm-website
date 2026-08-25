@@ -452,7 +452,8 @@ function useDataGrid<TData>({
         selectionRange: null,
         isSelecting: false,
       });
-      store.setState("rowSelection", {});
+      // rowSelection intentionally survives outside clicks and cell edits —
+      // the checkbox column drives batch AI rewrites from the toolbar.
     });
   }, [store]);
 

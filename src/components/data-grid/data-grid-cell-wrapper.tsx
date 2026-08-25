@@ -7,6 +7,7 @@ import {
   getCellKey,
 } from "@/lib/data-grid";
 import { cn } from "@/lib/utils";
+import { CellHighlightContext } from "@/components/admin/grid-highlight";
 import type { DataGridCellProps } from "@/types/data-grid";
 
 interface DataGridCellWrapperProps<TData>
@@ -14,6 +15,7 @@ interface DataGridCellWrapperProps<TData>
     React.ComponentProps<"div"> {}
 
 export function DataGridCellWrapper<TData>({
+  cell,
   tableMeta,
   rowIndex,
   columnId,
@@ -32,6 +34,11 @@ export function DataGridCellWrapper<TData>({
 }: DataGridCellWrapperProps<TData>) {
   const cellMapRef = tableMeta?.cellMapRef;
   const cellPresence = useDataGridPresence(getCellKey(rowIndex, columnId));
+
+  // "AI rewrote this" tint (session-persistent), driven by row id + column id
+  const { isHighlighted } = React.useContext(CellHighlightContext);
+  const rowId = cell?.row?.original as { id?: unknown } | undefined;
+  const isAiHighlighted = isHighlighted(String(rowId?.id ?? ""), columnId);
 
   const onCellChange = React.useCallback(
     (node: HTMLDivElement | null) => {
@@ -184,8 +191,9 @@ export function DataGridCellWrapper<TData>({
           "bg-yellow-100 dark:bg-yellow-900/30":
             isSearchMatch && !isActiveSearchMatch,
           "bg-orange-200 dark:bg-orange-900/50": isActiveSearchMatch,
-          "bg-primary/10": isSelected && !isEditing,
-          "cursor-default": !isEditing,
+        "bg-primary/10": isSelected && !isEditing,
+        "bg-rose-petal/10 dark:bg-rose-petal/20": isAiHighlighted && !isEditing,
+        "cursor-default": !isEditing,
           "**:data-[slot=grid-cell-content]:line-clamp-1":
             !isEditing && rowHeight === "short",
           "**:data-[slot=grid-cell-content]:line-clamp-2":
