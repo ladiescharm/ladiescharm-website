@@ -88,6 +88,9 @@ export function ProductsGridClient({
     rewrite_highlights: "highlights",
     generate_tags: "tagsString",
     rewrite_skus: "sku",
+    // Daraz import fields
+    images: "image",
+    variants: "variantCount",
   };
 
   /** Streams one SSE chunk from the migration ai-batch endpoint. */
@@ -147,17 +150,17 @@ export function ProductsGridClient({
 
     try {
       if (rewriteSource === "daraz") {
-        // Grid column id → DB column name for the import endpoint
-        const dbField = { description: "product_description" }[field] ?? field;
-        setRewriteMessage(`Importing ${dbField} from Daraz for ${ids.length} product(s)...`);
+        setRewriteMessage(`Importing ${rewriteAction.replace("_", " ")} from Daraz for ${ids.length} product(s)...`);
         const res = await fetch("/api/admin/products/import-daraz", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ ids, field: dbField }),
+          body: JSON.stringify({ ids, field: rewriteAction }),
         });
         const d = await res.json();
         if (!res.ok) throw new Error(d.error ?? `HTTP ${res.status}`);
-        const doneKeys = (d.updatedIds ?? []).map((id: number) => cellHighlightKey(id, field));
+        // Grid column this action touches, if any (dimensions has no column)
+        const field = ACTION_FIELD_BY_ID[rewriteAction];
+        const doneKeys = field ? (d.updatedIds ?? []).map((id: number) => cellHighlightKey(id, field)) : [];
         touched.push(...doneKeys);
         // Highlight as soon as this batch lands, not at the very end
         if (doneKeys.length > 0) markHighlights(doneKeys);
@@ -460,7 +463,12 @@ export function ProductsGridClient({
         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 px-6 pt-4 flex-wrap">
           <select
             value={rewriteSource}
-            onChange={(e) => setRewriteSource(e.target.value as typeof rewriteSource)}
+            onChange={(e) => {
+              const v = e.target.value as typeof rewriteSource;
+              setRewriteSource(v);
+              // Reset the action to a valid default for the new source
+              setRewriteAction(v === "ai" ? "rewrite_descriptions" : "product_description");
+            }}
             disabled={rewriting}
             aria-label="Rewrite source"
             className="h-8 text-xs rounded-md border border-border bg-background px-2 text-foreground"
@@ -475,12 +483,26 @@ export function ProductsGridClient({
             aria-label="Field to rewrite"
             className="h-8 text-xs rounded-md border border-border bg-background px-2 text-foreground"
           >
-            <option value="rewrite_skus">SKUs</option>
-          <option value="rewrite_titles">Titles</option>
-            <option value="recategorize">Category</option>
-            <option value="rewrite_descriptions">Descriptions</option>
-            <option value="rewrite_highlights">Highlights</option>
-            <option value="generate_tags">Tags</option>
+            {rewriteSource === "ai" ? (
+              <>
+                <option value="rewrite_skus">SKUs</option>
+                <option value="rewrite_titles">Titles</option>
+                <option value="recategorize">Category</option>
+                <option value="rewrite_descriptions">Descriptions</option>
+                <option value="rewrite_highlights">Highlights</option>
+                <option value="generate_tags">Tags</option>
+              </>
+            ) : (
+              <>
+                <option value="name">Titles</option>
+                <option value="sku">SKUs</option>
+                <option value="product_description">Descriptions</option>
+                <option value="highlights">Highlights</option>
+                <option value="images">Images (override)</option>
+                <option value="dimensions">Dimensions &amp; weights</option>
+                <option value="variants">Variants</option>
+              </>
+            )}
           </select>
           {rewriteSource === "ai" && (
             <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -496,8 +518,10 @@ export function ProductsGridClient({
               />
             </label>
           )}
-          {rewriteSource === "daraz" && (rewriteAction === "recategorize" || rewriteAction === "generate_tags") && (
-            <span className="text-[11px] text-amber-600">No Daraz data for this field — switch to AI.</span>
+          {rewriteSource === "daraz" && rewriteAction === "dimensions" && (
+            <span className="text-[11px] text-muted-foreground">
+              Skipped for variant products with differing packages — those stay per-variant.
+            </span>
           )}
           <Button onClick={handleRewrite} disabled={rewriting || selectedIds.length === 0} size="sm" className="gap-2">
             {rewriting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}

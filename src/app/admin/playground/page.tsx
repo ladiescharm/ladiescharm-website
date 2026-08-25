@@ -1,5 +1,4 @@
-import { TestNewProductNotify } from "./TestNewProductNotify";
-import { CheckListedIds } from "./CheckListedIds";
+import { TestNewProductAsk } from "./TestNewProductAsk";
 
 export default function AdminPlaygroundPage() {
   return (
@@ -13,24 +12,14 @@ export default function AdminPlaygroundPage() {
 
       <section className="space-y-4">
         <div>
-          <h2 className="text-sm font-medium text-foreground">WhatsApp — new product ask</h2>
+          <h2 className="text-sm font-medium text-foreground">WhatsApp — new product ask (live)</h2>
           <p className="text-sm text-muted-foreground mt-1">
-            Fires the same message the Daraz sync sends when it discovers an
-            unseen product.
+            Pulls a product&apos;s live detail straight from Daraz by ID and
+            fires the same message the sync sends when it discovers an unseen
+            product. Nothing is written to the database.
           </p>
         </div>
-        <TestNewProductNotify />
-      </section>
-
-      <section className="space-y-4">
-        <div>
-          <h2 className="text-sm font-medium text-foreground">Daraz — listed ID audit</h2>
-          <p className="text-sm text-muted-foreground mt-1">
-            Checks every daraz_ids row marked &quot;listed&quot; and reports whether the
-            product it points at still exists on the site.
-          </p>
-        </div>
-        <CheckListedIds />
+        <TestNewProductAsk />
       </section>
     </div>
   );

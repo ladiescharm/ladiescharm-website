@@ -65,6 +65,20 @@ export async function darazGet<T = unknown>(
 
 type DarazRawProduct = Record<string, unknown>;
 
+export type DarazSkuSummary = {
+  seller_sku: string | null;
+  price: number | null;
+  special_price: number | null;
+  stock: number;
+  weight: number | null;
+  length: number | null;
+  width: number | null;
+  height: number | null;
+  /** Sale properties keyed by variation name, e.g. { Size: "5 - 7 Items" }. */
+  options: Record<string, string>;
+  images: string[];
+};
+
 export type DarazProductSummary = {
   item_id: string;
   name_en: string | null;
@@ -78,12 +92,67 @@ export type DarazProductSummary = {
   stock: number;
   sku: string | null;
   images: string[];
+  skus: DarazSkuSummary[];
 };
+
+function parseImages(raw: unknown): string[] {
+  // /products/get returns an array; /product/item/get returns a JSON-encoded string.
+  const collect = (): string[] => {
+    if (Array.isArray(raw)) return raw.filter((i): i is string => typeof i === "string");
+    if (typeof raw === "string") {
+      try {
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed.filter((i): i is string => typeof i === "string") : [];
+      } catch {
+        return [];
+      }
+    }
+    return [];
+  };
+  return Array.from(new Set(collect()));
+}
+
+/** Sellable stock across both payload shapes (/products/get vs /product/item/get). */
+function skuStock(sku: Record<string, unknown>): number {
+  const direct = Number(sku.sellableStock ?? sku.Available ?? sku.quantity);
+  if (!Number.isNaN(direct)) return direct;
+  const warehouses = Array.isArray(sku.multiWarehouseInventories)
+    ? (sku.multiWarehouseInventories as Record<string, unknown>[])
+    : [];
+  return warehouses.reduce((sum, w) => sum + (Number(w.quantity) || 0), 0);
+}
 
 function summarizeProduct(raw: DarazRawProduct): DarazProductSummary {
   const attrs = (raw.attributes ?? {}) as Record<string, unknown>;
-  const skus = Array.isArray(raw.skus) ? (raw.skus as Record<string, unknown>[]) : [];
-  const first = skus[0] ?? {};
+  const rawSkus = Array.isArray(raw.skus) ? (raw.skus as Record<string, unknown>[]) : [];
+  const first = rawSkus[0] ?? {};
+  const num = (v: unknown): number | null => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const skus: DarazSkuSummary[] = rawSkus.map((s) => ({
+    seller_sku: (s.SellerSku as string) ?? null,
+    price: num(s.price),
+    special_price: num(s.special_price),
+    stock: skuStock(s),
+    weight: num(s.package_weight),
+    length: num(s.package_length),
+    width: num(s.package_width),
+    height: num(s.package_height),
+    options:
+      s.saleProp && typeof s.saleProp === "object" && !Array.isArray(s.saleProp)
+        ? Object.fromEntries(
+            Object.entries(s.saleProp as Record<string, unknown>).map(([k, v]) => [k, String(v)])
+          )
+        : {},
+    images: parseImages(s.Images),
+  }));
+  // Market images are Daraz's primary listing shots — they lead so the
+  // website's 0th index (card/preview hero) uses them.
+  const allImages = [
+    ...(Array.isArray(raw.marketImages) ? (raw.marketImages as unknown[]) : []),
+    ...(Array.isArray(raw.images) ? (raw.images as unknown[]) : []),
+  ];
   return {
     item_id: String(raw.item_id),
     name_en: (attrs.name_en as string) ?? (attrs.name as string) ?? null,
@@ -94,14 +163,31 @@ function summarizeProduct(raw: DarazRawProduct): DarazProductSummary {
     status: (raw.status as string) ?? null,
     price: first.price != null ? Number(first.price) : null,
     special_price: first.special_price != null ? Number(first.special_price) : null,
-    stock: skus.reduce((sum, s) => sum + (Number(s.sellableStock) || 0), 0),
+    stock: skus.reduce((sum, s) => sum + s.stock, 0),
     sku: (first.SellerSku as string) ?? null,
-    images: Array.isArray(raw.images) ? (raw.images as string[]) : [],
+    images: parseImages(allImages),
+    skus,
   };
 }
 
-// There is no single-product endpoint on Daraz (/product/get is Lazada-only),
-// so detail lookups page through /products/get — same walk, richer payload.
+/** Single-item detail via /product/item/get. */
+export async function fetchDarazProduct(itemId: string): Promise<DarazProductSummary> {
+  const accessToken = await getValidAccessToken();
+  const res = await darazGet<{ code?: string; message?: string; data?: DarazRawProduct }>(
+    "/product/item/get",
+    { item_id: itemId },
+    accessToken,
+    `product/item/get ${itemId}`
+  );
+  if (res.code && res.code !== "0") {
+    throw new Error(`Daraz /product/item/get error ${res.code}: ${res.message ?? "unknown"}`);
+  }
+  if (!res.data) throw new Error(`daraz item ${itemId} not found`);
+  return summarizeProduct(res.data);
+}
+
+// Catalog walk via /products/get — used for full syncs. For a single item
+// prefer fetchDarazProduct (/product/item/get).
 export type FetchProgress = { page: number; total: number | null; fetched: number };
 export async function fetchAllDarazProducts(
   filter = "all",

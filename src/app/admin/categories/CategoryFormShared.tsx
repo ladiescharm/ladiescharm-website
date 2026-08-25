@@ -21,7 +21,6 @@ import { uploadImage } from "../actions";
 import { createCategory, updateCategory, CreateCategoryInput, UpdateCategoryInput } from "./actions";
 import { Upload, Image as ImageIcon, Trash2, Sparkles, Loader2, FolderTree, Save } from "lucide-react";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
-import { UnsavedChangesDialog } from "@/components/admin/UnsavedChangesDialog";
 
 // ── Reusable section heading ────────────────────────────────────────────────
 
@@ -117,7 +116,7 @@ export function CategoryForm({
   const currentSnapshot = JSON.stringify({ name, slug, description, imageUrl, parentId, sortOrder, hidden });
   
   const isDirty = currentSnapshot !== initialSnapshotRef.current || Boolean(aiPrompt);
-  const { isConfirmOpen, confirmLeave, cancelLeave, guardedNavigate, setClean } = useUnsavedChangesGuard(isDirty);
+  const { setClean } = useUnsavedChangesGuard(isDirty);
   const hasSavedRef = useRef(false);
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -360,7 +359,7 @@ export function CategoryForm({
         <div className="flex items-center justify-end gap-4 pt-4 border-t border-border">
           <button
             type="button"
-            onClick={() => guardedNavigate(() => router.back())}
+            onClick={() => router.back()}
             disabled={isSubmitting}
             className="text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
@@ -381,8 +380,6 @@ export function CategoryForm({
           </Button>
         </div>
       </form>
-
-      <UnsavedChangesDialog open={isConfirmOpen} onStay={cancelLeave} onLeave={confirmLeave} />
     </>
   );
 }

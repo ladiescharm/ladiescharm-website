@@ -45,7 +45,6 @@ import {
   EditVariantInput,
 } from "./actions";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
-import { UnsavedChangesDialog } from "@/components/admin/UnsavedChangesDialog";
 
 
 function generateCombinations(options: OptionInput[]): Record<string, string>[] {
@@ -689,7 +688,7 @@ export function ProductFormShared({
 
   const isDirty = currentSnapshot !== initialSnapshotRef.current;
 
-  const { isConfirmOpen, confirmLeave, cancelLeave, guardedNavigate, setClean } = useUnsavedChangesGuard(isDirty);
+  const { setClean } = useUnsavedChangesGuard(isDirty);
 
   const markSaved = () => {
     initialSnapshotRef.current = currentSnapshot;
@@ -1501,7 +1500,7 @@ export function ProductFormShared({
         <div className="flex items-center justify-end gap-4 pt-4 border-t border-border">
           <button
             type="button"
-            onClick={() => guardedNavigate(() => router.back())}
+            onClick={() => router.back()}
             disabled={isSubmitting}
             className="text-sm text-muted-foreground hover:text-foreground transition-colors"
           >
@@ -1522,8 +1521,6 @@ export function ProductFormShared({
           </Button>
         </div>
       </form>
-
-      <UnsavedChangesDialog open={isConfirmOpen} onStay={cancelLeave} onLeave={confirmLeave} />
     </>
   );
 }

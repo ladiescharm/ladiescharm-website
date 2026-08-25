@@ -6,7 +6,6 @@ import { Loader2, Save, Truck, Fuel, Package, Receipt, Warehouse, Percent } from
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { UnsavedChangesDialog } from "@/components/admin/UnsavedChangesDialog";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { setPostExShippingConfig } from "../actions";
 import {
@@ -139,7 +138,7 @@ export function ShippingSettingsClient({ initialConfig }: { initialConfig: Shipp
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const isDirty = useMemo(() => JSON.stringify(form) !== JSON.stringify(baseline), [form, baseline]);
-  const { isConfirmOpen, confirmLeave, cancelLeave, setClean } = useUnsavedChangesGuard(isDirty);
+  const { setClean } = useUnsavedChangesGuard(isDirty);
 
   function updateRate(zone: ShippingZone, field: keyof RateFields, value: string) {
     setForm((f) => ({ ...f, rates: { ...f.rates, [zone]: { ...f.rates[zone], [field]: value } } }));
@@ -372,8 +371,6 @@ export function ShippingSettingsClient({ initialConfig }: { initialConfig: Shipp
           )}
         </Button>
       </div>
-
-      <UnsavedChangesDialog open={isConfirmOpen} onStay={cancelLeave} onLeave={confirmLeave} />
     </form>
   );
 }

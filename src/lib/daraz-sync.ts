@@ -1,5 +1,11 @@
 import { createAdminClient } from "@/utils/supabase/admin";
-import { fetchAllDarazProducts, type DarazProductSummary } from "@/lib/daraz";
+import {
+  fetchAllDarazProducts,
+  fetchDarazProduct,
+  type DarazProductSummary,
+  type DarazSkuSummary,
+} from "@/lib/daraz";
+import { DESCRIPTION_RULES, HIGHLIGHTS_RULES, TAGS_RULES } from "@/lib/ai/listing-rules";
 
 // Shared helpers for the Daraz → WhatsApp → AI listing pipeline.
 
@@ -10,15 +16,13 @@ const WHATSAPP_DEVICE_ID = process.env.WHATSAPP_DEVICE_ID;
 
 const detailCache = new Map<string, DarazProductSummary>();
 
-/** Detail for one daraz item — cached; pages through /products/get on miss. */
+/** Detail for one daraz item — cached; /product/item/get on miss. */
 export async function getDarazProductDetail(itemId: string): Promise<DarazProductSummary> {
   const cached = detailCache.get(itemId);
   if (cached) return cached;
-  const { products } = await fetchAllDarazProducts();
-  for (const p of Object.values(products)) detailCache.set(p.item_id, p);
-  const found = products[itemId];
-  if (!found) throw new Error(`daraz item ${itemId} not found in seller catalog`);
-  return found;
+  const product = await fetchDarazProduct(itemId);
+  detailCache.set(itemId, product);
+  return product;
 }
 
 /** Ids already registered in daraz_ids (any status) — sync skips these. */
@@ -160,7 +164,7 @@ export type RewrittenListing = {
  * a map of darazId → rewritten fields; products missing from the response
  * (or a total failure) fall back to raw Daraz data — the ask still goes out.
  */
-async function rewriteDarazDescriptions(
+export async function rewriteDarazDescriptions(
   products: Record<string, DarazProductSummary>,
   ids: string[]
 ): Promise<Map<string, RewrittenListing>> {
@@ -176,14 +180,15 @@ async function rewriteDarazDescriptions(
     const { data: cats } = await admin.from("categories").select("id, name");
     const categories = cats ?? [];
     const result = await generateGeminiJson({
+      // Same copy conventions as the admin ai-batch tool — one shared source
+      // of truth in listing-rules.ts.
       systemPrompt: [
-        "You write product copy for ladiescharm.com, a Pakistani jewelry/beads/crafts store.",
-        "For each product: rewrite the raw Daraz catalog description as polished original English marketing copy, assign the best website category, and produce search tags.",
-        "Rules:",
-        "- product_description: plain text only — no HTML tags, no URLs, no verbatim copying of the source; always your own improved wording.",
-        "- highlights: 3-6 short benefit bullets separated by \\n without '-'.",
+        "You prepare newly discovered Daraz products for ladiescharm.com, a Pakistani jewelry/beads/crafts store.",
+        "For each product: write the website description and highlights, assign the best website category, and produce search tags.",
+        DESCRIPTION_RULES,
+        HIGHLIGHTS_RULES,
+        TAGS_RULES,
         "- category_id: MUST be one of the provided WEBSITE CATEGORY ids — never the Daraz category id. Pick the closest match, or \"\" only if nothing fits.",
-        "- tags: 6-10 short buyer/search-friendly tags (material, shape, color, size, use case).",
         "- Keep every id exactly as given. Never invent products.",
       ].join("\n"),
       userPrompt: JSON.stringify({
@@ -317,6 +322,90 @@ export async function notifyPendingProducts(
 }
 
 /**
+ * Map a Daraz summary onto the ladiescharm.com draft shape (products +
+ * product_images + product_options + product_variants). Copy fields
+ * (product_description/highlights/tags/category_id) start null — the AI
+ * rewrite fills them. Variant-carrying products keep money/stock/dimensions
+ * at variant level; the product row mirrors a lone variant so storefront
+ * queries still have numbers.
+ */
+export function buildWebsiteDraft(detail: DarazProductSummary): Record<string, unknown> {
+  const combos = detail.skus.map((s) => ({
+    // Combined option value, e.g. "5 - 7 Items,Jewelry,Multicolor".
+    combo: Object.values(s.options).filter(Boolean).join(",") || s.seller_sku || "",
+    s,
+  }));
+  const single = combos.length === 1 ? combos[0].s : null;
+  const hasVariants = combos.length > 1;
+
+  // Package rule (mirrors /admin/products/new): dims sit on the product row
+  // unless variants genuinely differ — identical packages across all SKUs
+  // (or a lone SKU) are product-level, anything else is per-variant.
+  const pkgKey = (s: DarazSkuSummary) =>
+    `${s.weight ?? ""}|${s.length ?? ""}|${s.width ?? ""}|${s.height ?? ""}`;
+  const samePackage = detail.skus.length > 0 && new Set(detail.skus.map(pkgKey)).size === 1;
+  const dimsSource = single ?? (samePackage ? detail.skus[0] : null);
+
+  return {
+    daraz_id: Number(detail.item_id),
+    name: detail.name_en,
+    product_description: null,
+    highlights: null,
+    tags: [],
+    category_id: null,
+    price: single ? single.price : hasVariants ? null : detail.price,
+    special_price: single ? single.special_price : hasVariants ? null : detail.special_price,
+    stock: single ? single.stock : hasVariants ? 0 : detail.stock,
+    sku: single ? single.seller_sku : hasVariants ? null : detail.sku,
+    weight: dimsSource?.weight ?? null,
+    length: dimsSource?.length ?? null,
+    width: dimsSource?.width ?? null,
+    height: dimsSource?.height ?? null,
+    weight_unit: "kg",
+    dimension_unit: "cm",
+    dimensions_at_variant_level: hasVariants && !samePackage,
+    is_featured: false,
+    product_images: detail.images.map((image_url, i) => ({ image_url, sort_order: i })),
+    ...(hasVariants
+      ? {
+          product_options: [
+            {
+              name: "Variant",
+              has_images: detail.skus.some((s) => s.images.length > 0),
+              product_option_values: Array.from(new Set(combos.map((c) => c.combo)))
+                .filter(Boolean)
+                .map((value) => ({ value })),
+            },
+          ],
+          product_variants: combos.map(({ combo, s }) => ({
+            price: s.price,
+            special_price: s.special_price,
+            weight: s.weight,
+            length: s.length,
+            width: s.width,
+            height: s.height,
+            stock: s.stock,
+            sku: s.seller_sku,
+            availability: s.stock > 0,
+            variant_options: combo ? [{ name: "Variant", value: combo }] : [],
+            variant_images: s.images.map((image_url, sort_order) => ({ image_url, sort_order })),
+          })),
+        }
+      : {}),
+  };
+}
+
+/** Caption text shared by the real sync ask and the playground test ask. */
+export function newProductAskCaption(darazId: string, detail: DarazProductSummary): string {
+  return [
+    "🆕 New Daraz product found!",
+    `${detail.name_en ?? `(daraz_id ${darazId})`} — Rs. ${detail.special_price ?? detail.price ?? "?"}`,
+    "",
+    'Full details in the attached image. Reply to this message with changes to make — or say "list it" or "discard".',
+  ].join("\n");
+}
+
+/**
  * The canonical "new product found" ask: renders the catalog summary as the
  * draft image and sends it to every admin number, recording each message.
  * Used by sync-ids and the playground test — one code path for both.
@@ -330,15 +419,13 @@ export async function renderAndSendNewProductAsk(
   draftOverride?: Record<string, unknown> | null
 ): Promise<Array<{ phone: string; ok: boolean; error?: string }>> {
   const { renderProductPreviewImage } = await import("@/lib/product-preview-image");
-  const draft = draftOverride ? { ...detail, ...draftOverride } : detail;
+  // Base draft in the website shape; an AI-rewritten draft (or stored draft)
+  // overlays its fields on top.
+  const draft = buildWebsiteDraft(detail);
+  if (draftOverride) Object.assign(draft, draftOverride);
   if (draftOverride) await saveDarazDraft(darazId, draft);
   const png = await renderProductPreviewImage({ darazId, summary: detail, draft });
-  const caption = [
-    "🆕 New Daraz product found!",
-    `${detail.name_en ?? `(daraz_id ${darazId})`} — Rs. ${detail.special_price ?? detail.price ?? "?"}`,
-    "",
-    'Full details in the attached image. Reply to this message with changes to make — or say "list it" or "discard".',
-  ].join("\n");
+  const caption = newProductAskCaption(darazId, detail);
 
   const results: Array<{ phone: string; ok: boolean; error?: string }> = [];
   for (const number of adminNumbers) {

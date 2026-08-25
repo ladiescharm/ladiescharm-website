@@ -25,7 +25,6 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { UnsavedChangesDialog } from "@/components/admin/UnsavedChangesDialog";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { setAnnouncementConfig, uploadImage } from "../actions";
 import {
@@ -92,7 +91,7 @@ export function AnnouncementSettingsClient({ initialConfig }: { initialConfig: A
   const [isAiGenerating, setIsAiGenerating] = useState(false);
 
   const isDirty = useMemo(() => JSON.stringify(config) !== JSON.stringify(baseline), [config, baseline]);
-  const { isConfirmOpen, confirmLeave, cancelLeave, setClean } = useUnsavedChangesGuard(isDirty);
+  const { setClean } = useUnsavedChangesGuard(isDirty);
 
   function updateItem(index: number, patch: Partial<AnnouncementBarItem>) {
     setConfig((c) => ({
@@ -400,8 +399,6 @@ export function AnnouncementSettingsClient({ initialConfig }: { initialConfig: A
           )}
         </Button>
       </div>
-
-      <UnsavedChangesDialog open={isConfirmOpen} onStay={cancelLeave} onLeave={confirmLeave} />
     </form>
   );
 }

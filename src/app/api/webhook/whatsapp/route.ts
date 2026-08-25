@@ -5,6 +5,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import slugify from "slugify";
 import { generateSkuFromTitle } from "@/lib/sku";
 import {
+  buildWebsiteDraft,
   getDarazProductDetail,
   getReplyChain,
   markDarazDecision,
@@ -16,6 +17,12 @@ import {
   sendWhatsApp,
   sendWhatsAppImage,
 } from "@/lib/daraz-sync";
+import { DESCRIPTION_RULES, HIGHLIGHTS_RULES, TAGS_RULES } from "@/lib/ai/listing-rules";
+import {
+  writeProductOptionsAndVariants,
+  type DraftOption,
+  type DraftVariant,
+} from "@/lib/product-variants";
 import { renderProductPreviewImage } from "@/lib/product-preview-image";
 import type { DarazProductSummary } from "@/lib/daraz";
 
@@ -172,18 +179,26 @@ async function sendAndRecord(
 }
 
 /**
- * The AI sometimes drops or empties "images" in its product JSON — never let
- * a saved draft or listing lose them: keep every valid URL the admin/AI
- * provided, otherwise fall back to the fresh Daraz catalog URLs.
+ * The AI sometimes drops or empties images in its product JSON — never let a
+ * saved draft or listing lose them. Normalizes to the website-shaped
+ * product_images array, falling back through flat images → fresh Daraz URLs.
  */
 function ensureImages(
   product: Record<string, unknown>,
   detail: DarazProductSummary
 ): Record<string, unknown> {
-  const imgs = Array.isArray(product.images)
+  const fromProductImages = Array.isArray(product.product_images)
+    ? (product.product_images as Array<{ image_url?: unknown }>)
+        .map((i) => String(i?.image_url ?? ""))
+        .filter((u) => /^https?:\/\//i.test(u))
+    : [];
+  const fromFlat = Array.isArray(product.images)
     ? (product.images as unknown[]).map(String).filter((u) => /^https?:\/\//i.test(u))
     : [];
-  return { ...product, images: imgs.length > 0 ? imgs : detail.images };
+  const urls = fromProductImages.length > 0 ? fromProductImages : fromFlat.length > 0 ? fromFlat : detail.images;
+  const out = { ...product, product_images: urls.map((image_url, i) => ({ image_url, sort_order: i })) };
+  delete (out as Record<string, unknown>).images;
+  return out;
 }
 
 async function runAssistantTurn(
@@ -195,11 +210,19 @@ async function runAssistantTurn(
   if (!GEMINI_MODEL || !GEMINI_KEY) throw new Error("Gemini env vars not configured");
   const admin = createAdminClient();
 
-  const [detail, replyChain, categories] = await Promise.all([
+  const [detail, replyChain, categories, draftRow] = await Promise.all([
     getDarazProductDetail(darazId),
     getReplyChain(replyToWaMessageId ?? null),
     admin.from("categories").select("id, name, slug"),
+    admin
+      .from("daraz_ids")
+      .select("draft")
+      .eq("daraz_id", Number(darazId))
+      .maybeSingle<{ draft: Record<string, unknown> | null }>(),
   ]);
+  const isFirstTurn = !draftRow.data?.draft;
+  // First turn: pre-build the complete website-shaped draft from Daraz data.
+  const currentDraft = draftRow.data?.draft ?? buildWebsiteDraft(detail);
 
   // Only the quoted reply-chain is shown to the model — never full history.
   const transcript = replyChain
@@ -212,22 +235,27 @@ async function runAssistantTurn(
   const systemPrompt = `You are the listing assistant for ladiescharm.com (a Pakistani jewelry/beads/crafts store).
 A new product was found on the seller's Daraz store. Your job: agree on a website version of it with the admin over WhatsApp, then list it.
 
-DARAZ PRODUCT DATA:
+DARAZ PRODUCT DATA (source of truth on the first turn):
 ${JSON.stringify(detail)}
+
+CURRENT DRAFT — the complete website-shaped listing (on the first turn it is pre-filled straight from DARAZ PRODUCT DATA; copy fields are still null):
+${JSON.stringify(currentDraft)}
 
 WEBSITE CATEGORIES (category_id MUST be one of these ids — the Daraz category id is NOT valid on the website; pick the closest match or null):
 ${categoryList}
 
-WEBSITE PRODUCT SCHEMA — your "product" object must use EXACTLY these fields (they map 1:1 to the ladiescharm.com products table):
-{"name": string (required), "product_description": string|null, "highlights": string|null, "price": number, "special_price": number|null, "stock": number, "tags": string[], "category_id": number|null, "images": string[]}
+DRAFT SHAPE: name, product_description, highlights, tags[], category_id, price, special_price, stock, sku, weight/length/width/height, weight_unit, dimension_unit, dimensions_at_variant_level, product_images[{image_url,sort_order}], product_options[{name,has_images,product_option_values[{value}]}], product_variants[{price,special_price,weight,length,width,height,stock,sku,availability,variant_options[{name,value}],variant_images[{image_url,sort_order}]}]
 
-MAPPING RULES (Daraz data → website fields):
-- name: the ENGLISH name (name_en). Never output Urdu.
-- product_description / highlights: REWRITE the Daraz HTML into polished original English marketing copy — plain text only, no <article>/<img>/tags may survive. NEVER copy the Daraz description verbatim or near-verbatim; always produce your own improved wording. highlights = 3-6 short benefit bullets separated by \\n.
-- price/special_price: PKR as plain numbers, no symbols. Default to Daraz skus[0].special_price ?? price.
-- stock: total sellableStock across all skus. Do NOT output a sku — the website generates it from the title.
-- images: copy ALL URLs from the Daraz images array UNCHANGED (replacements only if the admin supplies new URLs). Never drop, truncate, or invent image URLs.
-- Never invent fields outside the schema; slug/is_featured/etc. are handled by the website itself.
+TURN RULES:
+- FIRST TURN (${isFirstTurn ? "this IS the first turn" : "not the first turn"}): fill ONLY product_description, highlights, tags, category_id per COPY RULES below. Everything else (name, prices, stock, skus, images, variants with their weights/dimensions) is already correct — pass it through UNCHANGED.
+- LATER TURNS: the admin owns the draft. Apply EXACTLY every change they request to ANY field — title, price, stock, sku, variant prices/stock/skus, images, category, tags, highlights, description. Fields they did not mention keep their CURRENT DRAFT values. If they ask to add/remove/rename a variant, edit product_variants and product_options accordingly.
+- ALWAYS return the COMPLETE updated draft object in "product" — never a partial diff.
+
+COPY RULES — used ONLY on the first turn for description/highlights/tags/category:
+${DESCRIPTION_RULES}
+${HIGHLIGHTS_RULES}
+${TAGS_RULES}
+- category_id: MUST be a WEBSITE CATEGORIES id above, never the Daraz category id. Plain ASCII output everywhere.
 
 CONVERSATION SO FAR:
 ${transcript || "(you just sent the first ask)"}
@@ -239,8 +267,7 @@ RULES:
 - MESSAGE LENGTH — NEVER paste the product listing (name/price/description/highlights) into "message"; the app attaches the full draft as a PNG IMAGE automatically:
   - Admin requested changes: apply them to the draft, set ready_to_list=false. "message" = 1-2 lines: what changed + "Anything else to change?".
   - Admin asks to see the draft ("what did you write", "show me"): return the unchanged draft in "product" with ready_to_list=false; "message" like "Attached the current draft."
-  - Admin clearly approves ("yes list it", "looks good", "done"): set ready_to_list=true with the FINAL draft in "product". "message" is ONLY a short confirmation such as "Listed ✅" — no product details.
-- If the admin only says "yes" to the original ask without specifics: use sensible defaults from the Daraz data (English name, first image set, price/stock) plus YOUR OWN REWRITTEN description and highlights per MAPPING RULES — never the raw Daraz text — ready_to_list=true.`;
+  - Admin clearly approves ("yes list it", "looks good", "done"): set ready_to_list=true with the FINAL draft in "product". "message" is ONLY a short confirmation such as "Listed ✅" — no product details.`;
 
   const aiRaw = await generateGemini(systemPrompt);
   console.log(`[WA Webhook] AI raw response: ${aiRaw.slice(0, 1000)}`);
@@ -259,7 +286,7 @@ RULES:
 
   if (parsed.discard) {
     await markDarazDecision(darazId, "discarded");
-    await sendAndRecord(phone, parsed.message ?? "Discarded — won't be listed.", darazId);
+    await sendAndRecord(phone, parsed.message ?? "Discarded — won't be listed.", darazId, replyToWaMessageId);
   } else if (parsed.product && typeof parsed.product === "object" && !parsed.ready_to_list) {
     // Draft revision — persist it and attach the styled preview image.
     const product = ensureImages(parsed.product as Record<string, unknown>, detail);
@@ -293,7 +320,7 @@ RULES:
   } else if (parsed.ready_to_list && parsed.product && typeof parsed.product === "object") {
     const product = ensureImages(parsed.product as Record<string, unknown>, detail);
     await saveDarazDraft(darazId, product);
-    const { id: productId, slug } = await listProductOnSite(darazId, product);
+    const { id: productId, slug } = await listProductOnSite(darazId, product, detail.sku);
     const msg = `${parsed.message ?? "Listed!"}\n\nLive at: https://ladiescharm.com/product/${slug}`;
     console.log(`[WA Webhook] Listed daraz ${darazId} as product ${productId}`);
     await sendAndRecord(phone, msg.trim(), darazId, replyToWaMessageId);
@@ -304,7 +331,8 @@ RULES:
 
 async function listProductOnSite(
   darazId: string,
-  draft: Record<string, unknown>
+  draft: Record<string, unknown>,
+  darazSku?: string | null
 ): Promise<{ id: number; slug: string }> {
   const admin = createAdminClient();
   const name = String(draft.name ?? "").trim() || `Daraz item ${darazId}`;
@@ -313,6 +341,7 @@ async function listProductOnSite(
     const n = Number(v);
     return Number.isFinite(n) ? n : null;
   };
+  const sku = String(draft.sku ?? darazSku ?? "").trim() || generateSkuFromTitle(name);
 
   // daraz_id has no unique constraint, so look up manually: update or insert.
   // Only website-schema fields are accepted — anything else in the draft is
@@ -323,10 +352,18 @@ async function listProductOnSite(
     slug,
     product_description: (draft.product_description as string) ?? null,
     highlights: (draft.highlights as string) ?? null,
-    price: num(draft.price) ?? 0,
+    // Multi-variant drafts carry null here — numbers live on the variants.
+    price: num(draft.price),
     special_price: num(draft.special_price),
+    weight: num(draft.weight),
+    length: num(draft.length),
+    width: num(draft.width),
+    height: num(draft.height),
     stock: num(draft.stock) ?? 0,
-    sku: generateSkuFromTitle(name),
+    sku,
+    weight_unit: (draft.weight_unit as string) ?? "kg",
+    dimension_unit: (draft.dimension_unit as string) ?? "cm",
+    dimensions_at_variant_level: draft.dimensions_at_variant_level === true,
     tags: Array.isArray(draft.tags) ? (draft.tags as string[]) : null,
     category_id: num(draft.category_id),
     is_new: true,
@@ -348,18 +385,36 @@ async function listProductOnSite(
     productId = inserted.id;
   }
 
-  const images = Array.isArray(draft.images) ? (draft.images as string[]).filter((u) => typeof u === "string") : [];
+  // Images: website-shaped product_images, falling back to flat images.
+  const images = Array.isArray(draft.product_images)
+    ? (draft.product_images as Array<{ image_url?: unknown }>)
+        .map((i) => String(i?.image_url ?? ""))
+        .filter(Boolean)
+    : Array.isArray(draft.images)
+      ? (draft.images as unknown[]).map(String).filter(Boolean)
+      : [];
+  await admin.from("product_images").delete().eq("product_id", productId);
   if (images.length > 0) {
-    await admin.from("product_images").delete().eq("product_id", productId);
-    await admin.from("product_images").insert(images.map((url, i) => ({ product_id: productId, image_url: url, sort_order: i })));
+    await admin
+      .from("product_images")
+      .insert(images.map((image_url, i) => ({ product_id: productId, image_url, sort_order: i })));
   }
+
+  // Options + variants: wipe children and rebuild from the draft (shared
+  // writer also used by the admin "Import from Daraz" tool).
+  const options = Array.isArray(draft.product_options)
+    ? (draft.product_options as DraftOption[])
+    : [];
+  const variants = Array.isArray(draft.product_variants)
+    ? (draft.product_variants as DraftVariant[])
+    : [];
+  await writeProductOptionsAndVariants(admin, productId, options, variants, name);
 
   await markDarazDecision(darazId, "listed", productId);
   return { id: productId, slug };
 }
 
-async function generateGemini(systemPrompt: string): Promise<string> {
-  const res = await fetch(
+async function generateGemini(systemPrompt: string): Promise<string> {  const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_KEY}`,
     {
       method: "POST",
