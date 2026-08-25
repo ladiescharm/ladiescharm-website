@@ -183,3 +183,35 @@ export async function deleteCategory(categoryId: number) {
   if (error) return { error: error.message };
   return { success: true };
 }
+// ── Inline cell updates (data grid) ──────────────────────────────────────────
+
+export interface CategoryCellPatch {
+  name?: string;
+  sort_order?: number;
+  hidden?: boolean;
+}
+
+export async function updateCategoryCells(categoryId: number, patch: CategoryCellPatch) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const updates: Record<string, unknown> = {};
+  if (patch.name !== undefined) {
+    const name = patch.name.trim();
+    if (!name) return { error: "Name can't be empty" };
+    updates.name = name;
+    updates.slug = slugify(name, { lower: true, strict: true });
+  }
+  if (patch.sort_order !== undefined) {
+    const sort = Math.trunc(Number(patch.sort_order));
+    if (!Number.isFinite(sort)) return { error: "Invalid sort order" };
+    updates.sort_order = sort;
+  }
+  if (patch.hidden !== undefined) updates.hidden = patch.hidden;
+
+  if (Object.keys(updates).length === 0) return { success: true };
+
+  const { error } = await admin.from("categories").update(updates).eq("id", categoryId);
+  if (error) return { error: error.message };
+  return { success: true };
+}

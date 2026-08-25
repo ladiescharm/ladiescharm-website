@@ -52,6 +52,7 @@ export interface ProductVariant {
 
 export interface Product {
   id: number;
+  created_at?: string;
   name: string;
   slug: string;
   product_description: string | null;
@@ -68,6 +69,7 @@ export interface Product {
   daraz_id: number | null;
   category_id: number | null;
   categorySlug?: string;
+  categoryName?: string;
   images: string[]; // Product-level gallery, from product_images ordered by sort_order. This is the BASE set shown regardless of selection.
   // Variant-level images now live on each entry in `variants[].images` —
   // see ProductVariant. The gallery groups variants by their combination of

@@ -58,8 +58,9 @@ interface DbProductVariant {
   variant_images: DbVariantImage[];
 }
 
-interface DbProduct {
+export interface DbProduct {
   id: number;
+  created_at: string;
   name: string;
   slug: string;
   daraz_id: number | null;
@@ -83,7 +84,7 @@ interface DbProduct {
   sales_count: number;
   average_rating: number;
   review_count: number;
-  categories: { slug: string } | null;
+  categories: { name: string; slug: string } | null;
   product_images: DbProductImage[];
   product_variants: DbProductVariant[];
   product_options: DbProductOption[];
@@ -91,8 +92,9 @@ interface DbProduct {
 
 // ─── Select columns (exact, typed against the schema) ───────────────────────
 
-const PRODUCT_SELECT = [
+export const PRODUCT_SELECT = [
   "id",
+  "created_at",
   "name",
   "slug",
   "daraz_id",
@@ -116,7 +118,7 @@ const PRODUCT_SELECT = [
   "sales_count",
   "average_rating",
   "review_count",
-  "categories ( slug )",
+  "categories ( name, slug )",
   "product_images ( id, product_id, image_url, sort_order )",
   "product_variants ( id, product_id, price, special_price, weight, length, width, height, weight_unit, dimension_unit, stock, sku, availability, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
   "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value ) )",
@@ -124,7 +126,7 @@ const PRODUCT_SELECT = [
 
 // ─── Mapper: typed DB row → UI Product ──────────────────────────────────────
 
-function mapProduct(row: DbProduct): Product {
+export function mapProduct(row: DbProduct): Product {
   let minPrice = Infinity;
   let minPriceOriginal: number | undefined = undefined;
   let inStock = false;
@@ -220,6 +222,7 @@ function mapProduct(row: DbProduct): Product {
 
   return {
     id: row.id,
+    created_at: row.created_at,
     name: row.name,
     slug: row.slug,
     product_description: row.product_description,
@@ -240,6 +243,7 @@ function mapProduct(row: DbProduct): Product {
     daraz_id: row.daraz_id,
     category_id: row.category_id,
     categorySlug: row.categories?.slug,
+    categoryName: row.categories?.name,
     images: Array.from(new Set(images)),
     is_featured: row.is_featured,
     is_new: row.is_new,

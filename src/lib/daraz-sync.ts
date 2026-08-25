@@ -533,8 +533,13 @@ export type StockSyncResult = {
  * stock across all Daraz skus — per-variant stocks on the website are not
  * mapped (no variant↔sku linkage exists), so adjust those manually if a
  * product uses variants.
+ *
+ * `onProgress` reports catalog/compare/update phases so callers (the
+ * migration SSE route) can stream real progress to the admin UI.
  */
-export async function syncListedProductStock(): Promise<StockSyncResult> {
+export async function syncListedProductStock(
+  onProgress?: (p: { phase: "catalog" | "compare" | "update"; done: number; total: number }) => void
+): Promise<StockSyncResult> {
   const admin = createAdminClient();
   const { data: linked, error } = await admin
     .from("products")
@@ -542,12 +547,15 @@ export async function syncListedProductStock(): Promise<StockSyncResult> {
     .not("daraz_id", "is", null);
   if (error) throw error;
 
+  const linkedCount = linked?.length ?? 0;
+  onProgress?.({ phase: "catalog", done: 0, total: linkedCount });
   const catalog = await fetchAllDarazProducts();
   const result: StockSyncResult = { checked: 0, updated: [], not_in_catalog: [] };
 
   const changed: Array<{ id: number; stock: number }> = [];
   for (const p of linked ?? []) {
     result.checked++;
+    onProgress?.({ phase: "compare", done: result.checked, total: linkedCount });
     const darazId = String(p.daraz_id);
     const summary = catalog.products[darazId];
     if (!summary) {
@@ -578,6 +586,7 @@ export async function syncListedProductStock(): Promise<StockSyncResult> {
   const CHUNK = 25;
   for (let i = 0; i < changed.length; i += CHUNK) {
     const chunk = changed.slice(i, i + CHUNK);
+    onProgress?.({ phase: "update", done: Math.min(i, changed.length), total: changed.length });
     await Promise.all(
       chunk.map(async ({ id, stock }) => {
         for (let attempt = 1; attempt <= 3; attempt++) {

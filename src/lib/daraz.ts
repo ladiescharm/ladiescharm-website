@@ -102,8 +102,10 @@ function summarizeProduct(raw: DarazRawProduct): DarazProductSummary {
 
 // There is no single-product endpoint on Daraz (/product/get is Lazada-only),
 // so detail lookups page through /products/get — same walk, richer payload.
+export type FetchProgress = { page: number; total: number | null; fetched: number };
 export async function fetchAllDarazProducts(
-  filter = "all"
+  filter = "all",
+  onProgress?: (p: FetchProgress) => void
 ): Promise<{ ids: string[]; pages: number; products: Record<string, DarazProductSummary> }> {
   const accessToken = await getValidAccessToken();
   const ids = new Set<string>();
@@ -135,6 +137,8 @@ export async function fetchAllDarazProducts(
       console.log(`[Daraz] total_products=${total} → ${Math.ceil(total / limit)} request(s) planned`);
     }
     console.log(`[Daraz] Page ${pages}: got ${raw.length} product(s), ${ids.size} id(s)/${total ?? "?"}`);
+
+    onProgress?.({ page: pages, total, fetched: ids.size });
 
     if (raw.length === 0) break;
     if (total == null && raw.length < limit) break;

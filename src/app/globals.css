@@ -276,3 +276,9 @@
 ::-webkit-scrollbar-thumb:hover {
   background: var(--primary);
 }
+/* Admin data grids run edge-to-edge: square corners, no side borders.
+   The native top border (--border) stays as the toolbar/table divider. */
+[data-slot="grid"] {
+  border-radius: 0;
+  border-inline: 0;
+}

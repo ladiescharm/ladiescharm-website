@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
-import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { AdminSidebarContent } from "./AdminSidebarContent";
 import { MobileAdminNav } from "./MobileAdminNav";
 
@@ -16,24 +16,25 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   }
 
   return (
-    <div className="flex min-h-screen bg-background">
-      {/* Desktop sidebar */}
-      <aside className="hidden md:flex sticky top-0 h-screen w-56 shrink-0 flex-col border-r border-border bg-background">
-        <AdminSidebarContent userEmail={user.email!} />
-      </aside>
+    <TooltipProvider>
+      <div className="flex min-h-screen bg-background">
+        {/* Desktop sidebar */}
+        <aside className="hidden md:flex sticky top-0 h-screen w-56 shrink-0 flex-col border-r border-border bg-background">
+          <AdminSidebarContent userEmail={user.email!} />
+        </aside>
 
-      {/* Mobile top bar */}
-      <div className="md:hidden fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2.5 border-b border-border bg-background px-4">
-        <MobileAdminNav userEmail={user.email!} />
-        <LadiesCharmLogo className="w-5 h-5 text-primary" />
-        <span className="font-logo text-base text-foreground leading-none">Ladies Charm</span>
-        <span className="ml-auto text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Admin</span>
+        {/* Mobile top bar */}
+        <div className="md:hidden fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2.5 border-b border-border bg-background px-4">
+          <MobileAdminNav userEmail={user.email!} />
+          <span className="font-logo text-base text-foreground leading-none">Ladies Charm</span>
+          <span className="ml-auto text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Admin</span>
+        </div>
+
+        {/* Main content — pt-14 clears the fixed mobile bar */}
+        <main className="flex-1 min-w-0 overflow-x-auto bg-muted/15 pt-14 md:pt-0">
+          {children}
+        </main>
       </div>
-
-      {/* Main content — pt-14 clears the fixed mobile bar */}
-      <main className="flex-1 min-w-0 overflow-x-auto bg-muted/15 pt-14 md:pt-0">
-        {children}
-      </main>
-    </div>
+    </TooltipProvider>
   );
 }

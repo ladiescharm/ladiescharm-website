@@ -47,7 +47,7 @@ export function SyncStockButton() {
   }
 
   return (
-    <Button variant="outline" onClick={handleSync} disabled={loading} className="gap-2">
+    <Button variant="outline" size="sm" onClick={handleSync} disabled={loading} className="gap-2">
       {loading ? (
         <LoaderCircle className="w-4 h-4 animate-spin" />
       ) : (

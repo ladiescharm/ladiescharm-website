@@ -5,6 +5,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import slugify from "slugify";
 import { generateSkuFromTitle } from "@/lib/sku";
 import { requireAdmin } from "../actions";
+import { PRODUCT_SELECT, mapProduct, type DbProduct } from "@/lib/data/products";
 
 // ── Type helpers ──────────────────────────────────────────────────────────────
 
@@ -528,6 +529,10 @@ export async function getAdminProductForEdit(productId: number) {
 }
 
 // ── Get all products (for listing) ───────────────────────────────────────────
+// Uses the SAME select + mapper as the customer side so stock/price are
+// derived once, in one place (lib/data/products.ts). The old hand-rolled
+// variant-only sum showed 0 for products that keep stock on products.stock
+// (no variants) even though the storefront displayed them fine.
 
 export async function getAdminProducts() {
   await requireAdmin();
@@ -535,16 +540,11 @@ export async function getAdminProducts() {
 
   const { data, error } = await admin
     .from("products")
-    .select(`
-      id, name, slug, is_featured, is_new, created_at, category_id, sku, daraz_id,
-      categories(name),
-      product_variants(price, special_price, stock, sku),
-      product_images(image_url, sort_order)
-    `)
+    .select(PRODUCT_SELECT)
     .order("created_at", { ascending: false });
 
   if (error) return { error: error.message, products: [] };
-  return { products: data ?? [] };
+  return { products: (data as unknown as DbProduct[]).map(mapProduct) };
 }
 
 // ── Toggle a boolean product field ───────────────────────────────────────────
@@ -562,6 +562,93 @@ export async function toggleProductField(
     .update({ [field]: value })
     .eq("id", productId);
 
+  if (error) return { error: error.message };
+  return { success: true };
+}
+// ── Inline cell updates (data grid) ──────────────────────────────────────────
+
+export type ProductCellField =
+  | "name"
+  | "category_id"
+  | "price"
+  | "stock"
+  | "product_description"
+  | "highlights"
+  | "tags";
+
+export interface ProductCellPatch {
+  name?: string;
+  sku?: string;
+  category_id?: string | null;
+  price?: number;
+  stock?: number;
+  product_description?: string;
+  highlights?: string;
+  tags?: string;
+  is_featured?: boolean;
+  is_new?: boolean;
+}
+
+/**
+ * Persists inline grid edits. Only the fields present in `patch` are written.
+ * Stock is product-level and only writable while the product has no variants —
+ * once variants exist, per-variant stock owns the total.
+ */
+export async function updateProductCells(productId: number, patch: ProductCellPatch) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const updates: Record<string, unknown> = {};
+
+  if (patch.name !== undefined) {
+    const name = patch.name.trim();
+    if (!name) return { error: "Name can't be empty" };
+    updates.name = name;
+    updates.slug = slugify(name, { lower: true, strict: true });
+  }
+  if (patch.sku !== undefined) {
+    updates.sku = patch.sku.trim() || null;
+  }
+  if (patch.category_id !== undefined) {
+    const raw = patch.category_id;
+    updates.category_id = raw === null || raw === "" ? null : Number(raw);
+  }
+  if (patch.price !== undefined) {
+    const price = Number(patch.price);
+    if (!Number.isFinite(price) || price < 0) return { error: "Invalid price" };
+    updates.price = price;
+  }
+  if (patch.product_description !== undefined) {
+    updates.product_description = patch.product_description || null;
+  }
+  if (patch.highlights !== undefined) {
+    updates.highlights = patch.highlights || null;
+  }
+  if (patch.tags !== undefined) {
+    updates.tags = patch.tags
+      .split(",")
+      .map((t) => t.trim().toLowerCase())
+      .filter(Boolean);
+  }
+  if (patch.stock !== undefined) {
+    const { count } = await admin
+      .from("product_variants")
+      .select("id", { count: "exact", head: true })
+      .eq("product_id", productId);
+    if ((count ?? 0) > 0) {
+      return { error: "Stock is managed per variant for this product." };
+    }
+    const stock = Math.trunc(Number(patch.stock));
+    if (!Number.isFinite(stock) || stock < 0) return { error: "Invalid stock" };
+    updates.stock = stock;
+  }
+
+  if (patch.is_featured !== undefined) updates.is_featured = patch.is_featured;
+  if (patch.is_new !== undefined) updates.is_new = patch.is_new;
+
+  if (Object.keys(updates).length === 0) return { success: true };
+
+  const { error } = await admin.from("products").update(updates).eq("id", productId);
   if (error) return { error: error.message };
   return { success: true };
 }

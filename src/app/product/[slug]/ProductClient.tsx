@@ -172,10 +172,10 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
     return "available";
   };
 
-  const parentCategory = categories.find((c) => c.id === product.category_id);
-  const topCategory = parentCategory?.parent_id
-    ? categories.find((c) => c.id === parentCategory.parent_id)
-    : parentCategory;
+  const category = categories.find((c) => c.id === product.category_id);
+  const parentCategory = category?.parent_id
+    ? categories.find((c) => c.id === category.parent_id)
+    : undefined;
 
   const currentPrice = activeVariant ? (activeVariant.special_price ?? activeVariant.price) : product.price;
   const currentComparePrice = activeVariant ? (activeVariant.special_price ? activeVariant.price : undefined) : product.compareAtPrice;
@@ -500,13 +500,24 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
               Home
             </Link>
             <ChevronRight className="w-3 h-3" />
-            {topCategory && (
+            {parentCategory && (
               <>
                 <Link
-                  href={`/category/${topCategory.slug}`}
+                  href={`/category/${parentCategory.slug}`}
                   className="hover:text-rose-petal transition-colors"
                 >
-                  {topCategory.name}
+                  {parentCategory.name}
+                </Link>
+                <ChevronRight className="w-3 h-3" />
+              </>
+            )}
+            {category && (
+              <>
+                <Link
+                  href={`/category/${category.slug}`}
+                  className="hover:text-rose-petal transition-colors"
+                >
+                  {category.name}
                 </Link>
                 <ChevronRight className="w-3 h-3" />
               </>
@@ -774,12 +785,12 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
           <div className="flex flex-col">
             <div>
               {/* Category link */}
-              {topCategory && (
+              {category && (
                 <Link
-                  href={`/category/${topCategory.slug}`}
+                  href={`/category/${category.slug}`}
                   className="text-xs font-medium text-rose-petal hover:text-velvet transition-colors uppercase tracking-wider"
                 >
-                  {topCategory.name}
+                  {category.name}
                 </Link>
               )}
 

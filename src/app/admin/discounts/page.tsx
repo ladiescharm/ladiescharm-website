@@ -1,37 +1,13 @@
 import Link from "next/link";
-import { Plus, Percent } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Plus } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { getAdminDiscountCodes } from "./actions";
-import { DiscountRowActions } from "./DiscountRowActions";
+import { DiscountsGridClient, type DiscountRow } from "./DiscountsGridClient";
 
-function formatValue(discount: { discount_type: string; discount_value: number | null }) {
-  if (discount.discount_type === "free_shipping") return "Free shipping";
-  if (discount.discount_type === "percentage") return `${discount.discount_value ?? 0}%`;
-  return `Rs. ${(discount.discount_value ?? 0).toLocaleString()}`;
-}
-
-function getStatus(discount: {
-  is_active: boolean;
-  start_date: string;
-  end_date: string | null;
-  usage_limit: number | null;
-  times_used: number;
-}) {
-  const now = new Date();
-  if (!discount.is_active) {
-    return { label: "Inactive", className: "border-muted-foreground/40 text-muted-foreground" };
-  }
-  if (discount.end_date && new Date(discount.end_date) < now) {
-    return { label: "Expired", className: "border-destructive/40 text-destructive" };
-  }
-  if (new Date(discount.start_date) > now) {
-    return { label: "Scheduled", className: "border-blue-500/40 text-blue-600" };
-  }
-  if (discount.usage_limit != null && discount.times_used >= discount.usage_limit) {
-    return { label: "Limit reached", className: "border-amber-500/40 text-amber-600" };
-  }
-  return { label: "Active", className: "border-green-600/40 text-green-700" };
+function toDateOnly(value: string | null): string {
+  if (!value) return "";
+  const d = new Date(value);
+  return isNaN(d.getTime()) ? "" : d.toISOString().slice(0, 10);
 }
 
 export default async function AdminDiscountsPage() {
@@ -41,112 +17,53 @@ export default async function AdminDiscountsPage() {
     return <div className="px-10 py-10 text-destructive text-sm">Error loading discount codes: {error}</div>;
   }
 
+  const rows: DiscountRow[] = discountCodes.map((d: Record<string, unknown>) => ({
+    id: d.id as number,
+    code: d.code as string,
+    discount_type: String(d.discount_type ?? "percentage"),
+    discount_value: (d.discount_value as number | null) ?? null,
+    min_order_value: (d.min_order_value as number | null) ?? null,
+    usage_limit: (d.usage_limit as number | null) ?? null,
+    times_used: (d.times_used as number) ?? 0,
+    activation_mode: String(d.activation_mode ?? "fixed_duration"),
+    start_date: toDateOnly(d.start_date as string),
+    end_date: toDateOnly(d.end_date as string | null),
+    is_active: Boolean(d.is_active),
+    status_label: "",
+    status_tone: "gray",
+  }));
+  // Status is derived; compute it once server-side too
+  for (const row of rows) {
+    const now = new Date();
+    if (!row.is_active) { row.status_label = "Inactive"; row.status_tone = "gray"; }
+    else if (row.end_date && new Date(row.end_date) < now) { row.status_label = "Expired"; row.status_tone = "red"; }
+    else if (new Date(row.start_date) > now) { row.status_label = "Scheduled"; row.status_tone = "blue"; }
+    else if (row.usage_limit != null && row.times_used >= row.usage_limit) { row.status_label = "Limit reached"; row.status_tone = "amber"; }
+    else { row.status_label = "Active"; row.status_tone = "green"; }
+  }
+
   return (
-    <div className="px-10 py-10">
-      <div className="flex items-start justify-between mb-8">
+    <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh flex-col">
+      <div className="flex items-center justify-between shrink-0 border-b border-border bg-background px-6 h-20">
         <div>
           <h1 className="text-xl font-semibold text-foreground mb-1">Discount Codes</h1>
-          <p className="text-sm text-muted-foreground">Manage promo codes shoppers can apply at checkout</p>
+          <p className="text-sm text-muted-foreground">
+            Manage promo codes shoppers can apply at checkout — click any cell to edit inline.
+          </p>
         </div>
-        <Link
-          href="/admin/discounts/new"
-          className="inline-flex items-center gap-2 text-sm font-medium text-primary hover:text-primary/80 transition-colors"
-        >
-          <Plus className="w-4 h-4" />
-          Add Discount Code
-        </Link>
       </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Code</TableHead>
-            <TableHead>Value</TableHead>
-            <TableHead>Min. Order</TableHead>
-            <TableHead>Usage</TableHead>
-            <TableHead>Mode</TableHead>
-            <TableHead>Validity</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {discountCodes.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={8} className="text-center text-muted-foreground py-16 text-sm">
-                No discount codes yet.{" "}
-                <Link href="/admin/discounts/new" className="text-primary underline underline-offset-2">
-                  Create your first one.
-                </Link>
-              </TableCell>
-            </TableRow>
-          )}
-          {discountCodes.map((discount: any) => {
-            const status = getStatus(discount);
-            return (
-              <TableRow key={discount.id}>
-                <TableCell>
-                  <div className="flex items-center gap-2">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                      <Percent className="h-3.5 w-3.5" />
-                    </span>
-                    <span className="font-mono text-sm font-medium text-foreground">{discount.code}</span>
-                  </div>
-                </TableCell>
-                <TableCell className="text-muted-foreground">{formatValue(discount)}</TableCell>
-                <TableCell className="text-muted-foreground">
-                  {discount.min_order_value != null ? `Rs. ${discount.min_order_value.toLocaleString()}` : "—"}
-                </TableCell>
-                <TableCell className="text-muted-foreground">
-                  {discount.times_used}
-                  {discount.usage_limit != null ? ` / ${discount.usage_limit}` : " / ∞"}
-                </TableCell>
-                <TableCell>
-                  <Badge
-                    variant="outline"
-                    className={`text-[11px] ${
-                      discount.activation_mode === "event_based"
-                        ? "border-purple-500/40 text-purple-600"
-                        : "border-muted-foreground/40 text-muted-foreground"
-                    }`}
-                  >
-                    {discount.activation_mode === "event_based" ? "Event" : "Fixed"}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-muted-foreground text-xs">
-                  <div>
-                    {new Date(discount.start_date).toLocaleDateString("en-PK", {
-                      day: "numeric",
-                      month: "short",
-                      year: "numeric",
-                    })}
-                  </div>
-                  <div>
-                    {discount.end_date
-                      ? `to ${new Date(discount.end_date).toLocaleDateString("en-PK", {
-                          day: "numeric",
-                          month: "short",
-                          year: "numeric",
-                        })}`
-                      : "No end date"}
-                  </div>
-                  {discount.activation_mode === "event_based" && (
-                    <div className="text-purple-600 mt-0.5">+{discount.event_window_days}d per customer</div>
-                  )}
-                </TableCell>
-                <TableCell>
-                  <Badge variant="outline" className={`text-[11px] ${status.className}`}>
-                    {status.label}
-                  </Badge>
-                </TableCell>
-                <TableCell className="text-right">
-                  <DiscountRowActions discountId={discount.id} discountCode={discount.code} />
-                </TableCell>
-              </TableRow>
-            );
-          })}
-        </TableBody>
-      </Table>
+      <DiscountsGridClient
+        initialRows={rows}
+        toolbarActions={
+          <Button variant="outline" size="sm" asChild className="gap-2">
+            <Link href="/admin/discounts/new">
+              <Plus className="w-3.5 h-3.5" />
+              Add Discount Code
+            </Link>
+          </Button>
+        }
+      />
     </div>
   );
 }

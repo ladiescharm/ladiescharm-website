@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Edit, Loader2, Trash2, Eye, EyeOff } from "lucide-react";
+import { Edit, Loader2, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,39 +15,20 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { deleteCategory, toggleCategoryHidden } from "./actions";
+import { deleteCategory } from "./actions";
 
 export function CategoryRowActions({
   categoryId,
   categoryName,
   productCount,
-  hidden,
 }: {
   categoryId: number;
   categoryName: string;
   productCount: number;
-  hidden: boolean;
 }) {
   const router = useRouter();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isToggling, setIsToggling] = useState(false);
-
-  const handleToggleHidden = async () => {
-    setIsToggling(true);
-    try {
-      const result = await toggleCategoryHidden(categoryId, !hidden);
-      if (result.error) throw new Error(result.error);
-      toast.success(hidden ? "Category is now visible" : "Category is now hidden");
-      router.refresh();
-    } catch (err) {
-      const message = err instanceof Error ? err.message : "Failed to update category";
-      toast.error(message);
-    } finally {
-      setIsToggling(false);
-    }
-  };
-
   const handleDelete = async () => {
     setIsDeleting(true);
     try {
@@ -67,22 +48,6 @@ export function CategoryRowActions({
   return (
     <>
       <div className="flex items-center justify-end gap-3">
-        <button
-          type="button"
-          onClick={handleToggleHidden}
-          disabled={isToggling}
-          className="text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-          aria-label={hidden ? `Unhide ${categoryName}` : `Hide ${categoryName}`}
-          title={hidden ? "Unhide category" : "Hide category"}
-        >
-          {isToggling ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : hidden ? (
-            <EyeOff className="w-4 h-4" />
-          ) : (
-            <Eye className="w-4 h-4" />
-          )}
-        </button>
         <Link
           href={`/admin/categories/${categoryId}/edit`}
           className="text-muted-foreground hover:text-foreground transition-colors"
@@ -103,7 +68,7 @@ export function CategoryRowActions({
       <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete "{categoryName}"?</AlertDialogTitle>
+            <AlertDialogTitle>Delete &ldquo;{categoryName}&rdquo;?</AlertDialogTitle>
             <AlertDialogDescription>
               {productCount > 0
                 ? `This category has ${productCount} product${productCount !== 1 ? "s" : ""} in it and can't be deleted until those are moved or removed.`

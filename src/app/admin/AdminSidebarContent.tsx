@@ -13,8 +13,8 @@ import {
   Settings,
   Store,
   FlaskConical,
+  ArrowRightLeft,
 } from "lucide-react";
-import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
@@ -24,10 +24,15 @@ export const adminNavLinks = [
     links: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }],
   },
   {
-    title: "Manage Store",
+    title: "Orders",
     links: [
       { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
       { href: "/admin/stalls", label: "Live Stall Order", icon: Store },
+    ],
+  },
+  {
+    title: "Manage Store",
+    links: [
       { href: "/admin/products", label: "Products", icon: Package },
       { href: "/admin/categories", label: "Categories", icon: FolderTree },
       { href: "/admin/discounts", label: "Discounts", icon: Tag },
@@ -44,6 +49,7 @@ export const adminNavLinks = [
     title: "Configuration",
     links: [
       { href: "/admin/settings", label: "Settings", icon: Settings },
+      { href: "/admin/migration", label: "Migration", icon: ArrowRightLeft },
       { href: "/admin/playground", label: "Playground", icon: FlaskConical },
     ],
   },
@@ -53,13 +59,12 @@ export const adminNavLinks = [
 export function AdminSidebarContent({ userEmail }: { userEmail: string }) {
   return (
     <>
-      {/* Logo */}
-      <div className="px-6 py-6 border-b border-border">
-        <div className="flex items-center gap-2">
-          <LadiesCharmLogo className="w-6 h-6 text-primary" />
-          <span className="font-logo text-lg text-foreground leading-none">Ladies Charm</span>
+      {/* Header */}
+      <div className="px-6 h-20 border-b border-border flex items-center justify-between">
+        <div>
+          <span className="font-logo text-xl text-foreground leading-none">Ladies Charm</span>
+          <p className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-[0.15em] pl-0.5">Admin</p>
         </div>
-        <p className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-[0.15em] pl-0.5">Admin</p>
       </div>
 
       {/* Nav */}
