@@ -2,5 +2,15 @@
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "tags": [
     "-lintignore"
+  ],
+  "ignoreExportsUsedInFile": true,
+  "ignore": [
+    "scripts/**",
+    "src/components/ui/**",
+    "src/components/data-grid/**",
+    "src/hooks/use-badge-overflow.ts",
+    "src/lib/email/components.ts",
+    "src/lib/email/templates/auth.ts",
+    "src/lib/email/templates/marketing.ts"
   ]
 }

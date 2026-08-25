@@ -146,11 +146,6 @@ export async function fetchAllDarazProducts(
   return { ids: Array.from(ids), pages, products };
 }
 
-export async function fetchAllDarazProductIds(filter = "all"): Promise<{ ids: string[]; pages: number }> {
-  const { ids, pages } = await fetchAllDarazProducts(filter);
-  return { ids, pages };
-}
-
 type TokenRow = {
   seller_name: string | null;
   access_token: string;

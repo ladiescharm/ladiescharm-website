@@ -547,34 +547,7 @@ export async function getAdminProducts() {
   return { products: (data as unknown as DbProduct[]).map(mapProduct) };
 }
 
-// ── Toggle a boolean product field ───────────────────────────────────────────
-
-export async function toggleProductField(
-  productId: number,
-  field: "is_featured" | "is_new",
-  value: boolean,
-) {
-  await requireAdmin();
-  const admin = createAdminClient();
-
-  const { error } = await admin
-    .from("products")
-    .update({ [field]: value })
-    .eq("id", productId);
-
-  if (error) return { error: error.message };
-  return { success: true };
-}
 // ── Inline cell updates (data grid) ──────────────────────────────────────────
-
-export type ProductCellField =
-  | "name"
-  | "category_id"
-  | "price"
-  | "stock"
-  | "product_description"
-  | "highlights"
-  | "tags";
 
 export interface ProductCellPatch {
   name?: string;

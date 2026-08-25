@@ -54,7 +54,7 @@ export type ReviewStatus = "pending" | "approved" | "rejected";
 /** The 13 codes PostEx's own "Order Status API" (docs/postex.md §3.15) defines. */
 export type PostexStatusCode = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 15 | 16 | 17 | 18;
 
-export const POSTEX_STATUS_LABELS: Record<PostexStatusCode, string> = {
+const POSTEX_STATUS_LABELS: Record<PostexStatusCode, string> = {
   1: "Unbooked",
   2: "Booked",
   3: "PostEx WareHouse",
@@ -149,7 +149,7 @@ export function postexLabel(code: PostexStatusCode): string {
   return POSTEX_STATUS_LABELS[code];
 }
 
-export const CUSTOMER_POSTEX_STATUS_LABELS: Record<PostexStatusCode, string> = {
+const CUSTOMER_POSTEX_STATUS_LABELS: Record<PostexStatusCode, string> = {
   1: "At Merchant Warehouse",
   2: "Courier Assigned",
   3: "In Transit to Hub",
@@ -177,7 +177,7 @@ export function getPostexCustomerStatusLabel(postexStatusText: string | null): s
  * in docs/order_status_flow.md. Used to validate incoming status updates
  * (webhook or poll) so an out-of-order/duplicate update is rejected instead
  * of silently corrupting the sequence. */
-export const POSTEX_TRANSITIONS: Record<PostexStatusCode, PostexStatusCode[]> = {
+const POSTEX_TRANSITIONS: Record<PostexStatusCode, PostexStatusCode[]> = {
   1: [2, 7],
   7: [1],
   2: [15, 8],
@@ -250,20 +250,6 @@ export function guardCustomerInitiateReturn(
   assert("customerInitiateReturn", order.status === "delivered", "order.status must be 'delivered'");
   assert("customerInitiateReturn", !existingReturn, "a return already exists for this order");
   return { status: "return_requested", return_status: "pending" };
-}
-
-/** "Write Review" — delivered order, no existing review for this product/user.
- * (The DB also enforces this via product_reviews_product_user_unique — this
- * guard is what lets the UI hide the button proactively instead of erroring.)
- * Only needs `status`, not the full order record, so callers that already
- * know the order is delivered (e.g. a query that filtered on it) don't have
- * to fetch the rest of the row just to satisfy the type. */
-export function guardCustomerWriteReview(
-  order: Pick<OrderRecord, "status">,
-  existingReview: ReviewRecord | null | undefined
-): void {
-  assert("customerWriteReview", order.status === "delivered", "order.status must be 'delivered'");
-  assert("customerWriteReview", !existingReview, "a review already exists for this product");
 }
 
 /** "Reorder Items" — visible once the order is delivered, or once it's done
@@ -543,16 +529,6 @@ export function getAdminReturnButtons(order: OrderRecord, ret: ReturnRecord): Ad
     bookPostexReturn: pendingLike && !resolved ? SHOW : hide(`return.status is '${ret.status}'`),
     rejectReturn: ret.status === "pending" ? SHOW : hide(`return.status is '${ret.status}'`),
   };
-}
-
-export interface AdminReviewButtons {
-  approveReview: ButtonState;
-  rejectReview: ButtonState;
-}
-
-export function getAdminReviewButtons(review: ReviewRecord): AdminReviewButtons {
-  const state: ButtonState = review.status === "pending" ? SHOW : hide(`review.status is '${review.status}'`);
-  return { approveReview: state, rejectReview: state };
 }
 
 export interface AdminPaymentButtons {

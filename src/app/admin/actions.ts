@@ -764,6 +764,13 @@ export async function adminProcessRefund(orderId: number) {
  * guide doesn't document an outbound webhook, so this poll is the mechanism
  * standing in for one today.
  */
+/** Live tracking lookup for the admin orders UI. */
+export async function trackOrderWithPostex(trackingNumber: string) {
+  await requireAdmin();
+  const { trackPostExOrder } = await import("@/lib/postex");
+  return trackPostExOrder(trackingNumber);
+}
+
 export async function syncPostExOrdersStatus() {
   await requireAdmin();
   const admin = createAdminClient();

@@ -160,7 +160,7 @@ export type RewrittenListing = {
  * a map of darazId → rewritten fields; products missing from the response
  * (or a total failure) fall back to raw Daraz data — the ask still goes out.
  */
-export async function rewriteDarazDescriptions(
+async function rewriteDarazDescriptions(
   products: Record<string, DarazProductSummary>,
   ids: string[]
 ): Promise<Map<string, RewrittenListing>> {
@@ -251,7 +251,7 @@ export async function rewriteDarazDescriptions(
 }
 
 /** Rows still awaiting their WhatsApp ask — 'pending' means "never notified". */
-export async function getPendingDarazRows(): Promise<Map<string, Record<string, unknown> | null>> {
+async function getPendingDarazRows(): Promise<Map<string, Record<string, unknown> | null>> {
   const admin = createAdminClient();
   const { data, error } = await admin.from("daraz_ids").select("daraz_id, draft").eq("status", "pending");
   if (error) throw error;
@@ -259,7 +259,7 @@ export async function getPendingDarazRows(): Promise<Map<string, Record<string, 
 }
 
 /** Ask delivered to at least one admin number — stop retrying it on future syncs. */
-export async function markDarazAsked(darazId: string) {
+async function markDarazAsked(darazId: string) {
   const admin = createAdminClient();
   const { error } = await admin
     .from("daraz_ids")

@@ -18,7 +18,7 @@ import {
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
 
-export const adminNavLinks = [
+const adminNavLinks = [
   {
     title: "Main",
     links: [{ href: "/admin", label: "Dashboard", icon: LayoutDashboard }],

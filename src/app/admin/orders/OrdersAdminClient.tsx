@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { AdminOrderCourierControls, AdminReturnControls, AdminPaymentControls, AdminOrderNotes } from "./OrderActionControls";
-import { syncPostExOrdersStatus, getAllOrdersAdmin } from "../actions";
+import { syncPostExOrdersStatus, getAllOrdersAdmin, trackOrderWithPostex } from "../actions";
 import { getPostExTrackingUrl, POSTEX_MAX_AWB_TRACKING_NUMBERS } from "@/lib/postex";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -390,6 +390,27 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                           {order.tracking_number}
                           <ExternalLink className="w-3 h-3" />
                         </a>
+                        <button
+                          type="button"
+                          title="Fetch live courier status from PostEx"
+                          onClick={async () => {
+                            try {
+                              const res = await trackOrderWithPostex(order.tracking_number!);
+                              if (!res.success) throw new Error(res.error ?? "Tracking failed");
+                              const latest = res.statusHistory?.[res.statusHistory.length - 1];
+                              toast.success(
+                                latest
+                                  ? `${order.order_number}: ${latest.transactionStatusMessage}`
+                                  : `${order.order_number}: ${res.orderStatus ?? "No status data"}`
+                              );
+                            } catch (err) {
+                              toast.error(err instanceof Error ? err.message : "Tracking failed");
+                            }
+                          }}
+                          className="text-[10px] font-semibold text-muted-foreground hover:text-foreground border border-border rounded-full px-2 py-0.5 transition-colors"
+                        >
+                          Track
+                        </button>
                         {order.postex_status && (
                           <span className="px-2 py-0.5 text-[10px] font-semibold rounded-full bg-card text-muted-foreground border border-border">
                             {order.postex_status}

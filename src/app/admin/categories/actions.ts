@@ -85,19 +85,6 @@ export async function updateCategory(input: UpdateCategoryInput) {
   return { success: true };
 }
 
-export async function toggleCategoryHidden(categoryId: number, hidden: boolean) {
-  await requireAdmin();
-  const admin = createAdminClient();
-
-  const { error } = await admin
-    .from("categories")
-    .update({ hidden })
-    .eq("id", categoryId);
-
-  if (error) return { error: error.message };
-  return { success: true };
-}
-
 export async function getAdminCategoryForEdit(categoryId: number) {
   await requireAdmin();
   const admin = createAdminClient();

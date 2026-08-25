@@ -52,6 +52,57 @@ export interface PostExTrackingResponse {
   error?: string;
 }
 
+/** Live courier status straight from PostEx's track-order API. Used by the
+ * admin orders "Track" button — inbound webhook updates remain the source of
+ * truth for order.postex_status. */
+export async function trackPostExOrder(trackingNumber: string): Promise<PostExTrackingResponse> {
+  const token = getApiToken();
+
+  if (!token) {
+    return {
+      success: false,
+      error: 'POSTEX_API_TOKEN is not configured.',
+    };
+  }
+
+  try {
+    const res = await fetch(`${POSTEX_BASE_URL}/order/v1/track-order/${encodeURIComponent(trackingNumber)}`, {
+      method: 'GET',
+      headers: {
+        'token': token,
+      },
+    });
+
+    const data = await res.json();
+
+    if (!res.ok || (data.statusCode && data.statusCode !== '200')) {
+      return {
+        success: false,
+        error: data.statusMessage || 'Failed to fetch PostEx tracking status.',
+      };
+    }
+
+    const dist = data.dist || {};
+    return {
+      success: true,
+      trackingNumber: dist.trackingNumber || trackingNumber,
+      orderStatus: dist.transactionStatus,
+      customerName: dist.customerName,
+      customerPhone: dist.customerPhone,
+      deliveryAddress: dist.deliveryAddress,
+      cityName: dist.cityName,
+      invoicePayment: dist.invoicePayment,
+      statusHistory: dist.transactionStatusHistory || [],
+    };
+  } catch (err) {
+    console.error('[PostEx] Unexpected error calling track-order:', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Network failure contacting PostEx API',
+    };
+  }
+}
+
 export interface PostExOrderListItem {
   trackingNumber: string;
   orderRefNumber?: string;
@@ -151,59 +202,7 @@ export async function createPostExOrder(params: PostExCreateOrderParams): Promis
 /**
  * Tracks a parcel order using PostEx Order Tracking API
  */
-export async function trackPostExOrder(trackingNumber: string): Promise<PostExTrackingResponse> {
-  const token = getApiToken();
 
-  if (!token) {
-    return {
-      success: false,
-      error: 'POSTEX_API_TOKEN is not configured.',
-    };
-  }
-
-  try {
-    const res = await fetch(`${POSTEX_BASE_URL}/order/v1/track-order/${encodeURIComponent(trackingNumber)}`, {
-      method: 'GET',
-      headers: {
-        'token': token,
-      },
-    });
-
-    const data = await res.json();
-
-    if (!res.ok || (data.statusCode && data.statusCode !== '200')) {
-      return {
-        success: false,
-        error: data.statusMessage || 'Failed to fetch PostEx tracking status.',
-      };
-    }
-
-    const dist = data.dist || {};
-    return {
-      success: true,
-      trackingNumber: dist.trackingNumber || trackingNumber,
-      orderStatus: dist.transactionStatus,
-      customerName: dist.customerName,
-      customerPhone: dist.customerPhone,
-      deliveryAddress: dist.deliveryAddress,
-      cityName: dist.cityName,
-      invoicePayment: dist.invoicePayment,
-      statusHistory: dist.transactionStatusHistory || [],
-    };
-  } catch (err) {
-    console.error('[PostEx] Unexpected error calling track-order:', err);
-    return {
-      success: false,
-      error: err instanceof Error ? err.message : 'Network failure contacting PostEx API',
-    };
-  }
-}
-
-/**
- * Fetches latest orders from PostEx List Orders API (v1/get-all-order)
- * orderStatusId, startDate and endDate are required query params by PostEx —
- * omitting them causes the endpoint to fail even with a valid token.
- */
 export async function getAllPostExOrders(
   orderStatusId: number = 0,
   startDate?: string,

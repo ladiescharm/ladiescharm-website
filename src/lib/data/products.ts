@@ -339,18 +339,6 @@ export async function getProductsByCategory(categoryId: number): Promise<Product
   return (data as unknown as DbProduct[]).map(mapProduct);
 }
 
-export async function getProductsByCategorySlug(slug: string): Promise<Product[]> {
-  const supabase = await getClient();
-  const { data: categoryData, error: categoryError } = await supabase
-    .from("categories")
-    .select("id")
-    .eq("slug", slug)
-    .single<{ id: number }>();
-
-  if (categoryError || !categoryData) { return []; }
-  return getProductsByCategory(categoryData.id);
-}
-
 export async function getRelatedProducts(product: Product, limit = 4): Promise<Product[]> {
   const supabase = await getClient();
   let query = supabase

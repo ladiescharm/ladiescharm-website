@@ -13,10 +13,8 @@ import {
   Filter,
 } from "lucide-react";
 import { Slider } from "@/components/ui/slider";
-import type { Category } from "@/lib/types";
-
 import type { CategoryWithSubs } from "@/lib/types";
-export type { CategoryWithSubs };
+
 
 interface CategorySidebarProps {
   categoriesWithSubs: CategoryWithSubs[];

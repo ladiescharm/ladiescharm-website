@@ -46,7 +46,7 @@ export const ZONE_LABELS: Record<ShippingZone, string> = {
  * city/province — no separate city→province lookup table is needed since
  * every address form here already collects province directly.
  */
-export function determineShippingZone(
+function determineShippingZone(
   destCity: string,
   destProvince: string,
   config: Pick<ShippingConfig, "warehouseCity" | "warehouseProvince">
@@ -73,7 +73,7 @@ export interface ShippingRateTier {
 
 export type FlyerSize = "small" | "medium" | "large" | "xl";
 
-export const FLYER_LABELS: Record<FlyerSize, string> = {
+const FLYER_LABELS: Record<FlyerSize, string> = {
   small: "Small (10x12)",
   medium: "Medium (12x16)",
   large: "Large (14x19)",
@@ -180,7 +180,7 @@ export function mergeShippingConfig(partial: Partial<ShippingConfig> | null | un
  * Base delivery rate for a given weight + zone. Every fraction of 0.5kg
  * above 1.0kg is rounded UP to the next full slab (e.g. 1.2kg → 1 slab).
  */
-export function calculateBaseRate(weightKg: number, zone: ShippingZone, config: ShippingConfig = DEFAULT_SHIPPING_CONFIG): number {
+function calculateBaseRate(weightKg: number, zone: ShippingZone, config: ShippingConfig = DEFAULT_SHIPPING_CONFIG): number {
   const tiers = config.rates[zone];
   const weight = Math.max(0, weightKg);
 
@@ -216,7 +216,7 @@ export function calculateCartWeightKg(items: CartItem[], fallbackPerItemKg = 0.5
 
 // ── Flyer auto-selection ────────────────────────────────────────────────────
 
-export function selectFlyerSize(weightKg: number, thresholds: FlyerWeightThresholdsKg = DEFAULT_SHIPPING_CONFIG.flyerWeightThresholdsKg): FlyerSize {
+function selectFlyerSize(weightKg: number, thresholds: FlyerWeightThresholdsKg = DEFAULT_SHIPPING_CONFIG.flyerWeightThresholdsKg): FlyerSize {
   if (weightKg <= thresholds.small) return "small";
   if (weightKg <= thresholds.medium) return "medium";
   if (weightKg <= thresholds.large) return "large";
