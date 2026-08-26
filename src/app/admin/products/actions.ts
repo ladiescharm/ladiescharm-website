@@ -334,27 +334,46 @@ export async function updateProduct(input: UpdateProductInput) {
   const optionValueIdMap: Record<string, Record<string, number>> = {};
 
   for (const opt of input.options) {
-    const { data: optionRow, error: optionError } = await admin
+    const row = { product_id: input.productId, name: opt.name, has_images: opt.hasImages };
+    const { data: optRows } = await admin
       .from("product_options")
-      .insert({ product_id: input.productId, name: opt.name, has_images: opt.hasImages })
-      .select("id")
-      .single();
+      .upsert(row, { onConflict: "product_id,name", ignoreDuplicates: true })
+      .select("id");
+    let optionRow = optRows?.[0];
+    if (!optionRow) {
+      const { data: existing } = await admin
+        .from("product_options")
+        .select("id")
+        .eq("product_id", input.productId)
+        .eq("name", opt.name)
+        .single();
+      optionRow = existing ?? undefined;
+    }
 
-    if (optionError || !optionRow) {
-      return { error: optionError?.message ?? "Failed to update option" };
+    if (!optionRow) {
+      return { error: `Failed to upsert option "${opt.name}"` };
     }
 
     optionValueIdMap[opt.name] = {};
 
     for (const val of opt.values) {
-      const { data: valueRow, error: valueError } = await admin
+      const { data: valRows } = await admin
         .from("product_option_values")
-        .insert({ option_id: optionRow.id, value: val.value })
-        .select("id")
-        .single();
+        .upsert({ option_id: optionRow.id, value: val.value }, { ignoreDuplicates: true })
+        .select("id");
+      let valueRow = valRows?.[0];
+      if (!valueRow) {
+        const { data: existing } = await admin
+          .from("product_option_values")
+          .select("id")
+          .eq("option_id", optionRow.id)
+          .eq("value", val.value)
+          .single();
+        valueRow = existing ?? undefined;
+      }
 
-      if (valueError || !valueRow) {
-        return { error: valueError?.message ?? "Failed to update option value" };
+      if (!valueRow) {
+        return { error: `Failed to upsert option value "${val.value}"` };
       }
 
       optionValueIdMap[opt.name][val.value] = valueRow.id;

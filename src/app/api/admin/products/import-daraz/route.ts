@@ -53,18 +53,50 @@ export async function POST(req: NextRequest) {
     let skipped = 0;
 
     if (field === "images") {
+      const errors: string[] = [];
       for (const p of products ?? []) {
         if (p.daraz_id == null) { skipped++; continue; }
         const summary = catalog[String(p.daraz_id)];
         const urls = summary?.images ?? [];
-        if (urls.length === 0) { skipped++; continue; }
-        await admin.from("product_images").delete().eq("product_id", p.id);
-        const { error: imgErr } = await admin
-          .from("product_images")
-          .insert(urls.map((image_url, i) => ({ product_id: p.id, image_url, sort_order: i })));
-        // Market images lead the summary array → index 0 on the website.
-        if (imgErr) throw new Error(imgErr.message);
-        updatedIds.push(p.id);
+        if (!summary || urls.length === 0) { skipped++; continue; }
+        try {
+          // Product images — market images lead the summary array → index 0.
+          await admin.from("product_images").delete().eq("product_id", p.id);
+          const { error: imgErr } = await admin
+            .from("product_images")
+            .insert(urls.map((image_url, i) => ({ product_id: p.id, image_url, sort_order: i })));
+          if (imgErr) throw new Error(imgErr.message);
+
+          // Variant images — replace for variants whose sku matches a Daraz
+          // SellerSku; unmatched (manually made) variants stay untouched.
+          const { data: vars } = await admin
+            .from("product_variants")
+            .select("id, sku")
+            .eq("product_id", p.id);
+          const bySku = new Map(summary.skus.map((s) => [s.seller_sku, s]));
+          const matched = (vars ?? []).filter((v) => v.sku && bySku.has(v.sku));
+          if (matched.length > 0) {
+            await admin.from("variant_images").delete().in("variant_id", matched.map((v) => v.id));
+            const rows = matched.flatMap((v) =>
+              (bySku.get(v.sku!)?.images ?? []).map((image_url, sort_order) => ({
+                variant_id: v.id,
+                image_url,
+                sort_order,
+              }))
+            );
+            if (rows.length > 0) {
+              const { error: viErr } = await admin.from("variant_images").insert(rows);
+              if (viErr) throw new Error(viErr.message);
+            }
+          }
+          updatedIds.push(p.id);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          errors.push(`#${p.id}: ${msg}`);
+        }
+      }
+      if (errors.length > 0) {
+        return Response.json({ error: errors.join(" | "), updatedIds, skipped }, { status: 207 });
       }
     } else if (field === "dimensions") {
       // Product-row dims only when they're not per-variant: one SKU, or all

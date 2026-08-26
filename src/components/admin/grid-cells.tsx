@@ -85,7 +85,10 @@ export function ImageCell<TData>(props: DataGridCellProps<TData>) {
         className={`relative flex shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-muted/20 ${boxSize} ${row.image ? "cursor-zoom-in hover:border-primary/50 transition-colors" : ""}`}
       >
         {row.image ? (
-          <Image src={row.image} alt={row.name ?? ""} fill sizes="64px" className="object-cover" />
+          // Plain img: Next's optimizer re-downloads remote (Daraz CDN)
+          // thumbnails server-side and times out on slow responses.
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={row.image} alt={row.name ?? ""} className="h-full w-full object-cover" loading="lazy" />
         ) : (
           <Package className="h-3.5 w-3.5 text-muted-foreground/50" />
         )}

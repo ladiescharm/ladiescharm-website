@@ -42,21 +42,40 @@ export async function writeProductOptionsAndVariants(
   const valueIdMap: Record<string, number> = {};
   for (const opt of options) {
     const optName = String(opt.name ?? "Variant").trim() || "Variant";
-    const { data: optRow, error } = await admin
+    const row = { product_id: productId, name: optName, has_images: opt.has_images === true };
+    const { data: optRows } = await admin
       .from("product_options")
-      .insert({ product_id: productId, name: optName, has_images: opt.has_images === true })
-      .select("id")
-      .single<{ id: number }>();
-    if (error || !optRow) throw new Error(`Option insert failed: ${error?.message}`);
+      .upsert(row, { onConflict: "product_id,name", ignoreDuplicates: true })
+      .select("id");
+    let optRow = optRows?.[0] as { id: number } | undefined;
+    if (!optRow) {
+      const { data: existing } = await admin
+        .from("product_options")
+        .select("id")
+        .eq("product_id", productId)
+        .eq("name", optName)
+        .single<{ id: number }>();
+      optRow = existing ?? undefined;
+    }
+    if (!optRow) throw new Error(`Option insert failed for "${optName}"`);
     for (const val of opt.product_option_values ?? []) {
       const v = String(val.value ?? "").trim();
       if (!v) continue;
-      const { data: valRow, error: valErr } = await admin
+      const { data: valRows } = await admin
         .from("product_option_values")
-        .insert({ option_id: optRow.id, value: v })
-        .select("id")
-        .single<{ id: number }>();
-      if (valErr || !valRow) throw new Error(`Option value insert failed: ${valErr?.message}`);
+        .upsert({ option_id: optRow.id, value: v }, { ignoreDuplicates: true })
+        .select("id");
+      let valRow = valRows?.[0] as { id: number } | undefined;
+      if (!valRow) {
+        const { data: existing } = await admin
+          .from("product_option_values")
+          .select("id")
+          .eq("option_id", optRow.id)
+          .eq("value", v)
+          .single<{ id: number }>();
+        valRow = existing ?? undefined;
+      }
+      if (!valRow) throw new Error(`Option value insert failed for "${v}"`);
       valueIdMap[v] = valRow.id;
     }
   }

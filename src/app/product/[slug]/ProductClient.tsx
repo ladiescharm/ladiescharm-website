@@ -296,6 +296,20 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
 
   const heroImage = galleryImages[heroIndex] ?? galleryImages[0];
 
+  // Dynamic aspect ratio: read the natural dimensions of whichever image
+  // is currently showing so the container never crops non-square photos.
+  const [heroAspect, setHeroAspect] = useState("4 / 3");
+  useEffect(() => {
+    if (!heroImage) return;
+    const img = document.createElement("img");
+    img.src = heroImage;
+    img.onload = () => {
+      if (img.naturalWidth && img.naturalHeight) {
+        setHeroAspect(`${img.naturalWidth} / ${img.naturalHeight}`);
+      }
+    };
+  }, [heroImage]);
+
   // ─── Embla-backed hero carousel ───
   // Replaces the old hand-rolled heroIndex/setInterval pair. `mainApi` is the
   // single source of truth for which slide is showing — thumbnail clicks,
@@ -492,7 +506,8 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
           {/* Left: Product Image Gallery — product images first, variant images appended */}
           <div className="min-w-0">
             <div
-              className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60 aspect-4/3 sm:aspect-square"
+              className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60"
+              style={{ aspectRatio: heroAspect }}
               onClick={() => {
                 if (!heroImage) return;
                 // One click, straight to the one true popup — the fullscreen
@@ -943,7 +958,8 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
               <div className="flex items-center border border-border rounded-lg">
                 <button
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  className="w-10 h-10 flex items-center justify-center hover:bg-blush transition-colors rounded-l-lg"
+                  disabled={quantity <= 1}
+                  className="w-10 h-10 flex items-center justify-center hover:bg-blush transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                   aria-label="Decrease quantity"
                 >
                   <Minus className="w-4 h-4" />
@@ -1093,7 +1109,8 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
           <div className="flex items-center border border-border rounded-lg shrink-0">
             <button
               onClick={() => setQuantity(Math.max(1, quantity - 1))}
-              className="w-9 h-9 flex items-center justify-center hover:bg-blush transition-colors rounded-l-lg"
+              disabled={quantity <= 1}
+              className="w-9 h-9 flex items-center justify-center hover:bg-blush transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               aria-label="Decrease quantity"
             >
               <Minus className="w-3.5 h-3.5" />

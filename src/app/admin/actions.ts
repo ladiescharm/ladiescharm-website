@@ -74,6 +74,8 @@ export async function getDashboardData() {
   const [
     { count: totalProducts },
     { count: totalCategories },
+    { count: totalVarients },
+    { data: stockRows },
     { data: allOrders },
     { data: thisMonthOrders },
     { data: lastMonthOrders },
@@ -82,6 +84,8 @@ export async function getDashboardData() {
   ] = await Promise.all([
     admin.from("products").select("id", { count: "exact", head: true }),
     admin.from("categories").select("id", { count: "exact", head: true }),
+    admin.from("product_variants").select("id", { count: "exact", head: true }),
+    admin.from("product_variants").select("stock"),
     admin.from("orders").select("total, status, payment_status, created_at").neq("status", "pending"),
     admin.from("orders").select("total").gte("created_at", startOfThisMonth).neq("status", "pending"),
     admin.from("orders").select("total").gte("created_at", startOfLastMonth).lt("created_at", startOfThisMonth).neq("status", "pending"),
@@ -105,10 +109,13 @@ export async function getDashboardData() {
   const shippedOrders = (ordersByStatus ?? []).filter(o => o.status === "shipped").length;
   const deliveredOrders = (ordersByStatus ?? []).filter(o => o.status === "delivered").length;
   const cancelledOrders = (ordersByStatus ?? []).filter(o => o.status === "cancelled_by_admin" || o.status === "cancelled_by_customer").length;
+  const totalStock = (stockRows ?? []).reduce((sum, v) => sum + (v.stock ?? 0), 0);
 
   return {
     totalProducts: totalProducts ?? 0,
     totalCategories: totalCategories ?? 0,
+    totalVarients: totalVarients ?? 0,
+    totalStock,
     totalOrders: (allOrders ?? []).length,
     totalRevenue,
     thisMonthRevenue,

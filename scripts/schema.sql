@@ -55,7 +55,8 @@ create table public.product_options (
   name text not null,
   has_images boolean not null default false,
   constraint product_options_pkey primary key (id),
-  constraint product_options_product_id_fkey foreign KEY (product_id) references products (id) on update CASCADE on delete CASCADE
+  constraint product_options_product_id_fkey foreign KEY (product_id) references products (id) on update CASCADE on delete CASCADE,
+  constraint product_options_product_id_name_key unique (product_id, name)
 ) TABLESPACE pg_default;
 
 create table public.product_option_values (

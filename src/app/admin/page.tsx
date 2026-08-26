@@ -83,12 +83,20 @@ export default async function AdminDashboardPage() {
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-5">Catalog</p>
         <div className="flex gap-12">
           <div>
+            <p className="text-xl font-bold text-foreground tabular-nums">{data.totalCategories}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Categories</p>
+          </div>
+          <div>
             <p className="text-xl font-bold text-foreground tabular-nums">{data.totalProducts}</p>
             <p className="text-xs text-muted-foreground mt-0.5">Products</p>
           </div>
           <div>
-            <p className="text-xl font-bold text-foreground tabular-nums">{data.totalCategories}</p>
-            <p className="text-xs text-muted-foreground mt-0.5">Categories</p>
+            <p className="text-xl font-bold text-foreground tabular-nums">{data.totalVarients}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Varients</p>
+          </div>
+          <div>
+            <p className="text-xl font-bold text-foreground tabular-nums">{data.totalStock}</p>
+            <p className="text-xs text-muted-foreground mt-0.5">Stock</p>
           </div>
         </div>
       </div>

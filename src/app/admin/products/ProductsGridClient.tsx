@@ -498,7 +498,7 @@ export function ProductsGridClient({
                 <option value="sku">SKUs</option>
                 <option value="product_description">Descriptions</option>
                 <option value="highlights">Highlights</option>
-                <option value="images">Images (override)</option>
+                <option value="images">Images</option>
                 <option value="dimensions">Dimensions &amp; weights</option>
                 <option value="variants">Variants</option>
               </>
