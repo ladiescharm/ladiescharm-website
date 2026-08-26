@@ -36,7 +36,9 @@ export function MainPageNoticeBar() {
     <div className="relative overflow-hidden border-b border-emerald-800/40 bg-linear-to-r from-[#0b241c] via-[#143d2f] to-[#0b241c] text-emerald-100 shadow-xs transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11px] sm:text-xs">
         <div className="flex-1 flex items-center justify-center sm:justify-start gap-2 tracking-wide flex-wrap">
-          <strong className="font-semibold text-white">4,000+ items</strong> across <strong className="font-semibold text-white">20+ new categories</strong> will be available on <strong className="font-semibold text-emerald-300">1st Sep</strong> — until then you can place your order directly on WhatsApp!
+          <span>
+            <strong className="font-semibold text-white">4,000+ items</strong> across <strong className="font-semibold text-white">20+ new categories</strong> will be available on <strong className="font-semibold text-emerald-300">1st Sep</strong> — until then you can place your order directly on WhatsApp!
+          </span>
         </div>
 
         <div className="flex items-center gap-2 shrink-0 mx-auto sm:mx-0">

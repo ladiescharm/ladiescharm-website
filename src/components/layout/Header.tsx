@@ -324,7 +324,7 @@ export function Header({
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-2"
               >
-                <LadiesCharmLogo className="h-7 w-7 shrink-0 text-rose-petal" />
+                {/* <LadiesCharmLogo className="h-7 w-7 shrink-0 text-rose-petal" /> */}
                 <span className="font-logo text-2xl font-semibold leading-none text-charcoal">
                   Ladies<span className="text-rose-petal"> Charm</span>
                 </span>
