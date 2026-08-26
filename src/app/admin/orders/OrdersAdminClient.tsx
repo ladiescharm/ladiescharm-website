@@ -24,7 +24,7 @@ import {
   Sparkles,
   Plus,
 } from "lucide-react";
-import Image from "next/image";
+import { ProductImage } from "@/components/ui/ProductImage";
 import Link from "next/link";
 import { formatPrice, toTitleCase } from "@/lib/utils";
 import { CreateCustomOrderModal } from "./CreateCustomOrderModal";
@@ -575,7 +575,7 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                               <div className="flex items-center gap-3 min-w-0">
                                 {imgUrl ? (
                                   <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-border shrink-0">
-                                    <Image src={imgUrl} alt={item.product_name} fill className="object-cover" />
+                                    <ProductImage src={imgUrl} alt={item.product_name} fill className="object-cover" />
                                   </div>
                                 ) : (
                                   <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center shrink-0">

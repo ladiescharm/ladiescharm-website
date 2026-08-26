@@ -1,7 +1,7 @@
 "use client";
 import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "@/components/ui/ProductImage";
 import { useCart } from "@/components/cart/CartProvider";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Separator } from "@/components/ui/separator";
@@ -100,7 +100,7 @@ export default function CartPage() {
                   {/* Image */}
                   <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-xl overflow-hidden bg-linear-to-br from-blush to-champagne shrink-0">
                     {item.product.images[0] ? (
-                      <Image
+                      <ProductImage
                         src={item.product.images[0]}
                         alt={item.product.name}
                         fill

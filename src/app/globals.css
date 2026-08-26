@@ -9,7 +9,6 @@
   --color-foreground: var(--foreground);
   --font-sans: var(--font-sans);
   --font-mono: var(--font-geist-mono);
-  --font-heading: 'Satoshi', sans-serif;
   --font-logo: var(--font-logo);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
@@ -142,6 +141,11 @@
   img {
     color: transparent;
   }
+}
+
+/* ─── Heading font (next/font variable, not inlined at build) ─── */
+@utility font-heading {
+  font-family: var(--font-heading);
 }
 
 /* ─── Shimmer button animation ─── */

@@ -12,7 +12,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "@/components/ui/ProductImage";
 
 export function CartDrawer() {
   const { items, isOpen, closeCart, removeItem, updateQuantity, subtotal } =
@@ -49,7 +49,7 @@ export function CartDrawer() {
                   className="flex gap-3 p-3 rounded-lg bg-champagne/50"
                 >
                   <div className="relative w-20 h-20 rounded-md overflow-hidden bg-blush shrink-0">
-                    <Image
+                    <ProductImage
                       src={item.product.images[0]}
                       alt={item.product.name}
                       fill

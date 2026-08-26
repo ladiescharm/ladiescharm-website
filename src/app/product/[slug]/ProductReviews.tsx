@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "@/components/ui/ProductImage";
 import { Star, BadgeCheck } from "lucide-react";
 import { WriteReviewButton } from "@/app/profile/orders/WriteReviewButton";
 import type { ProductReview, ReviewSummary } from "@/lib/data/reviews";
@@ -157,7 +157,7 @@ export function ProductReviews({
                         rel="noopener noreferrer"
                         className="relative block h-16 w-16 shrink-0 overflow-hidden rounded-md border border-border/60"
                       >
-                        <Image src={img.image_url} alt="" fill sizes="64px" className="object-cover" />
+                        <ProductImage src={img.image_url} alt="" fill sizes="64px" className="object-cover" />
                       </a>
                     ))}
                   </div>

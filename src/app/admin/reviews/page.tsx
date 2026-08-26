@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "@/components/ui/ProductImage";
 import { Star, ShieldCheck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { ReviewStatus } from "@/lib/order-state-machine";
@@ -97,7 +97,7 @@ export default async function AdminReviewsPage({
                     .slice()
                     .sort((a: any, b: any) => a.sort_order - b.sort_order)
                     .map((img: any) => (
-                      <Image
+                      <ProductImage
                         key={img.id}
                         src={img.image_url}
                         alt="Review"

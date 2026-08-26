@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { Loader2, Sparkles } from "lucide-react";
+import { DollarSign, Loader2, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { DataGrid } from "@/components/data-grid/data-grid";
 import { DataGridFilterMenu } from "@/components/data-grid/data-grid-filter-menu";
@@ -21,7 +21,10 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { DarazIcon } from "@/components/svg/DarazIcon";
 import { ProductRowActions } from "./ProductRowActions";
-import { updateProductCells, type ProductCellPatch } from "./actions";
+import { updateProductCells, bulkUpdatePrices, type ProductCellPatch, type PriceTarget } from "./actions";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Switch } from "@/components/ui/switch";
+import { charmRound } from "@/lib/utils";
 
 export interface CategoryOption {
   id: number;
@@ -80,6 +83,16 @@ export function ProductsGridClient({
   const [rewriteMessage, setRewriteMessage] = React.useState("");
   const [highlights, markHighlights, clearHighlights] = useCellHighlights();
 
+  // ── Bulk price update ──────────────────────────────────────────────────────
+  const [pricePopoverOpen, setPricePopoverOpen] = React.useState(false);
+  const [pricePercentage, setPricePercentage] = React.useState<number>(0);
+  const [priceTarget, setPriceTarget] = React.useState<PriceTarget>("both");
+  const [charmRounding, setCharmRounding] = React.useState(true);
+  const [pricing, setPricing] = React.useState(false);
+
+  // ── Rewrite popover ────────────────────────────────────────────────────────
+  const [rewritePopoverOpen, setRewritePopoverOpen] = React.useState(false);
+
   // Which grid columns each action writes to (for cell highlighting)
   const ACTION_FIELD_BY_ID: Record<string, string> = {
     rewrite_titles: "name",
@@ -127,7 +140,7 @@ export function ProductsGridClient({
                   reject(new Error(e.message ?? "AI failed"));
                   return;
                 }
-              } catch {}
+              } catch { }
             }
           }
           resolve(updatedIds);
@@ -206,6 +219,49 @@ export function ProductsGridClient({
     } finally {
       setRewriting(false);
       setRewriteMessage("");
+    }
+  }
+
+  function computePreview() {
+    const samples = data.slice(0, 5);
+    return samples.map((row) => {
+      const results: { name: string; before: string; after: string }[] = [];
+      if (priceTarget === "price" || priceTarget === "both") {
+        const before = row.price ?? 0;
+        const after = charmRounding ? charmRound(before * (1 + pricePercentage / 100)) : Math.round(before * (1 + pricePercentage / 100) * 100) / 100;
+        results.push({ name: row.name, before: `Rs ${before}`, after: `Rs ${after}` });
+      }
+      if (priceTarget === "special_price" || priceTarget === "both") {
+        const base = row.discountedPrice ?? row.price ?? 0;
+        const after = charmRounding ? charmRound(base * (1 + pricePercentage / 100)) : Math.round(base * (1 + pricePercentage / 100) * 100) / 100;
+        results.push({ name: row.name, before: `Rs ${base} (special)`, after: `Rs ${after}` });
+      }
+      return results;
+    }).flat();
+  }
+
+  async function handleBulkPriceUpdate() {
+    const ids = table.getSelectedRowModel().rows.map((r) => r.original.id);
+    if (ids.length === 0 || pricing) return;
+    setPricing(true);
+    try {
+      const res = await bulkUpdatePrices({
+        productIds: ids,
+        percentage: pricePercentage,
+        target: priceTarget,
+        charmRounding,
+      });
+      if (res?.error) {
+        toast.error(res.error);
+      } else {
+        toast.success(`Updated ${res.updatedProducts} product(s) and ${res.updatedVariants} variant(s)`);
+        setPricePopoverOpen(false);
+        router.refresh();
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Price update failed");
+    } finally {
+      setPricing(false);
     }
   }
 
@@ -459,97 +515,183 @@ export function ProductsGridClient({
   return (
     <CellHighlightProvider highlights={highlights}>
       <GridRowProvider value={gridContext}>
-        {/* AI / Daraz batch rewrite controls */}
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0 px-6 pt-4 flex-wrap">
-          <select
-            value={rewriteSource}
-            onChange={(e) => {
-              const v = e.target.value as typeof rewriteSource;
-              setRewriteSource(v);
-              // Reset the action to a valid default for the new source
-              setRewriteAction(v === "ai" ? "rewrite_descriptions" : "product_description");
-            }}
-            disabled={rewriting}
-            aria-label="Rewrite source"
-            className="h-8 text-xs rounded-md border border-border bg-background px-2 text-foreground"
-          >
-            <option value="ai">Rewrite with AI</option>
-            <option value="daraz">Import from Daraz</option>
-          </select>
-          <select
-            value={rewriteAction}
-            onChange={(e) => setRewriteAction(e.target.value)}
-            disabled={rewriting}
-            aria-label="Field to rewrite"
-            className="h-8 text-xs rounded-md border border-border bg-background px-2 text-foreground"
-          >
-            {rewriteSource === "ai" ? (
-              <>
-                <option value="rewrite_skus">SKUs</option>
-                <option value="rewrite_titles">Titles</option>
-                <option value="recategorize">Category</option>
-                <option value="rewrite_descriptions">Descriptions</option>
-                <option value="rewrite_highlights">Highlights</option>
-                <option value="generate_tags">Tags</option>
-              </>
-            ) : (
-              <>
-                <option value="name">Titles</option>
-                <option value="sku">SKUs</option>
-                <option value="product_description">Descriptions</option>
-                <option value="highlights">Highlights</option>
-                <option value="images">Images</option>
-                <option value="dimensions">Dimensions &amp; weights</option>
-                <option value="variants">Variants</option>
-              </>
-            )}
-          </select>
-          {rewriteSource === "ai" && (
-            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
-              Batch size
-              <input
-                type="number"
-                min={1}
-                max={50}
-                value={batchSize}
-                onChange={(e) => setBatchSize(Number(e.target.value))}
-                disabled={rewriting}
-                className="h-8 w-16 text-xs rounded-md border border-border bg-background px-2 text-foreground"
-              />
-            </label>
-          )}
-          {rewriteSource === "daraz" && rewriteAction === "dimensions" && (
-            <span className="text-[11px] text-muted-foreground">
-              Skipped for variant products with differing packages — those stay per-variant.
-            </span>
-          )}
-          <Button onClick={handleRewrite} disabled={rewriting || selectedIds.length === 0} size="sm" className="gap-2">
-            {rewriting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-            {rewriting ? "Rewriting..." : `Rewrite Selected (${selectedIds.length})`}
-          </Button>
-          {rewriteMessage && <span className="text-xs text-muted-foreground">{rewriteMessage}</span>}
-          {!rewriting && Object.keys(highlights).length > 0 && (
-            <>
-              <span className="text-xs text-muted-foreground">
-                {Object.keys(highlights).length} cell(s) highlighted this session
-              </span>
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => {
-                  clearHighlights();
-                  toast.success("Highlights cleared");
-                }}
-              >
-                Clear highlights
-              </Button>
-            </>
-          )}
-        </div>
+        {/* Toolbar */}
         <div className="flex min-h-0 flex-1 flex-col">
-          <div role="toolbar" className="flex items-center gap-2 shrink-0 p-4 md:px-6">
+          <div role="toolbar" className="flex items-center gap-2 shrink-0 p-4 md:px-6 flex-wrap">
             {toolbarActions && (
               <div className="flex items-center gap-2 flex-wrap">{toolbarActions}</div>
+            )}
+            {/* Rewrite popover */}
+            <Popover open={rewritePopoverOpen} onOpenChange={setRewritePopoverOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" disabled={selectedIds.length === 0} className="gap-2">
+                  {rewriting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                  {rewriting ? "Bulk Rewriting..." : "Bulk Rewrite"}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80" align="start">
+                <div className="grid gap-3">
+                  <div className="grid gap-2">
+                    <label className="text-xs font-medium text-muted-foreground">Source</label>
+                    <select
+                      value={rewriteSource}
+                      onChange={(e) => {
+                        const v = e.target.value as typeof rewriteSource;
+                        setRewriteSource(v);
+                        setRewriteAction(v === "ai" ? "rewrite_descriptions" : "product_description");
+                      }}
+                      disabled={rewriting}
+                      className="h-8 text-xs rounded-md border border-border bg-background px-2 text-foreground"
+                    >
+                      <option value="ai">Rewrite with AI</option>
+                      <option value="daraz">Import from Daraz</option>
+                    </select>
+                  </div>
+                  <div className="grid gap-2">
+                    <label className="text-xs font-medium text-muted-foreground">Field</label>
+                    <select
+                      value={rewriteAction}
+                      onChange={(e) => setRewriteAction(e.target.value)}
+                      disabled={rewriting}
+                      className="h-8 text-xs rounded-md border border-border bg-background px-2 text-foreground"
+                    >
+                      {rewriteSource === "ai" ? (
+                        <>
+                          <option value="rewrite_skus">SKUs</option>
+                          <option value="rewrite_titles">Titles</option>
+                          <option value="recategorize">Category</option>
+                          <option value="rewrite_descriptions">Descriptions</option>
+                          <option value="rewrite_highlights">Highlights</option>
+                          <option value="generate_tags">Tags</option>
+                        </>
+                      ) : (
+                        <>
+                          <option value="name">Titles</option>
+                          <option value="sku">SKUs</option>
+                          <option value="product_description">Descriptions</option>
+                          <option value="highlights">Highlights</option>
+                          <option value="images">Images</option>
+                          <option value="prices">Prices</option>
+                          <option value="dimensions">Dimensions &amp; weights</option>
+                          <option value="variants">Variants</option>
+                        </>
+                      )}
+                    </select>
+                  </div>
+                  {rewriteSource === "ai" && (
+                    <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      Batch size
+                      <input
+                        type="number"
+                        min={1}
+                        max={50}
+                        value={batchSize}
+                        onChange={(e) => setBatchSize(Number(e.target.value))}
+                        disabled={rewriting}
+                        className="h-8 w-16 text-xs rounded-md border border-border bg-background px-2 text-foreground"
+                      />
+                    </label>
+                  )}
+                  {rewriteSource === "daraz" && rewriteAction === "dimensions" && (
+                    <span className="text-[11px] text-muted-foreground">
+                      Skipped for variant products with differing packages.
+                    </span>
+                  )}
+                  <Button onClick={handleRewrite} disabled={rewriting || selectedIds.length === 0} size="sm" className="gap-2 w-full">
+                    {rewriting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
+                    {rewriting ? "Rewriting..." : `Rewrite Selected (${selectedIds.length})`}
+                  </Button>
+                  {rewriteMessage && <span className="text-xs text-muted-foreground">{rewriteMessage}</span>}
+                </div>
+              </PopoverContent>
+            </Popover>
+            {/* Bulk Price Update popover */}
+            <Popover open={pricePopoverOpen} onOpenChange={setPricePopoverOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" disabled={selectedIds.length === 0} className="gap-2">
+                  <DollarSign className="w-3.5 h-3.5" />
+                  Bulk Price
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80" align="start">
+                <div className="grid gap-3">
+                  <div className="grid gap-2">
+                    <label className="text-xs font-medium text-muted-foreground">Percentage</label>
+                    <input
+                      type="number"
+                      value={pricePercentage}
+                      onChange={(e) => setPricePercentage(Number(e.target.value))}
+                      className="h-8 text-xs rounded-md border border-border bg-background px-2 text-foreground"
+                      placeholder="-15 for 15% off"
+                    />
+                    <span className="text-[11px] text-muted-foreground">
+                      Negative = discount, Positive = increase
+                    </span>
+                  </div>
+                  <div className="grid gap-2">
+                    <label className="text-xs font-medium text-muted-foreground">Apply to</label>
+                    <select
+                      value={priceTarget}
+                      onChange={(e) => setPriceTarget(e.target.value as PriceTarget)}
+                      className="h-8 text-xs rounded-md border border-border bg-background px-2 text-foreground"
+                    >
+                      <option value="price">Price only</option>
+                      <option value="special_price">Special Price only</option>
+                      <option value="both">Both</option>
+                    </select>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Switch
+                      size="sm"
+                      checked={charmRounding}
+                      onCheckedChange={setCharmRounding}
+                    />
+                    <label className="text-xs">Charm pricing (round to 9/5)</label>
+                  </div>
+                  <div className="grid gap-1 rounded-lg border bg-muted/50 p-2.5">
+                    <span className="text-[11px] font-medium text-muted-foreground mb-1">Preview</span>
+                    {computePreview().length === 0 ? (
+                      <span className="text-[11px] text-muted-foreground">No prices to preview</span>
+                    ) : (
+                      <div className="space-y-0.5">
+                        {computePreview().slice(0, 3).map((p, i) => (
+                          <div key={i} className="flex justify-between text-[11px]">
+                            <span className="truncate max-w-30">{p.name}</span>
+                            <span className="text-muted-foreground">{p.before}</span>
+                            <span className="font-medium">{p.after}</span>
+                          </div>
+                        ))}
+                        {computePreview().length > 3 && (
+                          <span className="text-[11px] text-muted-foreground">
+                            +{computePreview().length - 3} more...
+                          </span>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                  <Button onClick={handleBulkPriceUpdate} disabled={pricing || selectedIds.length === 0} size="sm" className="gap-2 w-full">
+                    {pricing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    {pricing ? "Updating..." : `Apply to ${selectedIds.length} product(s)`}
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+            {!rewriting && Object.keys(highlights).length > 0 && (
+              <>
+                <span className="text-xs text-muted-foreground">
+                  {Object.keys(highlights).length} cell(s) highlighted
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    clearHighlights();
+                    toast.success("Highlights cleared");
+                  }}
+                >
+                  Clear
+                </Button>
+              </>
             )}
             <div className="ml-auto flex items-center gap-2">
               <DataGridFilterMenu table={table} />

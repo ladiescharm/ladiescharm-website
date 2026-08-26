@@ -16,7 +16,7 @@ const FIELD_BY_SOURCE: Record<string, (s: DarazProductSummary) => string | null>
 };
 
 /** Fields that need more than a one-cell string update. */
-const STRUCTURED_FIELDS = new Set(["images", "dimensions", "variants"]);
+const STRUCTURED_FIELDS = new Set(["images", "dimensions", "variants", "prices"]);
 
 /** Imports the selected field(s) from linked Daraz listings onto selected
  * products. Images override existing ones (marketImages lead); dimensions &
@@ -155,6 +155,21 @@ export async function POST(req: NextRequest) {
           );
         }
         updatedIds.push(p.id);
+      }
+    } else if (field === "prices") {
+      const priceOrNull = (v: unknown): number | null => {
+        const n = Number(v);
+        return Number.isFinite(n) && n > 0 ? n : null;
+      };
+      for (const p of products ?? []) {
+        if (p.daraz_id == null) { skipped++; continue; }
+        const summary = catalog[String(p.daraz_id)];
+        if (!summary) { skipped++; continue; }
+        const patch: Record<string, number | null> = {};
+        patch.price = priceOrNull(summary.price);
+        patch.special_price = priceOrNull(summary.special_price);
+        const { error: priceErr } = await admin.from("products").update(patch).eq("id", p.id);
+        if (!priceErr) updatedIds.push(p.id);
       }
     } else {
       const pick = FIELD_BY_SOURCE[field];

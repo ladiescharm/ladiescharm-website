@@ -63,13 +63,13 @@ export default async function AdminProductsPage() {
         categories={categoryOptions}
         toolbarActions={
           <>
-            <DarazSyncAllButton />
             <Button variant="outline" size="sm" asChild className="gap-2">
               <Link href="/admin/products/new">
                 <Plus className="w-3.5 h-3.5" />
                 Add Product
               </Link>
             </Button>
+            <DarazSyncAllButton />
           </>
         }
       />

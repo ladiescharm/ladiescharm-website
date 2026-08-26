@@ -4,7 +4,7 @@ import { formatPrice } from "@/lib/utils";
 import type React from "react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "@/components/ui/ProductImage";
 import Autoplay from "embla-carousel-autoplay";
 import { useCart } from "@/components/cart/CartProvider";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
@@ -526,7 +526,7 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                   <CarouselContent className="ml-0 h-full">
                     {galleryImages.map((img, idx) => (
                       <CarouselItem key={idx} className="pl-0 h-full">
-                        <Image
+                        <ProductImage
                           src={img}
                           alt={product.name}
                           width={800}
@@ -655,7 +655,7 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                     aria-label={`Product image ${idx + 1}`}
                     aria-current={heroIndex === idx}
                   >
-                    <Image src={img} alt="" fill sizes="64px" className="object-cover" />
+                    <ProductImage src={img} alt="" fill sizes="64px" className="object-cover" />
                   </button>
                 ))}
 
@@ -711,7 +711,7 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                                   aria-label={`${blockItem.label} image ${imgIdx + 1}`}
                                   aria-current={heroIndex === galleryIdx}
                                 >
-                                  <Image src={img} alt="" fill sizes="64px" className="object-cover" />
+                                  <ProductImage src={img} alt="" fill sizes="64px" className="object-cover" />
                                 </button>
                               );
                             })}

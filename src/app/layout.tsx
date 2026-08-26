@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { DM_Sans, WindSong } from "next/font/google";
+import { DM_Sans, WindSong, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -16,6 +16,13 @@ import { SupabaseAuthListener } from "@/components/auth/SupabaseAuthListener";
 import { NavigationProgressProvider } from "@/components/layout/NavigationProgress";
 import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
+
+const playfairDisplay = Playfair_Display({
+  variable: "--font-heading",
+  subsets: ["latin"],
+  weight: ["400"],
+  display: "swap",
+});
 
 const dmSans = DM_Sans({
   variable: "--font-sans",
@@ -92,14 +99,8 @@ export default async function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${dmSans.variable} ${windsong.variable} h-full antialiased`} data-scroll-behavior="smooth"
+      className={`${playfairDisplay.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased`} data-scroll-behavior="smooth"
     >
-      <head>
-        <link
-          href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap"
-          rel="stylesheet"
-        />
-      </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           <NavigationProgressProvider>

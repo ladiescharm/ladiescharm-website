@@ -1451,7 +1451,7 @@ export function ProductFormShared({
                   <div className="mt-4 rounded-lg border border-border/60 bg-muted/10 p-4 space-y-3">
                     <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Upload to a specific combination</p>
                     <p className="text-xs text-muted-foreground">
-                      Use this to upload a set of images and assign them directly to a chosen combination — for example, assign one set of photos to \"Silver + Floral\" shared across all sizes.
+                      Use this to upload a set of images and assign them directly to a chosen combination — for example, assign one set of photos to "Silver + Floral" shared across all sizes.
                     </p>
                     <div className="flex flex-wrap items-center gap-3">
                       <select

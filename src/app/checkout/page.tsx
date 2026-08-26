@@ -3,7 +3,7 @@ import { formatPrice, toTitleCase } from "@/lib/utils";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "@/components/ui/ProductImage";
 import { useCart } from "@/components/cart/CartProvider";
 import { createClient } from "@/utils/supabase/client";
 import { User } from "@supabase/supabase-js";
@@ -888,7 +888,7 @@ export default function CheckoutPage() {
                         className="shrink-0"
                       />
                       <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-linear-to-br from-blush to-champagne shrink-0">
-                        <Image
+                        <ProductImage
                           src={item.product.images[0]}
                           alt={item.product.name}
                           fill

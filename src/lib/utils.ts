@@ -26,3 +26,34 @@ export function formatPrice(price: number): string {
     minimumFractionDigits: 0,
   }).format(price);
 }
+
+/**
+ * Round a price to the nearest psychologically appealing number ending in 9 or 5.
+ * For prices < 10, keeps standard 2-decimal rounding.
+ */
+export function charmRound(price: number): number {
+  if (price < 10) return Number(price.toFixed(2));
+  const lowerTen = Math.floor(price / 10) * 10;
+  const candidates = [
+    lowerTen - 1,
+    lowerTen + 5,
+    lowerTen + 9,
+    lowerTen + 15,
+  ].filter(c => c > 0);
+
+  let best = candidates[0];
+  let minDiff = Math.abs(price - best);
+
+  for (const c of candidates) {
+
+    const diff = Math.abs(price - c);
+    if (diff < minDiff - 0.5) {
+      minDiff = diff;
+      best = c;
+    } else if (Math.abs(diff - minDiff) <= 0.5 && c % 10 === 9) {
+      best = c;
+    }
+  }
+
+  return best;
+}

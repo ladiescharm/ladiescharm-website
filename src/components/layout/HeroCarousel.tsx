@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "@/components/ui/ProductImage";
 import { CarouselIndicator, WRAP_MS } from "./CarouselIndicator";
 
 type HeroSlide = {
@@ -153,7 +153,7 @@ export function HeroCarousel() {
             {/* 2. MAIN CENTER IMAGE (2/3 width on mobile, standard grid sizing on lg+) */}
             <div className="relative z-10 w-2/3 lg:w-full h-72 sm:h-120 lg:h-full lg:col-span-6 lg:col-start-4 lg:row-start-1 overflow-hidden">
               {slides.map((slide, i) => (
-                <Image
+                <ProductImage
                   key={i}
                   src={slide.mainImage}
                   alt={slide.mainAlt}
@@ -172,7 +172,7 @@ export function HeroCarousel() {
             {/* 3. DETAIL IMAGE (1/3 width on mobile, standard grid sizing on lg+) */}
             <div className="relative z-10 w-1/3 lg:w-full h-72 sm:h-120 lg:h-[85%] lg:col-span-3 lg:col-start-10 lg:row-start-1 overflow-hidden lg:justify-self-end">
               {slides.map((slide, i) => (
-                <Image
+                <ProductImage
                   key={i}
                   src={slide.detailImage}
                   alt={slide.detailAlt}

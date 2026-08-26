@@ -6,6 +6,7 @@ import slugify from "slugify";
 import { generateSkuFromTitle } from "@/lib/sku";
 import { requireAdmin } from "../actions";
 import { PRODUCT_SELECT, mapProduct, type DbProduct } from "@/lib/data/products";
+import { charmRound } from "@/lib/utils";
 
 // ── Type helpers ──────────────────────────────────────────────────────────────
 
@@ -677,4 +678,87 @@ export async function updateProductCells(productId: number, patch: ProductCellPa
   const { error } = await admin.from("products").update(updates).eq("id", productId);
   if (error) return { error: error.message };
   return { success: true };
+}
+
+// ── Bulk price update ────────────────────────────────────────────────────────
+
+export type PriceTarget = "price" | "special_price" | "both";
+
+export interface BulkPriceUpdateInput {
+  productIds: number[];
+  percentage: number;
+  target: PriceTarget;
+  charmRounding: boolean;
+}
+
+function applyPercentage(current: number, percentage: number, charmRounding: boolean): number {
+  const raw = current * (1 + percentage / 100);
+  const rounded = Math.max(0, charmRounding ? charmRound(raw) : Math.round(raw * 100) / 100);
+  return rounded;
+}
+
+export async function bulkUpdatePrices(input: BulkPriceUpdateInput) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { productIds, percentage, target, charmRounding } = input;
+
+  if (!productIds.length) return { error: "No products selected" };
+  if (!Number.isFinite(percentage)) return { error: "Invalid percentage" };
+
+  let updatedProducts = 0;
+  let updatedVariants = 0;
+
+  // Update product-level prices
+  for (const id of productIds) {
+    const { data: product, error: fetchErr } = await admin
+      .from("products")
+      .select("price, special_price")
+      .eq("id", id)
+      .single();
+
+    if (fetchErr || !product) continue;
+
+    const patch: Record<string, number | null> = {};
+
+    if (target === "price" || target === "both") {
+      if (product.price != null) {
+        patch.price = applyPercentage(product.price, percentage, charmRounding);
+      }
+    }
+    if (target === "special_price" || target === "both") {
+      const base = product.special_price ?? product.price;
+      if (base != null) {
+        patch.special_price = applyPercentage(base, percentage, charmRounding);
+      }
+    }
+
+    if (Object.keys(patch).length > 0) {
+      const { error } = await admin.from("products").update(patch).eq("id", id);
+      if (!error) updatedProducts++;
+    }
+  }
+
+  // Update variant-level prices
+  const { data: variants } = await admin
+    .from("product_variants")
+    .select("id, price, special_price")
+    .in("product_id", productIds);
+
+  for (const v of variants ?? []) {
+    const patch: Record<string, number | null> = {};
+
+    if (target === "price" || target === "both") {
+      patch.price = applyPercentage(v.price, percentage, charmRounding);
+    }
+    if (target === "special_price" || target === "both") {
+      const base = v.special_price ?? v.price;
+      patch.special_price = applyPercentage(base, percentage, charmRounding);
+    }
+
+    const { error } = await admin.from("product_variants").update(patch).eq("id", v.id);
+    if (!error) updatedVariants++;
+  }
+
+  return { updatedProducts, updatedVariants };
 }

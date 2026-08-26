@@ -1,5 +1,5 @@
 import Link from "next/link";
-import Image from "next/image";
+import { ProductImage } from "@/components/ui/ProductImage";
 import type { Category } from "@/lib/types";
 
 interface CategoryCardProps {
@@ -15,7 +15,7 @@ export function CategoryCard({ category }: CategoryCardProps) {
     >
       {/* Background Image or Gradient */}
       {category.image_url ? (
-        <Image
+        <ProductImage
           src={category.image_url}
           alt={category.name}
           fill
