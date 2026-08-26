@@ -816,7 +816,7 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                     .filter(Boolean)
                     .map((line, idx) => (
                       <li key={idx} className="flex items-start gap-2 text-sm text-charcoal/80">
-                        <span className="mt-1.5 w-1 h-1 rounded-full bg-rose-petal shrink-0" />
+                        <span className="mt-2 w-1 h-1 rounded-full bg-rose-petal shrink-0" />
                         {line}
                       </li>
                     ))}
