@@ -458,7 +458,7 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
       {/* Breadcrumb */}
       <div className="bg-champagne/50 border-b border-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-          <nav className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <nav className="flex items-center gap-1.5 text-xs text-muted-foreground overflow-x-auto whitespace-nowrap scrollbar-none">
             <Link href="/" className="hover:text-rose-petal transition-colors">
               Home
             </Link>
