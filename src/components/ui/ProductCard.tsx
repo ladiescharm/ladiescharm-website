@@ -23,7 +23,7 @@ export function ProductCard({ product }: ProductCardProps) {
   return (
     <Link
       href={`/product/${product.slug}`}
-      className="group block"
+      className="group block outline-none focus-visible:ring-2 focus-visible:ring-rose-petal focus-visible:ring-offset-2 rounded-2xl"
       id={`product-card-${product.slug}`}
     >
       <div className="relative overflow-hidden rounded-2xl bg-champagne/50 aspect-square mb-3">

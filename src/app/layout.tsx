@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Playfair_Display, DM_Sans, WindSong } from "next/font/google";
+import { DM_Sans, WindSong } from "next/font/google";
 import "./globals.css";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -16,12 +16,6 @@ import { SupabaseAuthListener } from "@/components/auth/SupabaseAuthListener";
 import { NavigationProgressProvider } from "@/components/layout/NavigationProgress";
 import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
-
-const playfair = Playfair_Display({
-  variable: "--font-heading",
-  subsets: ["latin"],
-  display: "swap",
-});
 
 const dmSans = DM_Sans({
   variable: "--font-sans",
@@ -61,7 +55,7 @@ export const metadata: Metadata = {
     description:
       "Premium beads, handcrafted jewelry, accessories, and findings. Nationwide delivery across Pakistan.",
     type: "website",
-    locale: "en_PK",
+    locale: "en_US",
     siteName: "Ladies Charm",
   },
 };
@@ -98,8 +92,14 @@ export default async function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${playfair.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased`} data-scroll-behavior="smooth"
+      className={`${dmSans.variable} ${windsong.variable} h-full antialiased`} data-scroll-behavior="smooth"
     >
+      <head>
+        <link
+          href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700&display=swap"
+          rel="stylesheet"
+        />
+      </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           <NavigationProgressProvider>

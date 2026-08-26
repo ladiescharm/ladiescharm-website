@@ -10,7 +10,7 @@ export function CategoryCard({ category }: CategoryCardProps) {
   return (
     <Link
       href={`/category/${category.slug}`}
-      className="group block relative overflow-hidden rounded-2xl aspect-3/4 cursor-pointer"
+      className="group block relative overflow-hidden rounded-2xl aspect-3/4 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-rose-petal focus-visible:ring-offset-2"
       id={`category-card-${category.slug}`}
     >
       {/* Background Image or Gradient */}

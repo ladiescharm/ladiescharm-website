@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { CategoryCard } from "@/components/ui/CategoryCard";
+import { BeadedDivider } from "@/components/ui/BeadedDivider";
 import { getTopCategories } from "@/lib/data/categories";
 import { getFeaturedProducts, getNewArrivals } from "@/lib/data/products";
 import { Star, ArrowRight, ExternalLink } from "lucide-react";
@@ -9,7 +10,6 @@ import { Testimonial } from "@/lib/types";
 import { DarazIcon } from "@/components/svg/DarazIcon";
 import { HomeNewsletterForm } from "@/components/layout/HomeNewsletterForm";
 import { HeroCarousel } from "@/components/layout/HeroCarousel";
-// import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 
 const testimonials: Testimonial[] = [
   {
@@ -101,6 +101,8 @@ export default async function Home() {
       {/* ───── Hero Section ───── */}
       <HeroCarousel />
 
+      <BeadedDivider className="py-8 bg-ivory" />
+
       {/* ───── Shop by Category ───── */}
       <section className="py-16 lg:py-24 bg-ivory">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -164,6 +166,8 @@ export default async function Home() {
         </div>
       </section>
 
+      <BeadedDivider className="py-8 bg-white" count={5} dotSize="sm" />
+
       {/* ───── Banner / CTA ───── */}
       <section className="py-16 lg:py-24 bg-linear-to-r from-velvet via-rose-petal to-velvet relative overflow-hidden">
         <div className="absolute inset-0 opacity-10">
@@ -219,6 +223,8 @@ export default async function Home() {
           </div>
         </div>
       </section>
+
+      <BeadedDivider className="py-8 bg-ivory" count={5} dotSize="sm" />
 
       {/* ───── Testimonials ───── */}
       <section className="py-16 lg:py-24 bg-white">
