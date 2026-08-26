@@ -138,6 +138,10 @@
   html {
     @apply font-sans;
   }
+  /* Hide alt text when images fail to load */
+  img {
+    color: transparent;
+  }
 }
 
 /* ─── Shimmer button animation ─── */
