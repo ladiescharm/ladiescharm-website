@@ -13,7 +13,7 @@ export function AnnouncementBar({ config }: { config: AnnouncementConfig["bar"] 
             {config.items.map(({ icon, label, highlight, suffix }, j) => {
               const Icon = ANNOUNCEMENT_ICONS[icon];
               return (
-                <span key={j} className="flex items-center gap-3">
+                <span key={j} className="flex items-center gap-8">
                   <span className="flex items-center gap-1.5 tracking-wide">
                     <Icon className="h-3.5 w-3.5 shrink-0 text-blush" strokeWidth={2} />
                     <span className="text-blush/80">{label}</span>
