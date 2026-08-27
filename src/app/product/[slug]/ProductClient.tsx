@@ -455,7 +455,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   };
 
   return (
-    <div className="min-h-screen bg-ivory pb-36 lg:pb-0">
+    <div className="min-h-screen bg-ivory pb-6 lg:pb-0">
       {/* Breadcrumb */}
       <div className="bg-champagne/50 border-b border-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type ImgHTMLAttributes } from "react";
+import { useState, type ImgHTMLAttributes } from "react";
 import imageLoader from "@/lib/image-loader";
 
 interface ProductImageProps
@@ -37,6 +37,7 @@ export function ProductImage({
     : undefined;
 
   return (
+    // eslint-disable-next-line @next/next/no-img-element -- intentional: wsrv.nl loader via img tag
     <img
       src={loader(fill ? 1080 : (width ?? 800))}
       srcSet={srcset}
