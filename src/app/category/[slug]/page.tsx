@@ -256,7 +256,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             <Link href="/" className="hover:text-rose-petal transition-colors">
               Home
             </Link>
-            <ChevronRight className="w-3 h-3" />
+            <ChevronRight className="w-3 h-3 shrink-0" />
             {parentCategory && (
               <>
                 <Link
@@ -265,13 +265,13 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 >
                   {parentCategory.name}
                 </Link>
-                <ChevronRight className="w-3 h-3" />
+                <ChevronRight className="w-3 h-3 shrink-0" />
               </>
             )}
             <span className="text-charcoal font-medium">{category.name}</span>
             {query && (
               <>
-                <ChevronRight className="w-3 h-3" />
+                <ChevronRight className="w-3 h-3 shrink-0" />
                 <span className="text-charcoal/60 italic">&ldquo;{query}&rdquo;</span>
               </>
             )}

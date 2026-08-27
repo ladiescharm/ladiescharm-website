@@ -463,7 +463,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
             <Link href="/" className="hover:text-rose-petal transition-colors">
               Home
             </Link>
-            <ChevronRight className="w-3 h-3" />
+            <ChevronRight className="w-3 h-3 shrink-0" />
             {parentCategory && (
               <>
                 <Link
@@ -472,7 +472,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 >
                   {parentCategory.name}
                 </Link>
-                <ChevronRight className="w-3 h-3" />
+                <ChevronRight className="w-3 h-3 shrink-0" />
               </>
             )}
             {category && (
@@ -483,7 +483,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 >
                   {category.name}
                 </Link>
-                <ChevronRight className="w-3 h-3" />
+                <ChevronRight className="w-3 h-3 shrink-0" />
               </>
             )}
             <span className="text-charcoal font-medium truncate max-w-50">

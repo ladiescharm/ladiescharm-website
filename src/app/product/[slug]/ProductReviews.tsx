@@ -142,7 +142,7 @@ function sortReviews(reviews: ProductReview[], sort: SortKey): ProductReview[] {
   return sorted;
 }
 
-const PREVIEW_COUNT = 5;
+const PAGE_SIZE = 5;
 
 export function ProductReviews({
   productId,
@@ -158,7 +158,7 @@ export function ProductReviews({
   const [filterRating, setFilterRating] = useState<number | null>(null);
   const [withImages, setWithImages] = useState(false);
   const [sort, setSort] = useState<SortKey>("relevance");
-  const [showAll, setShowAll] = useState(false);
+  const [page, setPage] = useState(0);
 
   const openLightbox = (images: string[], index: number) => {
     setLightboxImages(images);
@@ -173,8 +173,10 @@ export function ProductReviews({
     : reviews;
   if (withImages) filteredReviews = filteredReviews.filter((r) => r.review_images.length > 0);
   const visibleReviews = sortReviews(filteredReviews, sort);
-  const previewReviews = visibleReviews.slice(0, PREVIEW_COUNT);
-  const shownReviews = showAll ? visibleReviews : previewReviews;
+
+  const totalPages = Math.max(1, Math.ceil(visibleReviews.length / PAGE_SIZE));
+  const start = Math.min(page, totalPages - 1) * PAGE_SIZE;
+  const shownReviews = visibleReviews.slice(start, start + PAGE_SIZE);
 
   const reviewAction = !isLoggedIn ? (
     <Link
@@ -230,7 +232,7 @@ export function ProductReviews({
                     <button
                       key={star}
                       type="button"
-                      onClick={() => setFilterRating(isActive ? null : star)}
+                      onClick={() => { setFilterRating(isActive ? null : star); setPage(0); }}
                       className={
                         "flex items-center gap-2 text-[11px] w-full rounded px-1 py-0.5 transition-colors " +
                         (isActive
@@ -254,7 +256,7 @@ export function ProductReviews({
               {filterRating && (
                 <button
                   type="button"
-                  onClick={() => setFilterRating(null)}
+                  onClick={() => { setFilterRating(null); setPage(0); }}
                   className="mt-2 text-[11px] text-rose-petal hover:text-velvet underline underline-offset-2"
                 >
                   Clear filter ({filterRating}★)
@@ -275,7 +277,7 @@ export function ProductReviews({
               <button
                 key={opt.key}
                 type="button"
-                onClick={() => setSort(opt.key)}
+                onClick={() => { setSort(opt.key); setPage(0); }}
                 className={
                   "rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
                   (sort === opt.key
@@ -289,7 +291,7 @@ export function ProductReviews({
             {reviews.some((r) => r.review_images.length > 0) && (
               <button
                 type="button"
-                onClick={() => setWithImages((v) => !v)}
+                onClick={() => { setWithImages((v) => !v); setPage(0); }}
                 className={
                   "rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
                   (withImages
@@ -302,7 +304,7 @@ export function ProductReviews({
             )}
           </div>
 
-          <div className={showAll ? "max-h-[640px] overflow-y-auto rounded-xl border border-border p-4 space-y-6" : "space-y-6"}>
+          <div className="space-y-6">
           {shownReviews.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 px-4 text-center">
               <p className="text-sm font-medium text-charcoal">
@@ -362,14 +364,28 @@ export function ProductReviews({
           )}
           </div>
 
-          {!showAll && visibleReviews.length > PREVIEW_COUNT && (
-            <button
-              type="button"
-              onClick={() => setShowAll(true)}
-              className="mt-6 w-full rounded-xl border border-border py-3 text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
-            >
-              Show all {visibleReviews.length} reviews
-            </button>
+          {totalPages > 1 && (
+            <div className="mt-6 flex items-center justify-center gap-4">
+              <button
+                type="button"
+                disabled={page === 0}
+                onClick={() => setPage((p) => p - 1)}
+                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-charcoal transition-colors hover:border-rose-petal hover:text-rose-petal disabled:pointer-events-none disabled:opacity-40"
+              >
+                Previous
+              </button>
+              <span className="text-sm text-muted-foreground">
+                Page {page + 1} of {totalPages}
+              </span>
+              <button
+                type="button"
+                disabled={page >= totalPages - 1}
+                onClick={() => setPage((p) => p + 1)}
+                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-charcoal transition-colors hover:border-rose-petal hover:text-rose-petal disabled:pointer-events-none disabled:opacity-40"
+              >
+                Next
+              </button>
+            </div>
           )}
         </div>
       </div>
