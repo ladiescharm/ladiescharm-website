@@ -330,7 +330,7 @@ export function Header({
                 </span>
               </Link>
             </SheetTitle>
-            <p className="pl-9 text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
+            <p className="text-[10px] font-medium uppercase tracking-[0.2em] text-muted-foreground">
               Beads · Jewelry · Findings
             </p>
           </SheetHeader>
