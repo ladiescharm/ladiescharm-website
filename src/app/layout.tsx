@@ -98,6 +98,7 @@ export default async function RootLayout({
   return (
     <html
       lang="en"
+      data-scroll-behavior="smooth"
       suppressHydrationWarning
       className={`${playfairDisplay.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased`}
     >

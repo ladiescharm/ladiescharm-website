@@ -1,7 +1,5 @@
 "use client";
 import { formatPrice } from "@/lib/utils";
-
-import type React from "react";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
@@ -14,7 +12,6 @@ import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
-import { useSearchParams } from "next/navigation";
 import {
   Carousel,
   CarouselContent,
@@ -555,7 +552,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   jumps the hero into that block, so it doubles as the "which
                   variant am I looking at" hint in either case. */}
               {activeBlock && (
-                <div className="absolute bottom-3 right-3 sm:bottom-4 sm:right-4 max-w-[70%] bg-charcoal/75 backdrop-blur-sm rounded-lg px-2.5 py-1.5 sm:px-3 sm:py-2 text-right">
+                <div className="absolute bottom-2 right-2 max-w-[70%] bg-charcoal/30 backdrop-blur-sm rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-right">
                   <p className="text-white text-xs sm:text-sm font-medium truncate">{activeBlock.label}</p>
                   {isActiveBlockOutOfStock ? (
                     <p className="text-rose-petal text-[10px] sm:text-xs font-semibold">Out of Stock</p>
@@ -576,7 +573,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                       e.stopPropagation();
                       handleHeroPrev();
                     }}
-                    className="absolute left-2 sm:left-3 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/80 hover:bg-white flex items-center justify-center transition-colors shadow-sm z-10"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/80 hover:bg-white flex items-center justify-center transition-colors shadow-sm z-10"
                     aria-label="Previous image"
                   >
                     <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-charcoal" />
@@ -586,7 +583,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                       e.stopPropagation();
                       handleHeroNext();
                     }}
-                    className="absolute right-2 sm:right-3 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/80 hover:bg-white flex items-center justify-center transition-colors shadow-sm z-10"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/80 hover:bg-white flex items-center justify-center transition-colors shadow-sm z-10"
                     aria-label="Next image"
                   >
                     <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-charcoal" />
@@ -595,7 +592,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               )}
 
               {/* Badges */}
-              <div className="absolute top-2 left-2 sm:top-4 sm:left-4 flex flex-col gap-1.5 sm:gap-2">
+              <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-col gap-1.5 sm:gap-2">
                 {product.is_new && (
                   <Badge className="bg-velvet text-white border-0 text-[10px] sm:text-xs">
                     New
@@ -609,7 +606,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               </div>
 
               {/* Share + Wishlist */}
-              <div className="absolute top-2 right-2 sm:top-4 sm:right-4 flex items-center gap-2">
+              <div className="absolute top-2 right-2 flex items-center gap-2">
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -852,7 +849,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                       <div
                         className={`flex flex-wrap gap-2 mt-2 ${
                           custom.options.length > MANY_OPTIONS_THRESHOLD
-                            ? "max-h-44 overflow-y-auto content-start rounded-lg border border-border/50 p-2"
+                            ? "max-h-44 overflow-y-auto content-start rounded-xl border border-border/50 p-2"
                             : ""
                         }`}
                       >
@@ -895,7 +892,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                       <div
                         className={`flex flex-wrap gap-2 mt-2 ${
                           custom.options.length > MANY_OPTIONS_THRESHOLD
-                            ? "max-h-44 overflow-y-auto content-start rounded-lg border border-border/50 p-2"
+                            ? "max-h-44 overflow-y-auto content-start rounded-xl border border-border/50 p-2"
                             : ""
                         }`}
                       >

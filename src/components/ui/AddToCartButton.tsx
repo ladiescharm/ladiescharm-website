@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ShoppingBag, Check } from "lucide-react";
+import { Plus, Check } from "lucide-react";
 import type { Product, SelectedCustomizations } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/components/cart/CartProvider";
@@ -59,7 +59,7 @@ export function AddToCartButton({ product, className }: AddToCartButtonProps) {
       {status === "added" ? (
         <Check className="w-4 h-4" />
       ) : (
-        <ShoppingBag className="w-4 h-4" />
+        <Plus className="w-4 h-4" />
       )}
     </button>
   );

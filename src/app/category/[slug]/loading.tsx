@@ -26,13 +26,15 @@ export default function CategoryLoading() {
         <div className="flex-1 min-w-0 space-y-6">
           <Skeleton className="h-10 w-full rounded-lg" />
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6">
-            {Array.from({ length: 9 }).map((_, i) => (
-              <div key={i} className="space-y-2">
-                <Skeleton className="aspect-square w-full rounded-xl" />
-                <Skeleton className="h-3 w-3/4" />
-                <Skeleton className="h-3 w-1/3" />
-              </div>
-            ))}
+             {Array.from({ length: 9 }).map((_, i) => (
+               <div key={i} className="space-y-2">
+                 <Skeleton className="aspect-[4/5] w-full rounded-xl" />
+                 <Skeleton className="h-2.5 w-1/3" />
+                 <Skeleton className="h-3.5 w-3/4" />
+                 <Skeleton className="h-3 w-1/2" />
+                 <Skeleton className="h-2.5 w-2/5" />
+               </div>
+             ))}
           </div>
         </div>
       </div>
