@@ -185,7 +185,8 @@ export default function CartPage() {
                           onClick={() =>
                             updateQuantity(item.cartItemId, item.quantity - 1)
                           }
-                          className="w-8 h-8 flex items-center justify-center hover:bg-blush transition-colors rounded-l-lg"
+                          disabled={item.quantity <= 1}
+                          className="w-8 h-8 flex items-center justify-center hover:bg-blush transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Decrease quantity"
                         >
                           <Minus className="w-3 h-3" />

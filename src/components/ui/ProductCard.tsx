@@ -4,8 +4,9 @@ import { ProductImage } from "@/components/ui/ProductImage";
 import type { Product } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { WishlistButton } from "@/components/ui/WishlistButton";
+import { AddToCartButton } from "@/components/ui/AddToCartButton";
 import { RatingStars } from "@/components/ui/RatingStars";
-import { ShoppingBag, Shapes } from "lucide-react";
+import { Shapes } from "lucide-react";
 
 interface ProductCardProps {
   product: Product;
@@ -28,7 +29,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
       className="group block outline-none focus-visible:ring-2 focus-visible:ring-rose-petal focus-visible:ring-offset-2 rounded-2xl"
       id={`product-card-${product.slug}`}
     >
-      <div className="relative overflow-hidden rounded-2xl bg-champagne/50 aspect-square mb-3">
+      <div className="relative overflow-hidden rounded-2xl bg-champagne/50 ring-1 ring-charcoal/5 aspect-square mb-3 transition-shadow duration-300 group-hover:shadow-lg group-hover:shadow-charcoal/10">
         {/* Product Image or Placeholder */}
         {product.images && product.images.length > 0 ? (
           <ProductImage
@@ -39,22 +40,25 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
             className="object-cover transition-transform duration-500 group-hover:scale-105"
           />
         ) : (
-          <div className="absolute inset-0 bg-linear-to-br from-blush via-champagne to-blush/60 flex items-center justify-center product-card-image transition-transform duration-500 group-hover:scale-105">
+          <div className="absolute inset-0 bg-linear-to-br from-blush via-champagne to-blush/60 flex items-center justify-center transition-transform duration-500 group-hover:scale-105">
             <span className="text-5xl font-heading text-rose-petal/30 select-none">
               {product.name.charAt(0)}
             </span>
           </div>
         )}
 
+        {/* Subtle gradient so the bottom-corner controls stay legible over any photo */}
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-charcoal/15 to-transparent pointer-events-none" />
+
         {/* Badges */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
           {product.is_new && (
-            <Badge className="bg-velvet text-white text-[10px] px-2 py-0.5 rounded-full border-0">
+            <Badge className="bg-velvet text-white text-[10px] font-semibold tracking-wide uppercase px-2 py-0.5 rounded-full border-0">
               New
             </Badge>
           )}
           {hasDiscount && (
-            <Badge className="bg-rose-petal text-white text-[10px] px-2 py-0.5 rounded-full border-0">
+            <Badge className="bg-rose-petal text-white text-[10px] font-semibold tracking-wide uppercase px-2 py-0.5 rounded-full border-0">
               -{discountPercent}%
             </Badge>
           )}
@@ -65,19 +69,17 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
           <WishlistButton product={product} />
         </div>
 
+        {/* Variant count, moved to bottom-left now that the cart button owns bottom-right */}
         {product.variants.length > 1 && (
-          <div className="absolute bottom-3 right-3 z-10 text-[10px] text-charcoal bg-white/90 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+          <div className="absolute bottom-3 left-3 z-10 text-[10px] text-white bg-charcoal/60 backdrop-blur-sm px-2 py-0.5 rounded-full inline-flex items-center gap-1">
             <Shapes className="w-3 h-3" />
             {product.variants.length}
           </div>
         )}
 
-        {/* Quick add overlay */}
-        <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out p-3 z-10">
-          <div className="bg-white/90 backdrop-blur-sm rounded-xl py-2.5 px-4 flex items-center justify-center gap-2 text-sm font-medium text-charcoal shadow-lg">
-            <ShoppingBag className="w-4 h-4" />
-            View Product
-          </div>
+        {/* Quick add to cart — always tappable on touch, fades in on hover for pointer devices */}
+        <div className="absolute bottom-3 right-3 z-10 opacity-90 md:opacity-0 md:translate-y-1 transition-all duration-200 md:group-hover:opacity-100 md:group-hover:translate-y-0">
+          <AddToCartButton product={product} className="w-9 h-9" />
         </div>
       </div>
 

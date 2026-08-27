@@ -97,7 +97,8 @@ export function CartDrawer() {
                               item.quantity - 1
                             )
                           }
-                          className="w-6 h-6 rounded-full border border-border flex items-center justify-center hover:bg-blush transition-colors"
+                          disabled={item.quantity <= 1}
+                          className="w-6 h-6 rounded-full border border-border flex items-center justify-center hover:bg-blush transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Decrease quantity"
                         >
                           <Minus className="w-3 h-3" />
