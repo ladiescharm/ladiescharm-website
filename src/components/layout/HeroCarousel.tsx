@@ -43,7 +43,7 @@ const slides: HeroSlide[] = [
     headingLine1: "Exquisite Designs",
     headingLine2: "For Every Occasion",
     ctaLabel: "Discover Now",
-    ctaHref: "/category/customized-jewelry",
+    ctaHref: "/category/handmade",
     mainImage: '/carousel/customized-jewelry-1.jpg',
     mainPosition: "center",
     detailImage: '/carousel/customized-jewelry-2.jpg',
