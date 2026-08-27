@@ -498,7 +498,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           {/* Left: Product Image Gallery — product images first, variant images appended */}
           <div className="min-w-0">
             <div
-              className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60"
+              className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60 hero-gallery"
               style={{ aspectRatio: heroAspect }}
               onClick={() => {
                 if (!heroImage) return;
@@ -526,16 +526,15 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 >
                   <CarouselContent className="ml-0 h-full">
                     {galleryImages.map((img, idx) => (
-                      <CarouselItem key={idx} className="pl-0 h-full">
+                      <CarouselItem key={idx} className="pl-0 h-full relative">
                         <ProductImage
                           src={img}
                           alt={product.name}
-                          width={800}
-                          height={800}
+                          fill
                           priority={idx === 0}
                           sizes="(min-width: 1024px) 50vw, 100vw"
                           draggable={false}
-                          className="w-full h-full object-cover"
+                          className="object-cover"
                         />
                       </CarouselItem>
                     ))}

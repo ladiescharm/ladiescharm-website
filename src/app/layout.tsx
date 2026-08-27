@@ -99,7 +99,7 @@ export default async function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${playfairDisplay.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased`} data-scroll-behavior="smooth"
+      className={`${playfairDisplay.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider>

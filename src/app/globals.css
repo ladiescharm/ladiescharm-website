@@ -136,10 +136,17 @@
   }
   html {
     @apply font-sans;
+    scroll-behavior: smooth;
   }
   /* Hide alt text when images fail to load */
   img {
     color: transparent;
+  }
+  /* Embla's CarouselContent outer div is height:auto in normal flow, which
+     breaks the h-full chain for absolutely-positioned fill images. Restore
+     it inside the product hero gallery, whose aspect-ratio box is definite. */
+  .hero-gallery [data-slot="carousel-content"] {
+    height: 100%;
   }
 }
 

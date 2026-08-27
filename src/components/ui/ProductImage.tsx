@@ -1,8 +1,9 @@
 "use client";
 
-import { useRef, useEffect, useState, type ImgHTMLAttributes } from "react";
+import { useState, type CSSProperties } from "react";
+import Image from "next/image";
 
-interface ProductImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "width" | "height"> {
+interface ProductImageProps {
   src: string;
   alt: string;
   fill?: boolean;
@@ -11,40 +12,37 @@ interface ProductImageProps extends Omit<ImgHTMLAttributes<HTMLImageElement>, "s
   height?: number;
   priority?: boolean;
   draggable?: boolean;
+  className?: string;
+  style?: CSSProperties;
 }
 
 export function ProductImage({
   src,
   alt,
-  fill,
-  className,
-  priority,
+  fill = false,
+  sizes,
+  width,
+  height,
+  priority = false,
   draggable = true,
+  className,
   style,
-  ...rest
 }: ProductImageProps) {
-  const ref = useRef<HTMLImageElement>(null);
   const [loaded, setLoaded] = useState(false);
 
-  useEffect(() => {
-    if (priority && ref.current) {
-      if (ref.current.complete) setLoaded(true);
-    }
-  }, [priority]);
-
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      ref={ref}
+    <Image
       src={src}
       alt={alt}
-      loading={priority ? "eager" : "lazy"}
-      decoding="async"
+      fill={fill}
+      sizes={fill ? (sizes ?? "100vw") : undefined}
+      width={width}
+      height={height}
+      priority={priority}
       draggable={draggable}
       onLoad={() => setLoaded(true)}
-      className={`${fill ? "absolute inset-0 w-full h-full" : ""} ${loaded ? "" : "opacity-0"} ${className ?? ""}`}
-      style={fill ? { objectFit: "cover" as const, ...style } : style}
-      {...rest}
+      className={`${loaded ? "" : "opacity-0"} ${className ?? ""}`}
+      style={fill ? { objectFit: "cover", ...style } : style}
     />
   );
 }
