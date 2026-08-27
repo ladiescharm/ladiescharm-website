@@ -17,9 +17,9 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
     product.compareAtPrice && product.compareAtPrice > product.price;
   const discountPercent = hasDiscount
     ? Math.round(
-        ((product.compareAtPrice! - product.price) / product.compareAtPrice!) *
-          100
-      )
+      ((product.compareAtPrice! - product.price) / product.compareAtPrice!) *
+      100
+    )
     : 0;
 
   return (
@@ -85,27 +85,33 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
         <h3 className="text-sm font-medium text-charcoal line-clamp-1 group-hover:text-rose-petal transition-colors">
           {product.name}
         </h3>
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
-            <span className="text-sm font-semibold text-rose-petal">
-              {formatPrice(product.price)}
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
+          <span className="text-sm font-semibold text-rose-petal">
+            {formatPrice(product.price)}
+          </span>
+          {hasDiscount && (
+            <span className="text-xs text-muted-foreground line-through">
+              {formatPrice(product.compareAtPrice!)}
             </span>
-            {hasDiscount && (
-              <span className="text-xs text-muted-foreground line-through">
-                {formatPrice(product.compareAtPrice!)}
-              </span>
-            )}
-            {product.salesCount !== undefined && product.salesCount > 0 && (
+          )}
+          {product.salesCount !== undefined && product.salesCount > 0 && (
+            <>
+              <span className="text-xs text-muted-foreground">·</span>
               <span className="text-xs text-muted-foreground/70">
-                · {product.salesCount} sold
+                {product.salesCount} sold
               </span>
-            )}
-            {reviewSummary && reviewSummary.count > 0 && (
+            </>
+          )}
+          {reviewSummary && reviewSummary.count > 0 && (
+            <>
+              <span className="text-xs text-muted-foreground md:block hidden">·</span>
               <span className="inline-flex items-center gap-x-1 text-xs text-muted-foreground">
                 <RatingStars rating={reviewSummary.average} size="w-3 h-3" />
                 {reviewSummary.average.toFixed(1)} ({reviewSummary.count})
               </span>
-            )}
-          </div>
+            </>
+          )}
+        </div>
       </div>
     </Link>
   );
