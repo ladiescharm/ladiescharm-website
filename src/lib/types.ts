@@ -80,10 +80,8 @@ export interface Product {
   inStock: boolean; // Based on variants stock > 0
   stockQuantity: number; // Sum of variants stock
   sku: string; // Base SKU or first variant SKU
+  salesCount: number; // Persisted products.sales_count (number of units sold)
   tags: string[];
-  sales_count: number;
-  average_rating: number;
-  review_count: number;
   dimensions_at_variant_level?: boolean;
   customizations: CustomizationOption[];
   variants: ProductVariant[];

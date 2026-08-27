@@ -23,11 +23,13 @@ import {
   X,
   Sparkles,
   Plus,
+  Download,
 } from "lucide-react";
 import { ProductImage } from "@/components/ui/ProductImage";
 import Link from "next/link";
 import { formatPrice, toTitleCase } from "@/lib/utils";
 import { CreateCustomOrderModal } from "./CreateCustomOrderModal";
+import { DarazSalesImportTab } from "./DarazSalesImportTab";
 
 interface OrdersAdminClientProps {
   initialOrders: any[];
@@ -245,22 +247,35 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
               </button>
             );
           })}
+          <button
+            onClick={() => setActiveTab("sales")}
+            className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
+              activeTab === "sales"
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:bg-muted"
+            }`}
+          >
+            <Download className="w-3.5 h-3.5" />
+            Import Sales
+          </button>
         </div>
 
-        <div className="relative w-full sm:w-72 shrink-0">
-          <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-          <Input
-            type="text"
-            placeholder="Search orders, phone, tracking..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="pl-8 h-9 text-xs"
-          />
-        </div>
+        {activeTab !== "sales" && (
+          <div className="relative w-full sm:w-72 shrink-0">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Search orders, phone, tracking..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-8 h-9 text-xs"
+            />
+          </div>
+        )}
       </div>
 
       {/* ── Bulk Airway Bill Bar ─────────────────────────────────────────── */}
-      {selectedForAwb.size > 0 && (
+      {activeTab !== "sales" && selectedForAwb.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-blush/20 px-4 py-2.5">
           <p className="text-xs font-medium text-foreground">
             {selectedForAwb.size} order{selectedForAwb.size > 1 ? "s" : ""} selected
@@ -294,7 +309,9 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
       )}
 
       {/* ── Orders List ──────────────────────────────────────────────────── */}
-      {filteredOrders.length === 0 ? (
+      {activeTab === "sales" ? (
+        <DarazSalesImportTab />
+      ) : filteredOrders.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-14 text-center">
           <ShoppingBag className="w-8 h-8 text-muted-foreground/50 mx-auto mb-3" />
           <p className="text-sm font-medium text-foreground">No orders found</p>

@@ -14,6 +14,8 @@ export interface ProductReview {
   created_at: string;
   helpful_count: number;
   reviewer_name: string;
+  source: "website" | "daraz";
+  daraz_id: number | null;
   review_images: ReviewImageRow[];
 }
 
@@ -47,7 +49,7 @@ export async function getApprovedReviews(productId: number): Promise<ProductRevi
 
   const { data: reviews, error } = await admin
     .from("product_reviews")
-    .select("id, auth_user_id, rating, comment, created_at, helpful_count, review_images(id, image_url, sort_order)")
+    .select("id, auth_user_id, rating, comment, created_at, helpful_count, source, buyer_name, products(daraz_id), review_images(id, image_url, sort_order)")
     .eq("product_id", productId)
     .eq("status", "approved")
     .order("created_at", { ascending: false });
@@ -58,28 +60,39 @@ export async function getApprovedReviews(productId: number): Promise<ProductRevi
   }
   if (reviews.length === 0) return [];
 
-  const userIds = Array.from(new Set(reviews.map((r: any) => r.auth_user_id)));
-  const { data: addresses } = await admin
-    .from("user_addresses")
-    .select("auth_user_id, full_name, is_default")
-    .in("auth_user_id", userIds);
-
+  // Only look up addresses for website reviews (daraz reviews have buyer_name)
+  const websiteUserIds = Array.from(
+    new Set(reviews.filter((r: any) => r.auth_user_id && r.source !== "daraz").map((r: any) => r.auth_user_id))
+  );
   const nameByUser = new Map<string, string>();
-  for (const a of addresses ?? []) {
-    const firstName = (a.full_name || "").trim().split(/\s+/)[0];
-    if (!firstName) continue;
-    // Prefer the default address's name if a user has multiple.
-    if (a.is_default || !nameByUser.has(a.auth_user_id)) {
-      nameByUser.set(a.auth_user_id, firstName);
+
+  if (websiteUserIds.length > 0) {
+    const { data: addresses } = await admin
+      .from("user_addresses")
+      .select("auth_user_id, full_name, is_default")
+      .in("auth_user_id", websiteUserIds);
+
+    for (const a of addresses ?? []) {
+      const firstName = (a.full_name || "").trim().split(/\s+/)[0];
+      if (!firstName) continue;
+      if (a.is_default || !nameByUser.has(a.auth_user_id)) {
+        nameByUser.set(a.auth_user_id, firstName);
+      }
     }
   }
+
   return reviews.map((r: any) => ({
     id: r.id,
     rating: r.rating,
     comment: r.comment,
     created_at: r.created_at,
     helpful_count: r.helpful_count,
-    reviewer_name: nameByUser.get(r.auth_user_id) ?? "Verified Customer",
+    source: r.source ?? "website",
+    daraz_id: r.products?.daraz_id ?? null,
+    reviewer_name:
+      r.source === "daraz"
+        ? (r.buyer_name ?? "Daraz Buyer")
+        : nameByUser.get(r.auth_user_id) ?? "Verified Customer",
     review_images: (r.review_images ?? [])
       .slice()
       .sort((a: any, b: any) => a.sort_order - b.sort_order)
@@ -128,4 +141,33 @@ export async function hasDeliveredOrderForProduct(productId: number): Promise<bo
     .maybeSingle();
 
   return !!oi;
+}
+
+/** Lightweight { average, count } for a batch of product IDs (approved only). */
+export async function getReviewSummaries(productIds: number[]): Promise<Map<number, { average: number; count: number }>> {
+  if (productIds.length === 0) return new Map();
+  const admin = createAdminClient();
+
+  const { data, error } = await admin
+    .from("product_reviews")
+    .select("product_id, rating")
+    .eq("status", "approved")
+    .in("product_id", productIds);
+
+  if (error || !data) return new Map();
+
+  const sums = new Map<number, { total: number; count: number }>();
+  for (const row of data) {
+    const pid = row.product_id as number;
+    const entry = sums.get(pid) ?? { total: 0, count: 0 };
+    entry.total += row.rating;
+    entry.count += 1;
+    sums.set(pid, entry);
+  }
+
+  const result = new Map<number, { average: number; count: number }>();
+  for (const [pid, { total, count }] of sums) {
+    result.set(pid, { average: total / count, count });
+  }
+  return result;
 }

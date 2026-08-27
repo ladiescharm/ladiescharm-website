@@ -5,6 +5,7 @@ import { CategoryCard } from "@/components/ui/CategoryCard";
 import { BeadedDivider } from "@/components/ui/BeadedDivider";
 import { getTopCategories } from "@/lib/data/categories";
 import { getFeaturedProducts, getNewArrivals } from "@/lib/data/products";
+import { getReviewSummaries } from "@/lib/data/reviews";
 import { Star, ArrowRight, ExternalLink } from "lucide-react";
 import { Testimonial } from "@/lib/types";
 import { DarazIcon } from "@/components/svg/DarazIcon";
@@ -94,6 +95,10 @@ export default async function Home() {
     getFeaturedProducts(),
     getNewArrivals(),
   ]);
+
+  const allProductIds = [...featuredProducts, ...newArrivals].map(p => p.id);
+  const reviewSummaries = await getReviewSummaries(allProductIds);
+
   const displayedCategories = topCategories.slice(0, MAX_HOME_CATEGORIES);
   const hasMoreCategories = topCategories.length > MAX_HOME_CATEGORIES;
   return (
@@ -150,7 +155,7 @@ export default async function Home() {
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
             {featuredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} />
+              <ProductCard key={product.id} product={product} reviewSummary={reviewSummaries.get(product.id)} />
             ))}
           </div>
 
@@ -218,7 +223,7 @@ export default async function Home() {
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
             {newArrivals.slice(0, 8).map((product) => (
-              <ProductCard key={product.id} product={product} />
+              <ProductCard key={product.id} product={product} reviewSummary={reviewSummaries.get(product.id)} />
             ))}
           </div>
         </div>

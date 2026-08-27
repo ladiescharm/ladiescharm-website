@@ -1,4 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
+import { createAdminClient } from "@/utils/supabase/admin";
 import { cookies } from "next/headers";
 import { Product, ProductVariant, CustomizationOption } from "@/lib/types";
 
@@ -80,10 +81,8 @@ export interface DbProduct {
   sku: string | null;
   is_featured: boolean;
   is_new: boolean;
+  sales_count: number | null;
   tags: string[] | null;
-  sales_count: number;
-  average_rating: number;
-  review_count: number;
   categories: { name: string; slug: string } | null;
   product_images: DbProductImage[];
   product_variants: DbProductVariant[];
@@ -114,10 +113,8 @@ export const PRODUCT_SELECT = [
   "sku",
   "is_featured",
   "is_new",
-  "tags",
   "sales_count",
-  "average_rating",
-  "review_count",
+  "tags",
   "categories ( name, slug )",
   "product_images ( id, product_id, image_url, sort_order )",
   "product_variants ( id, product_id, price, special_price, weight, length, width, height, weight_unit, dimension_unit, stock, sku, availability, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
@@ -251,9 +248,7 @@ export function mapProduct(row: DbProduct): Product {
     stockQuantity: totalStock,
     sku: baseSku,
     tags: row.tags ?? [],
-    sales_count: row.sales_count ?? 0,
-    average_rating: row.average_rating ?? 0,
-    review_count: row.review_count ?? 0,
+    salesCount: row.sales_count ?? 0,
     customizations,
     variants,
   };
@@ -354,4 +349,24 @@ export async function getRelatedProducts(product: Product, limit = 4): Promise<P
   const { data, error } = await query;
   if (error) { console.error("getRelatedProducts:", error.message); return []; }
   return (data as unknown as DbProduct[]).map(mapProduct);
+}
+
+/** Batch sales count for product IDs (delivered order_items). */
+export async function getSalesCounts(productIds: number[]): Promise<Map<number, number>> {
+  if (productIds.length === 0) return new Map();
+  const admin = createAdminClient();
+
+  const { data, error } = await admin
+    .from("order_items")
+    .select("product_id")
+    .in("product_id", productIds);
+
+  if (error || !data) return new Map();
+
+  const counts = new Map<number, number>();
+  for (const row of data) {
+    const pid = row.product_id as number;
+    counts.set(pid, (counts.get(pid) ?? 0) + 1);
+  }
+  return counts;
 }

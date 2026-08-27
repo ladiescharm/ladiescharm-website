@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { getProductBySlug, getRelatedProducts } from "@/lib/data/products";
 import { getTopCategories, getSubcategories } from "@/lib/data/categories";
-import { getApprovedReviews, getMyReviewForProduct, summarizeReviews, hasDeliveredOrderForProduct } from "@/lib/data/reviews";
+import { getApprovedReviews, getMyReviewForProduct, summarizeReviews, hasDeliveredOrderForProduct, getReviewSummaries } from "@/lib/data/reviews";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { ProductClient } from "./ProductClient";
@@ -61,13 +61,12 @@ export default async function ProductPage({
 
   const relatedProducts = await getRelatedProducts(product, 4);
 
-  // Reviews: approved reviews + summary are public; whether the visitor is
-  // logged in and already has a review of their own is per-viewer.
-  const [reviews, myReview, hasPurchased, { data: { user } }] = await Promise.all([
+  const [reviews, myReview, hasPurchased, { data: { user } }, relatedReviewSummaries] = await Promise.all([
     getApprovedReviews(product.id),
     getMyReviewForProduct(product.id),
     hasDeliveredOrderForProduct(product.id),
     createClient(await cookies()).auth.getUser(),
+    getReviewSummaries(relatedProducts.map((p) => p.id)),
   ]);
   const reviewSummary = summarizeReviews(reviews);
 
@@ -87,6 +86,7 @@ export default async function ProductPage({
     <ProductClient
       product={product}
       relatedProducts={relatedProducts}
+      relatedReviewSummaries={relatedReviewSummaries}
       categories={allCategories}
       reviews={reviews}
       reviewSummary={reviewSummary}

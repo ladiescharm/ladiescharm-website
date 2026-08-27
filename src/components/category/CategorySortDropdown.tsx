@@ -8,6 +8,7 @@ const SORT_OPTIONS = [
   { value: "price_asc",       label: "Price: Low → High" },
   { value: "price_desc",      label: "Price: High → Low" },
   { value: "rating_desc",     label: "Highest Rated" },
+  { value: "reviews_desc",    label: "Most Reviews" },
   { value: "popularity_desc", label: "Most Popular" },
   { value: "stock_desc",      label: "Highest Stock" },
 ] as const;

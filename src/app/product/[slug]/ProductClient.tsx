@@ -50,6 +50,7 @@ import {
 interface ProductClientProps {
   product: Product;
   relatedProducts: Product[];
+  relatedReviewSummaries?: Map<number, { average: number; count: number }>;
   categories: Category[];
   reviews: ProductReview[];
   reviewSummary: ReviewSummary;
@@ -65,7 +66,7 @@ type OptionAvailability = "available" | "out-of-stock" | "no-combo";
 // instead of wrapping onto an ever-taller block of rows.
 const MANY_OPTIONS_THRESHOLD = 8;
 
-export function ProductClient({ product, relatedProducts, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased }: ProductClientProps) {
+export function ProductClient({ product, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased }: ProductClientProps) {
   const { addItem } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const [quantity, setQuantity] = useState(1);
@@ -786,6 +787,12 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
                 )}
               </div>
 
+              {product.salesCount > 0 && (
+                <p className="mt-2 text-xs text-muted-foreground">
+                  {product.salesCount} sold
+                </p>
+              )}
+
               {product.product_description && (
                 <div className="mt-4">
                   <p
@@ -1076,13 +1083,13 @@ export function ProductClient({ product, relatedProducts, categories, reviews, r
 
         {/* Related Products */}
         {relatedProducts.length > 0 && (
-          <div className="mt-16 lg:mt-24">
+          <div className="mt-16">
             <h2 className="font-heading text-2xl font-bold text-charcoal mb-8">
               You May Also Like
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
               {relatedProducts.map((p) => (
-                <ProductCard key={p.id} product={p} />
+                <ProductCard key={p.id} product={p} reviewSummary={relatedReviewSummaries?.get(p.id)} />
               ))}
             </div>
           </div>

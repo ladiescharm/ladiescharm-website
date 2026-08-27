@@ -3,11 +3,13 @@ import { Heart, ArrowLeft } from "lucide-react";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { getWishlistItems } from "@/app/actions/wishlist";
+import { getReviewSummaries } from "@/lib/data/reviews";
 
 export const dynamic = "force-dynamic";
 
 export default async function WishlistPage() {
   const items = await getWishlistItems();
+  const reviewSummaries = items.length > 0 ? await getReviewSummaries(items.map((p) => p.id)) : new Map();
 
   if (items.length === 0) {
     return (
@@ -41,7 +43,7 @@ export default async function WishlistPage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
           {items.map((product) => (
-            <ProductCard key={product.id} product={product} />
+            <ProductCard key={product.id} product={product} reviewSummary={reviewSummaries.get(product.id)} />
           ))}
         </div>
       </div>

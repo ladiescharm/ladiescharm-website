@@ -6,7 +6,8 @@ import {
   getSubcategories,
   getTopCategories,
 } from "@/lib/data/categories";
-import { getProductsByCategory, getAllProducts } from "@/lib/data/products";
+import { getProductsByCategory, getAllProducts, getSalesCounts } from "@/lib/data/products";
+import { getReviewSummaries } from "@/lib/data/reviews";
 import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
 import { CategorySearchBar } from "@/components/category/CategorySearchBar";
 import { CategoryPagination } from "@/components/category/CategoryPagination";
@@ -97,9 +98,14 @@ function searchProducts(products: Product[], query: string): Product[] {
   return products.filter((p) => resultIds.has(p.id));
 }
 
-type SortKey = "relevance" | "price_asc" | "price_desc" | "rating_desc" | "popularity_desc" | "stock_desc";
+type SortKey = "relevance" | "price_asc" | "price_desc" | "rating_desc" | "reviews_desc" | "popularity_desc" | "stock_desc";
 
-function sortProducts(products: Product[], sort: SortKey): Product[] {
+function sortProducts(
+  products: Product[],
+  sort: SortKey,
+  summaries: Map<number, { average: number; count: number }>,
+  salesCounts: Map<number, number>,
+): Product[] {
   const clone = [...products];
   switch (sort) {
     case "price_asc":
@@ -107,9 +113,11 @@ function sortProducts(products: Product[], sort: SortKey): Product[] {
     case "price_desc":
       return clone.sort((a, b) => b.price - a.price);
     case "rating_desc":
-      return clone.sort((a, b) => b.average_rating - a.average_rating);
+      return clone.sort((a, b) => (summaries.get(b.id)?.average ?? 0) - (summaries.get(a.id)?.average ?? 0));
+    case "reviews_desc":
+      return clone.sort((a, b) => (summaries.get(b.id)?.count ?? 0) - (summaries.get(a.id)?.count ?? 0));
     case "popularity_desc":
-      return clone.sort((a, b) => b.sales_count - a.sales_count);
+      return clone.sort((a, b) => (salesCounts.get(b.id) ?? 0) - (salesCounts.get(a.id) ?? 0));
     case "stock_desc":
       return clone.sort((a, b) => b.stockQuantity - a.stockQuantity);
     default:
@@ -195,8 +203,15 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   // 3. Apply search (MiniSearch)
   const filteredProducts = query ? searchProducts(products, query) : products;
 
+  // Fetch review summaries + sales counts for sorting
+  const allIds = filteredProducts.map((p) => p.id);
+  const [reviewSummaries, salesCounts] = await Promise.all([
+    getReviewSummaries(allIds),
+    getSalesCounts(allIds),
+  ]);
+
   // 4. Apply sort
-  const sortedProducts = sortProducts(filteredProducts, (sort as SortKey) ?? "relevance");
+  const sortedProducts = sortProducts(filteredProducts, (sort as SortKey) ?? "relevance", reviewSummaries, salesCounts);
 
   // 5. Apply pagination (50 items per page)
   const totalProducts = sortedProducts.length;
@@ -382,7 +397,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6">
                   {paginatedProducts.map((product) => (
-                    <ProductCard key={product.id} product={product} />
+                    <ProductCard key={product.id} product={product} reviewSummary={reviewSummaries.get(product.id)} />
                   ))}
                 </div>
                 <CategoryPagination

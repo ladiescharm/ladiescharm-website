@@ -1,4 +1,5 @@
 import { TestNewProductAsk } from "./TestNewProductAsk";
+import { FetchDarazReviews } from "./FetchDarazReviews";
 
 export default function AdminPlaygroundPage() {
   return (
@@ -20,6 +21,19 @@ export default function AdminPlaygroundPage() {
           </p>
         </div>
         <TestNewProductAsk />
+      </section>
+
+      <section className="space-y-4">
+        <div>
+          <h2 className="text-sm font-medium text-foreground">Daraz — fetch product reviews</h2>
+          <p className="text-sm text-muted-foreground mt-1">
+            Fetches all reviews (up to 90 days back) for a product from the
+            Daraz seller review API. Paginates through 7-day windows
+            automatically. Shows review content, ratings, images, and seller
+            replies. No database writes.
+          </p>
+        </div>
+        <FetchDarazReviews />
       </section>
     </div>
   );

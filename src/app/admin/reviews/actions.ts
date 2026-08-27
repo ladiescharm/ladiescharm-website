@@ -6,7 +6,7 @@ import { guardAdminApproveReview, guardAdminRejectReview, InvalidTransitionError
 
 import type { ReviewStatus } from "@/lib/order-state-machine";
 
-export async function getAdminReviews(status: ReviewStatus | "all" = "pending") {
+export async function getAdminReviews(status: ReviewStatus | "all" = "pending", source?: "website" | "daraz" | "all") {
   await requireAdmin();
   const admin = createAdminClient();
 
@@ -14,8 +14,8 @@ export async function getAdminReviews(status: ReviewStatus | "all" = "pending") 
     .from("product_reviews")
     .select(
       `
-      id, created_at, rating, comment, status, helpful_count, auth_user_id,
-      products(id, name),
+      id, created_at, rating, comment, status, helpful_count, auth_user_id, source, buyer_name, daraz_order_id,
+      products(id, name, slug, daraz_id),
       review_images(id, image_url, sort_order)
     `
     )
@@ -24,15 +24,26 @@ export async function getAdminReviews(status: ReviewStatus | "all" = "pending") 
   if (status !== "all") {
     query = query.eq("status", status);
   }
+  if (source && source !== "all") {
+    query = query.eq("source", source);
+  }
 
   const { data, error } = await query;
   if (error) return { error: error.message, reviews: [] };
 
-  // auth.users isn't exposed through PostgREST, so the reviewer's email is
-  // resolved through the Supabase Admin Auth API (same approach as the
-  // carts admin view).
+  // Resolve reviewer identity: daraz reviews use buyer_name,
+  // website reviews resolve email via Admin Auth API.
   const reviewsWithAuthors = await Promise.all(
     (data ?? []).map(async review => {
+      if (review.source === "daraz") {
+        return {
+          ...review,
+          reviewer: { email: review.buyer_name ?? "Daraz Buyer" },
+        };
+      }
+      if (!review.auth_user_id) {
+        return { ...review, reviewer: { email: "Unknown" } };
+      }
       const { data: userData } = await admin.auth.admin.getUserById(review.auth_user_id);
       return {
         ...review,
@@ -77,4 +88,113 @@ export async function deleteReview(reviewId: number) {
   const { error } = await admin.from("product_reviews").delete().eq("id", reviewId);
   if (error) return { error: error.message };
   return { success: true };
+}
+
+type DarazReviewRow = {
+  orderId: string | number;
+  buyerName: string;
+  productId: string | number;
+  overallRating?: number | null;
+  productRating?: number | null;
+  logisticRating?: number | null;
+  sellerRating?: number | null;
+  comment?: string;
+  reviewImages?: string[];
+  created?: string;
+  sellerReply?: string | null;
+};
+
+export type ImportResult = {
+  imported: number;
+  skipped: number;
+  unmatched: number;
+  errors: string[];
+};
+
+export async function importDarazReviews(rows: DarazReviewRow[]): Promise<ImportResult> {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  // 1. Build a map of daraz_id → product_id from products table
+  const darazIds = [...new Set(rows.map((r) => Number(r.productId)).filter(Boolean))];
+  const { data: products } = await admin
+    .from("products")
+    .select("id, daraz_id")
+    .in("daraz_id", darazIds);
+
+  const productIdByDaraz = new Map<number, number>();
+  for (const p of products ?? []) {
+    if (p.daraz_id) productIdByDaraz.set(p.daraz_id, p.id);
+  }
+
+  const result: ImportResult = { imported: 0, skipped: 0, unmatched: 0, errors: [] };
+
+  for (const row of rows) {
+    const darazId = Number(row.productId);
+    const websiteProductId = productIdByDaraz.get(darazId);
+
+    if (!websiteProductId) {
+      result.unmatched++;
+      continue;
+    }
+
+    const rating = Math.round(Number(row.overallRating ?? row.productRating) || 5);
+    const clampedRating = Math.min(5, Math.max(1, rating));
+    const comment = String(row.comment ?? "").trim() || null;
+    const darazOrderId = String(row.orderId ?? "");
+
+    // Skip if already imported (same product + daraz_order_id)
+    if (darazOrderId) {
+      const { data: existing } = await admin
+        .from("product_reviews")
+        .select("id")
+        .eq("product_id", websiteProductId)
+        .eq("daraz_order_id", darazOrderId)
+        .eq("source", "daraz")
+        .limit(1)
+        .maybeSingle();
+
+      if (existing) {
+        result.skipped++;
+        continue;
+      }
+    }
+
+    // Insert the review — use Daraz's original date if available
+    const createdAt = row.created ? new Date(row.created).toISOString() : undefined;
+    const { data: review, error } = await admin
+      .from("product_reviews")
+      .insert({
+        product_id: websiteProductId,
+        rating: clampedRating,
+        comment,
+        status: "approved",
+        source: "daraz",
+        buyer_name: String(row.buyerName ?? "Daraz Buyer"),
+        daraz_order_id: darazOrderId || null,
+        ...(createdAt && { created_at: createdAt }),
+      })
+      .select("id")
+      .single();
+
+    if (error) {
+      result.errors.push(`Failed for daraz_id=${darazId}, order=${darazOrderId}: ${error.message}`);
+      continue;
+    }
+
+    // Insert review images (external URLs, no upload needed)
+    const images = (row.reviewImages ?? []).filter(Boolean);
+    if (images.length > 0 && review) {
+      const imageRows = images.map((url, i) => ({
+        review_id: review.id,
+        image_url: url,
+        sort_order: i,
+      }));
+      await admin.from("review_images").insert(imageRows);
+    }
+
+    result.imported++;
+  }
+
+  return result;
 }

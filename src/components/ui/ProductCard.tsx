@@ -4,13 +4,15 @@ import { ProductImage } from "@/components/ui/ProductImage";
 import type { Product } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { WishlistButton } from "@/components/ui/WishlistButton";
-import { ShoppingBag } from "lucide-react";
+import { RatingStars } from "@/components/ui/RatingStars";
+import { ShoppingBag, Shapes } from "lucide-react";
 
 interface ProductCardProps {
   product: Product;
+  reviewSummary?: { average: number; count: number };
 }
 
-export function ProductCard({ product }: ProductCardProps) {
+export function ProductCard({ product, reviewSummary }: ProductCardProps) {
   const hasDiscount =
     product.compareAtPrice && product.compareAtPrice > product.price;
   const discountPercent = hasDiscount
@@ -63,6 +65,13 @@ export function ProductCard({ product }: ProductCardProps) {
           <WishlistButton product={product} />
         </div>
 
+        {product.variants.length > 1 && (
+          <div className="absolute bottom-3 right-3 z-10 text-[10px] text-charcoal bg-white/90 px-2 py-0.5 rounded-full inline-flex items-center gap-1">
+            <Shapes className="w-3 h-3" />
+            {product.variants.length}
+          </div>
+        )}
+
         {/* Quick add overlay */}
         <div className="absolute inset-x-0 bottom-0 translate-y-full group-hover:translate-y-0 transition-transform duration-300 ease-out p-3 z-10">
           <div className="bg-white/90 backdrop-blur-sm rounded-xl py-2.5 px-4 flex items-center justify-center gap-2 text-sm font-medium text-charcoal shadow-lg">
@@ -76,16 +85,27 @@ export function ProductCard({ product }: ProductCardProps) {
         <h3 className="text-sm font-medium text-charcoal line-clamp-1 group-hover:text-rose-petal transition-colors">
           {product.name}
         </h3>
-        <div className="flex items-center gap-2 mt-1">
-          <span className="text-sm font-semibold text-rose-petal">
-            {formatPrice(product.price)}
-          </span>
-          {hasDiscount && (
-            <span className="text-xs text-muted-foreground line-through">
-              {formatPrice(product.compareAtPrice!)}
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
+            <span className="text-sm font-semibold text-rose-petal">
+              {formatPrice(product.price)}
             </span>
-          )}
-        </div>
+            {hasDiscount && (
+              <span className="text-xs text-muted-foreground line-through">
+                {formatPrice(product.compareAtPrice!)}
+              </span>
+            )}
+            {product.salesCount !== undefined && product.salesCount > 0 && (
+              <span className="text-xs text-muted-foreground/70">
+                · {product.salesCount} sold
+              </span>
+            )}
+            {reviewSummary && reviewSummary.count > 0 && (
+              <span className="inline-flex items-center gap-x-1 text-xs text-muted-foreground">
+                <RatingStars rating={reviewSummary.average} size="w-3 h-3" />
+                {reviewSummary.average.toFixed(1)} ({reviewSummary.count})
+              </span>
+            )}
+          </div>
       </div>
     </Link>
   );

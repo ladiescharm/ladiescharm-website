@@ -852,3 +852,59 @@ export async function syncPostExOrdersStatus() {
 
   return { success: true, updatedCount };
 }
+// ─── Daraz sales import (units sold) ─────────────────────────────────────────
+
+export type SalesImportResult = {
+  imported: number;
+  unmatched: number;
+  errors: string[];
+};
+
+type DarazSalesRow = {
+  productId: string | number;
+  unitsSold: number;
+};
+
+/** Update products.sales_count from Daraz (matched by daraz_id). */
+export async function importDarazSales(rows: DarazSalesRow[]): Promise<SalesImportResult> {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const darazIds = [...new Set(rows.map((r) => Number(r.productId)).filter(Boolean))];
+  const { data: products } = await admin
+    .from("products")
+    .select("id, daraz_id")
+    .in("daraz_id", darazIds);
+
+  const productIdByDaraz = new Map<number, number>();
+  for (const p of products ?? []) {
+    if (p.daraz_id) productIdByDaraz.set(p.daraz_id, p.id);
+  }
+
+  const result: SalesImportResult = { imported: 0, unmatched: 0, errors: [] };
+
+  for (const row of rows) {
+    const darazId = Number(row.productId);
+    const websiteProductId = productIdByDaraz.get(darazId);
+    const unitsSold = Math.max(0, Number(row.unitsSold) || 0);
+
+    if (!websiteProductId) {
+      result.unmatched++;
+      continue;
+    }
+
+    const { error } = await admin
+      .from("products")
+      .update({ sales_count: unitsSold })
+      .eq("id", websiteProductId);
+
+    if (error) {
+      result.errors.push(`Failed for daraz_id=${darazId}: ${error.message}`);
+      continue;
+    }
+    result.imported++;
+  }
+
+  revalidatePath("/admin/products");
+  return result;
+}

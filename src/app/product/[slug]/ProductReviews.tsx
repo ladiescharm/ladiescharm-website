@@ -1,8 +1,9 @@
 "use client";
 
+import { useState, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
-import { Star, BadgeCheck } from "lucide-react";
+import { Star, BadgeCheck, ChevronLeft, ChevronRight, X } from "lucide-react";
 import { WriteReviewButton } from "@/app/profile/orders/WriteReviewButton";
 import type { ProductReview, ReviewSummary } from "@/lib/data/reviews";
 
@@ -27,6 +28,73 @@ function timeAgo(dateStr: string): string {
   return date.toLocaleDateString("en-PK", { day: "numeric", month: "long", year: "numeric" });
 }
 
+interface ReviewImageLightboxProps {
+  images: string[];
+  index: number;
+  alt: string;
+  onClose: () => void;
+  onPrev: () => void;
+  onNext: () => void;
+}
+
+function ReviewImageLightbox({ images, index, alt, onClose, onPrev, onNext }: ReviewImageLightboxProps) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    ref.current?.focus();
+  }, []);
+
+  const handleKey = useCallback((e: React.KeyboardEvent) => {
+    if (e.key === "Escape") onClose();
+    if (e.key === "ArrowLeft") onPrev();
+    if (e.key === "ArrowRight") onNext();
+  }, [onClose, onPrev, onNext]);
+
+  return (
+    <div
+      ref={ref}
+      className="fixed inset-0 z-50 bg-charcoal/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8 cursor-zoom-out"
+      onClick={onClose}
+      onKeyDown={handleKey}
+      tabIndex={-1}
+    >
+      <button
+        onClick={(e) => { e.stopPropagation(); onClose(); }}
+        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+        aria-label="Close"
+      >
+        <X className="w-5 h-5 text-white" />
+      </button>
+      {images.length > 1 && (
+        <>
+          <button
+            onClick={(e) => { e.stopPropagation(); onPrev(); }}
+            className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+            aria-label="Previous image"
+          >
+            <ChevronLeft className="w-5 h-5 text-white" />
+          </button>
+          <button
+            onClick={(e) => { e.stopPropagation(); onNext(); }}
+            className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+            aria-label="Next image"
+          >
+            <ChevronRight className="w-5 h-5 text-white" />
+          </button>
+        </>
+      )}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src={images[index]}
+        alt={alt}
+        draggable={false}
+        onClick={(e) => e.stopPropagation()}
+        className="max-w-full max-h-full object-contain rounded-xl shadow-2xl select-none"
+      />
+    </div>
+  );
+}
+
 interface ProductReviewsProps {
   productId: number;
   productName: string;
@@ -37,6 +105,45 @@ interface ProductReviewsProps {
   hasPurchased: boolean;
 }
 
+type SortKey = "relevance" | "recent" | "rating_high" | "rating_low";
+
+const SORT_OPTIONS: { key: SortKey; label: string }[] = [
+  { key: "relevance", label: "Most Relevant" },
+  { key: "recent", label: "Most Recent" },
+  { key: "rating_high", label: "Highest Rating" },
+  { key: "rating_low", label: "Lowest Rating" },
+];
+
+function relevanceScore(review: ProductReview): number {
+  let score = 0;
+  if (review.review_images.length > 0) score += 2;
+  if (review.comment && review.comment.trim().length >= 80) score += 1;
+  if (review.comment && review.comment.trim().length >= 30) score += 1;
+  score += Math.min(review.helpful_count, 10) / 10;
+  return score;
+}
+
+function sortReviews(reviews: ProductReview[], sort: SortKey): ProductReview[] {
+  const sorted = [...reviews];
+  switch (sort) {
+    case "recent":
+      sorted.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
+      break;
+    case "rating_high":
+      sorted.sort((a, b) => b.rating - a.rating);
+      break;
+    case "rating_low":
+      sorted.sort((a, b) => a.rating - b.rating);
+      break;
+    case "relevance":
+      sorted.sort((a, b) => relevanceScore(b) - relevanceScore(a) || b.rating - a.rating);
+      break;
+  }
+  return sorted;
+}
+
+const PREVIEW_COUNT = 5;
+
 export function ProductReviews({
   productId,
   productName,
@@ -46,6 +153,29 @@ export function ProductReviews({
   myReview,
   hasPurchased,
 }: ProductReviewsProps) {
+  const [lightboxImages, setLightboxImages] = useState<string[]>([]);
+  const [lightboxIndex, setLightboxIndex] = useState(0);
+  const [filterRating, setFilterRating] = useState<number | null>(null);
+  const [withImages, setWithImages] = useState(false);
+  const [sort, setSort] = useState<SortKey>("relevance");
+  const [showAll, setShowAll] = useState(false);
+
+  const openLightbox = (images: string[], index: number) => {
+    setLightboxImages(images);
+    setLightboxIndex(index);
+  };
+  const closeLightbox = () => setLightboxImages([]);
+  const goToPrevImage = () => setLightboxIndex((i) => (i - 1 + lightboxImages.length) % lightboxImages.length);
+  const goToNextImage = () => setLightboxIndex((i) => (i + 1) % lightboxImages.length);
+
+  let filteredReviews = filterRating
+    ? reviews.filter((r) => Math.round(r.rating) === filterRating)
+    : reviews;
+  if (withImages) filteredReviews = filteredReviews.filter((r) => r.review_images.length > 0);
+  const visibleReviews = sortReviews(filteredReviews, sort);
+  const previewReviews = visibleReviews.slice(0, PREVIEW_COUNT);
+  const shownReviews = showAll ? visibleReviews : previewReviews;
+
   const reviewAction = !isLoggedIn ? (
     <Link
       href="/login"
@@ -55,8 +185,8 @@ export function ProductReviews({
     </Link>
   ) : myReview ? (
     <p className="text-xs text-muted-foreground">
-      You've already reviewed this product
-      {myReview.status === "pending" && " — it's awaiting approval."}
+      You&apos;ve already reviewed this product
+      {myReview.status === "pending" && " — it&apos;s awaiting approval."}
     </p>
   ) : hasPurchased ? (
     <WriteReviewButton
@@ -69,7 +199,7 @@ export function ProductReviews({
   ) : null;
 
   return (
-    <div className="mt-16 lg:mt-24">
+    <div className="mt-16">
       <h2 className="font-heading text-2xl font-bold text-charcoal mb-8">
         Customer Reviews
       </h2>
@@ -77,7 +207,7 @@ export function ProductReviews({
       <div className={`grid gap-8 ${summary.count > 0 ? "lg:grid-cols-[280px_1fr]" : ""}`}>
         {/* ── Summary + write-a-review entry point ── */}
         {summary.count > 0 && (
-          <div className="lg:sticky lg:top-24 lg:self-start">
+          <div className="lg:sticky lg:top-5 lg:self-start">
             <div className="rounded-xl border border-border/60 bg-champagne/20 p-5">
               <div className="flex items-baseline gap-2">
                 <span className="text-3xl font-bold text-charcoal">
@@ -90,14 +220,25 @@ export function ProductReviews({
                 Based on {summary.count} {summary.count === 1 ? "review" : "reviews"}
               </p>
 
-              {/* Rating breakdown bars */}
+              {/* Rating breakdown bars — clickable to filter */}
               <div className="mt-4 space-y-1">
                 {([5, 4, 3, 2, 1] as const).map((star) => {
                   const count = summary.breakdown[star];
                   const pct = (count / summary.count) * 100;
+                  const isActive = filterRating === star;
                   return (
-                    <div key={star} className="flex items-center gap-2 text-[11px] text-muted-foreground">
-                      <span className="w-6 shrink-0">{star}★</span>
+                    <button
+                      key={star}
+                      type="button"
+                      onClick={() => setFilterRating(isActive ? null : star)}
+                      className={
+                        "flex items-center gap-2 text-[11px] w-full rounded px-1 py-0.5 transition-colors " +
+                        (isActive
+                          ? "bg-rose-petal/10 text-rose-petal"
+                          : "text-muted-foreground hover:bg-muted/50")
+                      }
+                    >
+                      <span className="w-6 shrink-0 text-left">{star}★</span>
                       <div className="h-1.5 flex-1 rounded-full bg-border/60 overflow-hidden">
                         <div
                           className="h-full rounded-full bg-yellow-400"
@@ -105,10 +246,20 @@ export function ProductReviews({
                         />
                       </div>
                       <span className="w-5 shrink-0 text-right">{count}</span>
-                    </div>
+                    </button>
                   );
                 })}
               </div>
+
+              {filterRating && (
+                <button
+                  type="button"
+                  onClick={() => setFilterRating(null)}
+                  className="mt-2 text-[11px] text-rose-petal hover:text-velvet underline underline-offset-2"
+                >
+                  Clear filter ({filterRating}★)
+                </button>
+              )}
 
               <div className="mt-5 flex flex-col [&>button]:w-full">
                 {reviewAction}
@@ -118,55 +269,122 @@ export function ProductReviews({
         )}
 
         {/* ── Reviews list ── */}
-        <div className="space-y-6">
-          {reviews.length === 0 ? (
+        <div>
+          <div className="mb-4 flex flex-wrap items-center gap-2">
+            {SORT_OPTIONS.map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setSort(opt.key)}
+                className={
+                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
+                  (sort === opt.key
+                    ? "border-rose-petal bg-rose-petal text-white"
+                    : "border-border text-muted-foreground hover:border-rose-petal/50 hover:text-charcoal")
+                }
+              >
+                {opt.label}
+              </button>
+            ))}
+            {reviews.some((r) => r.review_images.length > 0) && (
+              <button
+                type="button"
+                onClick={() => setWithImages((v) => !v)}
+                className={
+                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
+                  (withImages
+                    ? "border-rose-petal bg-rose-petal text-white"
+                    : "border-border text-muted-foreground hover:border-rose-petal/50 hover:text-charcoal")
+                }
+              >
+                With Photos
+              </button>
+            )}
+          </div>
+
+          <div className={showAll ? "max-h-[640px] overflow-y-auto rounded-xl border border-border p-4 space-y-6" : "space-y-6"}>
+          {shownReviews.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 px-4 text-center">
-              <p className="text-sm font-medium text-charcoal">No reviews yet</p>
-              {reviewAction}
+              <p className="text-sm font-medium text-charcoal">
+                {filterRating ? `No ${filterRating}-star reviews` : withImages ? "No photo reviews" : "No reviews yet"}
+              </p>
+              {!filterRating && reviewAction}
             </div>
           ) : (
-            reviews.map((review) => (
+            shownReviews.map((review) => (
               <div key={review.id} className="border-b border-border/60 pb-6 last:border-b-0">
-                <div className="flex items-center justify-between gap-3">
+                <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <Stars rating={review.rating} size="w-3.5 h-3.5" />
-                    <span className="text-sm font-medium text-charcoal">{review.reviewer_name}</span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-medium text-green-700 border border-green-200">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-petal/10 text-sm font-semibold text-rose-petal shrink-0">
+                      {review.reviewer_name.charAt(0).toUpperCase()}
+                    </span>
+                    <div className="flex flex-col">
+                      <span className="text-sm font-semibold text-charcoal">{review.reviewer_name}</span>
+                      <Stars rating={review.rating} size="w-3.5 h-3.5" />
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 flex-col items-end gap-1">
+                    <span className="text-[11px] text-muted-foreground">
+                      {timeAgo(review.created_at)}
+                    </span>
+                    <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-medium text-green-700 border border-green-200 w-fit">
                       <BadgeCheck className="h-3 w-3" />
                       Verified Purchase
                     </span>
                   </div>
-                  <span className="shrink-0 text-[11px] text-muted-foreground">
-                    {timeAgo(review.created_at)}
-                  </span>
                 </div>
 
                 {review.comment && (
-                  <p className="mt-1 text-sm text-charcoal/80 leading-relaxed break-words">
+                  <p className="mt-3 text-sm text-charcoal/80 leading-relaxed break-words">
                     {review.comment}
                   </p>
                 )}
 
                 {review.review_images.length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-2">
-                    {review.review_images.map((img) => (
-                      <a
+                    {review.review_images.map((img, i) => (
+                      <button
                         key={img.id}
-                        href={img.image_url}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="relative block h-16 w-16 shrink-0 overflow-hidden rounded-md border border-border/60"
+                        type="button"
+                        onClick={() => openLightbox(
+                          review.review_images.map((ri) => ri.image_url),
+                          i
+                        )}
+                        className="relative block h-16 w-16 shrink-0 overflow-hidden rounded-md border border-border/60 cursor-zoom-in"
                       >
                         <ProductImage src={img.image_url} alt="" fill sizes="64px" className="object-cover" />
-                      </a>
+                      </button>
                     ))}
                   </div>
                 )}
               </div>
             ))
           )}
+          </div>
+
+          {!showAll && visibleReviews.length > PREVIEW_COUNT && (
+            <button
+              type="button"
+              onClick={() => setShowAll(true)}
+              className="mt-6 w-full rounded-xl border border-border py-3 text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
+            >
+              Show all {visibleReviews.length} reviews
+            </button>
+          )}
         </div>
       </div>
+
+      {/* Review image lightbox */}
+      {lightboxImages.length > 0 && (
+        <ReviewImageLightbox
+          images={lightboxImages}
+          index={lightboxIndex}
+          alt="Review image"
+          onClose={closeLightbox}
+          onPrev={goToPrevImage}
+          onNext={goToNextImage}
+        />
+      )}
     </div>
   );
 }
