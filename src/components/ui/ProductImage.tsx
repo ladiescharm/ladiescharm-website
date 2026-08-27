@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, type CSSProperties } from "react";
-import Image from "next/image";
+import { useState, type CSSProperties, type ImgHTMLAttributes } from "react";
+import imageLoader from "@/lib/image-loader";
 
-interface ProductImageProps {
+interface ProductImageProps
+  extends Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "width" | "height"> {
   src: string;
   alt: string;
   fill?: boolean;
@@ -12,37 +13,44 @@ interface ProductImageProps {
   height?: number;
   priority?: boolean;
   draggable?: boolean;
-  className?: string;
-  style?: CSSProperties;
 }
+
+const SRCSET_WIDTHS = [320, 480, 640, 768, 1080, 1440, 1920, 2560];
 
 export function ProductImage({
   src,
   alt,
-  fill = false,
+  fill,
+  className,
+  priority,
+  draggable = true,
+  style,
   sizes,
   width,
   height,
-  priority = false,
-  draggable = true,
-  className,
-  style,
+  ...rest
 }: ProductImageProps) {
   const [loaded, setLoaded] = useState(false);
+  const loader = (w: number) => imageLoader({ src, width: w, quality: 75 });
+  const srcset = fill
+    ? SRCSET_WIDTHS.map((w) => `${loader(w)} ${w}w`).join(", ")
+    : undefined;
 
   return (
-    <Image
-      src={src}
+    <img
+      src={loader(fill ? 1080 : (width ?? 800))}
+      srcSet={srcset}
+      sizes={fill ? sizes : undefined}
       alt={alt}
-      fill={fill}
-      sizes={fill ? (sizes ?? "100vw") : undefined}
       width={width}
       height={height}
-      priority={priority}
+      loading={priority ? "eager" : "lazy"}
+      decoding="async"
       draggable={draggable}
       onLoad={() => setLoaded(true)}
-      className={`${loaded ? "" : "opacity-0"} ${className ?? ""}`}
+      className={`${fill ? "absolute inset-0 w-full h-full" : ""} ${loaded ? "" : "opacity-0"} ${className ?? ""}`}
       style={fill ? { objectFit: "cover", ...style } : style}
+      {...rest}
     />
   );
 }
