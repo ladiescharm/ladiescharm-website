@@ -122,6 +122,43 @@ function skuStock(sku: Record<string, unknown>): number {
   return warehouses.reduce((sum, w) => sum + (Number(w.quantity) || 0), 0);
 }
 
+/**
+ * Daraz repeats a shared segment in every SKU option value, e.g.
+ * "Red, S" / "Red, M" / "Red, L" or "S, Red" / "M, Red". Strip the common
+ * left/right part (comma included) so downstream filters see only the varying
+ * token. ponytail: single comma split, no multi-segment handling.
+ */
+function stripCommonVariantPart(values: string[]): string[] {
+  const trimmed = values.map((v) => v.trim());
+  const before = trimmed.map((v) => v.split(",")[0].trim());
+  const after = trimmed.map((v) => (v.includes(",") ? v.slice(v.indexOf(",") + 1).trim() : ""));
+  const distinctBefore = new Set(before).size;
+  const distinctAfter = new Set(after).size;
+  const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+  if (distinctBefore === 1 && distinctAfter > 1) {
+    return trimmed.map((v) => v.replace(new RegExp(`^${escape(before[0])}\\s*,\\s*`), ""));
+  }
+  if (distinctAfter === 1 && distinctBefore > 1) {
+    return trimmed.map((v) => v.replace(new RegExp(`\\s*,\\s*${escape(after[0])}$`), ""));
+  }
+  return trimmed;
+}
+
+function normalizeSkuOptions(skus: DarazSkuSummary[]): DarazSkuSummary[] {
+  if (skus.length === 0) return skus;
+  const keys = Array.from(new Set(skus.flatMap((s) => Object.keys(s.options))));
+  const cleanedByKey: Record<string, string[]> = {};
+  for (const k of keys) {
+    cleanedByKey[k] = stripCommonVariantPart(skus.map((s) => s.options[k] ?? ""));
+  }
+  return skus.map((s, i) => {
+    const options: Record<string, string> = {};
+    for (const k of keys) options[k] = cleanedByKey[k][i] ?? "";
+    return { ...s, options };
+  });
+}
+
 function summarizeProduct(raw: DarazRawProduct): DarazProductSummary {
   const attrs = (raw.attributes ?? {}) as Record<string, unknown>;
   const rawSkus = Array.isArray(raw.skus) ? (raw.skus as Record<string, unknown>[]) : [];
@@ -147,6 +184,7 @@ function summarizeProduct(raw: DarazRawProduct): DarazProductSummary {
         : {},
     images: parseImages(s.Images),
   }));
+  const normalizedSkus = normalizeSkuOptions(skus);
   // Market images are Daraz's primary listing shots — they lead so the
   // website's 0th index (card/preview hero) uses them.
   const allImages = [
@@ -166,7 +204,7 @@ function summarizeProduct(raw: DarazRawProduct): DarazProductSummary {
     stock: skus.reduce((sum, s) => sum + s.stock, 0),
     sku: (first.SellerSku as string) ?? null,
     images: parseImages(allImages),
-    skus,
+    skus: normalizedSkus,
   };
 }
 
