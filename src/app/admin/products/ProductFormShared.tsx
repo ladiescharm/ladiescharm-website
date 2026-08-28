@@ -437,10 +437,10 @@ export function ProductFormShared({
     width: `Width (${dimensionUnit})`,
     height: `Height (${dimensionUnit})`,
     stock: "Stock *",
-    sku: "SKU *",
+    sku: "SKU",
   };
 
-  const requiredVariantFields: (keyof VariantRowData)[] = ["price", "stock", "sku"];
+  const requiredVariantFields: (keyof VariantRowData)[] = ["price", "stock"];
 
   const bulkVariantFieldConfig = useMemo(() => {
     return variantTableFields.map(field => [
