@@ -175,6 +175,10 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   // Deduplicate products
   products = Array.from(new Map(products.map((p) => [p.id, p])).values());
 
+  // Unfiltered product count for this category (drives whether the price
+  // filter is shown — independent of any active stock/price/search filters).
+  const categoryProductCount = products.length;
+
   // Calculate price bounds for category before price filtering
   const allCategoryPrices = products.map((p) => p.price);
   const minCategoryPrice =
@@ -303,7 +307,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 parentCategoryId={category.parent_id}
                 minCategoryPrice={minCategoryPrice}
                     maxCategoryPrice={maxCategoryPrice}
-                    productCount={totalProducts}
+                    productCount={categoryProductCount}
                   />
             </div>
           </div>
@@ -332,7 +336,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                     parentCategoryId={category.parent_id}
                     minCategoryPrice={minCategoryPrice}
                 maxCategoryPrice={maxCategoryPrice}
-                productCount={totalProducts}
+                productCount={categoryProductCount}
                   />
                 </SheetContent>
               </Sheet>
