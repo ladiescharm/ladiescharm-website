@@ -1,6 +1,6 @@
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
-import { Category } from "@/lib/types";
+import { Category, CategoryWithSubs } from "@/lib/types";
 
 export async function getTopCategories(): Promise<Category[]> {
   const cookieStore = await cookies();
@@ -37,6 +37,19 @@ export async function getSubcategories(parentId: number): Promise<Category[]> {
     return [];
   }
   return data as Category[];
+}
+
+/** Recursively attach children to a category so the header/sidebar can
+ *  render nested submenus for any category that is itself a parent. */
+export async function buildCategoryWithSubs(cat: Category): Promise<CategoryWithSubs> {
+  const subs = await getSubcategories(cat.id);
+  const subsWithChildren = await Promise.all(subs.map(buildCategoryWithSubs));
+  return { ...cat, subs: subsWithChildren };
+}
+
+export async function getCategoryTree(): Promise<CategoryWithSubs[]> {
+  const top = await getTopCategories();
+  return Promise.all(top.map(buildCategoryWithSubs));
 }
 
 export async function getCategoryBySlug(slug: string): Promise<Category | undefined> {

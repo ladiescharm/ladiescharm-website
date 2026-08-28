@@ -5,6 +5,7 @@ import {
   getCategoryBySlug,
   getSubcategories,
   getTopCategories,
+  getCategoryTree,
 } from "@/lib/data/categories";
 import { getProductsByCategory, getAllProducts, getSalesCounts } from "@/lib/data/products";
 import { getReviewSummaries } from "@/lib/data/reviews";
@@ -239,13 +240,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const siblingCategories =
     !isTopLevel && category.parent_id ? await getSubcategories(category.parent_id) : [];
 
-  const allTopCategories = await getTopCategories();
-  const categoriesWithSubs = await Promise.all(
-    allTopCategories.map(async (cat) => ({
-      ...cat,
-      subs: await getSubcategories(cat.id),
-    }))
-  );
+  const categoriesWithSubs = await getCategoryTree();
 
   return (
     <div className="min-h-screen bg-ivory">
@@ -307,8 +302,9 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 currentSlug={slug}
                 parentCategoryId={category.parent_id}
                 minCategoryPrice={minCategoryPrice}
-                maxCategoryPrice={maxCategoryPrice}
-              />
+                    maxCategoryPrice={maxCategoryPrice}
+                    productCount={totalProducts}
+                  />
             </div>
           </div>
 
@@ -335,7 +331,8 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                     currentSlug={slug}
                     parentCategoryId={category.parent_id}
                     minCategoryPrice={minCategoryPrice}
-                    maxCategoryPrice={maxCategoryPrice}
+                maxCategoryPrice={maxCategoryPrice}
+                productCount={totalProducts}
                   />
                 </SheetContent>
               </Sheet>

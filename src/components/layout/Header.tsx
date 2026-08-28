@@ -1,5 +1,4 @@
 "use client";
-
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
@@ -30,8 +29,6 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 import type { AnnouncementConfig } from "@/lib/announcement";
-
-
 export function Header({
   categories,
   user,
@@ -52,13 +49,10 @@ export function Header({
   const router = useRouter();
   const pathname = usePathname();
   const isCategoryPage = pathname.startsWith("/category");
-
   useEffect(() => {
     let prevScrollY = window.scrollY;
-
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
-
       if (currentScrollY <= 20) {
         setIsVisible(true);
       } else if (currentScrollY > prevScrollY && currentScrollY > 80) {
@@ -66,35 +60,27 @@ export function Header({
       } else if (currentScrollY < prevScrollY) {
         setIsVisible(true);
       }
-
       prevScrollY = currentScrollY;
     };
-
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
-
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
-
     let targetPath = "/category/all";
     if (pathname.startsWith("/category/")) {
       targetPath = pathname;
     }
-
     router.push(`${targetPath}?q=${encodeURIComponent(searchQuery.trim())}`);
     setSearchOpen(false);
   };
-
   const isHeaderVisible = isVisible || mobileOpen || searchOpen;
-
   return (
     <>
       <AnnouncementPopup config={announcementConfig.popup} />
       <AnnouncementBar config={announcementConfig.bar} />
       <MainPageNoticeBar />
-
       {/* Main header */}
       <header className={`sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-border/50 overflow-visible transition-transform duration-300 ease-in-out ${
         isHeaderVisible ? "translate-y-0" : "-translate-y-full"
@@ -120,7 +106,6 @@ export function Header({
                 </button>
               )}
             </div>
-
             {/* Center: Logo */}
             <div className="absolute inset-x-0 flex justify-center pointer-events-none">
               <Link href="/" className="pointer-events-auto flex items-center gap-2">
@@ -130,7 +115,6 @@ export function Header({
                 </span>
               </Link>
             </div>
-
             {/* Right: Search (mobile only) + Wishlist/Cart/Account (desktop) —
                 wishlist/cart/account move to the fixed bottom nav on small
                 screens instead, replaced here by the search trigger. */}
@@ -144,7 +128,6 @@ export function Header({
                   <Search className="w-5 h-5" />
                 </button>
               )}
-
               <div className="hidden lg:flex items-center gap-2">
               <Link
                 href="/wishlist"
@@ -158,7 +141,6 @@ export function Header({
                   </span>
                 )}
               </Link>
-
               <button
                 onClick={openCart}
                 className="p-2 text-charcoal hover:text-rose-petal transition-colors relative"
@@ -172,7 +154,6 @@ export function Header({
                   </span>
                 )}
               </button>
-
               {/* User Menu */}
               {user ? (
                 <DropdownMenu>
@@ -245,35 +226,73 @@ export function Header({
               </div>
             </div>
           </div>
-
           {/* Desktop navigation */}
           <nav className="hidden lg:flex items-center justify-center gap-6 pb-3 -mt-1 relative z-40 overflow-visible flex-wrap whitespace-nowrap">
             {categories.map((cat) => {
               const subs = cat.subs || [];
               return (
-                <div key={cat.id} className="relative group shrink-0">
+                <div key={cat.id} className="flex items-center shrink-0">
+                  {/* Category name — its own link, navigates straight to the page */}
                   <Link
                     href={`/category/${cat.slug}`}
-                    className="text-sm font-medium text-charcoal hover:text-rose-petal transition-colors py-2 whitespace-nowrap flex items-center gap-1"
+                    className="text-sm font-medium text-charcoal hover:text-rose-petal transition-colors py-2 whitespace-nowrap"
                   >
                     {cat.name}
-                    {subs.length > 0 && (
-                      <ChevronDown className="w-3 h-3 text-muted-foreground opacity-60 group-hover:opacity-100 transition-opacity" />
-                    )}
                   </Link>
-                  {/* Dropdown */}
                   {subs.length > 0 && (
-                    <div className="absolute top-full left-1/2 -translate-x-1/2 pt-2 opacity-0 invisible group-hover:opacity-100 group-hover:visible transition-all duration-200 z-100">
-                      <div className="bg-white rounded-xl shadow-xl border border-border/60 py-3 px-2 min-w-52 max-h-[70vh] overflow-y-auto">
-                        {subs.map((sub) => (
-                          <Link
-                            key={sub.id}
-                            href={`/category/${sub.slug}`}
-                            className="block px-4 py-2 text-sm text-charcoal hover:text-rose-petal hover:bg-blush/50 rounded-lg transition-colors whitespace-nowrap"
-                          >
-                            {sub.name}
-                          </Link>
-                        ))}
+                    <div className="group/l1 relative flex items-center">
+                      {/* Arrow — the ONLY trigger for the dropdown, decoupled from the label */}
+                      <button
+                        type="button"
+                        className="p-1.5 -mr-1 rounded-full text-muted-foreground/70 hover:text-rose-petal hover:bg-blush/50 cursor-pointer transition-colors"
+                        aria-label={`Show ${cat.name} subcategories`}
+                      >
+                        <ChevronDown className="w-3 h-3 transition-transform duration-200 group-hover/l1:rotate-180 group-hover/l1:text-rose-petal" />
+                      </button>
+                      {/* Level 1 dropdown */}
+                      <div className="absolute top-full right-1/2 translate-x-1/2 pt-3 opacity-0 invisible group-hover/l1:opacity-100 group-hover/l1:visible transition-all duration-200 z-100">
+                        <div className="bg-white rounded-xl shadow-xl border border-border/60 py-3 px-2 min-w-52">
+                          {subs.map((sub) => {
+                            const grandkids = sub.subs || [];
+                            return (
+                              <div key={sub.id} className="flex items-center">
+                                {/* Sub-category name — its own link */}
+                                <Link
+                                  href={`/category/${sub.slug}`}
+                                  className="flex-1 px-4 py-2 text-sm font-medium text-charcoal hover:text-rose-petal hover:bg-blush/50 rounded-lg transition-colors whitespace-nowrap"
+                                >
+                                  {sub.name}
+                                </Link>
+                                {grandkids.length > 0 && (
+                                  <div className="group/l2 relative flex items-center">
+                                    {/* Arrow — the ONLY trigger for the flyout */}
+                                    <button
+                                      type="button"
+                                      className="p-1.5 mr-1 rounded-full text-muted-foreground/70 hover:text-rose-petal hover:bg-blush/50 cursor-pointer transition-colors"
+                                      aria-label={`Show ${sub.name} subcategories`}
+                                    >
+                                      <ChevronRight className="w-3 h-3 transition-transform duration-200 group-hover/l2:translate-x-0.5 group-hover/l2:text-rose-petal" />
+                                    </button>
+                                    {/* Level 2 flyout — opens to the side */}
+                                    <div className="absolute left-full top-0 pl-2 opacity-0 invisible group-hover/l2:opacity-100 group-hover/l2:visible transition-all duration-200 z-110">
+                                      <div className="bg-white rounded-xl shadow-xl border border-border/60 py-2 px-2 min-w-44 max-h-[60vh] overflow-y-auto">
+                                        {grandkids.map((child) => (
+                                          <Link
+                                            key={child.id}
+                                            href={`/category/${child.slug}`}
+                                            className="block px-3 py-1.5 text-sm text-muted-foreground hover:text-rose-petal hover:bg-blush/50 rounded-lg transition-colors whitespace-nowrap"
+                                          >
+                                            {child.name}
+                                          </Link>
+                                        ))}
+                                      </div>
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
                       </div>
                     </div>
                   )}
@@ -282,7 +301,6 @@ export function Header({
             })}
           </nav>
         </div>
-
         {/* Search bar (expandable) */}
         {searchOpen && (
           <div className="border-t border-border/50 bg-white">
@@ -312,7 +330,6 @@ export function Header({
           </div>
         )}
       </header>
-
       {/* Mobile navigation drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
         <SheetContent side="left" className="w-[84%] max-w-sm gap-0 bg-ivory p-0">
@@ -334,7 +351,6 @@ export function Header({
               Beads · Jewelry · Findings
             </p>
           </SheetHeader>
-
           {/* Account card */}
           <div className="px-4 pt-4">
             {user ? (
@@ -368,7 +384,6 @@ export function Header({
               </Link>
             )}
           </div>
-
           {/* Nav */}
           <div className="flex-1 overflow-y-auto px-4 py-4">
             <nav className="space-y-0.5">
@@ -390,7 +405,6 @@ export function Header({
                 <Home className="h-4 w-4 text-muted-foreground" />
                 Home
               </Link>
-
               <Accordion type="single" collapsible className="w-full">
                 {categories.map((cat) => {
                   const subs = cat.subs || [];
@@ -411,23 +425,36 @@ export function Header({
                           All {cat.name}
                         </Link>
                         {subs.map((sub) => (
-                          <Link
-                            key={sub.id}
-                            href={`/category/${sub.slug}`}
-                            onClick={() => setMobileOpen(false)}
-                            className="block rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-blush/40 hover:text-rose-petal"
-                          >
-                            {sub.name}
-                          </Link>
+                          <div key={sub.id}>
+                            <Link
+                              href={`/category/${sub.slug}`}
+                              onClick={() => setMobileOpen(false)}
+                              className="block rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-blush/40 hover:text-rose-petal"
+                            >
+                              {sub.name}
+                            </Link>
+                            {sub.subs?.length > 0 && (
+                              <div className="ml-4 border-l border-border/60 pl-1">
+                                {sub.subs.map((child) => (
+                                  <Link
+                                    key={child.id}
+                                    href={`/category/${child.slug}`}
+                                    onClick={() => setMobileOpen(false)}
+                                    className="block rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-blush/40 hover:text-rose-petal"
+                                  >
+                                    {child.name}
+                                  </Link>
+                                ))}
+                              </div>
+                            )}
+                          </div>
                         ))}
                       </AccordionContent>
                     </AccordionItem>
                   );
                 })}
               </Accordion>
-
               <div className="my-3 border-t border-border/60" />
-
               <Link
                 href="/about"
                 onClick={() => setMobileOpen(false)}
@@ -446,7 +473,6 @@ export function Header({
               </Link>
             </nav>
           </div>
-
           {/* Sign out */}
           {user && (
             <div className="border-t border-border/60 p-3">
@@ -461,10 +487,8 @@ export function Header({
           )}
         </SheetContent>
       </Sheet>
-
       {/* Cart drawer */}
       <CartDrawer />
-
       {/* Mobile bottom nav — takes over Wishlist/Cart/Account from the header
           on small screens, plus a Home shortcut, as a fixed app-style strip. */}
       <nav

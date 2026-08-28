@@ -109,9 +109,9 @@ export interface CartItem {
 }
 
 
-/** Sidebar/header view-model: a category plus its direct children. */
+/** Sidebar/header view-model: a category plus its children (recursively nested). */
 export interface CategoryWithSubs extends Category {
-  subs: Category[];
+  subs: CategoryWithSubs[];
 }
 
 /** Shared manual-order form row (stall orders + custom order modal). */

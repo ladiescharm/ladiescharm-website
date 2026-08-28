@@ -15,6 +15,22 @@ import {
 import { Slider } from "@/components/ui/slider";
 import type { CategoryWithSubs } from "@/lib/types";
 
+/** Expand any category that is an ancestor of the currently active slug. */
+function collectExpandedIds(nodes: CategoryWithSubs[], slug: string): Set<number> {
+  const set = new Set<number>();
+  const walk = (n: CategoryWithSubs): boolean => {
+    let active = false;
+    for (const s of n.subs || []) {
+      if (s.slug === slug) active = true;
+      if (walk(s)) active = true;
+    }
+    if (active) set.add(n.id);
+    return active;
+  };
+  nodes.forEach(walk);
+  return set;
+}
+
 
 interface CategorySidebarProps {
   categoriesWithSubs: CategoryWithSubs[];
@@ -22,6 +38,7 @@ interface CategorySidebarProps {
   parentCategoryId: number | null;
   minCategoryPrice: number;
   maxCategoryPrice: number;
+  productCount?: number;
 }
 
 export function CategorySidebar({
@@ -30,6 +47,7 @@ export function CategorySidebar({
   parentCategoryId,
   minCategoryPrice,
   maxCategoryPrice,
+  productCount,
 }: CategorySidebarProps) {
   const router = useRouter();
   const pathname = usePathname();
@@ -98,18 +116,9 @@ export function CategorySidebar({
   });
 
   // Expand / collapse state for categories
-  const [expandedCatIds, setExpandedCatIds] = useState<Set<number>>(() => {
-    const initial = new Set<number>();
-    categoriesWithSubs.forEach((cat) => {
-      const isMainActive = cat.slug === currentSlug;
-      const isParentActive = cat.id === parentCategoryId;
-      const isSubActive = cat.subs?.some((s) => s.slug === currentSlug);
-      if (isMainActive || isParentActive || isSubActive) {
-        initial.add(cat.id);
-      }
-    });
-    return initial;
-  });
+  const [expandedCatIds, setExpandedCatIds] = useState<Set<number>>(() =>
+    collectExpandedIds(categoriesWithSubs, currentSlug)
+  );
 
   useEffect(() => {
     const minVal = queryMinPrice ? Math.max(minCategoryPrice, Number(queryMinPrice)) : minCategoryPrice;
@@ -120,19 +129,8 @@ export function CategorySidebar({
   }, [queryMinPrice, queryMaxPrice, minCategoryPrice, effectiveMaxPrice]);
 
   useEffect(() => {
-    setExpandedCatIds((prev) => {
-      const next = new Set(prev);
-      categoriesWithSubs.forEach((cat) => {
-        const isMainActive = cat.slug === currentSlug;
-        const isParentActive = cat.id === parentCategoryId;
-        const isSubActive = cat.subs?.some((s) => s.slug === currentSlug);
-        if (isMainActive || isParentActive || isSubActive) {
-          next.add(cat.id);
-        }
-      });
-      return next;
-    });
-  }, [currentSlug, parentCategoryId, categoriesWithSubs]);
+    setExpandedCatIds(collectExpandedIds(categoriesWithSubs, currentSlug));
+  }, [currentSlug, categoriesWithSubs]);
 
   const toggleExpand = (catId: number, e: React.MouseEvent) => {
     e.stopPropagation();
@@ -193,6 +191,60 @@ export function CategorySidebar({
     Boolean(queryMaxPrice) ||
     (currentStock !== "all" && currentStock !== "") ||
     Boolean(searchParams.get("q"));
+
+  const renderCategory = (node: CategoryWithSubs, depth: number) => {
+    const subs = node.subs || [];
+    const hasSubs = subs.length > 0;
+    const isCurrent = !isAllProducts && node.slug === currentSlug;
+    const isParentOfCurrent = depth === 0 && !isAllProducts && node.id === parentCategoryId;
+    const isExpanded = expandedCatIds.has(node.id);
+
+    const linkClass =
+      depth === 0
+        ? `flex-1 py-1.5 px-2.5 text-sm rounded-lg transition-all ${
+            isCurrent
+              ? "bg-rose-petal/10 text-rose-petal font-semibold"
+              : isParentOfCurrent
+              ? "text-charcoal font-medium bg-champagne/40"
+              : "text-charcoal hover:bg-blush/40 hover:text-rose-petal"
+          }`
+        : `flex-1 py-1 px-2.5 text-xs rounded-md transition-all ${
+            isCurrent
+              ? "bg-rose-petal/10 text-rose-petal font-semibold"
+              : "text-muted-foreground hover:text-charcoal hover:bg-blush/30"
+          }`;
+
+    return (
+      <div key={node.id} className={depth === 0 ? "space-y-0.5" : "space-y-0.5 my-0.5"}>
+        <div className="flex items-center justify-between group">
+          <Link href={`/category/${node.slug}`} className={linkClass}>
+            {node.name}
+          </Link>
+
+          {hasSubs && (
+            <button
+              type="button"
+              onClick={(e) => toggleExpand(node.id, e)}
+              className="p-1 text-muted-foreground hover:text-rose-petal hover:bg-blush/40 rounded-md transition-colors ml-1"
+              aria-label={isExpanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
+            >
+              <ChevronRight
+                className={`w-3.5 h-3.5 transition-transform duration-200 ${
+                  isExpanded ? "rotate-90 text-rose-petal" : ""
+                }`}
+              />
+            </button>
+          )}
+        </div>
+
+        {hasSubs && isExpanded && (
+          <div className="pl-3.5 space-y-0.5 my-0.5">
+            {subs.map((s) => renderCategory(s, depth + 1))}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <aside className="space-y-6 max-h-[calc(100vh-2rem)] overflow-y-auto scrollbar-thin pr-1 pb-6 select-none">
@@ -262,76 +314,15 @@ export function CategorySidebar({
           </Link>
         </div>
 
-        {/* Clean expandable list */}
+        {/* Clean expandable list (recursive: sub-categories that are
+            themselves parents render their own children when expanded) */}
         <div className="space-y-1">
-          {categoriesWithSubs.map((cat) => {
-            const isMainActive =
-              !isAllProducts && (cat.slug === currentSlug || cat.id === parentCategoryId);
-            const isCurrentMain = !isAllProducts && cat.slug === currentSlug;
-            const subs = cat.subs || [];
-            const hasSubs = subs.length > 0;
-            const isExpanded = expandedCatIds.has(cat.id);
-
-            return (
-              <div key={cat.id} className="space-y-0.5">
-                <div className="flex items-center justify-between group">
-                  <Link
-                    href={`/category/${cat.slug}`}
-                    className={`flex-1 py-1.5 px-2.5 text-sm rounded-lg transition-all ${
-                      isCurrentMain
-                        ? "bg-rose-petal/10 text-rose-petal font-semibold"
-                        : isMainActive
-                        ? "text-charcoal font-medium bg-champagne/40"
-                        : "text-charcoal hover:bg-blush/40 hover:text-rose-petal"
-                    }`}
-                  >
-                    {cat.name}
-                  </Link>
-
-                  {hasSubs && (
-                    <button
-                      type="button"
-                      onClick={(e) => toggleExpand(cat.id, e)}
-                      className="p-1 text-muted-foreground hover:text-rose-petal hover:bg-blush/40 rounded-md transition-colors ml-1"
-                      aria-label={isExpanded ? `Collapse ${cat.name}` : `Expand ${cat.name}`}
-                    >
-                      <ChevronRight
-                        className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                          isExpanded ? "rotate-90 text-rose-petal" : ""
-                        }`}
-                      />
-                    </button>
-                  )}
-                </div>
-
-                {/* Subcategories list ONLY visible when expanded */}
-                {hasSubs && isExpanded && (
-                  <div className="pl-3.5 space-y-0.5 my-0.5">
-                    {subs.map((sub) => {
-                      const isSubActive = sub.slug === currentSlug;
-                      return (
-                        <Link
-                          key={sub.id}
-                          href={`/category/${sub.slug}`}
-                          className={`block py-1 px-2.5 text-xs rounded-md transition-all ${
-                            isSubActive
-                              ? "bg-rose-petal/10 text-rose-petal font-semibold"
-                              : "text-muted-foreground hover:text-charcoal hover:bg-blush/30"
-                          }`}
-                        >
-                          {sub.name}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+          {categoriesWithSubs.map((cat) => renderCategory(cat, 0))}
         </div>
       </div>
 
       {/* ── 2. Price Range Filter Section ───────────────────────────────────── */}
+      {productCount !== 1 && (
       <div className="pb-6 border-b border-border/40 space-y-3">
         <h3 className="text-xs font-semibold uppercase tracking-wider text-charcoal flex items-center gap-1.5 pb-2 border-b border-border/30">
           <SlidersHorizontal className="w-3.5 h-3.5 text-rose-petal" />
@@ -482,6 +473,7 @@ export function CategorySidebar({
           </div>
         )}
       </div>
+      )}
 
       {/* ── 3. Stock Availability Filter Section ────────────────────────────── */}
       <div className="space-y-3">

@@ -5,7 +5,8 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { CartProvider } from "@/components/cart/CartProvider";
 import { WishlistProvider } from "@/components/wishlist/WishlistProvider";
-import { getTopCategories, getSubcategories } from "@/lib/data/categories";
+import { getCategoryTree } from "@/lib/data/categories";
+import type { CategoryWithSubs } from "@/lib/types";
 import { getAnnouncementConfig, isAdminUser } from "@/app/admin/actions";
 import { Toaster } from "@/components/ui/sonner";
 import { createClient } from "@/utils/supabase/server";
@@ -72,17 +73,9 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Fetch categories for the Header on the server
-  const topCategories = await getTopCategories();
-  
-  // Fetch subcategories for each top category
-  // We can do this in parallel
-  const categoriesWithSubs = await Promise.all(
-    topCategories.map(async (cat) => {
-      const subs = await getSubcategories(cat.id);
-      return { ...cat, subs };
-    })
-  );
+  // Fetch categories for the Header on the server (recursively nested so the
+  // header can render submenus for any category that is itself a parent).
+  const categoriesWithSubs = await getCategoryTree();
 
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
