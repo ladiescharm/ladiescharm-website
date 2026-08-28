@@ -81,6 +81,7 @@ export interface DbProduct {
   sku: string | null;
   is_featured: boolean;
   is_new: boolean;
+  hidden: boolean;
   sales_count: number | null;
   tags: string[] | null;
   categories: { name: string; slug: string } | null;
@@ -113,6 +114,7 @@ export const PRODUCT_SELECT = [
   "sku",
   "is_featured",
   "is_new",
+  "hidden",
   "sales_count",
   "tags",
   "categories ( name, slug )",
@@ -244,6 +246,7 @@ export function mapProduct(row: DbProduct): Product {
     images: Array.from(new Set(images)),
     is_featured: row.is_featured,
     is_new: row.is_new,
+    hidden: row.hidden,
     inStock,
     stockQuantity: totalStock,
     sku: baseSku,
@@ -267,7 +270,8 @@ export async function getAllProducts(): Promise<Product[]> {
   const supabase = await getClient();
   const { data, error } = await supabase
     .from("products")
-    .select(PRODUCT_SELECT);
+    .select(PRODUCT_SELECT)
+    .eq("hidden", false);
 
   if (error) { console.error("getAllProducts:", error.message); return []; }
   return (data as unknown as DbProduct[]).map(mapProduct);
@@ -279,6 +283,7 @@ export async function getProductsByIds(ids: number[]): Promise<Product[]> {
   const { data, error } = await supabase
     .from("products")
     .select(PRODUCT_SELECT)
+    .eq("hidden", false)
     .in("id", ids);
 
   if (error) { console.error("getProductsByIds:", error.message); return []; }
@@ -291,6 +296,7 @@ export async function getFeaturedProducts(): Promise<Product[]> {
   const { data, error } = await supabase
     .from("products")
     .select(PRODUCT_SELECT)
+    .eq("hidden", false)
     .eq("is_featured", true);
 
   if (error) { console.error("getFeaturedProducts:", error.message); return []; }
@@ -302,6 +308,7 @@ export async function getNewArrivals(limit = 10): Promise<Product[]> {
   const { data, error } = await supabase
     .from("products")
     .select(PRODUCT_SELECT)
+    .eq("hidden", false)
     .eq("is_new", true)
     .order("created_at", { ascending: false })
     .limit(limit);
@@ -315,6 +322,7 @@ export async function getProductBySlug(slug: string): Promise<Product | undefine
   const { data, error } = await supabase
     .from("products")
     .select(PRODUCT_SELECT)
+    .eq("hidden", false)
     .eq("slug", slug)
     .limit(1)
     .maybeSingle();
@@ -328,6 +336,7 @@ export async function getProductsByCategory(categoryId: number): Promise<Product
   const { data, error } = await supabase
     .from("products")
     .select(PRODUCT_SELECT)
+    .eq("hidden", false)
     .eq("category_id", categoryId);
 
   if (error) { console.error("getProductsByCategory:", error.message); return []; }
@@ -339,6 +348,7 @@ export async function getRelatedProducts(product: Product, limit = 4): Promise<P
   let query = supabase
     .from("products")
     .select(PRODUCT_SELECT)
+    .eq("hidden", false)
     .neq("id", product.id)
     .limit(limit);
 

@@ -49,6 +49,7 @@ export interface ProductRow {
   tagsString: string;
   is_featured: boolean;
   is_new: boolean;
+  hidden: boolean;
   status_label: string;
   status_tone: string;
 }
@@ -289,6 +290,7 @@ export function ProductsGridClient({
         if (row.tagsString !== before.tagsString) patch.tags = row.tagsString;
         if (row.is_featured !== before.is_featured) patch.is_featured = row.is_featured;
         if (row.is_new !== before.is_new) patch.is_new = row.is_new;
+        if (row.hidden !== before.hidden) patch.hidden = row.hidden;
 
         if (Object.keys(patch).length === 0) continue;
         const label = before.name;
@@ -418,6 +420,13 @@ export function ProductsGridClient({
         meta: { label: "New", cell: { variant: "checkbox" } },
         filterFn,
         size: 80,
+      },
+      {
+        accessorKey: "hidden",
+        header: "Hidden",
+        meta: { label: "Hidden", cell: { variant: "checkbox" } },
+        filterFn,
+        size: 90,
       },
       {
         accessorKey: "variantCount",

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -186,6 +186,7 @@ export interface ExistingProductData {
   tags: string;
   isFeatured: boolean;
   isNew: boolean;
+  isHidden: boolean;
   daraz_id?: number | null;
   productImages: string[];
   options: OptionInput[];
@@ -211,6 +212,7 @@ function buildSnapshot(state: {
   tags: string;
   isFeatured: boolean;
   isNew: boolean;
+  isHidden: boolean;
   darazId: string;
   options: OptionInput[];
   productImages: string[];
@@ -246,6 +248,7 @@ export function ProductFormShared({
   const [tags, setTags] = useState<string>(existingProduct?.tags ?? "");
   const [isFeatured, setIsFeatured] = useState<boolean>(existingProduct?.isFeatured ?? false);
   const [isNew, setIsNew] = useState<boolean>(existingProduct?.isNew ?? false);
+  const [isHidden, setIsHidden] = useState<boolean>(existingProduct?.isHidden ?? false);
   const [options, setOptions] = useState<OptionInput[]>(existingProduct?.options ?? []);
   const [productImages, setProductImages] = useState<string[]>(existingProduct?.productImages ?? []);
   const [productDefaults, setProductDefaults] = useState<VariantRowData>(existingProduct?.productDefaults ?? {});
@@ -519,6 +522,12 @@ export function ProductFormShared({
     }
   };
 
+  const handlePasteImage = async (e: ClipboardEvent<HTMLDivElement>) => {
+    if (!e.clipboardData.files?.length) return;
+    e.preventDefault();
+    await handleProductImageUpload(e.clipboardData.files);
+  };
+
   const applyGeneratedProductData = (payload: {
     name?: string;
     slug?: string;
@@ -668,6 +677,7 @@ export function ProductFormShared({
       tags: existingProduct?.tags ?? "",
       isFeatured: existingProduct?.isFeatured ?? false,
       isNew: existingProduct?.isNew ?? false,
+      isHidden: existingProduct?.isHidden ?? false,
       darazId: existingProduct?.daraz_id ? String(existingProduct.daraz_id) : "",
       options: existingProduct?.options ?? [],
       productImages: existingProduct?.productImages ?? [],
@@ -682,7 +692,7 @@ export function ProductFormShared({
 
   const currentSnapshot = buildSnapshot({
     name, slug, categoryId, productDescription, highlights, tags,
-    isFeatured, isNew, darazId, options, productImages, productDefaults,
+    isFeatured, isNew, isHidden, darazId, options, productImages, productDefaults,
     variantDataMap, variantImagesMap, weightUnit, dimensionUnit, dimensionsAtVariantLevel,
   });
 
@@ -746,7 +756,7 @@ export function ProductFormShared({
           categoryId: categoryId ? Number(categoryId) : null,
           productDescription, highlights,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean),
-          isFeatured, isNew, options, variants,
+          isFeatured, isNew, isHidden, options, variants,
           productImages: productImages.filter(Boolean),
           keptProductImageUrls: originalImageUrlsRef.current.filter(url => productImages.includes(url)),
           price: productDefaultsValues.price,
@@ -774,7 +784,7 @@ export function ProductFormShared({
           categoryId: categoryId ? Number(categoryId) : null,
           productDescription, highlights,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean),
-          isFeatured, isNew, options, variants,
+          isFeatured, isNew, isHidden, options, variants,
           productImages: productImages.filter(Boolean),
           price: productDefaultsValues.price,
           specialPrice: productDefaultsValues.specialPrice,
@@ -957,6 +967,10 @@ export function ProductFormShared({
                   <Switch checked={isNew} onCheckedChange={setIsNew} />
                   <span className="text-sm text-foreground">New Arrival</span>
                 </label>
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <Switch checked={isHidden} onCheckedChange={setIsHidden} />
+                  <span className="text-sm text-foreground">Hidden</span>
+                </label>
               </div>
             </Field>
           </div>
@@ -966,8 +980,8 @@ export function ProductFormShared({
         <div>
           <SectionHeading title="Product Images" icon={ImageIcon} />
           <div className="space-y-0">
-            <Field label="Images" hint="Stored at the product level and shown first">
-              <div className="space-y-3">
+            <Field label="Images" hint="Stored at the product level and shown first. Ctrl+V an image anywhere here to upload it.">
+              <div className="space-y-3" onPaste={handlePasteImage}>
                 <div className="flex flex-wrap items-center gap-3">
                   <Input
                     value={productImages.join(", ")}

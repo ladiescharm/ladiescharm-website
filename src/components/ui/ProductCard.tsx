@@ -5,6 +5,7 @@ import type { Product } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
 import { WishlistButton } from "@/components/ui/WishlistButton";
 import { AddToCartButton } from "@/components/ui/AddToCartButton";
+import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
 import { RatingStars } from "@/components/ui/RatingStars";
 import { Shapes } from "lucide-react";
 
@@ -24,11 +25,12 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
     : 0;
 
   return (
-    <Link
-      href={`/product/${product.slug}`}
-      className="group block outline-none focus-visible:ring-2 focus-visible:ring-rose-petal focus-visible:ring-offset-2 rounded-xl"
-      id={`product-card-${product.slug}`}
-    >
+    <div className="relative group">
+      <Link
+        href={`/product/${product.slug}`}
+        className="block outline-none focus-visible:ring-2 focus-visible:ring-rose-petal focus-visible:ring-offset-2 rounded-xl"
+        id={`product-card-${product.slug}`}
+      >
       {/* Image block — portrait, editorial focal point */}
       <div className="relative overflow-hidden rounded-2xl bg-champagne ring-1 ring-charcoal/5 aspect-[4/5]">
         {product.images && product.images.length > 0 ? (
@@ -62,14 +64,6 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
               -{discountPercent}%
             </Badge>
           )}
-        </div>
-
-        {/* Wishlist toggle — restyled surface pill */}
-        <div className="absolute top-2 right-2 z-10">
-          <WishlistButton
-            product={product}
-            className="flex items-center justify-center rounded-full w-9 h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush"
-          />
         </div>
 
         {/* Hover action bar: "View product" + add-to-cart (+).
@@ -131,5 +125,18 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
         )}
       </div>
     </Link>
+
+    {/* Overlay controls — siblings of the card link so no nested <a> */}
+    <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-2">
+      <WishlistButton
+        product={product}
+        className="flex items-center justify-center rounded-full w-9 h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush"
+      />
+      <AdminProductEditLink
+        productId={product.id}
+        className="flex items-center justify-center rounded-full w-9 h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush transition-colors"
+      />
+    </div>
+    </div>
   );
 }

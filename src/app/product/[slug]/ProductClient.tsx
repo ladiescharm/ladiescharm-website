@@ -7,6 +7,7 @@ import Autoplay from "embla-carousel-autoplay";
 import { useCart } from "@/components/cart/CartProvider";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { ProductCard } from "@/components/ui/ProductCard";
+import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -605,8 +606,12 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 )}
               </div>
 
-              {/* Share + Wishlist */}
+              {/* Share + Wishlist + Edit (admin) */}
               <div className="absolute top-2 right-2 flex items-center gap-2">
+                <AdminProductEditLink
+                  productId={product.id}
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
+                />
                 <button
                   onClick={(e) => {
                     e.stopPropagation();

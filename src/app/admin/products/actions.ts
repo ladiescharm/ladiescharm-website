@@ -47,6 +47,7 @@ export interface ProductFieldsInput {
   tags: string[];
   isFeatured: boolean;
   isNew: boolean;
+  isHidden: boolean;
   darazId?: number | null;
   options: OptionInput[];
   variants: VariantInput[];
@@ -108,6 +109,7 @@ export async function createProduct(input: CreateProductInput) {
       tags: input.tags.length ? input.tags : null,
       is_featured: input.isFeatured,
       is_new: input.isNew,
+      hidden: input.isHidden,
       daraz_id: input.darazId ?? null,
       price: input.price ?? 0,
       special_price: input.specialPrice ?? null,
@@ -250,6 +252,7 @@ export async function updateProduct(input: UpdateProductInput) {
       tags: input.tags.length ? input.tags : null,
       is_featured: input.isFeatured,
       is_new: input.isNew,
+      hidden: input.isHidden,
       daraz_id: input.darazId ?? null,
       price: input.price ?? 0,
       special_price: input.specialPrice ?? null,
@@ -283,21 +286,34 @@ export async function updateProduct(input: UpdateProductInput) {
     if (deleteImgError) return { error: deleteImgError.message };
   }
 
-  const existingUrlSet = new Set((existingImageRows ?? []).map(row => row.image_url));
-  const newImageUrls = input.productImages.filter(url => Boolean(url) && !existingUrlSet.has(url));
+  const rowByUrl = new Map((existingImageRows ?? []).map(row => [row.image_url, row]));
 
-  if (newImageUrls.length > 0) {
-    const { data: remainingRows } = await admin
-      .from("product_images")
-      .select("id", { count: "exact" })
-      .eq("product_id", input.productId);
-    const startOrder = remainingRows?.length ?? 0;
+  // Rewrite sort_order to match the UI's final order and insert any new URLs
+  // (kept rows usually already exist — the order just needs persisting).
+  const orderUpdates: { id: number; sort_order: number }[] = [];
+  const rowsToInsert: { product_id: number; image_url: string; sort_order: number }[] = [];
 
-    const rowsToInsert = newImageUrls.map((imageUrl, index) => ({
-      product_id: input.productId,
-      image_url: imageUrl,
-      sort_order: startOrder + index,
-    }));
+  input.productImages.forEach((imageUrl, index) => {
+    if (!imageUrl) return;
+    const row = rowByUrl.get(imageUrl);
+    if (row && !idsToDelete.includes(row.id)) {
+      orderUpdates.push({ id: row.id, sort_order: index });
+    } else if (!row) {
+      rowsToInsert.push({ product_id: input.productId, image_url: imageUrl, sort_order: index });
+    }
+  });
+
+  if (orderUpdates.length > 0) {
+    for (const row of orderUpdates) {
+      const { error: orderError } = await admin
+        .from("product_images")
+        .update({ sort_order: row.sort_order })
+        .eq("id", row.id);
+      if (orderError) return { error: orderError.message };
+    }
+  }
+
+  if (rowsToInsert.length > 0) {
     const { error: insertImgError } = await admin.from("product_images").insert(rowsToInsert);
     if (insertImgError) return { error: insertImgError.message };
   }
@@ -542,7 +558,7 @@ export async function getAdminProductForEdit(productId: number) {
     .from("products")
     .select(`
       id, name, slug, category_id, product_description, highlights, tags,
-      is_featured, is_new, daraz_id, price, special_price, weight, length, width, height,
+      is_featured, is_new, hidden, daraz_id, price, special_price, weight, length, width, height,
       stock, sku, weight_unit, dimension_unit, dimensions_at_variant_level,
       product_images(image_url, sort_order),
       product_options(
@@ -600,6 +616,7 @@ export interface ProductCellPatch {
   tags?: string;
   is_featured?: boolean;
   is_new?: boolean;
+  hidden?: boolean;
 }
 
 /**
@@ -672,6 +689,7 @@ export async function updateProductCells(productId: number, patch: ProductCellPa
 
   if (patch.is_featured !== undefined) updates.is_featured = patch.is_featured;
   if (patch.is_new !== undefined) updates.is_new = patch.is_new;
+  if (patch.hidden !== undefined) updates.hidden = patch.hidden;
 
   if (Object.keys(updates).length === 0) return { success: true };
 

@@ -367,6 +367,7 @@ async function listProductOnSite(
     tags: Array.isArray(draft.tags) ? (draft.tags as string[]) : null,
     category_id: num(draft.category_id),
     is_new: true,
+    hidden: false,
   };
   const { data: existing } = await admin
     .from("products")

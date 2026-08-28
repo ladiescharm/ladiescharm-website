@@ -365,6 +365,7 @@ export function buildWebsiteDraft(detail: DarazProductSummary): Record<string, u
     dimension_unit: "cm",
     dimensions_at_variant_level: hasVariants && !samePackage,
     is_featured: false,
+    hidden: false,
     product_images: detail.images.map((image_url, i) => ({ image_url, sort_order: i })),
     ...(hasVariants
       ? {

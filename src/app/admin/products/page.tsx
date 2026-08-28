@@ -36,6 +36,7 @@ export default async function AdminProductsPage() {
     tagsString: p.tags.join(", "),
     is_featured: p.is_featured,
     is_new: p.is_new,
+    hidden: p.hidden,
     ...deriveStatus(p.stockQuantity),
   }));
 

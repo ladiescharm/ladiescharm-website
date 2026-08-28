@@ -16,6 +16,7 @@ interface RawProductRow {
   tags: string[] | null;
   is_featured: boolean;
   is_new: boolean;
+  hidden: boolean;
   daraz_id: number | null;
   price: number;
   special_price: number | null;
@@ -153,6 +154,7 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
     tags: (row.tags ?? []).join(", "),
     isFeatured: row.is_featured,
     isNew: row.is_new,
+    isHidden: row.hidden,
     daraz_id: row.daraz_id,
     productImages: (row.product_images ?? [])
       .slice()

@@ -74,6 +74,7 @@ create table public.products (
   dimensions_at_variant_level boolean not null default false,
   is_featured boolean not null default false,
   is_new boolean not null default false,
+  hidden boolean not null default false,
   sales_count integer not null default 0,
   tags text[] null,
   constraint products_pkey primary key (id),
