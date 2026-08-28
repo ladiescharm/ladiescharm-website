@@ -1,3 +1,6 @@
+"use client";
+
+import { useState } from "react";
 import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
@@ -7,7 +10,8 @@ import { WishlistButton } from "@/components/ui/WishlistButton";
 import { AddToCartButton } from "@/components/ui/AddToCartButton";
 import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
 import { RatingStars } from "@/components/ui/RatingStars";
-import { Shapes } from "lucide-react";
+import { Shapes, ArrowUpRight, MoreHorizontal } from "lucide-react";
+import { resolveColorName } from "@/lib/colors";
 
 interface ProductCardProps {
   product: Product;
@@ -24,6 +28,34 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
       )
     : 0;
 
+  // Color swatches: variants whose "Color" option carries its own image.
+  const colorKey = product.variants.length
+    ? Object.keys(product.variants[0].options).find((k) => k.toLowerCase() === "color")
+    : undefined;
+  const colorVariants = (() => {
+    if (!colorKey) return [] as { id: number; name: string; image: string }[];
+    const seen = new Set<string>();
+    return product.variants
+      .filter((v) => v.images?.length && v.options[colorKey])
+      .map((v) => ({ id: v.id, name: v.options[colorKey], image: v.images[0] }))
+      .filter((v) => {
+        if (seen.has(v.name)) return false;
+        seen.add(v.name);
+        return true;
+      });
+  })();
+
+  const baseImage = product.images?.[0] ?? colorVariants[0]?.image;
+  const [previewImage, setPreviewImage] = useState<string | undefined>();
+  const [selectedImage, setSelectedImage] = useState<string | undefined>();
+  const shownImage = previewImage ?? selectedImage ?? baseImage;
+  const isColorCompatible = colorVariants.length > 0;
+
+  const handleSwatch = (e: React.MouseEvent, image: string) => {
+    e.preventDefault();
+    setSelectedImage(image);
+  };
+
   return (
     <div className="relative group">
       <Link
@@ -33,9 +65,9 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
       >
       {/* Image block — portrait, editorial focal point */}
       <div className="relative overflow-hidden rounded-2xl bg-champagne ring-1 ring-charcoal/5 aspect-[4/5]">
-        {product.images && product.images.length > 0 ? (
+        {shownImage ? (
           <ProductImage
-            src={product.images[0]}
+            src={shownImage}
             alt={product.name}
             fill
             sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 28vw, (min-width: 640px) 45vw, 50vw"
@@ -66,13 +98,54 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
           )}
         </div>
 
-        {/* Hover action bar: "View product" + add-to-cart (+).
+        {/* Hover action bar: color swatches + "View product" + add-to-cart (+).
             Hidden on hover-only devices; always shown on touch. */}
         <div className="absolute inset-x-0 bottom-0 z-10 p-2 md:translate-y-[120%] md:opacity-0 transition-all duration-200 md:group-hover:translate-y-0 md:group-hover:opacity-100">
           <div className="flex items-center gap-1.5">
-            <span className="flex-1 h-9 text-center flex items-center justify-center text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full py-2">
-              View product
-            </span>
+            {colorVariants.length > 0 && (
+              <div className="flex items-center gap-1.5">
+                {colorVariants.slice(0, 3).map((cv) => {
+                  const css = resolveColorName(cv.name);
+                  return (
+                    <button
+                      key={cv.id}
+                      type="button"
+                      title={cv.name}
+                      aria-label={cv.name}
+                      onMouseEnter={() => setPreviewImage(cv.image)}
+                      onMouseLeave={() => setPreviewImage(undefined)}
+                      onClick={(e) => handleSwatch(e, cv.image)}
+                      className="h-9 w-9 shrink-0 rounded-full border border-charcoal/15 ring-1 ring-white shadow-sm cursor-pointer"
+                      style={
+                        css
+                          ? { backgroundColor: css }
+                          : {
+                              backgroundImage: `url(${cv.image})`,
+                              backgroundSize: "cover",
+                              backgroundPosition: "center",
+                            }
+                      }
+                    />
+                  );
+                })}
+              </div>
+            )}
+
+            {isColorCompatible ? (
+              <span
+                aria-label="View product"
+                title="View product"
+                className="flex-1 h-9 flex items-center justify-center min-w-9 gap-1 text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full"
+              >
+                <span className="hidden md:inline">More</span>
+                <MoreHorizontal className="w-4 h-4 inline md:hidden" />
+                <ArrowUpRight className="w-4 h-4 hidden md:inline" />
+              </span>
+            ) : (
+              <span className="flex-1 h-9 text-center flex items-center justify-center text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full py-2">
+                View product
+              </span>
+            )}
             <AddToCartButton
               product={product}
               className="w-9 h-9 shrink-0 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-rose-petal hover:text-white rounded-full"
