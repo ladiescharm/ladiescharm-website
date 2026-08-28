@@ -2,7 +2,7 @@
 -- ENUMS TYPES
 -- --------------------------------------------------------
 create type public.weight_unit as enum ('kg', 'g');
-create type public.dimension_unit as enum ('cm', 'm', 'mm');
+create type public.dimension_unit as enum ('cm', 'm', 'mm', 'in');
 create type public.payment_method as enum ('cod', 'rapidpay');
 create type public.payment_status as enum ('pending', 'paid', 'failed', 'refund_pending', 'refunded');
 create type public.order_status as enum ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled_by_admin', 'cancelled_by_customer', 'return_requested', 'returned');

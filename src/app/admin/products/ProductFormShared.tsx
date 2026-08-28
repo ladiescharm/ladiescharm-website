@@ -170,7 +170,14 @@ function Field({ label, hint, children, stacked = false }: { label: string; hint
   );
 }
 
-type CategoryOption = Pick<Category, "id" | "name">;
+type CategoryOption = {
+  id: number;
+  name: string;
+  parent?: { id: number; name: string } | null;
+};
+
+const categoryOptionLabel = (c: CategoryOption) =>
+  c.parent ? `${c.parent.name} › ${c.name}` : c.name;
 
 // Shape the edit page hands in, pre-normalized from the DB row. Deliberately
 // mirrors the internal form state as closely as possible so loading an
@@ -526,6 +533,12 @@ export function ProductFormShared({
     if (!e.clipboardData.files?.length) return;
     e.preventDefault();
     await handleProductImageUpload(e.clipboardData.files);
+  };
+
+  const handlePasteVariantImage = (comboKey: string) => async (e: ClipboardEvent<HTMLDivElement>) => {
+    if (!e.clipboardData.files?.length) return;
+    e.preventDefault();
+    await handleVariantComboImageUpload(e.clipboardData.files, comboKey);
   };
 
   const applyGeneratedProductData = (payload: {
@@ -923,7 +936,10 @@ export function ProductFormShared({
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="">Select Category</option>
-                {categories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {categories
+                  .slice()
+                  .sort((a, b) => categoryOptionLabel(a).localeCompare(categoryOptionLabel(b)))
+                  .map(c => <option key={c.id} value={c.id}>{categoryOptionLabel(c)}</option>)}
               </select>
             </Field>
             <Field label="Tags" hint="Comma separated">
@@ -1187,7 +1203,7 @@ export function ProductFormShared({
             action={
               <div className="flex items-center gap-2">
                 <Segmented value={weightUnit} onChange={setWeightUnit} options={[{ value: "kg", label: "kg" }, { value: "g", label: "g" }]} />
-                <Segmented value={dimensionUnit} onChange={setDimensionUnit} options={[{ value: "cm", label: "cm" }, { value: "m", label: "m" }, { value: "mm", label: "mm" }]} />
+                <Segmented value={dimensionUnit} onChange={setDimensionUnit} options={[{ value: "cm", label: "cm" }, { value: "m", label: "m" }, { value: "mm", label: "mm" }, { value: "in", label: "in" }]} />
               </div>
             }
           />
@@ -1400,6 +1416,7 @@ export function ProductFormShared({
                         </div>
                         <div 
                           className={`flex flex-wrap gap-2 p-1 min-h-20 rounded-md border border-dashed border-border/50 ${images.length === 0 ? "items-center justify-center bg-muted/10" : ""}`}
+                          onPaste={handlePasteVariantImage(combo.key)}
                           onDragOver={e => e.preventDefault()}
                           onDrop={e => {
                             e.preventDefault();
@@ -1407,7 +1424,7 @@ export function ProductFormShared({
                           }}
                         >
                           {images.length === 0 ? (
-                            <span className="text-xs text-muted-foreground">Drag and drop images here</span>
+                            <span className="text-xs text-muted-foreground">Drag, drop, or Ctrl+V an image here</span>
                           ) : (
                             images.map((url, imgIndex) => (
                               <div 

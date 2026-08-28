@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import type { OptionInput, VariantInput } from "@/app/admin/products/actions";
 import { requireAuthenticatedUser, generateGeminiJson } from "@/lib/ai/gemini";
 import { buildVariantSkuFromCombo, generateSkuFromTitle } from "@/lib/sku";
+import { DESCRIPTION_RULES, HIGHLIGHTS_RULES } from "@/lib/ai/listing-rules";
 
 // ── JSON schema Gemini must follow ──────────────────────────────────────────
 
@@ -96,6 +97,12 @@ function buildSystemPrompt(categoryNames: string[]) {
     "- If no variant options are described, leave options and variants as empty arrays and put the single set of values in productDefaults instead.",
     "- highlights must be short plain-text bullet points, no HTML.",
     "- Never invent image URLs — leave images for the store owner to upload manually.",
+    "",
+    "PRODUCT DESCRIPTION RULES:",
+    DESCRIPTION_RULES,
+    "",
+    "HIGHLIGHTS / SPECIFICATIONS RULES:",
+    HIGHLIGHTS_RULES,
   ].join("\n");
 }
 

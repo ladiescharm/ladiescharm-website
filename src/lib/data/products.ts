@@ -51,7 +51,7 @@ interface DbProductVariant {
   length: number | null;
   width: number | null;
   height: number | null;
-  dimension_unit: 'cm' | 'm' | 'mm';
+  dimension_unit: 'cm' | 'm' | 'mm' | 'in';
   stock: number;
   sku: string;
   availability: boolean;
@@ -75,7 +75,7 @@ export interface DbProduct {
   length: number | null;
   width: number | null;
   height: number | null;
-  dimension_unit: 'cm' | 'm' | 'mm';
+  dimension_unit: 'cm' | 'm' | 'mm' | 'in';
   dimensions_at_variant_level: boolean;
   stock: number | null;
   sku: string | null;

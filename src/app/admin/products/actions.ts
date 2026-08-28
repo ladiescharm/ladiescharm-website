@@ -29,7 +29,7 @@ export interface VariantInput {
   length: ProductVariant["length"];
   width: ProductVariant["width"];
   height: ProductVariant["height"];
-  dimension_unit: 'cm' | 'm' | 'mm';
+  dimension_unit: 'cm' | 'm' | 'mm' | 'in';
   stock: ProductVariant["stock"];
   sku: ProductVariant["sku"];
   // Images for this specific combination, but scoped to only the option
@@ -62,7 +62,7 @@ export interface ProductFieldsInput {
   sku: string;
   // Shared unit for every weight/dimension value on this product.
   weightUnit: 'kg' | 'g';
-  dimensionUnit: 'cm' | 'm' | 'mm';
+  dimensionUnit: 'cm' | 'm' | 'mm' | 'in';
   // true  = weight/length/width/height are captured per variant (product-level values are null)
   // false = weight/length/width/height are shared across all variants (stored on the product)
   dimensionsAtVariantLevel: boolean;

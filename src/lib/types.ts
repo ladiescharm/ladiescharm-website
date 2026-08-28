@@ -1,6 +1,6 @@
 export type WeightUnit = 'kg' | 'g';
-export type DimensionUnit = 'cm' | 'm' | 'mm';
 
+export type DimensionUnit = 'cm' | 'm' | 'mm' | 'in';
 export interface Category {
   id: number;
   name: string;
