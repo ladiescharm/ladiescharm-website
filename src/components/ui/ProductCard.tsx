@@ -104,7 +104,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
           <div className="flex items-center gap-1.5">
             {colorVariants.length > 0 && (
               <div className="flex items-center gap-1.5">
-                {colorVariants.slice(0, 3).map((cv) => {
+                {colorVariants.slice(0, 4).map((cv) => {
                   const css = resolveColorName(cv.name);
                   return (
                     <button
@@ -146,10 +146,12 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
                 View product
               </span>
             )}
-            <AddToCartButton
-              product={product}
-              className="w-9 h-9 shrink-0 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-rose-petal hover:text-white rounded-full"
-            />
+            {!isColorCompatible && (
+              <AddToCartButton
+                product={product}
+                className="w-9 h-9 shrink-0 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-rose-petal hover:text-white rounded-full"
+              />
+            )}
           </div>
         </div>
       </div>
