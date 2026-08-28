@@ -33,6 +33,7 @@ create table public.products (
   dimensions_at_variant_level boolean not null default false,
   is_featured boolean not null default false,
   is_new boolean not null default false,
+  hidden boolean not null default false,
   tags text[] null,
   constraint products_pkey primary key (id),
   constraint products_category_id_fkey foreign KEY (category_id) references categories (id) on update CASCADE on delete set null

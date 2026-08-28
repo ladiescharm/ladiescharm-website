@@ -76,7 +76,14 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-type ParentCategoryOption = Pick<Category, "id" | "name">;
+type ParentCategoryOption = {
+  id: number;
+  name: string;
+  parent?: { id: number; name: string } | null;
+};
+
+const parentLabel = (c: ParentCategoryOption) =>
+  c.parent ? `${c.parent.name} › ${c.name}` : c.name;
 
 export function CategoryForm({
   parentCategories,
@@ -298,7 +305,10 @@ export function CategoryForm({
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               >
                 <option value="">None (Top-level Category)</option>
-                {parentCategories.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+                {parentCategories
+                    .slice()
+                    .sort((a, b) => parentLabel(a).localeCompare(parentLabel(b)))
+                    .map(c => <option key={c.id} value={c.id}>{parentLabel(c)}</option>)}
               </select>
             </Field>
 

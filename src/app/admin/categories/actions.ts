@@ -13,7 +13,15 @@ export async function getAdminCategories() {
     .from("categories")
     .select("id, name, parent_id")
     .order("name");
-  return data ?? [];
+
+  const nameById = new Map((data ?? []).map(c => [c.id, String(c.name)]));
+  return (data ?? []).map(c => ({
+    id: c.id,
+    name: c.name,
+    parent: c.parent_id != null
+      ? { id: c.parent_id, name: nameById.get(c.parent_id) ?? "" }
+      : null,
+  }));
 }
 
 // ── Category Actions ──────────────────────────────────────────────────────────
