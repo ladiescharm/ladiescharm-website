@@ -128,6 +128,28 @@ function sortProducts(
 
 const ITEMS_PER_PAGE = 50;
 
+// Fisher–Yates shuffle — "random items" tier of the curated /shop listing.
+function shuffle<T>(arr: T[]): T[] {
+  const a = [...arr];
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+// /shop ("all" slug) default order: featured first, then new arrivals
+// (minus any that already appeared as featured), then everything else in
+// random order. Each product appears exactly once.
+function curatedOrder(products: Product[]): Product[] {
+  const featured = products.filter(p => p.is_featured);
+  const used = new Set(featured.map(p => p.id));
+  const newcomer = products.filter(p => p.is_new && !used.has(p.id));
+  newcomer.forEach(p => used.add(p.id));
+  const rest = shuffle(products.filter(p => !used.has(p.id)));
+  return [...featured, ...newcomer, ...rest];
+}
+
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
   const { slug } = await params;
   const {
@@ -207,6 +229,13 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   }
   if (parsedMaxPrice !== undefined && !isNaN(parsedMaxPrice)) {
     products = products.filter((p) => p.price <= parsedMaxPrice);
+  }
+
+  // /shop ("all" slug) default order: featured first, then new arrivals,
+  // then everything else in random order. An explicit sort later overrides
+  // this; search keeps the relative order of the matched set.
+  if (isAllProducts) {
+    products = curatedOrder(products);
   }
 
   // 3. Apply search (MiniSearch)
