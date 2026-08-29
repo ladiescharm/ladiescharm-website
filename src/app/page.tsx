@@ -19,8 +19,8 @@ const testimonials: Testimonial[] = [
     location: "Verified Buyer",
     rating: 5,
     comment: "thank you so much. i am happy with my purchase and also got 16 jumprings as well as a gift. really appreciated🙏❤😊",
-    fromDaraz: true,
-    link: "https://www.daraz.pk/products/34-37-diy-6-12-24-i598132528-s2762569531.html",
+    fromDaraz: false,
+    link: "http://localhost:3000/product/swivel-clasp-gold-and-silver-trigger-snap-hook-34mm-gold-and-37mm-silver-metal-buckle-clips-for-keychains-bags-diy-crafting-6-12-24-pcs",
   },
   {
     id: "2",
@@ -28,8 +28,8 @@ const testimonials: Testimonial[] = [
     location: "Verified Buyer",
     rating: 5,
     comment: "best bag hooks in best price. received in very good quality. they even gave me a free gift.",
-    fromDaraz: true,
-    link: "https://www.daraz.pk/products/i597984803-s4004349985.html",
+    fromDaraz: false,
+    link: "http://localhost:3000/product/3-6-pairs-of-360-degree-rotatable-gold-keychain-clip-with-durable-lock-for-handbags-bags-and-diy-accessories-high-quality-metal-swivel-snap-hook",
   },
   {
     id: "3",
@@ -37,8 +37,8 @@ const testimonials: Testimonial[] = [
     location: "Verified Buyer",
     rating: 5,
     comment: "buhat acha hai mashallah 🤌🏻 ma tu sab ko recommend ka ge bgair Kuch sochy AP buy kar sakty han",
-    fromDaraz: true,
-    link: "https://www.daraz.pk/products/34-37-6-12-24-i598132528-s2762569532.html",
+    fromDaraz: false,
+    link: "http://localhost:3000/product/swivel-clasp-gold-and-silver-trigger-snap-hook-34mm-gold-and-37mm-silver-metal-buckle-clips-for-keychains-bags-diy-crafting-6-12-24-pcs",
   },
   {
     id: "4",
@@ -46,8 +46,8 @@ const testimonials: Testimonial[] = [
     location: "Verified Buyer",
     rating: 5,
     comment: "goodVariety: goodQuality: 😊👍 sab bohat ziyada acha hai or packing to bohat acha hai",
-    fromDaraz: true,
-    link: "https://www.daraz.pk/products/50-8-70-i885016398-s3998834947.html",
+    fromDaraz: false,
+    link: "http://localhost:3000/product/50pcs-glass-crackle-beads-70-plus-colors-of-8mm-round-shape-beads-superior-eye-catching-glitter-shine-multicolor-mix-for-jewelry-making",
   },
   {
     id: "5",
@@ -55,8 +55,8 @@ const testimonials: Testimonial[] = [
     location: "Verified Buyer",
     rating: 5,
     comment: "I received my parcel bangles are beautiful 😍 I am love in it",
-    fromDaraz: true,
-    link: "https://www.daraz.pk/products/i948684628-s14012175581.html",
+    fromDaraz: false,
+    link: "http://localhost:3000/product/gold-silver-color-trendy-bangles-set-fancy-pakistani-wedding-mehndi-party-wear-jewelry",
   },
   {
     id: "6",
@@ -64,8 +64,8 @@ const testimonials: Testimonial[] = [
     location: "Verified Buyer",
     rating: 5,
     comment: "It is so beautiful peice of jwellery. as same as shown here. mashaAllah. the seller even kept a complimentary gift with it i loved it. thankyou for that and i do recommend to more people as well.",
-    fromDaraz: true,
-    link: "https://www.daraz.pk/products/i750765008-s4006455749.html",
+    fromDaraz: false,
+    link: "http://localhost:3000/product/afghani-jewelry-set-colorful-handmade-gold-plated-necklace-earrings-with-or-without-tikka-for-women-traditional-set",
   },
   {
     id: "7",
@@ -73,8 +73,8 @@ const testimonials: Testimonial[] = [
     location: "Verified Buyer",
     rating: 5,
     comment: "The beads were soooo pretty and I got a free gift too, tysm.",
-    fromDaraz: true,
-    link: "https://www.daraz.pk/products/50-8-70-i885016398-s3988284323.html",
+    fromDaraz: false,
+    link: "http://localhost:3000/product/50pcs-glass-crackle-beads-70-plus-colors-of-8mm-round-shape-beads-superior-eye-catching-glitter-shine-multicolor-mix-for-jewelry-making",
   },
   {
     id: "8",
@@ -82,8 +82,8 @@ const testimonials: Testimonial[] = [
     location: "Verified Buyer",
     rating: 5,
     comment: "Material: bestDesign: same as shown in picthank you for a gift 🎁",
-    fromDaraz: true,
-    link: "https://www.daraz.pk/products/100150-10-8-6-i937961605-s3996372052.html",
+    fromDaraz: false,
+    link: "http://localhost:3000/product/beads-100-pcs-10mm-8mm-6mm-vibrant-gold-silver-ghungroo-beads-noisy-and-noiseless-ghungru-charm-beads-for-craft-diy",
   },
 ];
 
