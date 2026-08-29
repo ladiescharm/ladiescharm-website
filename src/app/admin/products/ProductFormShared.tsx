@@ -774,27 +774,33 @@ export function ProductFormShared({
         sku: String(productDefaults.sku ?? ""),
       };
 
-      const variants: EditVariantInput[] = visibleCombinations.map(combo => {
-        const key = getComboKey(combo);
-        const data = variantDataMap[key] || {};
-        const imageKey = getImageComboKey(combo);
-        const base: EditVariantInput = {
-          optionValues: combo,
-          price: data.price ?? productDefaultsValues.price,
-          specialPrice: data.specialPrice ?? productDefaultsValues.specialPrice,
-          weight: data.weight ?? productDefaultsValues.weight,
-          weight_unit: weightUnit,
-          length: data.length ?? productDefaultsValues.length,
-          width: data.width ?? productDefaultsValues.width,
-          height: data.height ?? productDefaultsValues.height,
-          dimension_unit: dimensionUnit,
-          stock: data.stock ?? productDefaultsValues.stock,
-          sku: data.sku ? String(data.sku) : buildVariantSku(combo, ""),
-          images: variantImagesMap[imageKey] ?? [],
-        };
-        if (isEditMode && data.id != null) base.id = data.id;
-        return base;
-      });
+      // No real option combinations → no variant rows at all. Price, stock,
+      // SKU and dimensions live on the product row itself (see mapProduct's
+      // zero-variant fallback); creating a phantom `{}` variant would shadow
+      // those product columns and block product-level stock edits later.
+      const variants: EditVariantInput[] = hasRealVariantCombinations
+        ? visibleCombinations.map(combo => {
+          const key = getComboKey(combo);
+          const data = variantDataMap[key] || {};
+          const imageKey = getImageComboKey(combo);
+          const base: EditVariantInput = {
+            optionValues: combo,
+            price: data.price ?? productDefaultsValues.price,
+            specialPrice: data.specialPrice ?? productDefaultsValues.specialPrice,
+            weight: data.weight ?? productDefaultsValues.weight,
+            weight_unit: weightUnit,
+            length: data.length ?? productDefaultsValues.length,
+            width: data.width ?? productDefaultsValues.width,
+            height: data.height ?? productDefaultsValues.height,
+            dimension_unit: dimensionUnit,
+            stock: data.stock ?? productDefaultsValues.stock,
+            sku: data.sku ? String(data.sku) : buildVariantSku(combo, ""),
+            images: variantImagesMap[imageKey] ?? [],
+          };
+          if (isEditMode && data.id != null) base.id = data.id;
+          return base;
+        })
+        : [];
 
       if (isEditMode && existingProduct) {
         const result = await updateProduct({
