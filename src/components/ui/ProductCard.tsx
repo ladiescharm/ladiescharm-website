@@ -71,7 +71,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
         id={`product-card-${product.slug}`}
       >
       {/* Image block — portrait, editorial focal point */}
-      <div className="relative overflow-hidden rounded-2xl bg-champagne ring-1 ring-charcoal/5 aspect-[4/5]">
+      <div className="relative overflow-hidden rounded-xl sm:rounded-2xl bg-champagne ring-1 ring-charcoal/5 aspect-[4/5]">
         {shownImage ? (
           <ProductImage
             src={shownImage}
@@ -92,14 +92,14 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
         <div className="absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-charcoal/15 to-transparent pointer-events-none opacity-0 transition-opacity duration-200 md:group-hover:opacity-100" />
 
         {/* Badges */}
-        <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
+        <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-col gap-0.5 sm:gap-1.5 z-10">
           {product.is_new && (
-            <Badge className="bg-velvet text-white text-[10px] font-semibold tracking-wide uppercase px-2 py-0.5 rounded-full border-0">
+            <Badge className="h-3.5 sm:h-5 bg-velvet text-white text-[8px] sm:text-[10px] font-semibold tracking-wide uppercase px-1 sm:px-2 py-0 sm:py-0.5 rounded-full border-0">
               New
             </Badge>
           )}
           {hasDiscount && (
-            <Badge className="bg-rose-petal text-white text-[10px] font-semibold tracking-wide uppercase px-2 py-0.5 rounded-full border-0">
+            <Badge className="h-3.5 sm:h-5 bg-rose-petal text-white text-[8px] sm:text-[10px] font-semibold tracking-wide uppercase px-1 sm:px-2 py-0 sm:py-0.5 rounded-full border-0">
               -{discountPercent}%
             </Badge>
           )}
@@ -107,10 +107,10 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
 
         {/* Hover action bar: color swatches + "View product" + add-to-cart (+).
             Hidden on hover-only devices; always shown on touch. */}
-        <div className="absolute inset-x-0 bottom-0 z-10 p-2 md:translate-y-[120%] md:opacity-0 transition-all duration-200 md:group-hover:translate-y-0 md:group-hover:opacity-100">
-          <div className="flex items-center gap-1.5">
+        <div className="absolute inset-x-0 bottom-0 z-10 p-1.5 sm:p-2 md:translate-y-[120%] md:opacity-0 transition-all duration-200 md:group-hover:translate-y-0 md:group-hover:opacity-100">
+          <div className="flex items-center gap-1 sm:gap-1.5">
             {colorVariants.length > 0 && (
-              <div className="flex items-center gap-1.5">
+              <div className="flex items-center gap-1 sm:gap-1.5">
                 {colorVariants.slice(0, 4).map((cv, index) => {
                   const css = resolveColorName(cv.name);
                   return (
@@ -122,7 +122,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
                       onMouseEnter={() => setPreviewImage(cv.image)}
                       onClick={(e) => handleSwatch(e, cv.image)}
                       className={cn(
-                        "h-9 w-9 shrink-0 rounded-full border border-charcoal/15 ring-1 ring-inset ring-white shadow-sm cursor-pointer",
+                        "h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-full border border-charcoal/15 ring-1 ring-inset ring-white shadow-sm cursor-pointer",
                         // Only 3 swatches fit comfortably on narrow phones; the 4th
                         // appears once there's room, from the sm breakpoint up.
                         index === 3 && "hidden sm:block"
@@ -146,21 +146,21 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
               <span
                 aria-label="View product"
                 title="View product"
-                className="flex-1 h-9 flex items-center justify-center min-w-9 gap-1 text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full"
+                className="flex-1 h-7 sm:h-9 flex items-center justify-center min-w-7 sm:min-w-9 gap-1 text-[11px] sm:text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full"
               >
                 <span className="hidden md:inline">More</span>
-                <ArrowUpRight className="w-4 h-4" />
+                <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>
             ) : (
-              <span className="flex-1 h-9 flex items-center justify-center gap-1 text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full py-2">
+              <span className="flex-1 h-7 sm:h-9 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full">
                 View product
-                <ArrowUpRight className="w-4 h-4" />
+                <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>
             )}
             {!needsVariant && (
               <AddToCartButton
                 product={product}
-                className="w-9 h-9 shrink-0 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-rose-petal hover:text-white rounded-full"
+                className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-rose-petal hover:text-white rounded-full"
               />
             )}
           </div>
@@ -213,14 +213,14 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
     </Link>
 
     {/* Overlay controls — siblings of the card link so no nested <a> */}
-    <div className="absolute top-2 right-2 z-10 flex flex-col items-end gap-2">
+    <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 z-10 flex flex-col items-end gap-1.5 sm:gap-2">
       <WishlistButton
         product={product}
-        className="flex items-center justify-center rounded-full w-9 h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush"
+        className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush"
       />
       <AdminProductEditLink
         productId={product.id}
-        className="flex items-center justify-center rounded-full w-9 h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush transition-colors"
+        className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush transition-colors"
       />
     </div>
     </div>

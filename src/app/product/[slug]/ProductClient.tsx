@@ -1129,11 +1129,11 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
           <ShimmerButton
             size="lg"
-            className="flex-1"
+            className="flex-1 px-5 py-2 text-sm sm:px-9 sm:py-4 sm:text-base"
             onClick={handleAddToCart}
             disabled={isOutOfStock}
           >
-            <ShoppingBag className="w-4 h-4 mr-2" />
+            <ShoppingBag className="w-3.5 h-3.5 mr-1.5 sm:w-4 sm:h-4 sm:mr-2" />
             {isOutOfStock
               ? "Out of Stock"
               : `Add — ${formatPrice(currentPrice * quantity)}`}

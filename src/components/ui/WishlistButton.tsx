@@ -40,7 +40,7 @@ export function WishlistButton({ product, className, iconClassName }: WishlistBu
       <Heart
         className={
           iconClassName ??
-          `w-4 h-4 transition-colors ${
+          `w-3.5 h-3.5 sm:w-4 sm:h-4 transition-colors ${
             active ? "fill-rose-petal text-rose-petal" : "text-charcoal/50"
           }`
         }
