@@ -23,7 +23,7 @@
     "cmdk": "^1.1.1",
     "embla-carousel-autoplay": "^8.6.0",
     "embla-carousel-react": "^8.6.0",
-    "jsdom": "^30.0.1",
+    "jsdom": "26.1.0",
     "lucide-react": "^1.21.0",
     "minisearch": "^7.2.0",
     "next": "16.2.9",
@@ -43,7 +43,7 @@
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4",
-    "@types/jsdom": "^30.0.0",
+    "@types/jsdom": "28.0.3",
     "@types/node": "^20.19.43",
     "@types/react": "^19",
     "@types/react-dom": "^19",
