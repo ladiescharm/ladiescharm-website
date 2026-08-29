@@ -17,6 +17,7 @@ import { SupabaseAuthListener } from "@/components/auth/SupabaseAuthListener";
 import { NavigationProgressProvider } from "@/components/layout/NavigationProgress";
 import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
+import { Analytics } from "@vercel/analytics/next";
 
 const playfairDisplay = Playfair_Display({
   variable: "--font-heading",
@@ -112,6 +113,7 @@ export default async function RootLayout({
             <SupabaseAuthListener />
           </NavigationProgressProvider>
         </ThemeProvider>
+        <Analytics />
       </body>
     </html>
   );
