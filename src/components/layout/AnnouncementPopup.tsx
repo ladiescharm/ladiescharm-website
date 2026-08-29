@@ -46,7 +46,7 @@ export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popu
   }, [config.enabled, config.imageUrl, searchParams]);
 
   useEffect(() => {
-    if (!isReferral && config.enabled && imageLoaded && typeof window !== "undefined" && window.location.pathname === "/") {
+    if (!isReferral && config.enabled && imageLoaded && typeof window !== "undefined" && ["/", "/shop"].includes(window.location.pathname)) {
       setOpen(true);
     }
   }, [config.enabled, imageLoaded, isReferral]);
