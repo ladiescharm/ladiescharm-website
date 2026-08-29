@@ -28,6 +28,10 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
       )
     : 0;
 
+  // Cards can't offer variant selection, so a multi-variant product routes
+  // to the product page (via the pill below) instead of adding to cart blind.
+  const needsVariant = product.variants.length > 1;
+
   // Color swatches: variants whose "Color" option carries its own image.
   const colorKey = product.variants.length
     ? Object.keys(product.variants[0].options).find((k) => k.toLowerCase() === "color")
@@ -57,7 +61,10 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
   };
 
   return (
-    <div className="relative group">
+    <div
+      className="relative group"
+      onMouseLeave={() => setPreviewImage(undefined)}
+    >
       <Link
         href={`/product/${product.slug}`}
         className="block outline-none focus-visible:ring-2 focus-visible:ring-rose-petal focus-visible:ring-offset-2 rounded-xl"
@@ -113,7 +120,6 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
                       title={cv.name}
                       aria-label={cv.name}
                       onMouseEnter={() => setPreviewImage(cv.image)}
-                      onMouseLeave={() => setPreviewImage(undefined)}
                       onClick={(e) => handleSwatch(e, cv.image)}
                       className="h-9 w-9 shrink-0 rounded-full border border-charcoal/15 ring-1 ring-white shadow-sm cursor-pointer"
                       style={
@@ -146,7 +152,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
                 View product
               </span>
             )}
-            {!isColorCompatible && (
+            {!needsVariant && (
               <AddToCartButton
                 product={product}
                 className="w-9 h-9 shrink-0 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-rose-petal hover:text-white rounded-full"
