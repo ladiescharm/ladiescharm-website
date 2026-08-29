@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatPrice } from "@/lib/utils";
+import { formatPrice, cn } from "@/lib/utils";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
 import type { Product } from "@/lib/types";
@@ -10,7 +10,7 @@ import { WishlistButton } from "@/components/ui/WishlistButton";
 import { AddToCartButton } from "@/components/ui/AddToCartButton";
 import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
 import { RatingStars } from "@/components/ui/RatingStars";
-import { Shapes, ArrowUpRight, MoreHorizontal } from "lucide-react";
+import { Shapes, ArrowUpRight } from "lucide-react";
 import { resolveColorName } from "@/lib/colors";
 
 interface ProductCardProps {
@@ -78,10 +78,10 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
             alt={product.name}
             fill
             sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 28vw, (min-width: 640px) 45vw, 50vw"
-            className="object-cover transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105"
+            className="object-cover transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] md:group-hover:scale-105"
           />
         ) : (
-          <div className="absolute inset-0 bg-linear-to-br from-blush via-champagne to-blush/60 flex items-center justify-center transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] group-hover:scale-105">
+          <div className="absolute inset-0 bg-linear-to-br from-blush via-champagne to-blush/60 flex items-center justify-center transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] md:group-hover:scale-105">
             <span className="text-6xl font-heading text-rose-petal/30 select-none">
               {product.name.charAt(0)}
             </span>
@@ -89,7 +89,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
         )}
 
         {/* Legibility wash for bottom-corner controls */}
-        <div className="absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-charcoal/15 to-transparent pointer-events-none opacity-0 transition-opacity duration-200 group-hover:opacity-100" />
+        <div className="absolute inset-x-0 bottom-0 h-16 bg-linear-to-t from-charcoal/15 to-transparent pointer-events-none opacity-0 transition-opacity duration-200 md:group-hover:opacity-100" />
 
         {/* Badges */}
         <div className="absolute top-3 left-3 flex flex-col gap-1.5 z-10">
@@ -111,7 +111,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
           <div className="flex items-center gap-1.5">
             {colorVariants.length > 0 && (
               <div className="flex items-center gap-1.5">
-                {colorVariants.slice(0, 4).map((cv) => {
+                {colorVariants.slice(0, 4).map((cv, index) => {
                   const css = resolveColorName(cv.name);
                   return (
                     <button
@@ -121,7 +121,12 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
                       aria-label={cv.name}
                       onMouseEnter={() => setPreviewImage(cv.image)}
                       onClick={(e) => handleSwatch(e, cv.image)}
-                      className="h-9 w-9 shrink-0 rounded-full border border-charcoal/15 ring-1 ring-white shadow-sm cursor-pointer"
+                      className={cn(
+                        "h-9 w-9 shrink-0 rounded-full border border-charcoal/15 ring-1 ring-white shadow-sm cursor-pointer",
+                        // Only 3 swatches fit comfortably on narrow phones; the 4th
+                        // appears once there's room, from the sm breakpoint up.
+                        index === 3 && "hidden sm:block"
+                      )}
                       style={
                         css
                           ? { backgroundColor: css }
@@ -144,12 +149,12 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
                 className="flex-1 h-9 flex items-center justify-center min-w-9 gap-1 text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full"
               >
                 <span className="hidden md:inline">More</span>
-                <MoreHorizontal className="w-4 h-4 inline md:hidden" />
-                <ArrowUpRight className="w-4 h-4 hidden md:inline" />
+                <ArrowUpRight className="w-4 h-4" />
               </span>
             ) : (
-              <span className="flex-1 h-9 text-center flex items-center justify-center text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full py-2">
+              <span className="flex-1 h-9 flex items-center justify-center gap-1 text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full py-2">
                 View product
+                <ArrowUpRight className="w-4 h-4" />
               </span>
             )}
             {!needsVariant && (
@@ -169,7 +174,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
             {product.categoryName}
           </p>
         )}
-        <h3 className="text-sm font-medium text-charcoal line-clamp-2 group-hover:text-rose-petal transition-colors">
+        <h3 className="text-sm font-medium text-charcoal line-clamp-2 md:group-hover:text-rose-petal transition-colors">
           {product.name}
         </h3>
 
