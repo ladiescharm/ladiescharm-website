@@ -11,7 +11,7 @@ import { AddToCartButton } from "@/components/ui/AddToCartButton";
 import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
 import { RatingStars } from "@/components/ui/RatingStars";
 import { Shapes, ArrowUpRight } from "lucide-react";
-import { resolveColorName } from "@/lib/colors";
+import { resolveColorName, toPastel } from "@/lib/colors";
 
 interface ProductCardProps {
   product: Product;
@@ -122,14 +122,14 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
                       onMouseEnter={() => setPreviewImage(cv.image)}
                       onClick={(e) => handleSwatch(e, cv.image)}
                       className={cn(
-                        "h-9 w-9 shrink-0 rounded-full border border-charcoal/15 ring-1 ring-white shadow-sm cursor-pointer",
+                        "h-9 w-9 shrink-0 rounded-full border border-charcoal/15 ring-1 ring-inset ring-white shadow-sm cursor-pointer",
                         // Only 3 swatches fit comfortably on narrow phones; the 4th
                         // appears once there's room, from the sm breakpoint up.
                         index === 3 && "hidden sm:block"
                       )}
                       style={
                         css
-                          ? { backgroundColor: css }
+                          ? { backgroundColor: toPastel(css) }
                           : {
                               backgroundImage: `url(${cv.image})`,
                               backgroundSize: "cover",

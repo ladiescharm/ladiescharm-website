@@ -39,3 +39,11 @@ export function resolveColorName(name: string): string | null {
   const normalized = name.toLowerCase().replace(/\s+/g, "");
   return CSS_NAMED_COLORS.has(normalized) ? normalized : null;
 }
+
+/** Softens a CSS color toward white for a pastel swatch, without touching
+ *  saturation/lightness math ourselves — the browser does the mixing.
+ *  `strength` is how much of the original color survives the mix (0–100);
+ *  lower values read softer/more washed out. */
+export function toPastel(color: string, strength = 65): string {
+  return `color-mix(in srgb, ${color} ${strength}%, white)`;
+}
