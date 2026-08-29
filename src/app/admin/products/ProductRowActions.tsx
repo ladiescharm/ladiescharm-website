@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Edit, Loader2, Trash2 } from "lucide-react";
+import { Edit, Loader2, ScanQrCode, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -41,6 +41,16 @@ export function ProductRowActions({ productId, productName }: { productId: numbe
   return (
     <>
       <div className="flex items-center justify-end gap-3">
+        <a
+          href={`/api/admin/products/${productId}/instagram-card`}
+          target="_blank"
+          rel="noreferrer"
+          className="text-muted-foreground hover:text-primary transition-colors"
+          title={`Generate Instagram card for ${productName}`}
+          aria-label={`Generate Instagram card for ${productName}`}
+        >
+          <ScanQrCode className="w-4 h-4" />
+        </a>
         <Link
           href={`/admin/products/${productId}/edit`}
           className="text-muted-foreground hover:text-foreground transition-colors"

@@ -6,6 +6,8 @@ import { Pencil } from "lucide-react";
 
 const AdminContext = createContext(false);
 
+export { AdminContext };
+
 export function AdminProvider({
   isAdmin,
   children,

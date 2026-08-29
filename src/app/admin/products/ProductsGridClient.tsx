@@ -457,7 +457,7 @@ export function ProductsGridClient({
         meta: { cell: { variant: "row-actions" }, label: "Actions" },
         enableSorting: false,
         enableHiding: false,
-        size: 110,
+        size: 170,
       },
     ];
   }, [categories]);
@@ -511,7 +511,6 @@ export function ProductsGridClient({
     rowHeight: "extra-tall",
     enableSearch: true,
     initialState: {
-      sorting: [{ id: "name", desc: false }],
       columnPinning: { left: [], right: ["actions"] },
     },
   });

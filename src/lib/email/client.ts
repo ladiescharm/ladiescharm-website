@@ -32,6 +32,23 @@ export function getAdminEmails(): string[] {
     .filter(Boolean);
 }
 
+/** Comma-separated ORDER_EMAILS from .env.local — the addresses that receive
+ * order/product notifications (a subset of ADMIN_EMAILS). Falls back to
+ * ADMIN_EMAILS when not configured. */
+export function getOrderEmails(): string[] {
+  const orderEmails = (process.env.ORDER_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim())
+    .filter(Boolean);
+  return orderEmails.length > 0 ? orderEmails : getAdminEmails();
+}
+
+/** When false, order/product notification emails (the new-order admin alert)
+ * are skipped entirely. Defaults to true so existing setups keep working. */
+export function allowOrderEmails(): boolean {
+  return (process.env.ALLOW_ORDER_EMAILS ?? "true").toLowerCase() !== "false";
+}
+
 export interface SendEmailParams {
   from: string;
   to: string | string[];

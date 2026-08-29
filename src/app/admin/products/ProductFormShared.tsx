@@ -17,6 +17,7 @@ import {
   Save,
   Settings2,
   ExternalLink,
+  ScanQrCode,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -917,7 +918,20 @@ export function ProductFormShared({
               {isEditMode ? "Update this product's details, options, and variants." : "Create a new product with options and variants."}
             </p>
           </div>
-          <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
+          <div className="flex items-center gap-2">
+            {isEditMode && existingProduct && (
+              <Button type="button" variant="outline" size="sm" asChild>
+                <a
+                  href={`/api/admin/products/${existingProduct.productId}/instagram-card`}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  <ScanQrCode className="mr-2 h-4 w-4" />
+                  Instagram Card
+                </a>
+              </Button>
+            )}
+            <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
             <DialogTrigger asChild>
               <Button type="button" variant="outline" size="sm" disabled={isAiGenerating}>
                 {isAiGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
@@ -951,6 +965,7 @@ export function ProductFormShared({
               </DialogFooter>
             </DialogContent>
           </Dialog>
+        </div>
         </div>
 
         {/* ── Basic Info ─────────────────────────────────────────────────────── */}

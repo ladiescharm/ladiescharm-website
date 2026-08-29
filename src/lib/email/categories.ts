@@ -46,6 +46,6 @@ export const EMAIL_CATEGORY_INFO: Record<EmailCategory, { label: string; hint: s
   },
   newOrderAdminAlert: {
     label: "New Order Alert (Admin)",
-    hint: "Sent to every address in ADMIN_EMAILS whenever a new order comes in.",
+    hint: "Sent to every address in ORDER_EMAILS (falls back to ADMIN_EMAILS, gated by ALLOW_ORDER_EMAILS) whenever a new order comes in.",
   },
 };

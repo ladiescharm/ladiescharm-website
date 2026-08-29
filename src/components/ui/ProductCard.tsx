@@ -9,6 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { WishlistButton } from "@/components/ui/WishlistButton";
 import { AddToCartButton } from "@/components/ui/AddToCartButton";
 import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
+import { AdminInstagramCardLink } from "@/components/ui/AdminInstagramCardLink";
 import { RatingStars } from "@/components/ui/RatingStars";
 import { Shapes, ArrowUpRight } from "lucide-react";
 import { resolveColorName, toPastel } from "@/lib/colors";
@@ -219,6 +220,10 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
         className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush"
       />
       <AdminProductEditLink
+        productId={product.id}
+        className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush transition-colors"
+      />
+      <AdminInstagramCardLink
         productId={product.id}
         className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush transition-colors"
       />

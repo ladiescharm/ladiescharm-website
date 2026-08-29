@@ -228,7 +228,6 @@ export function DiscountsGridClient({
     rowHeight: "medium",
     enableSearch: true,
     initialState: {
-      sorting: [{ id: "code", desc: false }],
       columnPinning: { left: ["code"], right: ["actions"] },
     },
   });

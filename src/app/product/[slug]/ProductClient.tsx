@@ -1,5 +1,6 @@
 "use client";
 import { formatPrice } from "@/lib/utils";
+import { resolveColorName, toPastel } from "@/lib/colors";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
@@ -8,6 +9,7 @@ import { useCart } from "@/components/cart/CartProvider";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
+import { AdminInstagramCardLink } from "@/components/ui/AdminInstagramCardLink";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Badge } from "@/components/ui/badge";
 import { Textarea } from "@/components/ui/textarea";
@@ -224,6 +226,29 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     () => product.customizations.filter((c) => c.hasImages).map((c) => c.type as string),
     [product.customizations]
   );
+
+  // Same fallback ProductCard uses for its swatch bar: when a color option
+  // value has no admin-set hex, look up the first variant carrying that
+  // color that has an image, so the swatch can show the real product photo
+  // instead of a blank dot.
+  const colorOptionKey = useMemo(
+    () =>
+      product.variants.length
+        ? Object.keys(product.variants[0].options).find((k) => k.toLowerCase() === "color")
+        : undefined,
+    [product.variants]
+  );
+  const colorSwatchImages = useMemo(() => {
+    const map: Record<string, string> = {};
+    if (!colorOptionKey) return map;
+    for (const v of product.variants) {
+      const value = v.options[colorOptionKey];
+      if (value && v.images?.length && !map[value]) {
+        map[value] = v.images[0];
+      }
+    }
+    return map;
+  }, [product.variants, colorOptionKey]);
 
   // Every unique combination of image-relevant option values becomes a
   // "block" the carousel can walk through, in order. Each block knows its
@@ -612,6 +637,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   productId={product.id}
                   className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
                 />
+                <AdminInstagramCardLink
+                  productId={product.id}
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
+                />
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
@@ -863,31 +892,47 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                           const isDisabled = availability !== "available";
                           const isSelected = customizations.color === opt.value;
 
+                          // Same priority ProductCard's swatch bar uses: an
+                          // explicit admin hex wins, then a recognized CSS
+                          // color name (softened to pastel), then the actual
+                          // product photo for that color as a last resort.
+                          const resolvedCss = !opt.hex ? resolveColorName(opt.label) : null;
+                          const swatchImage = !opt.hex && !resolvedCss ? colorSwatchImages[opt.value] : undefined;
+
                           return (
                             <button
                               key={opt.value}
                               disabled={isDisabled}
                               onClick={() => handleSelectCustomization(custom.type, opt.value)}
-                              className={`group relative flex items-center gap-2 px-3 py-2 rounded-lg border text-sm transition-all ${
+                              title={`${opt.label}${availability === "out-of-stock" ? " (Out of stock)" : ""}`}
+                              aria-label={opt.label}
+                              aria-pressed={isSelected}
+                              className={`relative shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all ${
                                 isDisabled
-                                  ? "border-border/50 text-charcoal/30 cursor-not-allowed opacity-50"
+                                  ? "cursor-not-allowed"
                                   : isSelected
-                                    ? "border-rose-petal bg-rose-petal/5 text-charcoal"
-                                    : "border-border hover:border-rose-petal/50 text-charcoal/70"
+                                    ? "ring-2 ring-rose-petal ring-offset-2 cursor-pointer"
+                                    : "hover:ring-2 hover:ring-rose-petal/40 hover:ring-offset-2 cursor-pointer"
                               }`}
-                              title={availability === "out-of-stock" ? "Out of stock" : undefined}
                             >
-                              {opt.hex && (
-                                <span
-                                  className={`w-4 h-4 rounded-full border border-border/50 shrink-0 ${
-                                    isDisabled ? "opacity-40" : ""
-                                  }`}
-                                  style={{ backgroundColor: opt.hex }}
-                                />
-                              )}
-                              {opt.label}
-                              {availability === "out-of-stock" && (
-                                <span className="text-[10px] text-charcoal/40">(Out of stock)</span>
+                              <span
+                                className={`w-8 h-8 rounded-full border border-charcoal/15 ring-1 ring-inset ring-white shadow-sm shrink-0 bg-cover bg-center ${
+                                  isDisabled ? "opacity-40" : ""
+                                }`}
+                                style={
+                                  opt.hex
+                                    ? { backgroundColor: opt.hex }
+                                    : resolvedCss
+                                      ? { backgroundColor: toPastel(resolvedCss) }
+                                      : swatchImage
+                                        ? { backgroundImage: `url(${swatchImage})` }
+                                        : undefined
+                                }
+                              />
+                              {isDisabled && (
+                                <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                  <span className="w-[130%] h-px bg-charcoal/50 rotate-45" />
+                                </span>
                               )}
                             </button>
                           );
