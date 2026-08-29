@@ -153,6 +153,8 @@
 /* ─── Heading font (next/font variable, not inlined at build) ─── */
 @utility font-heading {
   font-family: var(--font-heading);
+  font-variant-numeric: lining-nums;
+  font-feature-settings: "lnum" 1;
 }
 
 /* ─── Shimmer button animation ─── */
