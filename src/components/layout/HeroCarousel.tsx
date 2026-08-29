@@ -30,7 +30,7 @@ const slides: HeroSlide[] = [
     headingLine1: "Elegant Jewelry",
     headingLine2: "Collections",
     ctaLabel: "Explore Collections",
-    ctaHref: "/category/all",
+    ctaHref: "/shop",
     mainImage: "/carousel/all-1.png",
     mainPosition: "center",
     detailImage: "/carousel/all-2.png",

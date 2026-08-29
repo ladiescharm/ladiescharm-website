@@ -273,7 +273,7 @@ export default function CartPage() {
               </Link>
 
               <Link
-                href="/category/all"
+                href="/shop"
                 className="block mt-3 text-center text-sm text-muted-foreground hover:text-rose-petal transition-colors"
               >
                 ← Continue Shopping

@@ -68,7 +68,7 @@ export function Header({
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
-    let targetPath = "/category/all";
+    let targetPath = "/shop";
     if (pathname.startsWith("/category/")) {
       targetPath = pathname;
     }

@@ -26,7 +26,7 @@ export default function NotFound() {
             Return to Homepage
           </ShimmerButton>
         </Link>
-        <Link href="/category/all">
+        <Link href="/shop">
           <ShimmerButton className="!bg-white !text-charcoal border border-border/50 hover:bg-blush/30 hover:border-rose-petal/30 group">
             <Search className="w-4 h-4 mr-2 text-muted-foreground group-hover:text-rose-petal transition-colors" />
             Browse Products

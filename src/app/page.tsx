@@ -145,7 +145,7 @@ export default async function Home() {
               </h2>
             </div>
             <Link
-              href="/category/all"
+              href="/shop"
               className="hidden sm:flex items-center gap-1 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
             >
               View all
@@ -161,7 +161,7 @@ export default async function Home() {
 
           <div className="sm:hidden mt-8 text-center">
             <Link
-              href="/category/all"
+              href="/shop"
               className="inline-flex items-center gap-1 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
             >
               View all products

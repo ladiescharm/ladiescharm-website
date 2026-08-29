@@ -45,8 +45,8 @@ export async function generateMetadata({
 
   if (slug === "all") {
     return {
-      title: "All Products",
-      description: "Browse our entire collection of products.",
+      title: "Unveil the Collection",
+      description: "From first sparkle to forever favorite.",
     };
   }
 
@@ -140,9 +140,13 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   } = await searchParams;
   const isAllProducts = slug === "all";
 
+  // "all" is a virtual category served at /shop, so links pointing back at
+  // this listing (pagination, clear search) use the canonical path.
+  const listingPath = isAllProducts ? "/shop" : `/category/${slug}`;
+
   // 1. Handle "all" slug virtually or fetch specific category
   let category = isAllProducts
-    ? { id: -1, name: "All Products", description: "Browse our entire collection.", parent_id: null, slug: "all" }
+    ? { id: -1, name: "Unveil the Collection", description: "From first sparkle to forever favorite.", parent_id: null, slug: "all" }
     : await getCategoryBySlug(slug);
 
   if (!category) {
@@ -380,7 +384,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 <div className="flex gap-3">
                   {query && (
                     <Link
-                      href={`/category/${slug}`}
+                      href={listingPath}
                       className="inline-block text-sm font-medium text-rose-petal hover:text-velvet transition-colors border border-rose-petal/30 px-4 py-2 rounded-full"
                     >
                       Clear Search
@@ -404,7 +408,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 <CategoryPagination
                   currentPage={currentPage}
                   totalPages={totalPages}
-                  baseUrl={`/category/${slug}`}
+                  baseUrl={listingPath}
                   searchParams={{ q: query, sort }}
                 />
               </>

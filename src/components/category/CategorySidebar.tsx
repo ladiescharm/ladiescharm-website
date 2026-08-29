@@ -303,7 +303,7 @@ export function CategorySidebar({
             Categories
           </h3>
           <Link
-            href="/category/all"
+            href="/shop"
             className={`text-xs px-2.5 py-1 rounded-lg transition-colors ${
               isAllProducts
                 ? "bg-rose-petal/10 text-rose-petal font-semibold"
