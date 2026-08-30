@@ -12,6 +12,7 @@ import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
 import { AdminInstagramCardLink } from "@/components/ui/AdminInstagramCardLink";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { toast } from "sonner";
@@ -27,6 +28,8 @@ import { ProductReviews } from "./ProductReviews";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
@@ -50,6 +53,18 @@ import {
 
 // Natural sort: "10" sorts before "2", plain text stays alphabetical.
 const VALUE_SORTER = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
+
+// A gallery block = one distinct image set. Variants whose image lists are
+// identical collapse into a single block; `allValues` holds every option
+// value (per image-relevant type) the merged members use, so the slideshow
+// can label them comma-separated ("3, 4") without losing selection matching.
+interface VariantBlock {
+  key: string;
+  allValues: Record<string, string[]>;
+  label: string;
+  images: string[];
+  startIndex: number;
+}
 
 interface ProductClientProps {
   product: Product;
@@ -88,6 +103,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
 
   const galleryRef = useRef<HTMLDivElement>(null);
   const variantImagesRef = useRef<HTMLDivElement>(null);
@@ -265,48 +281,51 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     [product.customizations]
   );
 
-  // Every unique combination of image-relevant option values becomes a
-  // "block" the carousel can walk through, in order. Each block knows its
-  // own start index within the flattened gallery, so entering that index is
-  // what triggers the overlay + customization update. Images themselves come
-  // straight from `variants[].images` — every variant sharing the same
-  // has_images sub-combo carries an identical list, so the first one seen
-  // for a given combo is representative and later duplicates are skipped.
+  // Every UNIQUE image set becomes a "block" the carousel can walk through,
+  // in order. The DB stores identical variant-image links across many rows
+  // (same photo reused for "3" and "4"), so blocks are keyed by the image
+  // list itself, not the option combo — merged members share one block and
+  // their values get listed comma-separated in the label. Each block knows
+  // its own start index within the flattened gallery, so entering that index
+  // is what triggers the overlay + customization update.
   const variantBlocks = useMemo(() => {
     if (!product.variants || product.variants.length === 0 || imageOptionTypes.length === 0) {
       return [];
     }
-    const seen = new Set<string>();
-    const blocks: {
-      key: string;
-      // typeKey (color/size/material) -> selected value, e.g. { color: "Red" },
-      // or multiple entries if more than one option group has images.
-      values: Record<string, string>;
-      label: string;
-      images: string[];
-      startIndex: number;
-    }[] = [];
-
+    const byImages = new Map<string, ProductVariant[]>();
     for (const variant of product.variants) {
       if (!variant.images || variant.images.length === 0) continue;
+      const imageKey = JSON.stringify(variant.images);
+      const members = byImages.get(imageKey);
+      if (members) members.push(variant);
+      else byImages.set(imageKey, [variant]);
+    }
 
-      const values: Record<string, string> = {};
-      Object.entries(variant.options).forEach(([optKey, optValue]) => {
-        const typeKey = optKey.toLowerCase();
-        if (imageOptionTypes.includes(typeKey)) {
-          values[typeKey] = optValue;
-        }
-      });
+    const blocks: VariantBlock[] = [];
+    for (const members of byImages.values()) {
+      // typeKey (color/size/material) -> every distinct value across merged
+      // members, e.g. { color: ["Red", "Blue"] } when both share the photo.
+      const allValues: Record<string, string[]> = {};
+      for (const variant of members) {
+        Object.entries(variant.options).forEach(([optKey, optValue]) => {
+          const typeKey = optKey.toLowerCase();
+          if (!imageOptionTypes.includes(typeKey)) return;
+          if (!allValues[typeKey]) allValues[typeKey] = [];
+          if (!allValues[typeKey].includes(optValue)) allValues[typeKey].push(optValue);
+        });
+      }
+      const types = Object.keys(allValues);
+      if (types.length === 0) continue;
 
-      const key = JSON.stringify(values);
-      if (Object.keys(values).length === 0 || seen.has(key)) continue;
-      seen.add(key);
+      const label = types
+        .map((t) => allValues[t].join(", "))
+        .join(" / ");
 
       blocks.push({
-        key,
-        values,
-        label: Object.values(values).join(" / "),
-        images: variant.images,
+        key: JSON.stringify(members[0].images),
+        allValues,
+        label,
+        images: members[0].images,
         startIndex: 0,
       });
     }
@@ -342,10 +361,14 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   // Is the block currently showing in the hero out of stock in combination
   // with whatever else is currently selected? Surfaced directly on the
   // variant-info badge so it's never a surprise once they get to checkout.
+  // Merged blocks check the currently-selected member if there is one,
+  // otherwise the first member.
   const isActiveBlockOutOfStock = activeBlock
-    ? Object.entries(activeBlock.values).some(
-        ([type, value]) => getOptionAvailability(type, value) === "out-of-stock"
-      )
+    ? Object.entries(activeBlock.allValues).some(([type, values]) => {
+        const selected = customizations[type as keyof SelectedCustomizations];
+        const value = selected && values.includes(selected) ? selected : values[0];
+        return getOptionAvailability(type, value) === "out-of-stock";
+      })
     : false;
 
   const heroImage = galleryImages[heroIndex] ?? galleryImages[0];
@@ -393,13 +416,21 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       const enteredBlock = variantBlocks.find(
         (b) => newIndex >= b.startIndex && newIndex < b.startIndex + b.images.length
       );
-      if (enteredBlock && Object.keys(enteredBlock.values).length > 0) {
+      if (enteredBlock && Object.keys(enteredBlock.allValues).length > 0) {
         setCustomizations((prev) => {
-          const alreadyMatches = Object.entries(enteredBlock.values).every(
-            ([t, v]) => prev[t as keyof SelectedCustomizations] === v
+          // Merged blocks hold several values per type — keep an already-made
+          // pick when it's one of them (e.g. user chose "4" on a "3, 4" block).
+          const alreadyMatches = Object.entries(enteredBlock.allValues).every(
+            ([t, candidates]) =>
+              typeof prev[t as keyof SelectedCustomizations] === "string" &&
+              candidates.includes(prev[t as keyof SelectedCustomizations] as string)
           );
           if (alreadyMatches) return prev;
-          return { ...prev, ...enteredBlock.values };
+          const next: Record<string, string> = {};
+          for (const [t, candidates] of Object.entries(enteredBlock.allValues)) {
+            next[t] = candidates[0];
+          }
+          return { ...prev, ...next };
         });
       }
     };
@@ -418,7 +449,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     // If this selection has its own image block, jump the hero there and
     // scroll the thumbnail strip to reveal it — same as before, just now
     // driven through the carousel api instead of setting heroIndex directly.
-    const block = variantBlocks.find((b) => b.values[type.toLowerCase()] === value);
+    const block = variantBlocks.find((b) => b.allValues[type.toLowerCase()]?.includes(value));
     if (block) {
       mainApi?.scrollTo(block.startIndex);
       requestAnimationFrame(() => {
@@ -469,7 +500,11 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     setLightboxIndex((prev) => (prev === lightboxImages.length - 1 ? 0 : prev + 1));
   };
 
-  const handleAddToCart = () => {
+  // Add-to-cart now pauses on a confirmation popup showing exactly which
+  // variant is about to be added and its stock, with a way back to change
+  // the selection before committing. Validation stays up front so the dialog
+  // only ever opens with a valid pick.
+  const openCartConfirm = () => {
     const missingRequired = product.customizations
       .filter((c) => c.isRequired)
       .find((c) => !customizations[c.type as keyof SelectedCustomizations]);
@@ -484,8 +519,17 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       return;
     }
 
+    setConfirmOpen(true);
+  };
+
+  const confirmAddToCart = () => {
+    setConfirmOpen(false);
     addItem(product, activeVariant?.id ?? null, quantity, specialNote, customizations);
   };
+
+  const selectedCustomizationsForDisplay = product.customizations.filter((c) =>
+    customizations[c.type as keyof SelectedCustomizations]
+  );
 
   // Share modal — opens a dialog with social media links and clipboard copy.
   const getShareUrl = () => typeof window !== "undefined" ? window.location.href : "";
@@ -726,8 +770,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                       // what keeps telling the user "these are your variant's
                       // photos" even after they've arrowed/scrolled away to look
                       // at something else.
-                      const isSelectedBlock = Object.entries(blockItem.values).every(
-                        ([t, v]) => customizations[t as keyof SelectedCustomizations] === v
+                      const isSelectedBlock = Object.entries(blockItem.allValues).every(
+                        ([t, candidates]) =>
+                          typeof customizations[t as keyof SelectedCustomizations] === "string" &&
+                          candidates.includes(customizations[t as keyof SelectedCustomizations] as string)
                       );
                       // Separately: is this the block currently showing in the
                       // hero right now (relevant while autoplay is cycling
@@ -1047,7 +1093,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               <ShimmerButton
                 size="lg"
                 className="flex-1"
-                onClick={handleAddToCart}
+                onClick={openCartConfirm}
                 disabled={isOutOfStock}
               >
                 <ShoppingBag className="w-4 h-4 mr-2" />
@@ -1198,7 +1244,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           <ShimmerButton
             size="lg"
             className="flex-1 px-5 py-2 text-sm sm:px-9 sm:py-4 sm:text-base"
-            onClick={handleAddToCart}
+            onClick={openCartConfirm}
             disabled={isOutOfStock}
           >
             <ShoppingBag className="w-3.5 h-3.5 mr-1.5 sm:w-4 sm:h-4 sm:mr-2" />
@@ -1272,6 +1318,75 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           />
         </div>
       )}
+
+      {/* Add-to-cart confirmation — shows the exact variant + stock before
+          committing. "Go back & change" closes it so the shopper can adjust
+          the selection; only the confirm button actually adds to the cart. */}
+      <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <DialogContent className="sm:max-w-sm rounded-2xl bg-white border border-border">
+          <DialogHeader className="text-left">
+            <DialogTitle className="font-heading text-lg text-charcoal">Confirm your selection</DialogTitle>
+            <DialogDescription className="text-xs text-charcoal/60">
+              Review the variant before adding it to your cart.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2 pt-1">
+            {selectedCustomizationsForDisplay.map((c) => (
+              <div key={c.type} className="flex items-center justify-between text-sm">
+                <span className="text-charcoal/60">{c.label}</span>
+                <span className="font-medium text-charcoal">
+                  {customizations[c.type as keyof SelectedCustomizations]}
+                </span>
+              </div>
+            ))}
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-charcoal/60">Quantity</span>
+              <span className="font-medium text-charcoal">{quantity}</span>
+            </div>
+            <div className="flex items-center justify-between text-sm border-t border-border/60 pt-2">
+              <span className="text-charcoal/60">Total</span>
+              <span className="font-semibold text-charcoal">{formatPrice(currentPrice * quantity)}</span>
+            </div>
+          </div>
+
+          <div
+            className={`rounded-lg px-3 py-2 text-xs font-medium ${
+              isOutOfStock
+                ? "bg-rose-petal/10 text-rose-petal"
+                : isLowStock
+                  ? "bg-amber-500/10 text-amber-700"
+                  : "bg-emerald-500/10 text-emerald-700"
+            }`}
+          >
+            {isOutOfStock
+              ? "Out of stock — this selection is no longer available."
+              : isLowStock
+                ? `Only ${currentStock} left in stock.`
+                : "In stock."}
+          </div>
+
+          <DialogFooter className="sm:justify-stretch gap-2 mt-1">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setConfirmOpen(false)}
+              className="flex-1 border-charcoal/20 text-charcoal/70 hover:text-charcoal"
+            >
+              Go back & change
+            </Button>
+            <Button
+              type="button"
+              variant="default"
+              className="flex-1"
+              onClick={confirmAddToCart}
+            >
+              <ShoppingBag className="w-4 h-4 mr-2" />
+              Confirm
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Share modal */}
       <Dialog open={shareOpen} onOpenChange={setShareOpen}>
