@@ -273,7 +273,11 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     parentCategory = topCats.find((c) => c.id === category.parent_id) || null;
   }
 
-  const subcategories = !isAllProducts ? await getSubcategories(category.id) : [];
+  // Badges under the search bar: /shop shows the top-level categories, any
+  // real category shows its own children.
+  const badgeCategories = isAllProducts
+    ? await getTopCategories()
+    : await getSubcategories(category.id);
   const siblingCategories =
     !isTopLevel && category.parent_id ? await getSubcategories(category.parent_id) : [];
 
@@ -404,10 +408,10 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 </div>
               </div>
 
-              {/* Sub-category badges directly under the search bar */}
-              {subcategories.length > 0 && (
+              {/* Category badges directly under the search bar */}
+              {badgeCategories.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 mt-3">
-                  {subcategories.map((sub) => (
+                  {badgeCategories.map((sub) => (
                     <Link
                       key={sub.id}
                       href={`/category/${sub.slug}`}
@@ -450,7 +454,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6 stagger-children">
                   {paginatedProducts.map((product) => (
                     <ProductCard key={product.id} product={product} reviewSummary={reviewSummaries.get(product.id)} />
                   ))}

@@ -79,7 +79,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
             alt={product.name}
             fill
             sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 28vw, (min-width: 640px) 45vw, 50vw"
-            className="object-cover transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] md:group-hover:scale-105"
+            className="object-cover transition-transform duration-[400ms] md:group-hover:scale-105"
           />
         ) : (
           <div className="absolute inset-0 bg-linear-to-br from-blush via-champagne to-blush/60 flex items-center justify-center transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] md:group-hover:scale-105">

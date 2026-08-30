@@ -1202,7 +1202,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
             <h2 className="font-heading text-2xl font-bold text-charcoal mb-8">
               You May Also Like
             </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
               {relatedProducts.map((p) => (
                 <ProductCard key={p.id} product={p} reviewSummary={relatedReviewSummaries?.get(p.id)} />
               ))}

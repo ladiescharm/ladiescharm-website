@@ -9,14 +9,12 @@ import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Button } from "@/components/ui/button";
 import { signInWithGoogle } from "@/app/(auth)/actions";
 import { createClient } from "@/utils/supabase/client";
-import { useNavigationProgress } from "@/components/layout/NavigationProgress";
 import { toast } from "sonner";
 import { LogIn, Loader2, MailCheck } from "lucide-react";
 import { FaGoogle } from "react-icons/fa";
 
 export default function LoginPage() {
   const [isPending, startTransition] = useTransition();
-  useNavigationProgress("login-page", isPending);
   const router = useRouter();
   const searchParams = useSearchParams();
   const [redirectTo, setRedirectTo] = useState<string>("/shop");

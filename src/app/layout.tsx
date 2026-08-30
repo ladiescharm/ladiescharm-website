@@ -14,7 +14,6 @@ import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { AuthErrorHandler } from "@/utils/AuthErrorHandler";
 import { SupabaseAuthListener } from "@/components/auth/SupabaseAuthListener";
-import { NavigationProgressProvider } from "@/components/layout/NavigationProgress";
 import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { Analytics } from "@vercel/analytics/next";
@@ -98,20 +97,18 @@ export default async function RootLayout({
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
-          <NavigationProgressProvider>
-            <CartProvider>
-              <WishlistProvider>
-                <SiteLayoutWrapper categories={categoriesWithSubs} user={realUser} announcementConfig={announcementConfig} isAdminUser={isAdmin}>
-                  {children}
-                </SiteLayoutWrapper>
-              </WishlistProvider>
-            </CartProvider>
-            <Toaster />
-            <Suspense fallback={null}>
-              <AuthErrorHandler />
-            </Suspense>
-            <SupabaseAuthListener />
-          </NavigationProgressProvider>
+          <CartProvider>
+            <WishlistProvider>
+              <SiteLayoutWrapper categories={categoriesWithSubs} user={realUser} announcementConfig={announcementConfig} isAdminUser={isAdmin}>
+                {children}
+              </SiteLayoutWrapper>
+            </WishlistProvider>
+          </CartProvider>
+          <Toaster />
+          <Suspense fallback={null}>
+            <AuthErrorHandler />
+          </Suspense>
+          <SupabaseAuthListener />
         </ThemeProvider>
         <Analytics />
       </body>

@@ -220,15 +220,6 @@
   animation-play-state: paused;
 }
 
-/* ─── Product card image zoom ─── */
-.product-card-image {
-  transition: transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
-}
-
-.group:hover .product-card-image {
-  transform: scale(1.05);
-}
-
 /* ─── Fade in animation ─── */
 @keyframes fadeInUp {
   from {
@@ -260,25 +251,8 @@
 .stagger-children > *:nth-child(7) { animation-delay: 0.7s; }
 .stagger-children > *:nth-child(8) { animation-delay: 0.8s; }
 
-/* ─── Top-of-screen navigation progress bar (login/logout, etc.) ─── */
-@keyframes progress-bar {
-  0% {
-    transform: translateX(-100%);
-  }
-  50% {
-    transform: translateX(75%);
-  }
-  100% {
-    transform: translateX(250%);
-  }
-}
-
-.animate-progress-bar {
-  animation: progress-bar 1.1s ease-in-out infinite;
-}
-
 /* ─── Custom scrollbar ─── */
-::-webkit-scrollbar {
+/* ::-webkit-scrollbar {
   width: 8px;
 }
 
@@ -293,7 +267,7 @@
 
 ::-webkit-scrollbar-thumb:hover {
   background: var(--primary);
-}
+} */
 /* Admin data grids run edge-to-edge: square corners, no side borders.
    The native top border (--border) stays as the toolbar/table divider. */
 [data-slot="grid"] {
@@ -301,11 +275,3 @@
   border-inline: 0;
 }
 
-/* Hide scrollbar but keep scroll functionality */
-.scrollbar-none {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-.scrollbar-none::-webkit-scrollbar {
-  display: none;
-}

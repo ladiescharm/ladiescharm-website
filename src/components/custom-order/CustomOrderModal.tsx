@@ -44,7 +44,9 @@ export function CustomOrderModal({
 
     setLoadingUser(true);
     supabase.auth.getUser().then(async ({ data }) => {
-      const u = data.user;
+      // Guest carts ride an anonymous Supabase session — that is NOT a real
+      // login, so strip it here or the form would claim "Logged In".
+      const u = data.user?.is_anonymous ? null : data.user;
       setUser(u);
 
       if (u) {

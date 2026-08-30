@@ -52,7 +52,8 @@ export async function submitCustomOrderInquiry(input: CustomOrderInquiryInput) {
   const supabase = createClient(cookieStore);
   const { data: { user } } = await supabase.auth.getUser();
 
-  if (!user) {
+  // Anonymous guests (cart sessions) are not real logins.
+  if (!user || user.is_anonymous) {
     return { error: "You must be signed in to submit a custom order." };
   }
 
