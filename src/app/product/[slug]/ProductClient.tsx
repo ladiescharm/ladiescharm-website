@@ -48,6 +48,9 @@ import {
   X,
 } from "lucide-react";
 
+// Natural sort: "10" sorts before "2", plain text stays alphabetical.
+const VALUE_SORTER = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
+
 interface ProductClientProps {
   product: Product;
   relatedProducts: Product[];
@@ -257,7 +260,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     () =>
       product.customizations.map((custom) => ({
         ...custom,
-        options: custom.options.slice().sort((a, b) => a.value.localeCompare(b.value)),
+        options: custom.options.slice().sort((a, b) => VALUE_SORTER(a.value, b.value)),
       })),
     [product.customizations]
   );
@@ -310,7 +313,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
     // Match the alphabetically-sorted option buttons: gallery blocks walk in
     // the same order so the hero, thumbnails and selectors all line up.
-    blocks.sort((a, b) => a.label.localeCompare(b.label));
+    blocks.sort((a, b) => VALUE_SORTER(a.label, b.label));
 
     let runningIndex = baseImages.length;
     for (const block of blocks) {
