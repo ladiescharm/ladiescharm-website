@@ -279,8 +279,8 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
   const categoriesWithSubs = await getCategoryTree();
 
-  // Handmade/custom categories float their mobile filter above the search
-  // bar (inside the sticky toolbar) instead of scrolling away above it.
+  // Handmade/custom categories float their own banner; the mobile filter is
+  // now a compact icon inside the search toolbar (see toolbar render below).
   const isHandmade =
     slug.toLowerCase().includes("handmade") ||
     category.name.toLowerCase().includes("handmade") ||
@@ -290,9 +290,8 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const mobileFilterSheet = (
     <Sheet>
       <SheetTrigger asChild>
-        <button className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-white border border-border/60 rounded-xl shadow-2xs text-xs font-semibold text-charcoal hover:bg-blush/30 transition-colors">
+        <button className="flex items-center justify-center w-9 h-9 text-charcoal hover:bg-blush/30 transition-colors" aria-label="Filter products and categories">
           <Filter className="w-4 h-4 text-rose-petal" />
-          Filter Products & Categories
         </button>
       </SheetTrigger>
       <SheetContent side="left" className="w-75 sm:w-90 overflow-y-auto p-6">
@@ -382,20 +381,14 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
           {/* Main Products Listing */}
           <div className="flex-1 min-w-0">
-            {/* Mobile Filter Button Drawer — before the banner for regular
-                categories; handmade floats it sticky above the search instead. */}
-            {!isHandmade && <div className="lg:hidden mb-4">{mobileFilterSheet}</div>}
-
-            {/* Custom Order Banner for Handmade Category */}
+{/* Custom Order Banner for Handmade Category */}
             {isHandmade && <CustomOrderBanner />}
 
             {/* Controls toolbar */}
             <div className="sticky top-0 lg:top-0 z-30 bg-ivory py-3 -mt-3">
-              {/* Handmade keeps the mobile filter sticky above the search bar */}
-              {isHandmade && (
-                <div className="lg:hidden mb-3">{mobileFilterSheet}</div>
-              )}
               <div className="flex items-center h-10 rounded-lg border border-border/60 bg-white shadow-none overflow-hidden divide-x divide-border/60">
+                {/* Mobile filter icon + sort stay together in the toolbar row */}
+                <div className="lg:hidden shrink-0">{mobileFilterSheet}</div>
                 {/* Product count */}
                 <span className="shrink-0 px-3 text-xs text-muted-foreground whitespace-nowrap hidden sm:block">
                   {totalProducts === 0

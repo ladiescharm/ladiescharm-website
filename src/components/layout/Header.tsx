@@ -82,9 +82,8 @@ export function Header({
       <AnnouncementBar config={announcementConfig.bar} />
       <MainPageNoticeBar />
       {/* Main header */}
-      <header className={`sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-border/50 overflow-visible transition-transform duration-300 ease-in-out ${
-        isHeaderVisible ? "translate-y-0" : "-translate-y-full"
-      }`}>
+      <header className={`sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-border/50 overflow-visible transition-transform duration-300 ease-in-out ${isHeaderVisible ? "translate-y-0" : "-translate-y-full"
+        }`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="relative flex items-center justify-between h-16 lg:h-20">
             {/* Left: Hamburger + Search (desktop) */}
@@ -129,100 +128,100 @@ export function Header({
                 </button>
               )}
               <div className="hidden lg:flex items-center gap-2">
-              <Link
-                href="/wishlist"
-                className="p-2 text-charcoal hover:text-rose-petal transition-colors relative"
-                aria-label="Wishlist"
-              >
-                <Heart className="w-5 h-5" />
-                {wishlistTotal > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-rose-petal text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                    {wishlistTotal}
-                  </span>
-                )}
-              </Link>
-              <button
-                onClick={openCart}
-                className="p-2 text-charcoal hover:text-rose-petal transition-colors relative"
-                aria-label="Open cart"
-                id="cart-button"
-              >
-                <ShoppingBag className="w-5 h-5" />
-                {totalItems > 0 && (
-                  <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-rose-petal text-white text-[10px] font-bold rounded-full flex items-center justify-center">
-                    {totalItems}
-                  </span>
-                )}
-              </button>
-              {/* User Menu */}
-              {user ? (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button className="p-1 rounded-full text-charcoal hover:text-rose-petal transition-colors outline-none focus:ring-2 focus:ring-rose-petal/30">
-                      <Avatar className="h-7 w-7 border border-border">
-                        <AvatarImage src={user.user_metadata?.avatar_url} />
-                        <AvatarFallback className="bg-blush text-rose-petal text-xs">
-                          {user.user_metadata?.full_name?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || "U"}
-                        </AvatarFallback>
-                      </Avatar>
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-56 z-120">
-                    <div className="flex items-center justify-start gap-2 p-2">
-                      <div className="flex flex-col space-y-1 leading-none">
-                        {user.user_metadata?.full_name && (
-                          <p className="font-medium">{user.user_metadata.full_name}</p>
-                        )}
-                        <p className="w-50 truncate text-sm text-muted-foreground">
-                          {user.email}
-                        </p>
+                <Link
+                  href="/wishlist"
+                  className="p-2 text-charcoal hover:text-rose-petal transition-colors relative"
+                  aria-label="Wishlist"
+                >
+                  <Heart className="w-5 h-5" />
+                  {wishlistTotal > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-rose-petal text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                      {wishlistTotal}
+                    </span>
+                  )}
+                </Link>
+                <button
+                  onClick={openCart}
+                  className="p-2 text-charcoal hover:text-rose-petal transition-colors relative"
+                  aria-label="Open cart"
+                  id="cart-button"
+                >
+                  <ShoppingBag className="w-5 h-5" />
+                  {totalItems > 0 && (
+                    <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-rose-petal text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                      {totalItems}
+                    </span>
+                  )}
+                </button>
+                {/* User Menu */}
+                {user ? (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button className="p-1 rounded-full text-charcoal hover:text-rose-petal transition-colors outline-none focus:ring-2 focus:ring-rose-petal/30">
+                        <Avatar className="h-7 w-7 border border-border">
+                          <AvatarImage src={user.user_metadata?.avatar_url} />
+                          <AvatarFallback className="bg-blush text-rose-petal text-xs">
+                            {user.user_metadata?.full_name?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || "U"}
+                          </AvatarFallback>
+                        </Avatar>
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-56 z-120">
+                      <div className="flex items-center justify-start gap-2 p-2">
+                        <div className="flex flex-col space-y-1 leading-none">
+                          {user.user_metadata?.full_name && (
+                            <p className="font-medium">{user.user_metadata.full_name}</p>
+                          )}
+                          <p className="w-50 truncate text-sm text-muted-foreground">
+                            {user.email}
+                          </p>
+                        </div>
                       </div>
-                    </div>
-                    <DropdownMenuSeparator />
-                    {isAdminUser && (
+                      <DropdownMenuSeparator />
+                      {isAdminUser && (
+                        <DropdownMenuItem asChild>
+                          <Link href="/admin" className="cursor-pointer flex items-center">
+                            <Shield className="mr-2 h-4 w-4" />
+                            <span>Admin Dashboard</span>
+                          </Link>
+                        </DropdownMenuItem>
+                      )}
                       <DropdownMenuItem asChild>
-                        <Link href="/admin" className="cursor-pointer flex items-center">
-                          <Shield className="mr-2 h-4 w-4" />
-                          <span>Admin Dashboard</span>
+                        <Link href="/profile" className="cursor-pointer flex items-center">
+                          <LayoutDashboard className="mr-2 h-4 w-4" />
+                          <span>Profile Dashboard</span>
                         </Link>
                       </DropdownMenuItem>
-                    )}
-                    <DropdownMenuItem asChild>
-                      <Link href="/profile" className="cursor-pointer flex items-center">
-                        <LayoutDashboard className="mr-2 h-4 w-4" />
-                        <span>Profile Dashboard</span>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href="/profile/orders" className="cursor-pointer flex items-center">
-                        <Package className="mr-2 h-4 w-4" />
-                        <span>My Orders</span>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link href="/profile/edit" className="cursor-pointer flex items-center">
-                        <Settings className="mr-2 h-4 w-4" />
-                        <span>Settings</span>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem asChild>
-                      <LogoutButton className="cursor-pointer flex w-full items-center text-red-600 focus:text-red-600">
-                        <LogOut className="mr-2 h-4 w-4" />
-                        <span>Log out</span>
-                      </LogoutButton>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              ) : (
-                <Link
-                  href="/login"
-                  className="p-2 text-charcoal hover:text-rose-petal transition-colors"
-                  aria-label="Login"
-                >
-                  <UserIcon className="w-5 h-5" />
-                </Link>
-              )}
+                      <DropdownMenuItem asChild>
+                        <Link href="/profile/orders" className="cursor-pointer flex items-center">
+                          <Package className="mr-2 h-4 w-4" />
+                          <span>My Orders</span>
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem asChild>
+                        <Link href="/profile/edit" className="cursor-pointer flex items-center">
+                          <Settings className="mr-2 h-4 w-4" />
+                          <span>Settings</span>
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem asChild>
+                        <LogoutButton className="cursor-pointer flex w-full items-center text-red-600 focus:text-red-600">
+                          <LogOut className="mr-2 h-4 w-4" />
+                          <span>Log out</span>
+                        </LogoutButton>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <Link
+                    href="/login"
+                    className="p-2 text-charcoal hover:text-rose-petal transition-colors"
+                    aria-label="Login"
+                  >
+                    <UserIcon className="w-5 h-5" />
+                  </Link>
+                )}
               </div>
             </div>
           </div>
@@ -530,14 +529,31 @@ export function Header({
             )}
             <span className="text-[10px] font-medium">Cart</span>
           </button>
-          <Link
-            href={user ? "/profile" : "/login"}
-            className="flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
-            aria-label="Account"
-          >
-            <UserIcon className="w-5 h-5" />
-            <span className="text-[10px] font-medium">Account</span>
-          </Link>
+          {user ? (
+            <Link
+              href={user ? "/profile" : "/login"}
+              className="flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+              aria-label="Profile"
+            >
+              <Avatar className="h-5 w-5 rounded-full border border-border/60">
+                <AvatarImage src={user.user_metadata?.avatar_url} />
+                <AvatarFallback className="bg-blush text-rose-petal text-[9px]">
+                  {user.user_metadata?.full_name?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || "U"}
+                </AvatarFallback>
+              </Avatar>
+              <span className="text-[10px] font-medium">Profile</span>
+            </Link>
+
+          ) : (
+            <Link
+              href={user ? "/profile" : "/login"}
+              className="flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+              aria-label="Login"
+            >
+              <UserIcon className="w-5 h-5" />
+              <span className="text-[10px] font-medium">Login</span>
+            </Link>
+          )}
         </div>
       </nav>
     </>
