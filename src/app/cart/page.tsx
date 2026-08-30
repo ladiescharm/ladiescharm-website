@@ -158,7 +158,9 @@ export default function CartPage() {
                     {/* Customizations */}
                     {Object.entries(item.customizations).length > 0 && (
                       <div className="flex flex-wrap gap-1.5 mt-2">
-                        {Object.entries(item.customizations).map(
+                        {Object.entries(item.customizations)
+                          .sort(([a], [b]) => a.localeCompare(b))
+                          .map(
                           ([key, value]) =>
                             value && (
                               <span

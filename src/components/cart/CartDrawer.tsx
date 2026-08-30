@@ -68,7 +68,9 @@ export function CartDrawer() {
                     {/* Customization details */}
                     {Object.entries(item.customizations).length > 0 && (
                       <div className="flex flex-wrap gap-1 mt-1">
-                        {Object.entries(item.customizations).map(
+                        {Object.entries(item.customizations)
+                          .sort(([a], [b]) => a.localeCompare(b))
+                          .map(
                           ([key, value]) =>
                             value && (
                               <span

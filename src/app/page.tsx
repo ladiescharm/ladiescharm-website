@@ -213,7 +213,7 @@ export default async function Home() {
               </h2>
             </div>
             <Link
-              href="/category/beads"
+              href="/shop"
               className="hidden sm:flex items-center gap-1 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
             >
               View all

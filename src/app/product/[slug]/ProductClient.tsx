@@ -45,6 +45,7 @@ import {
   Check,
   Share2,
   ExternalLink,
+  X,
 } from "lucide-react";
 
 interface ProductClientProps {
@@ -250,6 +251,17 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     return map;
   }, [product.variants, colorOptionKey]);
 
+  // Option-value buttons read in alphabetical order, regardless of DB
+  // insertion order.
+  const orderedCustomizations = useMemo(
+    () =>
+      product.customizations.map((custom) => ({
+        ...custom,
+        options: custom.options.slice().sort((a, b) => a.value.localeCompare(b.value)),
+      })),
+    [product.customizations]
+  );
+
   // Every unique combination of image-relevant option values becomes a
   // "block" the carousel can walk through, in order. Each block knows its
   // own start index within the flattened gallery, so entering that index is
@@ -261,7 +273,6 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     if (!product.variants || product.variants.length === 0 || imageOptionTypes.length === 0) {
       return [];
     }
-    let runningIndex = baseImages.length;
     const seen = new Set<string>();
     const blocks: {
       key: string;
@@ -293,9 +304,18 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
         values,
         label: Object.values(values).join(" / "),
         images: variant.images,
-        startIndex: runningIndex,
+        startIndex: 0,
       });
-      runningIndex += variant.images.length;
+    }
+
+    // Match the alphabetically-sorted option buttons: gallery blocks walk in
+    // the same order so the hero, thumbnails and selectors all line up.
+    blocks.sort((a, b) => a.label.localeCompare(b.label));
+
+    let runningIndex = baseImages.length;
+    for (const block of blocks) {
+      block.startIndex = runningIndex;
+      runningIndex += block.images.length;
     }
     return blocks;
   }, [product.variants, imageOptionTypes, baseImages.length]);
@@ -870,7 +890,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   Customise Your Order
                 </h3>
 
-                {product.customizations.map((custom) => (
+                {orderedCustomizations.map((custom) => (
                   <div key={custom.type}>
                     <label className="text-sm font-medium text-charcoal flex items-center gap-1">
                       {custom.label}
@@ -1205,6 +1225,16 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           tabIndex={-1}
           ref={(el) => el?.focus()}
         >
+          <button
+            onClick={(e) => {
+              e.stopPropagation();
+              closeLightbox();
+            }}
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white text-charcoal hover:bg-white/90 shadow-lg flex items-center justify-center transition-colors z-10"
+            aria-label="Close"
+          >
+            <X className="w-5 h-5" />
+          </button>
           {lightboxImages.length > 1 && (
             <>
               <button

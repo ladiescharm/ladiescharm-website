@@ -60,10 +60,10 @@ function ReviewImageLightbox({ images, index, alt, onClose, onPrev, onNext }: Re
     >
       <button
         onClick={(e) => { e.stopPropagation(); onClose(); }}
-        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white text-charcoal hover:bg-white/90 shadow-lg flex items-center justify-center transition-colors z-10"
         aria-label="Close"
       >
-        <X className="w-5 h-5 text-white" />
+        <X className="w-5 h-5" />
       </button>
       {images.length > 1 && (
         <>
