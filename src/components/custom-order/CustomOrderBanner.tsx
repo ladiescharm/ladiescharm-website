@@ -10,7 +10,7 @@ export function CustomOrderBanner() {
 
   return (
     <>
-      <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-blush/90 via-champagne/80 to-blush/90 border border-rose-petal/25 p-6 sm:p-8 lg:p-9 mb-6 shadow-none">
+      <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-blush/90 via-champagne/80 to-blush/90 border border-rose-petal/25 p-6 sm:p-8 lg:p-9 mb-3 shadow-none">
         {/* Background ambient lighting glows */}
         <div className="absolute -top-16 -right-16 w-64 h-64 bg-rose-petal/15 rounded-full blur-3xl pointer-events-none" />
         <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-champagne rounded-full blur-3xl pointer-events-none" />

@@ -273,11 +273,46 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     parentCategory = topCats.find((c) => c.id === category.parent_id) || null;
   }
 
-  const subcategories = isTopLevel && !isAllProducts ? await getSubcategories(category.id) : [];
+  const subcategories = !isAllProducts ? await getSubcategories(category.id) : [];
   const siblingCategories =
     !isTopLevel && category.parent_id ? await getSubcategories(category.parent_id) : [];
 
   const categoriesWithSubs = await getCategoryTree();
+
+  // Handmade/custom categories float their mobile filter above the search
+  // bar (inside the sticky toolbar) instead of scrolling away above it.
+  const isHandmade =
+    slug.toLowerCase().includes("handmade") ||
+    category.name.toLowerCase().includes("handmade") ||
+    category.name.toLowerCase().includes("bracelet") ||
+    slug.toLowerCase().includes("custom");
+
+  const mobileFilterSheet = (
+    <Sheet>
+      <SheetTrigger asChild>
+        <button className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-white border border-border/60 rounded-xl shadow-2xs text-xs font-semibold text-charcoal hover:bg-blush/30 transition-colors">
+          <Filter className="w-4 h-4 text-rose-petal" />
+          Filter Products & Categories
+        </button>
+      </SheetTrigger>
+      <SheetContent side="left" className="w-75 sm:w-90 overflow-y-auto p-6">
+        <SheetHeader className="p-0 pb-4 mb-4 border-b border-border/40">
+          <SheetTitle className="text-sm font-semibold uppercase tracking-wider text-charcoal flex items-center gap-2 p-0 m-0">
+            <Filter className="w-4 h-4 text-rose-petal" />
+            Filters & Categories
+          </SheetTitle>
+        </SheetHeader>
+        <CategorySidebar
+          categoriesWithSubs={categoriesWithSubs}
+          currentSlug={slug}
+          parentCategoryId={category.parent_id}
+          minCategoryPrice={minCategoryPrice}
+          maxCategoryPrice={maxCategoryPrice}
+          productCount={categoryProductCount}
+        />
+      </SheetContent>
+    </Sheet>
+  );
 
   return (
     <div className="min-h-screen bg-ivory">
@@ -329,7 +364,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
         <div className="flex flex-col lg:flex-row gap-8">
           {/* Desktop Left Sidebar */}
           <div className="hidden lg:block lg:w-64 shrink-0">
@@ -347,41 +382,19 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
           {/* Main Products Listing */}
           <div className="flex-1 min-w-0">
-            {/* Mobile Filter Button Drawer */}
-            <div className="lg:hidden mb-4">
-              <Sheet>
-                <SheetTrigger asChild>
-                  <button className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-white border border-border/60 rounded-xl shadow-2xs text-xs font-semibold text-charcoal hover:bg-blush/30 transition-colors">
-                    <Filter className="w-4 h-4 text-rose-petal" />
-                    Filter Products & Categories
-                  </button>
-                </SheetTrigger>
-                <SheetContent side="left" className="w-75 sm:w-90 overflow-y-auto p-6">
-                  <SheetHeader className="p-0 pb-4 mb-4 border-b border-border/40">
-                    <SheetTitle className="text-sm font-semibold uppercase tracking-wider text-charcoal flex items-center gap-2 p-0 m-0">
-                      <Filter className="w-4 h-4 text-rose-petal" />
-                      Filters & Categories
-                    </SheetTitle>
-                  </SheetHeader>
-                  <CategorySidebar
-                    categoriesWithSubs={categoriesWithSubs}
-                    currentSlug={slug}
-                    parentCategoryId={category.parent_id}
-                    minCategoryPrice={minCategoryPrice}
-                maxCategoryPrice={maxCategoryPrice}
-                productCount={categoryProductCount}
-                  />
-                </SheetContent>
-              </Sheet>
-            </div>
+            {/* Mobile Filter Button Drawer — before the banner for regular
+                categories; handmade floats it sticky above the search instead. */}
+            {!isHandmade && <div className="lg:hidden mb-4">{mobileFilterSheet}</div>}
+
             {/* Custom Order Banner for Handmade Category */}
-            {(slug.toLowerCase().includes("handmade") ||
-              category.name.toLowerCase().includes("handmade") ||
-              category.name.toLowerCase().includes("bracelet") ||
-              slug.toLowerCase().includes("custom")) && <CustomOrderBanner />}
+            {isHandmade && <CustomOrderBanner />}
 
             {/* Controls toolbar */}
             <div className="sticky top-0 lg:top-0 z-30 bg-ivory py-3 -mt-3">
+              {/* Handmade keeps the mobile filter sticky above the search bar */}
+              {isHandmade && (
+                <div className="lg:hidden mb-3">{mobileFilterSheet}</div>
+              )}
               <div className="flex items-center h-10 rounded-lg border border-border/60 bg-white shadow-none overflow-hidden divide-x divide-border/60">
                 {/* Product count */}
                 <span className="shrink-0 px-3 text-xs text-muted-foreground whitespace-nowrap hidden sm:block">
@@ -397,6 +410,21 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                   <CategorySortDropdown />
                 </div>
               </div>
+
+              {/* Sub-category badges directly under the search bar */}
+              {subcategories.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 mt-3">
+                  {subcategories.map((sub) => (
+                    <Link
+                      key={sub.id}
+                      href={`/category/${sub.slug}`}
+                      className="inline-flex items-center rounded-full border border-border/60 bg-white px-3 py-1 text-xs font-medium text-charcoal/70 hover:border-rose-petal/40 hover:text-rose-petal transition-colors"
+                    >
+                      {sub.name}
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
 
             {sortedProducts.length === 0 ? (
