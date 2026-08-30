@@ -580,7 +580,7 @@ export function ProductsGridClient({
                           <option value="highlights">Highlights</option>
                           <option value="images">Images</option>
                           <option value="prices">Prices</option>
-                          <option value="dimensions">Dimensions &amp; weights</option>
+                          <option value="dimensions">Package Dimensions &amp; Weight</option>
                           <option value="variants">Variants</option>
                         </>
                       )}

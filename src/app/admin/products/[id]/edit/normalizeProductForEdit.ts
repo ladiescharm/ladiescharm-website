@@ -127,12 +127,21 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
     }
   }
 
-  // Single-variant products (no real option combinations) store their
-  // values on the product row itself; the form's "default values" section
-  // reads from productDefaults rather than variantDataMap in that case.
+  // Single-variant products (no real option combinations) store price, stock
+  // and SKU on the product row; the form's "default values" section reads them
+  // from productDefaults rather than variantDataMap in that case. Shared
+  // weight/dimensions are always product-level (variant values stay on the
+  // variant rows only when dimensions_at_variant_level is true), so those are
+  // seeded for every product so the product-level inputs round-trip saved
+  // values instead of showing empty and wiping them on the next save.
   const hasRealOptions = options.some(o => o.name && o.values.some(v => v.value));
   const productDefaults = hasRealOptions
-    ? {}
+    ? {
+        weight: row.weight ?? undefined,
+        length: row.length ?? undefined,
+        width: row.width ?? undefined,
+        height: row.height ?? undefined,
+      }
     : {
         price: row.price,
         specialPrice: row.special_price,

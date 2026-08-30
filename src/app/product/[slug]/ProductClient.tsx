@@ -1066,11 +1066,11 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               </div>
             </div>
 
-            {/* Dimensions & Weight */}
+            {/* Package Dimensions & Weight */}
             {hasSpecs && (
               <div className="mt-6 p-4 rounded-xl bg-champagne/30 border border-border/50">
                 <h3 className="text-xs font-semibold text-charcoal uppercase tracking-wider mb-3">
-                  Dimensions &amp; Weight
+                  Package Dimensions &amp; Weight
                   {product.dimensions_at_variant_level && activeVariant && (
                     <span className="ml-2 text-[10px] font-normal text-muted-foreground normal-case">
                       (for selected option)

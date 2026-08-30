@@ -1250,10 +1250,10 @@ export function ProductFormShared({
 
 
 
-        {/* ── Weight & Dimensions ────────────────────────────────────────────── */}
+        {/* ── Package Dimensions & Weight ─────────────────────────────────────────────────── */}
         <div>
           <SectionHeading
-            title="Weight & Dimensions"
+            title="Package Dimensions & Weight"
             icon={Ruler}
             action={
               <div className="flex items-center gap-2">
