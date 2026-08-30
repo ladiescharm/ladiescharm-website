@@ -68,6 +68,7 @@ export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popu
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
         showCloseButton
+        closeButtonClassName="bg-white/90 text-charcoal hover:bg-white shadow-md rounded-full"
         overlayClassName="supports-backdrop-filter:backdrop-blur-none"
         className={
           isReferral

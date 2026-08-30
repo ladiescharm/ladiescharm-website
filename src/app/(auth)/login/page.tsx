@@ -19,7 +19,7 @@ export default function LoginPage() {
   useNavigationProgress("login-page", isPending);
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [redirectTo, setRedirectTo] = useState<string>("/");
+  const [redirectTo, setRedirectTo] = useState<string>("/shop");
   const [confirmEmailNotice, setConfirmEmailNotice] = useState(false);
 
   useEffect(() => {

@@ -4,7 +4,6 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { adjustStockForOrderItems } from "@/lib/stock";
 import { sendOrderDeliveredEmail, sendOrderShippedEmail } from "@/lib/email/send";
 import {
@@ -33,6 +32,7 @@ import {
   type OrderRecord,
   type ReturnRecord,
 } from "@/lib/order-state-machine";
+import { notFound } from "next/navigation";
 
 // ── Auth guard ────────────────────────────────────────────────────────────────
 
@@ -43,7 +43,7 @@ export async function requireAdmin() {
 
   const adminEmails = (process.env.ADMIN_EMAILS ?? "").split(",").map(e => e.trim().toLowerCase());
   if (!user || !adminEmails.includes(user.email?.toLowerCase() ?? "")) {
-    redirect("/");
+    notFound();
   }
   return user;
 }

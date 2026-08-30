@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import { createClient } from "@/utils/supabase/server";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AdminSidebarContent } from "./AdminSidebarContent";
 import { MobileAdminNav } from "./MobileAdminNav";
+import { notFound } from "next/navigation";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
@@ -12,7 +12,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   const adminEmails = (process.env.ADMIN_EMAILS ?? "").split(",").map(e => e.trim().toLowerCase());
   if (!user || !adminEmails.includes(user.email?.toLowerCase() ?? "")) {
-    redirect("/");
+    notFound();
   }
 
   return (

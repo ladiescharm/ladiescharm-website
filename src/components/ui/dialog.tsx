@@ -52,12 +52,16 @@ function DialogContent({
   overlayClassName,
   children,
   showCloseButton = true,
+  closeButtonClassName,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showCloseButton?: boolean
   /** Extra classes merged onto the backdrop overlay — e.g. to drop the
    * default blur for a specific dialog without changing every dialog. */
   overlayClassName?: string
+  /** Extra classes for the built-in close button — e.g. a high-contrast
+   * white circle when the dialog content is a dark image. */
+  closeButtonClassName?: string
 }) {
   return (
     <DialogPortal>
@@ -75,7 +79,10 @@ function DialogContent({
           <DialogPrimitive.Close data-slot="dialog-close" asChild>
             <Button
               variant="ghost"
-              className="absolute top-2 right-2"
+              className={cn(
+                "absolute top-2 right-2",
+                closeButtonClassName
+              )}
               size="icon-sm"
             >
               <XIcon
