@@ -94,7 +94,7 @@ export default async function RootLayout({
       lang="en"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${playfairDisplay.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased`}
+      className={`${playfairDisplay.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased [scrollbar-gutter:stable_both-edges]`}
     >
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
