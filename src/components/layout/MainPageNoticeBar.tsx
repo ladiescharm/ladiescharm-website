@@ -9,20 +9,19 @@ export function MainPageNoticeBar() {
 
   useEffect(() => {
     try {
-      const isDismissed = sessionStorage.getItem("hide_main_notice_20aug");
-      if (!isDismissed) {
-        setDismissed(false);
+      const stored = localStorage.getItem("hide_main_notice");
+      if (stored) {
+        const dismissedAt = parseInt(stored, 10);
+        if (Date.now() - dismissedAt < 12 * 60 * 60 * 1000) return;
       }
-    } catch (e) {
-      setDismissed(false);
-    }
+    } catch (e) { }
+    setDismissed(false);
   }, []);
 
   const handleDismiss = () => {
-    12
     setDismissed(true);
     try {
-      sessionStorage.setItem("hide_main_notice_20aug", "true");
+      localStorage.setItem("hide_main_notice", String(Date.now()));
     } catch (e) { }
   };
 

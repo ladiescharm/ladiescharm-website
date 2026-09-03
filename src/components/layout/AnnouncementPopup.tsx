@@ -35,6 +35,12 @@ export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popu
 
     if (!config.enabled || !config.imageUrl) return;
 
+    // Respect 12-hour dismissal window
+    try {
+      const stored = localStorage.getItem("announcement_popup_dismissed");
+      if (stored && Date.now() - parseInt(stored, 10) < 12 * 60 * 60 * 1000) return;
+    } catch (e) {}
+
     setImageLoaded(false);
     const img = new window.Image();
     img.src = config.imageUrl;
@@ -51,21 +57,30 @@ export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popu
     }
   }, [config.enabled, imageLoaded, isReferral]);
 
+  const handleDismiss = () => {
+    setOpen(false);
+    if (!isReferral) {
+      try {
+        localStorage.setItem("announcement_popup_dismissed", String(Date.now()));
+      } catch (e) {}
+    }
+  };
+
   const handleCopyCode = () => {
     try {
       navigator.clipboard.writeText("CHARM15");
       localStorage.setItem("applied_promo_code", "CHARM15");
       setCopied(true);
-      setTimeout(() => setOpen(false), 1200);
+      setTimeout(() => handleDismiss(), 1200);
     } catch (e) {
-      setOpen(false);
+      handleDismiss();
     }
   };
 
   if (!open) return null;
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleDismiss}>
       <DialogContent
         showCloseButton
         closeButtonClassName="bg-white/90 text-charcoal hover:bg-white shadow-md rounded-full"
@@ -139,7 +154,7 @@ export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popu
               {/* Footer Action */}
               <button
                 type="button"
-                onClick={() => setOpen(false)}
+                onClick={handleDismiss}
                 className="inline-block text-xs font-medium text-muted-foreground hover:text-charcoal underline underline-offset-4 transition-colors cursor-pointer"
               >
                 Continue to Store
