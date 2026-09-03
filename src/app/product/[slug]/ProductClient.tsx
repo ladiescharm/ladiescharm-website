@@ -1380,14 +1380,14 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               type="button"
               variant="outline"
               onClick={() => setConfirmOpen(false)}
-              className="flex-1 h-12 border-charcoal/20 text-charcoal/70 hover:text-charcoal"
+              className="flex-1 h-14 sm:h-10 border-charcoal/20 text-charcoal/70 hover:text-charcoal"
             >
               Go back & change
             </Button>
             <Button
               type="button"
               variant="default"
-              className="flex-1 h-12"
+              className="flex-1 h-14 sm:h-10"
               onClick={confirmAddToCart}
             >
               <ShoppingBag className="w-4 h-4 mr-2" />
