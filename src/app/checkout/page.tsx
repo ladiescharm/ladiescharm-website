@@ -3,6 +3,7 @@ import { formatPrice, toTitleCase } from "@/lib/utils";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { useCart } from "@/components/cart/CartProvider";
 import { createClient } from "@/utils/supabase/client";
@@ -68,19 +69,26 @@ const emptyAddressForm = {
 
 export default function CheckoutPage() {
   const { items } = useCart();
+  const searchParams = useSearchParams();
   const [paymentMethod, setPaymentMethod] = useState<string>("cod");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // Which cart items the shopper wants to actually order this time — starts
-  // with everything selected (the old "order the whole cart" behavior),
-  // but each item can be unchecked in the Order Summary below. This is a
-  // one-time initial snapshot: there's no realtime cross-tab cart sync in
-  // this app, so `items` won't change out from under this page on its own —
-  // if it ever does (e.g. via the header's mini-cart), the removed item
-  // just naturally drops out of `selectedItems` below.
-  const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(
-    () => new Set(items.map((i) => i.cartItemId))
-  );
+  // Which cart items the shopper wants to actually order this time. When the
+  // cart page forwarded its selection (via `?items=<cartItemId>`), start with
+  // that; otherwise everything is selected (the old "order the whole cart"
+  // behavior). Each item can be unchecked in the Order Summary below. No
+  // realtime cross-tab sync — `items` won't change out from under this page
+  // on its own, so removed items just drop out of `selectedItems` below.
+  const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(() => {
+    const forwarded = searchParams.getAll("items");
+    if (forwarded.length > 0) {
+      const valid = new Set(
+        forwarded.filter((id) => items.some((i) => i.cartItemId === id))
+      );
+      if (valid.size > 0) return valid;
+    }
+    return new Set(items.map((i) => i.cartItemId));
+  });
 
   const toggleItemSelected = (cartItemId: string) => {
     setSelectedItemIds((prev) => {
@@ -936,7 +944,7 @@ export default function CheckoutPage() {
                         type="button"
                         onClick={() => handleApplyCoupon()}
                         disabled={isValidatingCoupon || !couponInput.trim()}
-                        className="px-3.5 py-1.5 text-xs font-medium bg-charcoal text-ivory hover:bg-charcoal/90 rounded-lg disabled:opacity-50 transition-colors shrink-0 flex items-center gap-1"
+                        className="px-3.5 py-1.5 text-xs font-medium bg-rose-petal text-white hover:bg-velvet rounded-lg disabled:opacity-50 transition-colors shrink-0 flex items-center gap-1"
                       >
                         {isValidatingCoupon ? <Loader2 className="w-3 h-3 animate-spin" /> : "Apply"}
                       </button>

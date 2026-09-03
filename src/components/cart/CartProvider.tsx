@@ -52,6 +52,14 @@ function makeCartItemId(productId: number, variantId: number | null): string {
   return `${productId}__v${variantId ?? 0}`;
 }
 
+function getMaxStock(product: Product, variantId: number | null): number {
+  if (variantId !== null) {
+    const variant = product.variants.find((v) => v.id === variantId);
+    return variant ? variant.stock : 0;
+  }
+  return product.stockQuantity;
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const [items, setItems] = useState<CartItem[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -141,9 +149,13 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
         if (existingIndex > -1) {
           const updated = [...prev];
+          const maxStock = getMaxStock(updated[existingIndex].product, variantId);
           updated[existingIndex] = {
             ...updated[existingIndex],
-            quantity: updated[existingIndex].quantity + quantity,
+            quantity: Math.min(
+              updated[existingIndex].quantity + quantity,
+              maxStock
+            ),
             specialNote: specialNote || updated[existingIndex].specialNote,
           };
           return updated;
@@ -155,7 +167,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
             id: "", // placeholder — filled by SA response below
             product,
             variantId,
-            quantity,
+            quantity: Math.min(quantity, getMaxStock(product, variantId)),
             specialNote,
             customizations,
             cartItemId,
@@ -267,7 +279,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         prev.map((i) => {
           if (i.cartItemId !== cartItemId) return i;
           prevItem = i;
-          return { ...i, quantity };
+          const maxStock = getMaxStock(i.product, i.variantId);
+          return { ...i, quantity: Math.min(quantity, maxStock) };
         })
       );
 

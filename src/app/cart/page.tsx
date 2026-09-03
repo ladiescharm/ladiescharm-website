@@ -1,10 +1,12 @@
 "use client";
+import { useState } from "react";
 import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { useCart } from "@/components/cart/CartProvider";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Separator } from "@/components/ui/separator";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft } from "lucide-react";
 import type { CartItem } from "@/lib/types";
 
@@ -41,13 +43,35 @@ function getItemPricing(item: CartItem): {
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function CartPage() {
-  const { items, removeItem, updateQuantity, subtotal } = useCart();
+  const { items, removeItem, updateQuantity } = useCart();
 
-  const shippingCost = subtotal >= 4000 ? 0 : 200;
-  const total = subtotal + shippingCost;
+  // Which cart items the shopper wants to order — starts with everything
+  // selected. Carried into checkout so the pages stay in sync.
+  const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(
+    () => new Set(items.map((i) => i.cartItemId))
+  );
+
+  const toggleItemSelected = (cartItemId: string) => {
+    setSelectedItemIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(cartItemId)) next.delete(cartItemId);
+      else next.add(cartItemId);
+      return next;
+    });
+  };
+
+  const selectedItems = items.filter((i) => selectedItemIds.has(i.cartItemId));
+  const selectedSubtotal = selectedItems.reduce(
+    (sum, item) => sum + item.product.price * item.quantity,
+    0
+  );
+
+  const checkoutQuery = new URLSearchParams(
+    selectedItems.map((i) => i.cartItemId).map((id) => ["items", id])
+  ).toString();
 
   // Total amount saved across all discounted items
-  const totalSavings = items.reduce((sum, item) => {
+  const totalSavings = selectedItems.reduce((sum, item) => {
     const { effectivePrice, originalPrice } = getItemPricing(item);
     if (!originalPrice) return sum;
     return sum + (originalPrice - effectivePrice) * item.quantity;
@@ -95,8 +119,16 @@ export default function CartPage() {
               return (
                 <div
                   key={item.cartItemId}
-                  className="flex gap-4 p-4 bg-white rounded-2xl border border-border/50"
+                  className={`flex gap-4 p-4 bg-white rounded-2xl border border-border/50 ${selectedItemIds.has(item.cartItemId) ? "" : "opacity-60"}`}
                 >
+                  {/* Select */}
+                  <div className="pt-10 shrink-0">
+                    <Checkbox
+                      checked={selectedItemIds.has(item.cartItemId)}
+                      onCheckedChange={() => toggleItemSelected(item.cartItemId)}
+                      aria-label={`Include ${item.product.name} in order`}
+                    />
+                  </div>
                   {/* Image */}
                   <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-xl overflow-hidden bg-linear-to-br from-blush to-champagne shrink-0">
                     {item.product.images[0] ? (
@@ -200,7 +232,15 @@ export default function CartPage() {
                           onClick={() =>
                             updateQuantity(item.cartItemId, item.quantity + 1)
                           }
-                          className="w-8 h-8 flex items-center justify-center hover:bg-blush transition-colors rounded-r-lg"
+                          disabled={
+                            item.quantity >=
+                            (item.variantId !== null
+                              ? item.product.variants.find(
+                                  (v) => v.id === item.variantId
+                                )?.stock ?? 0
+                              : item.product.stockQuantity)
+                          }
+                          className="w-8 h-8 flex items-center justify-center hover:bg-blush transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Increase quantity"
                         >
                           <Plus className="w-3 h-3" />
@@ -226,14 +266,29 @@ export default function CartPage() {
           {/* Order Summary */}
           <div>
             <div className="sticky top-24 bg-white rounded-2xl border border-border/50 p-6">
-              <h2 className="font-heading text-lg font-bold text-charcoal mb-4">
+              <h2 className="font-heading text-lg font-bold text-charcoal mb-4 flex items-center justify-between">
                 Order Summary
+                {items.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setSelectedItemIds(
+                        selectedItemIds.size === items.length
+                          ? new Set()
+                          : new Set(items.map((i) => i.cartItemId))
+                      )
+                    }
+                    className="text-xs font-medium text-primary hover:underline font-sans"
+                  >
+                    {selectedItemIds.size === items.length ? "Deselect all" : "Select all"}
+                  </button>
+                )}
               </h2>
 
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span className="font-medium">{formatPrice(subtotal)}</span>
+                  <span className="font-medium">{formatPrice(selectedSubtotal)}</span>
                 </div>
 
                 {/* Discount savings row */}
@@ -248,27 +303,27 @@ export default function CartPage() {
 
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Shipping</span>
-                  <span className="font-medium">
-                    {shippingCost === 0 ? (
-                      <span className="text-green-600">Free</span>
-                    ) : (
-                      formatPrice(shippingCost)
-                    )}
+                  <span className="text-xs text-muted-foreground">
+                    Calculated at checkout
                   </span>
                 </div>
-                {subtotal < 4000 && (
-                  <p className="text-xs text-muted-foreground bg-blush/50 rounded-lg p-2">
-                    Add {formatPrice(4000 - subtotal)} more for free shipping
-                  </p>
-                )}
                 <Separator />
                 <div className="flex justify-between text-base font-bold">
-                  <span>Total</span>
-                  <span className="text-rose-petal">{formatPrice(total)}</span>
+                  <span>Sub Total</span>
+                  <span className="text-rose-petal">{formatPrice(selectedSubtotal)}</span>
                 </div>
               </div>
 
-              <Link href="/checkout" className="block mt-6">
+              {selectedItems.length === 0 && (
+                <p className="text-xs text-destructive mt-3">
+                  Select at least one item to proceed.
+                </p>
+              )}
+
+              <Link
+                href={`/checkout${selectedItems.length ? `?${checkoutQuery}` : ""}`}
+                className={`block mt-6 ${selectedItems.length === 0 ? "pointer-events-none opacity-50" : ""}`}
+              >
                 <ShimmerButton size="lg" className="w-full">
                   Proceed to Checkout
                 </ShimmerButton>

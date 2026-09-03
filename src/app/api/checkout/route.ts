@@ -7,6 +7,38 @@ import { createPostExOrder } from '@/lib/postex';
 import { sendOrderConfirmationEmail, sendNewOrderAdminAlert } from '@/lib/email/send';
 
 /**
+ * Checks that every order item still has enough stock to fulfill the order.
+ * Returns the offending item name + requested/available qty, or null if OK.
+ */
+async function checkStockSufficiency(
+  admin: ReturnType<typeof createAdminClient>,
+  items: { product_id: number; variant_id: number | null; quantity: number }[]
+): Promise<{ product_id: number; variant_id: number | null; quantity: number } | null> {
+  for (const it of items) {
+    const table = it.variant_id ? 'product_variants' : 'products';
+    const { data } = await admin
+      .from(table)
+      .select('stock')
+      .eq('id', it.variant_id ?? it.product_id)
+      .single();
+    if (!data || (data.stock as number) < it.quantity) {
+      return it;
+    }
+  }
+  return null;
+}
+
+/**
+ * Deletes a freshly-created (status `pending`/`confirmed`) order row whose
+ * stock turned out to be insufficient, so it never becomes a real order.
+ */
+async function deleteOrder(admin: ReturnType<typeof createAdminClient>, orderDbId: number) {
+  await admin.from('order_items').delete().eq('order_id', orderDbId);
+  const { error } = await admin.from('orders').delete().eq('id', orderDbId);
+  if (error) console.error('[Checkout] Failed to delete insufficient-stock order:', error);
+}
+
+/**
  * Undoes a `pending` rapidpay order created earlier in this same request —
  * used when the gateway hand-off itself fails (bad token, no redirect URL,
  * unexpected exception) before the customer ever reaches RapidPay's hosted
@@ -42,6 +74,23 @@ export async function POST(req: NextRequest) {
     const supabase = createClient(cookieStore);
     const { data: { user } } = await supabase.auth.getUser();
     adminClient = createAdminClient();
+
+    // Re-check stock against the live DB before creating any order. The
+    // customer may have had stock in their cart that another buyer drained —
+    // with one unit left, the second order must be rejected, not sold against
+    // inventory the seller doesn't have.
+    const stockCheckItems = items.map((it: { product: { id: number }; variantId: number | null; quantity: number }) => ({
+      product_id: it.product.id,
+      variant_id: it.variantId || null,
+      quantity: it.quantity,
+    }));
+    const shortItem = await checkStockSufficiency(adminClient, stockCheckItems);
+    if (shortItem) {
+      return NextResponse.json(
+        { error: 'Sorry, one of the items you selected is now out of stock. Please remove it from your cart and try again.' },
+        { status: 409 },
+      );
+    }
 
     // Insert order
     const { data: orderData, error: orderError } = await adminClient
@@ -124,7 +173,15 @@ export async function POST(req: NextRequest) {
       // Not failing the request, but we should log it.
     } else {
       // Order items saved successfully — take the ordered quantities off stock.
-      await adjustStockForOrderItems(adminClient, stockItems, -1);
+      const stockOk = await adjustStockForOrderItems(adminClient, stockItems, -1);
+      if (!stockOk) {
+        console.warn('[Checkout] Stock became insufficient after pre-check; rejecting order.');
+        await deleteOrder(adminClient, dbOrderId as number);
+        return NextResponse.json(
+          { error: 'Sorry, one of the items you selected just went out of stock. Please remove it and try again.' },
+          { status: 409 },
+        );
+      }
     }
 
     if (paymentMethod === 'cod') {

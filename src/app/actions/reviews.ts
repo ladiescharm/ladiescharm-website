@@ -49,6 +49,8 @@ export async function submitReview(formData: FormData) {
 
   // ── Resolve order_item_id ──────────────────────────
   let orderItemId: number | null = null;
+  let autoDetected = false;
+  let reviewedThisProduct = false;
 
   if (explicitOrderItemId) {
     // Came from the profile/orders flow — confirm it's really this user's
@@ -67,15 +69,31 @@ export async function submitReview(formData: FormData) {
     }
   } else {
     // Came from the product page — auto-detect: does this user have ANY
-    // delivered order containing this product?
-    const { data: oi } = await supabase
+    // delivered order containing this product that they haven't reviewed yet?
+    // Already-reviewed lines are excluded so the user can review the same
+    // product from a different (unreviewed) order, not get stuck on one they
+    // reviewed before.
+    const { data: reviewed } = await supabase
+      .from("product_reviews")
+      .select("order_item_id")
+      .eq("auth_user_id", user.id)
+      .eq("product_id", productId)
+      .not("order_item_id", "is", null);
+
+    const reviewedIds = (reviewed ?? []).map((r) => r.order_item_id).filter((x): x is number => x != null);
+    autoDetected = true;
+    reviewedThisProduct = reviewedIds.length > 0;
+
+    let query = supabase
       .from("order_items")
       .select("id, orders!inner(customer_id, status)")
       .eq("product_id", productId)
       .eq("orders.customer_id", user.id)
-      .eq("orders.status", "delivered")
-      .limit(1)
-      .maybeSingle();
+      .eq("orders.status", "delivered");
+
+    if (reviewedIds.length > 0) query = query.not("id", "in", reviewedIds);
+
+    const { data: oi } = await query.limit(1).maybeSingle();
 
     if (oi) {
       orderItemId = oi.id;
@@ -83,7 +101,11 @@ export async function submitReview(formData: FormData) {
   }
 
   if (!orderItemId) {
-    return { error: "You can only review products you have purchased and received." };
+    return {
+      error: autoDetected && reviewedThisProduct
+        ? "You have already reviewed this product."
+        : "You can only review products you have purchased and received.",
+    };
   }
 
   // ── Insert the review ──────────────────────────────────────────────────────

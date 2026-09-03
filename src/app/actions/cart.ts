@@ -49,6 +49,20 @@ async function getOrCreateCart(): Promise<string | null> {
   return created.id;
 }
 
+/** Max purchasable quantity for a product+variant from current stock. */
+async function getStockLimit(
+  productId: number,
+  variantId: number | null
+): Promise<number> {
+  const [product] = await getProductsByIds([productId]);
+  if (!product) return 0;
+  if (variantId !== null) {
+    const variant = product.variants.find((v) => v.id === variantId);
+    return variant ? variant.stock : 0;
+  }
+  return product.stockQuantity;
+}
+
 // ─── Public Actions ───────────────────────────────────────────────────────────
 
 /**
@@ -130,6 +144,8 @@ export async function addCartItem(
   const cartId = await getOrCreateCart();
   if (!cartId) return { id: null, error: "No active session" };
 
+  const stockLimit = await getStockLimit(productId, variantId);
+
   // Check for an existing row for this product+variant combination
   let query = supabase
     .from("cart_items")
@@ -146,8 +162,8 @@ export async function addCartItem(
   const { data: existing } = await query.maybeSingle();
 
   if (existing) {
-    // Increment existing row quantity
-    const newQty = (existing.quantity as number) + quantity;
+    // Increment existing row quantity, capped by available stock
+    const newQty = Math.min((existing.quantity as number) + quantity, stockLimit);
     const { error } = await supabase
       .from("cart_items")
       .update({ quantity: newQty, special_note: specialNote || null })
@@ -164,7 +180,7 @@ export async function addCartItem(
   const insertPayload: Record<string, unknown> = {
     cart_id: cartId,
     product_id: productId,
-    quantity,
+    quantity: Math.min(quantity, stockLimit),
     special_note: specialNote || null,
   };
   if (variantId !== null) insertPayload.variant_id = variantId;
@@ -196,9 +212,26 @@ export async function updateCartItemQuantity(
   }
 
   const supabase = await getSupabase();
+
+  const { data: row } = await supabase
+    .from("cart_items")
+    .select("product_id, variant_id")
+    .eq("id", cartItemDbId)
+    .maybeSingle();
+
+  let capped = quantity;
+  if (row) {
+    const variantId = (row.variant_id as number | null) ?? null;
+    const limit = await getStockLimit(
+      row.product_id as number,
+      variantId
+    );
+    capped = Math.min(quantity, limit);
+  }
+
   const { error } = await supabase
     .from("cart_items")
-    .update({ quantity })
+    .update({ quantity: capped })
     .eq("id", cartItemDbId);
 
   if (error) {

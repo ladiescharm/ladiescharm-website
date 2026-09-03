@@ -1,10 +1,10 @@
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
-import { redirect } from "next/navigation";
 import Link from "next/link";
-import { User, Settings, Lock, Bell, LogOut, ShoppingBag, MapPin } from "lucide-react";
+import { User, Settings, Lock, Bell, LogOut, ShoppingBag, MapPin, LogIn, UserPlus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogoutButton } from "@/components/auth/LogoutButton";
+import { Button } from "@/components/ui/button";
 
 const navLinks = [
   { href: "/profile", label: "Overview", icon: User },
@@ -22,9 +22,38 @@ export default async function ProfileLayout({ children }: { children: React.Reac
 
   // The cart flow signs shoppers into an anonymous Supabase session (see
   // CartProvider) purely so RLS has an auth.uid() to key off — that's not a
-  // real account, so it must not unlock the Account/Profile section. Only a
-  // real (non-anonymous) session counts as "logged in" here.
-  if (!user || user.is_anonymous) redirect("/login?redirect=/profile");
+  // real account. Anonymous (or absent) sessions are welcome to visit /profile
+  // but see a sign-in prompt instead of the account area.
+  if (!user || user.is_anonymous) {
+    return (
+      <div className="max-w-5xl mx-auto px-4 py-8 sm:px-6 sm:py-20">
+        <div className="mx-auto max-w-md text-center">
+          <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-muted">
+            <User className="h-7 w-7 text-muted-foreground" />
+          </div>
+          <h1 className="text-xl font-semibold text-foreground">Your account</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Sign in to view your orders, addresses and account details.
+          </p>
+          <div className="mt-6 flex flex-col gap-3">
+            <Button asChild size="lg" className="w-full">
+              <Link href="/login?redirect=/profile">
+                <LogIn className="mr-2 h-4 w-4" />
+                Sign in
+              </Link>
+            </Button>
+            <Link
+              href="/register"
+              className="inline-flex items-center justify-center gap-2 rounded-md border border-border bg-background px-4 py-2.5 text-sm font-medium text-foreground transition-colors hover:bg-muted"
+            >
+              <UserPlus className="h-4 w-4" />
+              Create account
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const initials = user.user_metadata?.full_name
     ?.split(" ")

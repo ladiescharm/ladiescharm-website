@@ -694,7 +694,7 @@ export async function syncListedProductStock(
           if (!v.sku || !skuStock.has(v.sku)) continue;
           const vs = skuStock.get(v.sku)!;
           if (v.stock === vs) continue;
-          variantPushes.push({ id: v.id, stock: vs });
+          variantPushes.push({ id: v.id, stock: Math.max(0, vs) });
         }
         if (variantPushes.length > 0) {
           await Promise.all(
@@ -724,7 +724,7 @@ export async function syncListedProductStock(
     await Promise.all(
       chunk.map(async ({ id, stock }) => {
         for (let attempt = 1; attempt <= 3; attempt++) {
-          const { error } = await admin.from("products").update({ stock }).eq("id", id);
+          const { error } = await admin.from("products").update({ stock: Math.max(0, stock) }).eq("id", id);
           if (!error) return;
           console.error(`[Daraz Stock] product ${id} attempt ${attempt} failed:`, error.message);
           await new Promise((r) => setTimeout(r, 500 * attempt));
