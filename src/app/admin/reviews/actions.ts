@@ -14,8 +14,9 @@ export async function getAdminReviews(status: ReviewStatus | "all" = "pending", 
     .from("product_reviews")
     .select(
       `
-      id, created_at, rating, comment, status, helpful_count, auth_user_id, source, buyer_name, daraz_order_id,
+      id, created_at, rating, comment, status, helpful_count, auth_user_id, source, buyer_name, daraz_order_id, order_item_id,
       products(id, name, slug, daraz_id),
+      order_items(variant_id, product_options),
       review_images(id, image_url, sort_order)
     `
     )
@@ -142,18 +143,22 @@ export async function importDarazReviews(rows: DarazReviewRow[]): Promise<Import
     const clampedRating = Math.min(5, Math.max(1, rating));
     const comment = String(row.comment ?? "").trim() || null;
     const darazOrderId = String(row.orderId ?? "");
+    const buyerName = String(row.buyerName ?? "Daraz Buyer");
 
-    // Skip if already imported (same product + daraz_order_id)
-    if (darazOrderId) {
-      const { data: existing } = await admin
+    // Skip if already imported. Duplicates WITH a daraz_order_id are caught by
+    // the DB partial unique index (product_id, daraz_order_id) → the insert's
+    // 23505 below handles them, no pre-check needed. Order-less rows aren't
+    // covered by that index, so guard those with the closest natural key
+    // (product, buyer, comment) to keep re-imports from duplicating.
+    if (!darazOrderId) {
+      const dedupQuery = admin
         .from("product_reviews")
         .select("id")
         .eq("product_id", websiteProductId)
-        .eq("daraz_order_id", darazOrderId)
         .eq("source", "daraz")
-        .limit(1)
-        .maybeSingle();
-
+        .eq("buyer_name", buyerName);
+      if (comment) dedupQuery.eq("comment", comment);
+      const { data: existing } = await dedupQuery.limit(1).maybeSingle();
       if (existing) {
         result.skipped++;
         continue;
@@ -170,14 +175,20 @@ export async function importDarazReviews(rows: DarazReviewRow[]): Promise<Import
         comment,
         status: "approved",
         source: "daraz",
-        buyer_name: String(row.buyerName ?? "Daraz Buyer"),
+        buyer_name: buyerName,
         daraz_order_id: darazOrderId || null,
         ...(createdAt && { created_at: createdAt }),
       })
       .select("id")
       .single();
 
+    // A 23505 means the insert's unique index (product_id, daraz_order_id)
+    // caught a duplicate — count it as a skip instead of a hard error.
     if (error) {
+      if (error.code === "23505") {
+        result.skipped++;
+        continue;
+      }
       result.errors.push(`Failed for daraz_id=${darazId}, order=${darazOrderId}: ${error.message}`);
       continue;
     }

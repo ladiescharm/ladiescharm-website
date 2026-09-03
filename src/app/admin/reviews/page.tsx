@@ -133,6 +133,11 @@ export default async function AdminReviewsPage({
                       ) : (
                         <p className="text-sm font-medium text-foreground">Unknown product</p>
                       )}
+                      {review.order_items?.product_options && (
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          {Object.entries(review.order_items.product_options).map(([k, v]) => `${k}: ${v}`).join(" · ")}
+                        </p>
+                      )}
                       <p className="text-xs text-muted-foreground mt-0.5">
                         {review.reviewer?.email ?? "Unknown reviewer"} ·{" "}
                         {new Date(review.created_at).toLocaleDateString("en-PK", {
