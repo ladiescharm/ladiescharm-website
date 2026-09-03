@@ -275,22 +275,30 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
       </div>
 
       {/* ── Bulk Airway Bill Bar ─────────────────────────────────────────── */}
-      {activeTab !== "sales" && selectedForAwb.size > 0 && (
+      {activeTab !== "sales" && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-blush/20 px-4 py-2.5">
           <p className="text-xs font-medium text-foreground">
-            {selectedForAwb.size} order{selectedForAwb.size > 1 ? "s" : ""} selected
-            {selectedForAwb.size > POSTEX_MAX_AWB_TRACKING_NUMBERS && (
-              <span className="text-destructive"> · max {POSTEX_MAX_AWB_TRACKING_NUMBERS} per print</span>
+            {selectedForAwb.size > 0 ? (
+              <>
+                {selectedForAwb.size} order{selectedForAwb.size > 1 ? "s" : ""} selected
+                {selectedForAwb.size > POSTEX_MAX_AWB_TRACKING_NUMBERS && (
+                  <span className="text-destructive"> · max {POSTEX_MAX_AWB_TRACKING_NUMBERS} per print</span>
+                )}
+              </>
+            ) : (
+              <span className="text-muted-foreground">Select orders to print airway bills</span>
             )}
           </p>
           <div className="flex items-center gap-2">
-            <button
-              onClick={() => setSelectedForAwb(new Set())}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
-            >
-              <X className="w-3.5 h-3.5" />
-              Clear
-            </button>
+            {selectedForAwb.size > 0 && (
+              <button
+                onClick={() => setSelectedForAwb(new Set())}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <X className="w-3.5 h-3.5" />
+                Clear
+              </button>
+            )}
             <button
               onClick={() => {
                 const numbers = orders
@@ -298,8 +306,8 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                   .map((o) => o.tracking_number);
                 handlePrintAirwayBills(numbers);
               }}
-              disabled={isPrintingAwb || selectedForAwb.size > POSTEX_MAX_AWB_TRACKING_NUMBERS}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-primary-foreground bg-primary rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50"
+              disabled={isPrintingAwb || selectedForAwb.size === 0 || selectedForAwb.size > POSTEX_MAX_AWB_TRACKING_NUMBERS}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-primary-foreground bg-primary rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Printer className="w-3.5 h-3.5" />
               Print Airway Bill{selectedForAwb.size > 1 ? "s" : ""}
