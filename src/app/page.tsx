@@ -248,6 +248,7 @@ export default async function Home() {
           <Marquee
             pauseOnHover
             repeat={2}
+            style={{ "--duration": "80s" } as React.CSSProperties}
             className="overflow-hidden -mx-4 px-4 mask-[linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
           >
               {[...testimonials, ...testimonials].map((t, idx) => (
