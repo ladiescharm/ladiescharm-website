@@ -594,7 +594,11 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                       </div>
                       <div className="divide-y divide-border">
                         {items.map((item: any) => {
-                          const imgUrl = item.products?.product_images?.[0]?.image_url;
+                          const variantImages = item.variants?.variant_images
+                            ?.slice()
+                            ?.sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+                            ?.map((vi: any) => vi.image_url);
+                          const imgUrl = (variantImages && variantImages[0]) || item.products?.product_images?.[0]?.image_url;
                           return (
                             <div key={item.id} className="p-3.5 flex items-center justify-between gap-4 text-xs">
                               <div className="flex items-center gap-3 min-w-0">
