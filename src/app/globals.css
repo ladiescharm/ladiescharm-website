@@ -206,6 +206,12 @@
   animation: marquee 30s linear infinite;
 }
 
+@media (max-width: 639px) {
+  .animate-marquee {
+    animation-duration: 10s;
+  }
+}
+
 /* ─── Slow marquee for testimonials ─── */
 .animate-marquee-slow {
   animation: marquee 60s linear infinite;

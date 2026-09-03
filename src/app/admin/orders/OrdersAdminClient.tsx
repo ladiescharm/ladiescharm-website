@@ -60,7 +60,7 @@ function matchesTab(order: any, tabId: string) {
 export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
   const [orders, setOrders] = useState<any[]>(initialOrders);
   const [isSyncingPostEx, setIsSyncingPostEx] = useState(false);
-  const [activeTab, setActiveTab] = useState("all");
+  const [activeTab, setActiveTab] = useState("confirmed");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedOrders, setExpandedOrders] = useState<Set<number>>(new Set());
   const [selectedForAwb, setSelectedForAwb] = useState<Set<number>>(new Set());

@@ -32,10 +32,10 @@ export function MainPageNoticeBar() {
     encodeURIComponent("Hi Ladies Charm! I would like to place an order via WhatsApp.");
 
   return (
-    <div className="relative overflow-hidden border-b border-emerald-800/40 bg-linear-to-r from-[#0b241c] via-[#143d2f] to-[#0b241c] text-emerald-100 shadow-xs transition-all">
+    <div className="relative overflow-hidden border-b border-rose-petal/30 bg-ivory text-charcoal shadow-xs transition-all">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11px] sm:text-xs">
         <div className="flex-1 flex items-center justify-center sm:justify-start gap-2 tracking-wide flex-wrap">
-          <span>
+          <span className="text-charcoal/70">
             We're constantly adding new items — if you can't find what you're looking for, reach out to us on WhatsApp!
           </span>
         </div>
@@ -53,7 +53,7 @@ export function MainPageNoticeBar() {
           <button
             type="button"
             onClick={handleDismiss}
-            className="p-1 text-emerald-300/80 hover:text-white rounded-md transition-colors shrink-0"
+            className="p-1 text-charcoal/50 hover:text-charcoal rounded-md transition-colors shrink-0"
             aria-label="Dismiss notice"
           >
             <X className="w-3.5 h-3.5" />
