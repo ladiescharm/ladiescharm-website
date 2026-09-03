@@ -594,7 +594,7 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                       </div>
                       <div className="divide-y divide-border">
                         {items.map((item: any) => {
-                          const variantImages = item.variants?.variant_images
+                          const variantImages = item.product_variants?.variant_images
                             ?.slice()
                             ?.sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
                             ?.map((vi: any) => vi.image_url);

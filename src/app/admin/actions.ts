@@ -352,7 +352,7 @@ export async function getAllOrdersAdmin() {
 
   const { data: orders, error } = await admin
     .from("orders")
-    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, admin_notes, payment_method, payment_status, subtotal, shipping_cost, total, status, tracking_number, postex_status, created_at, order_items(id, product_id, variant_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url)), variants(id, product_id, variant_images(image_url))), returns(id, status, reason, created_at)")
+    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, admin_notes, payment_method, payment_status, subtotal, shipping_cost, total, status, tracking_number, postex_status, created_at, order_items(id, product_id, variant_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url)), product_variants(id, product_id, variant_images(image_url))), returns(id, status, reason, created_at)")
     .neq("status", "pending")
     .order("created_at", { ascending: false });
 
