@@ -11,6 +11,7 @@ import {
   recordMessage,
   recordPendingDarazIds,
   sendWhatsApp,
+  syncListedProductStock,
   whatsappConfigured,
 } from "@/lib/daraz-sync";
 
@@ -40,6 +41,7 @@ export async function POST() {
       const send = (event: Record<string, unknown>) => {
         controller.enqueue(encoder.encode(`data: ${JSON.stringify(event)}\n\n`));
       };
+      const canNotify = adminNumbers.length > 0 && whatsappConfigured();
 
       try {
         // Step 1: Fetch catalog with page-by-page progress
@@ -54,8 +56,54 @@ export async function POST() {
         });
         send({ type: "step_complete", step: 0, message: `Fetched ${catalog.ids.length} products from ${catalog.pages} pages` });
 
+        // Step 1: Sync stock onto linked products (reuses the catalog fetched above — NO second fetch).
+        send({ type: "step_start", step: 1, message: "Syncing stock..." });
+        const stockResult = await syncListedProductStock(catalog, ({ phase, done, total }) => {
+          const messages = {
+            catalog: `Fetching Daraz catalog: page ${done}${total ? `/${total}` : ""}`,
+            compare: `Comparing stock: ${done}/${total}`,
+            update: `Updating products: ${done}/${total}`,
+          };
+          const progress =
+            phase === "catalog"
+              ? Math.round(2 + (total ? (done / total) * 8 : 0))
+              : phase === "compare"
+                ? Math.round(10 + (total ? (done / total) * 80 : 80))
+                : total
+                  ? Math.round(90 + (done / total) * 10)
+                  : 100;
+          send({ type: "step_progress", step: 1, progress, message: messages[phase] });
+        });
+        // Notify admins of any stock changes on linked products.
+        const stockNotified: string[] = [];
+        for (const u of stockResult.updated) {
+          if (!canNotify) continue;
+          const body = [
+            "📦 Stock changed (Daraz → website):",
+            "",
+            `${u.name ?? `Product #${u.productId}`}`,
+            `daraz_id: ${u.darazId}`,
+            `Stock: ${u.from} → ${u.to}`,
+            "",
+            "Updated automatically.",
+          ].join("\n");
+          for (const number of adminNumbers) {
+            try {
+              const waMessageId = await sendWhatsApp(number, body);
+              await recordMessage({ direction: "out", phone: number, body, waMessageId, darazId: u.darazId });
+            } catch (err) {
+              console.error(`[Daraz Sync] stock notify failed for ${u.darazId} → ${number}:`, err instanceof Error ? err.message : err);
+            }
+          }
+          stockNotified.push(u.darazId);
+        }
+        send({
+          type: "step_complete", step: 1,
+          message: `Stock: ${stockResult.updated.length} changed, ${stockResult.not_in_catalog.length} not in catalog`,
+        });
+
         // Step 2: Compare IDs
-        send({ type: "step_start", step: 1, message: "Comparing IDs..." });
+        send({ type: "step_start", step: 2, message: "Comparing IDs..." });
         const allKnown = await getAllKnownDarazIds();
         const flushIds = [...allKnown.entries()].filter(([, status]) => status === "pending").map(([id]) => id);
         const known = await getKnownDarazIds(catalog.ids);
@@ -66,27 +114,26 @@ export async function POST() {
           .filter(([id, status]) => status !== "missing" && !catalogSet.has(id))
           .map(([id]) => id);
         send({
-          type: "step_complete", step: 1,
+          type: "step_complete", step: 2,
           message: `${known.size} known, ${newIds.length} new, ${missingIds.length} missing`,
         });
 
         // Step 3: AI Rewrite
-        send({ type: "step_start", step: 2, message: "AI rewriting new products..." });
-        const canNotify = adminNumbers.length > 0 && whatsappConfigured();
+        send({ type: "step_start", step: 3, message: "AI rewriting new products..." });
         const notifyIds = [...flushIds, ...newIds].filter((id) => !missingIds.includes(id));
         // notifyPendingProducts handles the AI rewrite internally
         let notified = { sent: [] as string[], failed: [] as Array<{ darazId: string; error: string }> };
         if (canNotify && notifyIds.length > 0) {
-          send({ type: "step_progress", step: 2, progress: 50, message: `Rewriting ${notifyIds.length} products...` });
+          send({ type: "step_progress", step: 3, progress: 50, message: `Rewriting ${notifyIds.length} products...` });
           notified = await notifyPendingProducts(notifyIds, catalog.products, adminNumbers);
         }
         send({
-          type: "step_complete", step: 2,
+          type: "step_complete", step: 3,
           message: `Rewrote and processed ${notified.sent.length} products, ${notified.failed.length} failed`,
         });
 
         // Step 4: Notify (removal asks)
-        send({ type: "step_start", step: 3, message: "Sending removal notifications..." });
+        send({ type: "step_start", step: 4, message: "Sending removal notifications..." });
         const removalsAsked: string[] = [];
         for (const darazId of missingIds) {
           await markDarazDecision(darazId, "missing");
@@ -112,7 +159,7 @@ export async function POST() {
           removalsAsked.push(darazId);
         }
         send({
-          type: "step_complete", step: 3,
+          type: "step_complete", step: 4,
           message: `Sent ${removalsAsked.length} removal notifications`,
         });
 
@@ -123,6 +170,8 @@ export async function POST() {
             pages: catalog.pages,
             new_ids: newIds,
             flushed_ids: flushIds,
+            stock_updated: stockResult.updated.length,
+            stock_notified: stockNotified.length,
             notify_sent: notified.sent,
             notify_failed: notified.failed,
             missing_ids: missingIds,

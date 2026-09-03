@@ -40,9 +40,10 @@ async function streamSse(url: string, onEvent: (e: SseEvent) => void) {
 }
 
 /**
- * One-click Daraz maintenance for the products page:
- * phase 1 syncs stock onto linked products, phase 2 runs the full
- * catalog sync. Live progress renders inside the button.
+ * One-click Daraz maintenance for the products page. Fetches the Daraz
+ * catalog once and then, against that same catalog: syncs stock onto linked
+ * products, registers + notifies new items, and flags removed items.
+ * Live progress renders inside the button.
  */
 export function DarazSyncAllButton() {
   const router = useRouter();
@@ -55,21 +56,16 @@ export function DarazSyncAllButton() {
     toast.warning("Daraz sync started — don't close this tab until it finishes.");
 
     try {
-      // Phase 1 — stock
-      setLabel("Stock sync…");
-      await streamSse("/api/admin/products/sync-stock", (e) => {
-        if (e.type === "step_progress") setLabel(`Stock sync… ${e.progress ?? 0}%`);
-      });
-
-      // Phase 2 — full catalog
-      setLabel("Catalog sync…");
+      // Single consolidated sync — the route fetches the Daraz catalog ONCE
+      // and runs stock + add/remove/notify against that same catalog.
+      setLabel("Syncing…");
       await streamSse("/api/admin/products/sync-daraz", (e) => {
         if (e.type === "step_progress" && e.step != null) {
-          const steps = ["Catalog", "Compare", "AI Rewrite", "Notify"];
+          const steps = ["Catalog", "Stock", "Compare", "AI Rewrite", "Notify"];
           const name = steps[e.step] ?? `Step ${e.step + 1}`;
           setLabel(`${name}… ${e.progress ?? 0}%`);
         } else if (e.type === "step_start" && e.step != null) {
-          const steps = ["Catalog", "Compare", "AI Rewrite", "Notify"];
+          const steps = ["Catalog", "Stock", "Compare", "AI Rewrite", "Notify"];
           setLabel(`${steps[e.step] ?? `Step ${e.step + 1}`}…`);
         }
       });

@@ -33,7 +33,7 @@ export async function POST() {
       try {
         send({ type: "step_start", step: 0, message: "Fetching Daraz catalog..." });
 
-        const result = await syncListedProductStock(({ phase, done, total }) => {
+        const result = await syncListedProductStock(undefined, ({ phase, done, total }) => {
           const messages = {
             catalog: `Fetching Daraz catalog: page ${done}${total ? `/${total}` : ""}`,
             compare: `Comparing stock: ${done}/${total}`,

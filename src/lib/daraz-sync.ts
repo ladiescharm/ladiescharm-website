@@ -617,14 +617,18 @@ export type StockSyncResult = {
 /**
  * Pushes Daraz's live stock onto every website product linked via
  * products.daraz_id. Product-level `stock` is set to the TOTAL sellable
- * stock across all Daraz skus — per-variant stocks on the website are not
- * mapped (no variant↔sku linkage exists), so adjust those manually if a
- * product uses variants.
+ * stock across all Daraz skus; per-variant stocks are matched by
+ * seller_sku so each variant's stock lands on the correct one.
+ *
+ * `catalog` may be passed in when the caller already fetched the Daraz
+ * catalog (e.g. the consolidated sync-daraz route) so the full catalog is
+ * only fetched ONCE across the whole sync. When omitted it fetches it.
  *
  * `onProgress` reports catalog/compare/update phases so callers (the
  * migration SSE route) can stream real progress to the admin UI.
  */
 export async function syncListedProductStock(
+  catalog?: ReturnType<typeof fetchAllDarazProducts> extends Promise<infer T> ? T : never,
   onProgress?: (p: { phase: "catalog" | "compare" | "update"; done: number; total: number }) => void
 ): Promise<StockSyncResult> {
   const admin = createAdminClient();
@@ -634,22 +638,27 @@ export async function syncListedProductStock(
     .not("daraz_id", "is", null);
   if (error) throw error;
 
-  const linkedCount = linked?.length ?? 0;
-  onProgress?.({ phase: "catalog", done: 0, total: linkedCount });
-  const catalog = await fetchAllDarazProducts("all", (p) => {
-    // Forward page-by-page fetch progress so the UI bar crawls while the
-    // (slow) Daraz catalog paginates in.
-    const totalPages = p.total != null ? Math.ceil(p.total / 50) : p.page + 1;
-    onProgress?.({ phase: "catalog", done: p.page, total: totalPages });
-  });
   const result: StockSyncResult = { checked: 0, updated: [], not_in_catalog: [] };
+  const linkedCount = linked?.length ?? 0;
+
+  let fetched = catalog;
+  if (!fetched) {
+    onProgress?.({ phase: "catalog", done: 0, total: linkedCount });
+    fetched = await fetchAllDarazProducts("all", (p) => {
+      // Forward page-by-page fetch progress so the UI bar crawls while the
+      // (slow) Daraz catalog paginates in.
+      const totalPages = p.total != null ? Math.ceil(p.total / 50) : p.page + 1;
+      onProgress?.({ phase: "catalog", done: p.page, total: totalPages });
+    });
+  }
+  const catalogProducts = fetched.products;
 
   const changed: Array<{ id: number; stock: number }> = [];
   for (const p of linked ?? []) {
     result.checked++;
     onProgress?.({ phase: "compare", done: result.checked, total: linkedCount });
     const darazId = String(p.daraz_id);
-    const summary = catalog.products[darazId];
+    const summary = catalogProducts[darazId];
     if (!summary) {
       // Vanished from Daraz — the removal flow (sync-ids → webhook) owns that.
       result.not_in_catalog.push(darazId);

@@ -55,7 +55,7 @@ export async function darazGet<T = unknown>(
   try {
     const res = await fetch(url, { cache: "no-store" });
     const text = await res.text();
-    console.log(`[Daraz] ${action} ← ${res.status} (${Date.now() - startedAt}ms)\n[Daraz] response: ${text}`);
+    console.log(`[Daraz] ${action} ← ${res.status} (${Date.now() - startedAt}ms, ${text.length} bytes)`);
     return JSON.parse(text) as T;
   } catch (err) {
     console.error(`[Daraz] ${action} ← FAILED (${Date.now() - startedAt}ms):`, err instanceof Error ? err.message : err);
