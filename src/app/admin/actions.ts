@@ -490,7 +490,8 @@ export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' |
     .select("product_name, quantity")
     .eq("order_id", orderId);
 
-  const orderDetail = (items || []).map((i: any) => `${i.product_name || 'Item'} (x${i.quantity})`).join(", ");
+  // const orderDetail = (items || []).map((i: any) => `${i.product_name || 'Item'} (x${i.quantity})`).join(", ");
+  const orderDetail = `${orderType === 'Reversed' ? '[RETURN] ' : ''}Ladies Charm Order ${order.order_number}`;
   const itemsCount = (items || []).reduce((acc: number, i: any) => acc + (i.quantity || 1), 0);
 
   // For COD Normal order: amount to collect is order.total. For Reverse return or paid online orders: invoicePayment = 0.
@@ -508,7 +509,7 @@ export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' |
     itemsCount,
     orderDetail: `${orderType === 'Reversed' ? '[RETURN PICKUP] ' : ''}${orderDetail || `Order ${order.order_number}`}`,
     orderType,
-    transactionNotes: order.notes ? `${orderType === 'Reversed' ? 'Return Pickup: ' : ''}${order.notes}` : (orderType === 'Reversed' ? 'Return Pickup' : ''),
+    transactionNotes: order.notes ? `${orderType === 'Reversed' ? 'Return Pickup: ' : ''}Call the customer before delivering. Allow the customer to open the package before payment. ${order.notes}` : (orderType === 'Reversed' ? 'Return Pickup: ' : '') + 'Call the customer before delivering. Allow the customer to open the package before payment.',
   });
 
   if (!postexRes.success || !postexRes.trackingNumber) {
@@ -612,7 +613,8 @@ export async function rebookPostex(orderId: number) {
     .select("product_name, quantity")
     .eq("order_id", orderId);
 
-  const orderDetail = (items || []).map((i: any) => `${i.product_name || 'Item'} (x${i.quantity})`).join(", ");
+  // const orderDetail = (items || []).map((i: any) => `${i.product_name || 'Item'} (x${i.quantity})`).join(", ");
+  const orderDetail = `Ladies Charm Order ${order.order_number}`;
   const itemsCount = (items || []).reduce((acc: number, i: any) => acc + (i.quantity || 1), 0);
   const invoicePayment = order.payment_status === "paid" || order.payment_method !== "cod" ? 0 : order.total;
 

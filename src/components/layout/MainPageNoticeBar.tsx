@@ -37,7 +37,7 @@ export function MainPageNoticeBar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11px] sm:text-xs">
         <div className="flex-1 flex items-center justify-center sm:justify-start gap-2 tracking-wide flex-wrap">
           <span>
-            <strong className="font-semibold text-white">4,000+ items</strong> across <strong className="font-semibold text-white">20+ new categories</strong> will be available on <strong className="font-semibold text-emerald-300">1st Sep</strong> — until then you can place your order directly on WhatsApp!
+            We're constantly adding new items — if you can't find what you're looking for, reach out to us on WhatsApp!
           </span>
         </div>
 

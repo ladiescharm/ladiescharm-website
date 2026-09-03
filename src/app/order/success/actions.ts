@@ -124,7 +124,7 @@ export async function markPaymentSuccess({ orderNumber, gatewayParams = {} }: Ma
       .select("product_name, quantity")
       .eq("order_id", order.id);
 
-    const orderDetail = (items || []).map((i: any) => `${i.product_name || 'Item'} (x${i.quantity})`).join(", ");
+    const orderDetail = `Ladies Charm Order ${order.order_number}`;
     const itemsCount = (items || []).reduce((acc: number, i: any) => acc + (i.quantity || 1), 0);
 
     const isCOD = order.payment_method === "cod";
@@ -139,7 +139,7 @@ export async function markPaymentSuccess({ orderNumber, gatewayParams = {} }: Ma
       invoicePayment: invoicePayment,
       itemsCount: itemsCount,
       orderDetail: orderDetail || `Order ${order.order_number}`,
-      transactionNotes: order.notes || "",
+      transactionNotes: `Call the customer before delivering. Allow the customer to open the package before payment.${order.notes ? ' ' + order.notes : ''}`,
     });
 
     if (postexRes.success && postexRes.trackingNumber) {

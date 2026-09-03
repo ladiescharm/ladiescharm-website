@@ -146,7 +146,7 @@ export async function POST(req: NextRequest) {
       let trackingNumber: string | null = null;
 
       if (autoBookEnabled) {
-        const orderDetail = items.map((i: any) => `${i.product?.name || 'Item'} (x${i.quantity})`).join(', ');
+        const orderDetail = `Ladies Charm Order ${orderId}`;
         const totalItemsCount = items.reduce((sum: number, i: any) => sum + (i.quantity || 1), 0);
 
         const postexRes = await createPostExOrder({
@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
           invoicePayment: amount, // Amount to collect on delivery for COD
           itemsCount: totalItemsCount,
           orderDetail: orderDetail,
-          transactionNotes: formData.notes || '',
+          transactionNotes: `Call the customer before delivering. Allow the customer to open the package before payment.${formData.notes ? ' ' + formData.notes : ''}`,
         });
 
         if (postexRes.success && postexRes.trackingNumber) {
