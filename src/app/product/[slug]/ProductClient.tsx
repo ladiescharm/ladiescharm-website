@@ -446,19 +446,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     const key = type.toLowerCase() as keyof SelectedCustomizations;
     setCustomizations((prev) => ({ ...prev, [key]: value }));
 
-    // If this selection has its own image block, jump the hero there and
-    // scroll the thumbnail strip to reveal it — same as before, just now
-    // driven through the carousel api instead of setting heroIndex directly.
+    // If this selection has its own image block, jump the hero there.
     const block = variantBlocks.find((b) => b.allValues[type.toLowerCase()]?.includes(value));
     if (block) {
       mainApi?.scrollTo(block.startIndex);
-      requestAnimationFrame(() => {
-        variantImagesRef.current?.scrollIntoView({
-          behavior: "smooth",
-          block: "nearest",
-          inline: "start",
-        });
-      });
     }
   };
 

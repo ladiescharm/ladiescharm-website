@@ -25,7 +25,7 @@ type SalesRow = {
 export function DarazSalesImportTab() {
   const [SCRIPT, setScript] = React.useState("");
   React.useEffect(() => {
-    fetch("/daraz-sales-script.js")
+    fetch("/daraz-scripts/daraz-sales.js")
       .then((r) => r.text())
       .then(setScript)
       .catch(() => setScript(""));

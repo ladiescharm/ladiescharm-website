@@ -87,8 +87,8 @@ export async function getDashboardData() {
     admin.from("product_variants").select("id", { count: "exact", head: true }),
     admin.from("product_variants").select("stock"),
     admin.from("orders").select("total, status, payment_status, created_at").neq("status", "pending"),
-    admin.from("orders").select("total").gte("created_at", startOfThisMonth).neq("status", "pending"),
-    admin.from("orders").select("total").gte("created_at", startOfLastMonth).lt("created_at", startOfThisMonth).neq("status", "pending"),
+    admin.from("orders").select("total, status").gte("created_at", startOfThisMonth).neq("status", "pending"),
+    admin.from("orders").select("total, status").gte("created_at", startOfLastMonth).lt("created_at", startOfThisMonth).neq("status", "pending"),
     admin.from("orders")
       .select("id, order_number, shipping_name, total, status, payment_method, payment_status, created_at, tracking_number, postex_status")
       .neq("status", "pending")
@@ -97,9 +97,9 @@ export async function getDashboardData() {
     admin.from("orders").select("status").neq("status", "pending"),
   ]);
 
-  const totalRevenue = (allOrders ?? []).reduce((sum, o) => sum + o.total, 0);
-  const thisMonthRevenue = (thisMonthOrders ?? []).reduce((sum, o) => sum + o.total, 0);
-  const lastMonthRevenue = (lastMonthOrders ?? []).reduce((sum, o) => sum + o.total, 0);
+  const totalRevenue = (allOrders ?? []).filter(o => o.status === "delivered").reduce((sum, o) => sum + o.total, 0);
+  const thisMonthRevenue = (thisMonthOrders ?? []).filter(o => o.status === "delivered").reduce((sum, o) => sum + o.total, 0);
+  const lastMonthRevenue = (lastMonthOrders ?? []).filter(o => o.status === "delivered").reduce((sum, o) => sum + o.total, 0);
   const revenueGrowth = lastMonthRevenue > 0
     ? ((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100
     : null;
@@ -882,7 +882,9 @@ type DarazSalesRow = {
   unitsSold: number;
 };
 
-/** Update products.sales_count from Daraz (matched by daraz_id). */
+/** Update products.sales_count from Daraz (matched by daraz_id), then add
+ * the website's own delivered-order unit count so the total reflects both
+ * channels. */
 export async function importDarazSales(rows: DarazSalesRow[]): Promise<SalesImportResult> {
   await requireAdmin();
   const admin = createAdminClient();
@@ -894,8 +896,24 @@ export async function importDarazSales(rows: DarazSalesRow[]): Promise<SalesImpo
     .in("daraz_id", darazIds);
 
   const productIdByDaraz = new Map<number, number>();
+  const productIds: number[] = [];
   for (const p of products ?? []) {
     if (p.daraz_id) productIdByDaraz.set(p.daraz_id, p.id);
+    productIds.push(p.id);
+  }
+
+  // Website sales: count units from DELIVERED web orders for these products,
+  // and add them to the Daraz figure so sales_count reflects both channels.
+  const { data: soldRows } = productIds.length > 0
+    ? await admin
+        .from("order_items")
+        .select("product_id, quantity, orders!inner(status)")
+        .in("product_id", productIds)
+        .eq("orders.status", "delivered")
+    : { data: null };
+  const websiteSold = new Map<number, number>();
+  for (const row of soldRows ?? []) {
+    websiteSold.set(row.product_id, (websiteSold.get(row.product_id) ?? 0) + (row.quantity ?? 0));
   }
 
   const result: SalesImportResult = { imported: 0, unmatched: 0, errors: [] };
@@ -912,7 +930,7 @@ export async function importDarazSales(rows: DarazSalesRow[]): Promise<SalesImpo
 
     const { error } = await admin
       .from("products")
-      .update({ sales_count: unitsSold })
+      .update({ sales_count: unitsSold + (websiteSold.get(websiteProductId) ?? 0) })
       .eq("id", websiteProductId);
 
     if (error) {

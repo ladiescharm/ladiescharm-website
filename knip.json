@@ -11,6 +11,8 @@
     "src/hooks/use-badge-overflow.ts",
     "src/lib/email/components.ts",
     "src/lib/email/templates/auth.ts",
-    "src/lib/email/templates/marketing.ts"
+    "src/lib/email/templates/marketing.ts",
+    "public/daraz-scripts/daraz-reviews.js",
+    "public/daraz-scripts/daraz-sales.js"
   ]
 }
