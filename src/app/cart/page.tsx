@@ -1,4 +1,5 @@
 "use client";
+
 import { useState } from "react";
 import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
@@ -11,12 +12,6 @@ import { Minus, Plus, Trash2, ShoppingBag, ArrowLeft } from "lucide-react";
 import type { CartItem } from "@/lib/types";
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
-
-/**
- * Returns the effective unit price and the original MRP for a cart item.
- * When a variant is set, its own price/special_price takes precedence over the
- * product-level figures. `originalPrice` is null when there is no discount.
- */
 function getItemPricing(item: CartItem): {
   effectivePrice: number;
   originalPrice: number | null;
@@ -24,7 +19,6 @@ function getItemPricing(item: CartItem): {
   const variant = item.variantId
     ? (item.product.variants.find((v) => v.id === item.variantId) ?? null)
     : null;
-
   if (variant) {
     const effectivePrice = variant.special_price ?? variant.price;
     const originalPrice =
@@ -33,20 +27,14 @@ function getItemPricing(item: CartItem): {
         : null;
     return { effectivePrice, originalPrice };
   }
-
-  // No variant — fall back to product-level pricing
   const effectivePrice = item.product.price;
   const originalPrice = item.product.compareAtPrice ?? null;
   return { effectivePrice, originalPrice };
 }
-
 // ─────────────────────────────────────────────────────────────────────────────
 
 export default function CartPage() {
   const { items, removeItem, updateQuantity } = useCart();
-
-  // Which cart items the shopper wants to order — starts with everything
-  // selected. Carried into checkout so the pages stay in sync.
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(
     () => new Set(items.map((i) => i.cartItemId))
   );
@@ -65,12 +53,9 @@ export default function CartPage() {
     (sum, item) => sum + item.product.price * item.quantity,
     0
   );
-
   const checkoutQuery = new URLSearchParams(
     selectedItems.map((i) => i.cartItemId).map((id) => ["items", id])
   ).toString();
-
-  // Total amount saved across all discounted items
   const totalSavings = selectedItems.reduce((sum, item) => {
     const { effectivePrice, originalPrice } = getItemPricing(item);
     if (!originalPrice) return sum;
@@ -115,29 +100,37 @@ export default function CartPage() {
               const itemSavings = originalPrice
                 ? (originalPrice - effectivePrice) * item.quantity
                 : 0;
+              const maxStock =
+                item.variantId !== null
+                  ? item.product.variants.find((v) => v.id === item.variantId)
+                      ?.stock ?? 0
+                  : item.product.stockQuantity;
 
               return (
                 <div
                   key={item.cartItemId}
-                  className={`flex gap-4 p-4 bg-white rounded-2xl border border-border/50 ${selectedItemIds.has(item.cartItemId) ? "" : "opacity-60"}`}
+                  className={`flex gap-3 sm:gap-4 p-4 bg-white rounded-2xl border border-border/50 transition-opacity ${
+                    selectedItemIds.has(item.cartItemId) ? "" : "opacity-60"
+                  }`}
                 >
-                  {/* Select */}
-                  <div className="pt-10 shrink-0">
+                  {/* Select — vertically centered against the image, not a magic-number offset */}
+                  <div className="flex items-center shrink-0">
                     <Checkbox
                       checked={selectedItemIds.has(item.cartItemId)}
                       onCheckedChange={() => toggleItemSelected(item.cartItemId)}
                       aria-label={`Include ${item.product.name} in order`}
                     />
                   </div>
+
                   {/* Image */}
-                  <div className="relative w-24 h-24 sm:w-32 sm:h-32 rounded-xl overflow-hidden bg-linear-to-br from-blush to-champagne shrink-0">
+                  <div className="relative w-20 h-20 sm:w-28 sm:h-28 rounded-xl overflow-hidden bg-linear-to-br from-blush to-champagne shrink-0">
                     {item.product.images[0] ? (
                       <ProductImage
                         src={item.product.images[0]}
                         alt={item.product.name}
                         fill
                         className="object-cover"
-                        sizes="(max-width: 640px) 96px, 128px"
+                        sizes="(max-width: 640px) 80px, 112px"
                       />
                     ) : (
                       <div className="absolute inset-0 flex items-center justify-center">
@@ -149,71 +142,68 @@ export default function CartPage() {
                   </div>
 
                   {/* Details */}
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-0 flex flex-col gap-2">
+                    {/* Title + remove */}
                     <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <Link
-                          href={`/product/${item.product.slug}`}
-                          className="text-sm font-semibold text-charcoal hover:text-rose-petal transition-colors line-clamp-1"
-                        >
-                          {item.product.name}
-                        </Link>
-
-                        {/* Price row */}
-                        <div className="flex items-baseline gap-2 mt-1">
-                          <p className="text-sm text-rose-petal font-semibold">
-                            {formatPrice(effectivePrice)}
-                          </p>
-                          {originalPrice && (
-                            <p className="text-xs text-muted-foreground line-through">
-                              {formatPrice(originalPrice)}
-                            </p>
-                          )}
-                        </div>
-
-                        {/* Per-item savings badge */}
-                        {itemSavings > 0 && (
-                          <span className="inline-flex items-center gap-1 mt-1 text-[11px] font-medium text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5">
-                            You save {formatPrice(itemSavings)}
-                          </span>
-                        )}
-                      </div>
+                      <Link
+                        href={`/product/${item.product.slug}`}
+                        className="text-sm font-semibold text-charcoal hover:text-rose-petal transition-colors line-clamp-1 pr-2"
+                      >
+                        {item.product.name}
+                      </Link>
                       <button
                         onClick={() => removeItem(item.cartItemId)}
-                        className="p-1.5 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors"
+                        className="p-1.5 -mr-1.5 -mt-1 text-muted-foreground hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors shrink-0"
                         aria-label="Remove item"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
 
+                    {/* Price row */}
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <p className="text-sm text-rose-petal font-semibold">
+                        {formatPrice(effectivePrice)}
+                      </p>
+                      {originalPrice && (
+                        <p className="text-xs text-muted-foreground line-through">
+                          {formatPrice(originalPrice)}
+                        </p>
+                      )}
+                      {itemSavings > 0 && (
+                        <span className="inline-flex items-center text-[11px] font-medium text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5">
+                          You save {formatPrice(itemSavings)}
+                        </span>
+                      )}
+                    </div>
+
                     {/* Customizations */}
                     {Object.entries(item.customizations).length > 0 && (
-                      <div className="flex flex-wrap gap-1.5 mt-2">
+                      <div className="flex flex-wrap gap-1.5">
                         {Object.entries(item.customizations)
                           .sort(([a], [b]) => a.localeCompare(b))
                           .map(
-                          ([key, value]) =>
-                            value && (
-                              <span
-                                key={key}
-                                className="text-xs px-2 py-1 bg-blush/70 rounded-md text-velvet capitalize"
-                              >
-                                {key}: {value}
-                              </span>
-                            )
-                        )}
+                            ([key, value]) =>
+                              value && (
+                                <span
+                                  key={key}
+                                  className="text-xs px-2 py-1 bg-blush/70 rounded-md text-velvet capitalize"
+                                >
+                                  {key}: {value}
+                                </span>
+                              )
+                          )}
                       </div>
                     )}
 
                     {item.specialNote && (
-                      <p className="text-xs text-muted-foreground mt-2 italic">
+                      <p className="text-xs text-muted-foreground italic line-clamp-2">
                         Note: {item.specialNote}
                       </p>
                     )}
 
-                    {/* Quantity + line total */}
-                    <div className="flex items-center justify-between mt-3">
+                    {/* Quantity + line total — stacks on very narrow screens instead of squeezing */}
+                    <div className="flex items-center justify-between gap-2 mt-auto pt-1 flex-wrap">
                       <div className="flex items-center border border-border rounded-lg">
                         <button
                           onClick={() =>
@@ -232,20 +222,14 @@ export default function CartPage() {
                           onClick={() =>
                             updateQuantity(item.cartItemId, item.quantity + 1)
                           }
-                          disabled={
-                            item.quantity >=
-                            (item.variantId !== null
-                              ? item.product.variants.find(
-                                  (v) => v.id === item.variantId
-                                )?.stock ?? 0
-                              : item.product.stockQuantity)
-                          }
+                          disabled={item.quantity >= maxStock}
                           className="w-8 h-8 flex items-center justify-center hover:bg-blush transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed"
                           aria-label="Increase quantity"
                         >
                           <Plus className="w-3 h-3" />
                         </button>
                       </div>
+
                       <div className="text-right">
                         <span className="text-sm font-semibold text-charcoal">
                           {formatPrice(effectivePrice * item.quantity)}
@@ -284,14 +268,11 @@ export default function CartPage() {
                   </button>
                 )}
               </h2>
-
               <div className="space-y-3 text-sm">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Subtotal</span>
                   <span className="font-medium">{formatPrice(selectedSubtotal)}</span>
                 </div>
-
-                {/* Discount savings row */}
                 {totalSavings > 0 && (
                   <div className="flex justify-between text-green-700">
                     <span className="font-medium">Discount</span>
@@ -300,7 +281,6 @@ export default function CartPage() {
                     </span>
                   </div>
                 )}
-
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Shipping</span>
                   <span className="text-xs text-muted-foreground">
@@ -313,13 +293,11 @@ export default function CartPage() {
                   <span className="text-rose-petal">{formatPrice(selectedSubtotal)}</span>
                 </div>
               </div>
-
               {selectedItems.length === 0 && (
                 <p className="text-xs text-destructive mt-3">
                   Select at least one item to proceed.
                 </p>
               )}
-
               <Link
                 href={`/checkout${selectedItems.length ? `?${checkoutQuery}` : ""}`}
                 className={`block mt-6 ${selectedItems.length === 0 ? "pointer-events-none opacity-50" : ""}`}
@@ -328,7 +306,6 @@ export default function CartPage() {
                   Proceed to Checkout
                 </ShimmerButton>
               </Link>
-
               <Link
                 href="/shop"
                 className="block mt-3 text-center text-sm text-muted-foreground hover:text-rose-petal transition-colors"
