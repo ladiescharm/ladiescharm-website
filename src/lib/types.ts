@@ -40,7 +40,6 @@ export interface ProductVariant {
   dimension_unit: DimensionUnit;
   stock: number;
   sku: string;
-  availability: boolean; // false = exists but disabled ("Out of stock"); a combo with NO row at all is a separate, absence-based case the UI derives itself
   options: Record<string, string>; // e.g. { "Color": "Red", "Size": "XL" } — assembled by joining variant_options -> product_option_values -> product_options
   // Sourced from variant_images. Populated only when this variant's
   // combination of has_images=true option values (e.g. Color + Design,
@@ -129,7 +128,6 @@ export interface Address {
   phone: string;
   email: string;
   address_line_1: string;
-  address_line_2: string | null;
   city: string;
   state: string;
   postal_code: string | null;

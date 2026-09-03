@@ -54,7 +54,6 @@ interface DbProductVariant {
   dimension_unit: 'cm' | 'm' | 'mm' | 'in';
   stock: number;
   sku: string;
-  availability: boolean;
   variant_options: DbVariantOption[];
   variant_images: DbVariantImage[];
 }
@@ -119,7 +118,7 @@ export const PRODUCT_SELECT = [
   "tags",
   "categories ( name, slug )",
   "product_images ( id, product_id, image_url, sort_order )",
-  "product_variants ( id, product_id, price, special_price, weight, length, width, height, weight_unit, dimension_unit, stock, sku, availability, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
+  "product_variants ( id, product_id, price, special_price, weight, length, width, height, weight_unit, dimension_unit, stock, sku, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
   "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value ) )",
 ].join(", ");
 
@@ -160,7 +159,7 @@ export function mapProduct(row: DbProduct): Product {
       }
     }
     totalStock += v.stock;
-    if (v.stock > 0 && v.availability) inStock = true;
+    if (v.stock > 0) inStock = true;
     if (!baseSku) baseSku = v.sku;
 
     const optionsMap: Record<string, string> = {};
@@ -190,7 +189,6 @@ export function mapProduct(row: DbProduct): Product {
       dimension_unit: v.dimension_unit,
       stock: v.stock,
       sku: v.sku,
-      availability: v.availability,
       options: optionsMap,
       images: variantImages,
     });

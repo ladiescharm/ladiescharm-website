@@ -23,7 +23,6 @@ create table public.user_addresses (
   phone text not null,
   email text null,
   address_line_1 text not null,
-  address_line_2 text null,
   city text not null,
   state text not null,
   postal_code text null,
@@ -125,7 +124,6 @@ create table public.product_variants (
   sku text not null,
   weight_unit public.weight_unit not null default 'kg',
   dimension_unit public.dimension_unit not null default 'cm',
-  availability boolean not null default true,
   constraint product_variants_pkey primary key (id),
   constraint product_variants_product_id_fkey foreign KEY (product_id) references products (id) on update CASCADE on delete CASCADE
 ) TABLESPACE pg_default;

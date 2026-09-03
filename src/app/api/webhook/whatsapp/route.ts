@@ -244,7 +244,7 @@ ${JSON.stringify(currentDraft)}
 WEBSITE CATEGORIES (category_id MUST be one of these ids — the Daraz category id is NOT valid on the website; pick the closest match or null):
 ${categoryList}
 
-DRAFT SHAPE: name, product_description, highlights, tags[], category_id, price, special_price, stock, sku, weight/length/width/height, weight_unit, dimension_unit, dimensions_at_variant_level, product_images[{image_url,sort_order}], product_options[{name,has_images,product_option_values[{value}]}], product_variants[{price,special_price,weight,length,width,height,stock,sku,availability,variant_options[{name,value}],variant_images[{image_url,sort_order}]}]
+DRAFT SHAPE: name, product_description, highlights, tags[], category_id, price, special_price, stock, sku, weight/length/width/height, weight_unit, dimension_unit, dimensions_at_variant_level, product_images[{image_url,sort_order}], product_options[{name,has_images,product_option_values[{value}]}], product_variants[{price,special_price,weight,length,width,height,stock,sku,variant_options[{name,value}],variant_images[{image_url,sort_order}]}]
 
 TURN RULES:
 - FIRST TURN (${isFirstTurn ? "this IS the first turn" : "not the first turn"}): fill ONLY product_description, highlights, tags, category_id per COPY RULES below. Everything else (name, prices, stock, skus, images, variants with their weights/dimensions) is already correct — pass it through UNCHANGED.

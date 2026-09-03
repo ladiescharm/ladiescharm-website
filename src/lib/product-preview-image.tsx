@@ -20,7 +20,6 @@ type DraftVariant = {
   height?: unknown;
   stock?: unknown;
   sku?: unknown;
-  availability?: unknown;
   weight_unit?: unknown;
   dimension_unit?: unknown;
   variant_options?: DraftVariantOption[];
@@ -111,7 +110,7 @@ export async function renderProductPreviewImage(opts: {
     price: numOrNull(v.price),
     specialPrice: numOrNull(v.special_price),
     stock: numOrNull(v.stock),
-    available: v.availability !== false,
+    available: (numOrNull(v.stock) ?? 0) > 0,
     pkg: fmtPackage(numOrNull(v.weight), numOrNull(v.length), numOrNull(v.width), numOrNull(v.height),
       String(v.weight_unit ?? wu), String(v.dimension_unit ?? du)),
     thumbs: Array.isArray(v.variant_images)

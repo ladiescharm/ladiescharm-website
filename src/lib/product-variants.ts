@@ -99,7 +99,6 @@ export async function writeProductOptionsAndVariants(
         height: num(vr.height),
         stock: vStock,
         sku: vSku,
-        availability: vr.availability === false ? false : vStock > 0,
         weight_unit: (vr.weight_unit as string) ?? "kg",
         dimension_unit: (vr.dimension_unit as string) ?? "cm",
       })

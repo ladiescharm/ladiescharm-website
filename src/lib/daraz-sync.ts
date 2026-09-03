@@ -387,7 +387,6 @@ export function buildWebsiteDraft(detail: DarazProductSummary): Record<string, u
             height: s.height,
             stock: s.stock,
             sku: s.seller_sku,
-            availability: s.stock > 0,
             variant_options: combo ? [{ name: "Variant", value: combo }] : [],
             variant_images: s.images.map((image_url, sort_order) => ({ image_url, sort_order })),
           })),
@@ -658,16 +657,49 @@ export async function syncListedProductStock(
     }
     const from = p.stock ?? 0;
     const to = summary.stock;
-    if (from === to) continue;
-    changed.push({ id: p.id, stock: to });
-    result.updated.push({
-      productId: p.id,
-      darazId,
-      name: summary.name_en,
-      from,
-      to,
-    });
-    console.log(`[Daraz Stock] product ${p.id} (${darazId}): ${from} -> ${to}`);
+    if (from !== to) {
+      changed.push({ id: p.id, stock: to });
+      result.updated.push({
+        productId: p.id,
+        darazId,
+        name: summary.name_en,
+        from,
+        to,
+      });
+      console.log(`[Daraz Stock] product ${p.id} (${darazId}): ${from} -> ${to}`);
+    }
+
+    // Per-variant stock: match website variants to Daraz SKUs by seller_sku so
+    // each variant's stock lands on the correct one (products with variants
+    // keep stock at variant level, not on the product row).
+    if (summary.skus.length > 0) {
+      const skuStock = new Map<string, number>();
+      for (const s of summary.skus) if (s.seller_sku != null) skuStock.set(s.seller_sku, s.stock);
+      if (skuStock.size > 0) {
+        const { data: variants } = await admin
+          .from("product_variants")
+          .select("id, sku, stock")
+          .eq("product_id", p.id);
+        const variantPushes: Array<{ id: number; stock: number }> = [];
+        for (const v of variants ?? []) {
+          if (!v.sku || !skuStock.has(v.sku)) continue;
+          const vs = skuStock.get(v.sku)!;
+          if (v.stock === vs) continue;
+          variantPushes.push({ id: v.id, stock: vs });
+        }
+        if (variantPushes.length > 0) {
+          await Promise.all(
+            variantPushes.map(async ({ id, ...patch }) => {
+              const { error } = await admin
+                .from("product_variants")
+                .update(patch)
+                .eq("id", id);
+              if (error) console.error(`[Daraz Stock] variant ${id} update failed:`, error.message);
+            })
+          );
+        }
+      }
+    }
   }
 
   // Targeted UPDATEs (rows were selected moments earlier, so they exist).

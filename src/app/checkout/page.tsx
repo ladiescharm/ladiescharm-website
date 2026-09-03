@@ -61,7 +61,6 @@ const paymentMethods = [
 const emptyAddressForm = {
   title: "Home",
   address_line_1: "",
-  address_line_2: "",
   city: "",
   state: "",
   postal_code: "",
@@ -301,7 +300,6 @@ export default function CheckoutPage() {
     setAddressForm({
       title: addr.title,
       address_line_1: addr.address_line_1,
-      address_line_2: addr.address_line_2 || "",
       city: addr.city,
       state: addr.state,
       postal_code: addr.postal_code || "",
@@ -336,9 +334,7 @@ export default function CheckoutPage() {
         const saved = addresses.find((a) => a.id === selectedAddressId);
         if (saved) {
           shipping = {
-            address: saved.address_line_2
-              ? `${saved.address_line_1}, ${saved.address_line_2}`
-              : saved.address_line_1,
+            address: saved.address_line_1,
             city: saved.city,
             state: saved.state,
           };
@@ -358,7 +354,6 @@ export default function CheckoutPage() {
               phone: formData.phone,
               email: formData.email,
               address_line_1: saved.address_line_1,
-              address_line_2: saved.address_line_2 || undefined,
               city: saved.city,
               state: saved.state,
               postal_code: saved.postal_code || undefined,
@@ -371,9 +366,7 @@ export default function CheckoutPage() {
 
       if (selectedAddressId === "new") {
         shipping = {
-          address: addressForm.address_line_2
-            ? `${addressForm.address_line_1}, ${addressForm.address_line_2}`
-            : addressForm.address_line_1,
+          address: addressForm.address_line_1,
           city: addressForm.city,
           state: addressForm.state,
         };
@@ -388,7 +381,6 @@ export default function CheckoutPage() {
             phone: formData.phone,
             email: formData.email,
             address_line_1: addressForm.address_line_1,
-            address_line_2: addressForm.address_line_2 || undefined,
             city: addressForm.city,
             state: addressForm.state,
             postal_code: addressForm.postal_code || undefined,
@@ -403,7 +395,6 @@ export default function CheckoutPage() {
             phone: formData.phone,
             email: formData.email,
             address_line_1: addressForm.address_line_1,
-            address_line_2: addressForm.address_line_2 || undefined,
             city: addressForm.city,
             state: addressForm.state,
             postal_code: addressForm.postal_code || undefined,
@@ -587,8 +578,7 @@ export default function CheckoutPage() {
                                 <p className="text-xs font-medium text-charcoal">{addr.full_name}</p>
                               )}
                               <p className="text-xs text-muted-foreground leading-relaxed">
-                                {addr.address_line_1}
-                                {addr.address_line_2 ? `, ${addr.address_line_2}` : ""}, {addr.city}, {addr.state}
+                                {addr.address_line_1}, {addr.city}, {addr.state}
                               </p>
                               <p className="text-xs text-muted-foreground mt-0.5">{addr.phone}</p>
                             </button>
@@ -703,17 +693,6 @@ export default function CheckoutPage() {
                               placeholder="House/Flat no., Street, Area"
                               className="mt-1.5 bg-white resize-none"
                               rows={2}
-                            />
-                          </div>
-                          <div>
-                            <Label htmlFor="address_line_2">Apartment, suite, etc. (optional)</Label>
-                            <Input
-                              id="address_line_2"
-                              name="address_line_2"
-                              value={addressForm.address_line_2}
-                              onChange={handleAddressFormChange}
-                              placeholder="Landmark, floor, unit…"
-                              className="mt-1.5 bg-white"
                             />
                           </div>
                           <div className="grid sm:grid-cols-2 gap-4">

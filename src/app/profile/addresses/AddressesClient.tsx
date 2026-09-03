@@ -45,7 +45,6 @@ const emptyForm: AddressInput = {
   phone: "",
   email: "",
   address_line_1: "",
-  address_line_2: "",
   city: "",
   state: "",
   postal_code: "",
@@ -100,7 +99,6 @@ export default function AddressesClient({
       phone: addr.phone,
       email: addr.email || "",
       address_line_1: addr.address_line_1,
-      address_line_2: addr.address_line_2 || "",
       city: addr.city,
       state: addr.state,
       postal_code: addr.postal_code || "",
@@ -130,7 +128,7 @@ export default function AddressesClient({
       setAddresses((prev) =>
         prev.map((a) =>
           a.id === editingId
-            ? { ...a, ...form, address_line_2: form.address_line_2 || null, postal_code: form.postal_code || null }
+            ? { ...a, ...form, postal_code: form.postal_code || null }
             : form.is_default
             ? { ...a, is_default: false }
             : a
@@ -216,8 +214,7 @@ export default function AddressesClient({
                 <p className="text-xs font-medium text-charcoal">{addr.full_name}</p>
               )}
               <p className="text-xs text-muted-foreground leading-relaxed">
-                {addr.address_line_1}
-                {addr.address_line_2 ? `, ${addr.address_line_2}` : ""}, {addr.city}, {addr.state}
+                {addr.address_line_1}, {addr.city}, {addr.state}
                 {addr.postal_code ? ` ${addr.postal_code}` : ""}
               </p>
               <p className="text-xs text-muted-foreground mt-0.5">{addr.phone}</p>
@@ -286,10 +283,6 @@ export default function AddressesClient({
             <div>
               <Label htmlFor="address_line_1">Street Address *</Label>
               <Input id="address_line_1" name="address_line_1" value={form.address_line_1} onChange={handleChange} placeholder="House/Flat no., Street, Area" className="mt-1.5" required />
-            </div>
-            <div>
-              <Label htmlFor="address_line_2">Apartment, suite, etc.</Label>
-              <Input id="address_line_2" name="address_line_2" value={form.address_line_2} onChange={handleChange} className="mt-1.5" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div>

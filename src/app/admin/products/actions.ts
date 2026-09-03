@@ -193,7 +193,6 @@ export async function createProduct(input: CreateProductInput) {
         height: input.dimensionsAtVariantLevel ? (variant.height ?? input.height ?? null) : null,
         stock: variant.stock ?? input.stock ?? 0,
         sku: variant.sku || input.sku || "",
-        availability: (variant.stock ?? input.stock ?? 0) > 0,
         weight_unit: variant.weight_unit ?? input.weightUnit,
         dimension_unit: variant.dimension_unit ?? input.dimensionUnit,
       })
@@ -421,11 +420,6 @@ export async function updateProduct(input: UpdateProductInput) {
       .in("variant_id", variantIdsToDelete);
     const referencedIds = new Set((referencedRows ?? []).map(row => row.variant_id));
     deletableVariantIds = variantIdsToDelete.filter(id => !referencedIds.has(id));
-
-    const undeletable = variantIdsToDelete.filter(id => referencedIds.has(id));
-    if (undeletable.length > 0) {
-      await admin.from("product_variants").update({ availability: false }).in("id", undeletable);
-    }
   }
 
   if (deletableVariantIds.length > 0) {
@@ -446,7 +440,6 @@ export async function updateProduct(input: UpdateProductInput) {
       height: input.dimensionsAtVariantLevel ? (variant.height ?? input.height ?? null) : null,
       stock: variant.stock ?? input.stock ?? 0,
       sku: variant.sku || input.sku || "",
-      availability: (variant.stock ?? input.stock ?? 0) > 0,
       weight_unit: variant.weight_unit ?? input.weightUnit,
       dimension_unit: variant.dimension_unit ?? input.dimensionUnit,
     };

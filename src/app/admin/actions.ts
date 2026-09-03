@@ -352,7 +352,7 @@ export async function getAllOrdersAdmin() {
 
   const { data: orders, error } = await admin
     .from("orders")
-    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, admin_notes, payment_method, payment_status, subtotal, shipping_cost, total, status, tracking_number, postex_status, created_at, order_items(id, product_id, variant_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url)), product_variants(id, product_id, variant_images(image_url))), returns(id, status, reason, created_at)")
+    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, admin_notes, payment_method, payment_status, subtotal, shipping_cost, discount_amount, total, status, tracking_number, postex_status, created_at, order_items(id, product_id, variant_id, product_name, product_options, quantity, unit_price, total_price, products(price, special_price, weight, weight_unit, slug, product_images(image_url)), product_variants(id, product_id, price, special_price, weight, weight_unit, variant_images(image_url))), returns(id, status, reason, created_at)")
     .neq("status", "pending")
     .order("created_at", { ascending: false });
 
@@ -507,7 +507,7 @@ export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' |
     cityName: order.shipping_city,
     invoicePayment,
     itemsCount,
-    orderDetail: `${orderType === 'Reversed' ? '[RETURN PICKUP] ' : ''}${orderDetail || `Order ${order.order_number}`}`,
+    orderDetail: `${orderType === 'Reversed' ? '[RETURN PICKUP] ' : ''}${orderDetail || `Order ${order.order_number}`}${order.notes ? ` | ${order.notes}` : ''} | Call the customer before delivering. Allow the customer to open the package before payment.`,
     orderType,
     transactionNotes: order.notes ? `${orderType === 'Reversed' ? 'Return Pickup: ' : ''}Call the customer before delivering. Allow the customer to open the package before payment. ${order.notes}` : (orderType === 'Reversed' ? 'Return Pickup: ' : '') + 'Call the customer before delivering. Allow the customer to open the package before payment.',
   });
@@ -627,7 +627,7 @@ export async function rebookPostex(orderId: number) {
     cityName: order.shipping_city,
     invoicePayment,
     itemsCount,
-    orderDetail: orderDetail || `Order ${order.order_number}`,
+    orderDetail: `${orderDetail || `Order ${order.order_number}`}${order.notes ? ` | ${order.notes}` : ''} | Call the customer before delivering. Allow the customer to open the package before payment.`,
     transactionNotes: order.notes || "",
   });
 
@@ -777,7 +777,22 @@ export async function adminProcessRefund(orderId: number) {
 export async function trackOrderWithPostex(trackingNumber: string) {
   await requireAdmin();
   const { trackPostExOrder } = await import("@/lib/postex");
-  return trackPostExOrder(trackingNumber);
+  const res = await trackPostExOrder(trackingNumber);
+  if (!res.success) return res;
+
+  // Persist the live courier status back to the order row so the admin
+  // dashboard reflects what PostEx actually has (manual cancels on the
+  // PostEx portal, out-of-band status changes, etc.).
+  const admin = createAdminClient();
+  await admin
+    .from("orders")
+    .update({ postex_status: res.orderStatus || null })
+    .or(`tracking_number.eq.${trackingNumber},order_number.eq.${trackingNumber}`);
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+
+  return res;
 }
 
 export async function syncPostExOrdersStatus() {

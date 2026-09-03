@@ -28,6 +28,7 @@ import {
 import { ProductImage } from "@/components/ui/ProductImage";
 import Link from "next/link";
 import { formatPrice, toTitleCase } from "@/lib/utils";
+import { calculateShippingCost, DEFAULT_SHIPPING_CONFIG } from "@/lib/shipping";
 import { CreateCustomOrderModal } from "./CreateCustomOrderModal";
 import { DarazSalesImportTab } from "./DarazSalesImportTab";
 
@@ -473,13 +474,13 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                 {/* ── Expanded Order Details ────────────────────────────── */}
                 {isExpanded && (
                   <div className="p-5 space-y-5 border-t border-border">
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
-                      {/* Customer & Shipping */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+                      {/* Customer */}
                       <div className="rounded-xl border border-border p-4 space-y-2.5">
                         <div className="flex items-center justify-between">
                           <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                             <User className="w-3.5 h-3.5 text-primary" />
-                            Customer & Shipping
+                            Customer
                           </p>
                           <button
                             onClick={() =>
@@ -499,13 +500,67 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                           <p><span className="text-muted-foreground">Name:</span> {order.shipping_name}</p>
                           <p><span className="text-muted-foreground">Phone:</span> {order.contact_phone}</p>
                           <p><span className="text-muted-foreground">Email:</span> {order.contact_email || "N/A"}</p>
-                          <p><span className="text-muted-foreground">Address:</span> {order.shipping_address}</p>
-                          <p><span className="text-muted-foreground">City / State:</span> {order.shipping_city}, {order.shipping_state || "PK"}</p>
                           {order.notes && (
                             <p className="mt-2 text-[11px] bg-muted/50 p-2 rounded-lg border border-border text-foreground">
                               <span className="font-medium">Order Notes:</span> {order.notes}
                             </p>
                           )}
+                        </div>
+                      </div>
+
+                      {/* Shipping & Weight */}
+                      <div className="rounded-xl border border-border p-4 space-y-2.5">
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                          <Truck className="w-3.5 h-3.5 text-primary" />
+                          Shipping & Weight
+                        </p>
+
+                        <div className="text-xs space-y-1 text-foreground">
+                          <p><span className="text-muted-foreground">Address:</span> {order.shipping_address}</p>
+                          <p><span className="text-muted-foreground">City / State:</span> {order.shipping_city}, {order.shipping_state || "PK"}</p>
+                          {(() => {
+                            const items = order.order_items || [];
+                            let totalWeight = 0;
+                            items.forEach((i: any) => {
+                              const w = i.product_variants?.weight ?? i.products?.weight;
+                              const u = i.product_variants?.weight_unit ?? i.products?.weight_unit ?? "kg";
+                              totalWeight += (u === "g" ? (w ?? 0) / 1000 : (w ?? 0)) * (i.quantity || 1);
+                            });
+                            if (totalWeight <= 0) return (
+                              <p><span className="text-muted-foreground">Weight:</span> N/A</p>
+                            );
+                            const recalcSubtotal = (() => {
+                              let s = 0;
+                              items.forEach((i: any) => {
+                                const price = i.product_variants?.special_price ?? i.product_variants?.price ?? i.products?.special_price ?? i.products?.price;
+                                if (price != null) s += price * (i.quantity || 1);
+                              });
+                              return s;
+                            })();
+                            const breakdown = calculateShippingCost({
+                              cartSubtotal: recalcSubtotal || Number(order.subtotal) || 0,
+                              weightKg: totalWeight,
+                              destCity: order.shipping_city,
+                              destProvince: order.shipping_state,
+                              config: DEFAULT_SHIPPING_CONFIG,
+                            });
+                            const imaginary = Math.ceil(breakdown.subtotalBeforeTax + breakdown.salesTax);
+                            return (
+                              <div className="space-y-1">
+                                <p>
+                                  <span className="text-muted-foreground">Weight:</span>{" "}
+                                  {totalWeight < 1 ? `${Math.round(totalWeight * 1000)}g` : `${totalWeight.toFixed(2)}kg`} · {toTitleCase(breakdown.zone.replace(/_/g, " "))}
+                                </p>
+                                <p className="font-medium text-foreground">
+                                  <span className="text-muted-foreground font-normal">Shipping (calc):</span> {formatPrice(imaginary)}
+                                </p>
+                                <div className="text-[11px] text-muted-foreground leading-relaxed">
+                                  Base: {formatPrice(Math.ceil(breakdown.baseRate))} · Fuel: {formatPrice(Math.ceil(breakdown.fuelSurcharge))} · Tax: {formatPrice(Math.ceil(breakdown.salesTax))}
+                                </div>
+                              </div>
+                            );
+                          })()}
+                          <p><span className="text-muted-foreground">Shipping Cost:</span> {formatPrice(order.shipping_cost)}</p>
                         </div>
                       </div>
 
@@ -527,11 +582,55 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                               {order.payment_status}
                             </span>
                           </p>
-                          <p><span className="text-muted-foreground">Subtotal:</span> {formatPrice(order.subtotal)}</p>
-                          <p><span className="text-muted-foreground">Shipping Cost:</span> {formatPrice(order.shipping_cost)}</p>
-                          <p className="pt-1 text-sm font-semibold text-foreground">
-                            Total: {formatPrice(order.total)}
-                          </p>
+                          <div className="pt-1 space-y-1">
+                            <p><span className="text-muted-foreground">Subtotal:</span> {formatPrice(order.subtotal)}</p>
+                            {(() => {
+                              const items = order.order_items || [];
+                              let recalcSubtotal = 0;
+                              items.forEach((i: any) => {
+                                const price = i.product_variants?.special_price ?? i.product_variants?.price ?? i.products?.special_price ?? i.products?.price;
+                                if (price != null) recalcSubtotal += price * (i.quantity || 1);
+                              });
+                              let totalWeight = 0;
+                              items.forEach((i: any) => {
+                                const w = i.product_variants?.weight ?? i.products?.weight;
+                                const u = i.product_variants?.weight_unit ?? i.products?.weight_unit ?? "kg";
+                                totalWeight += (u === "g" ? (w ?? 0) / 1000 : (w ?? 0)) * (i.quantity || 1);
+                              });
+                              if (totalWeight <= 0) return (
+                                <p className="text-xs"><span className="text-muted-foreground">Calc Total:</span> {formatPrice(Math.ceil(recalcSubtotal || Number(order.subtotal) || 0))}</p>
+                              );
+                              const breakdown = calculateShippingCost({
+                                cartSubtotal: recalcSubtotal || Number(order.subtotal) || 0,
+                                weightKg: totalWeight,
+                                destCity: order.shipping_city,
+                                destProvince: order.shipping_state,
+                                config: DEFAULT_SHIPPING_CONFIG,
+                              });
+                              const imaginary = Math.ceil(breakdown.subtotalBeforeTax + breakdown.salesTax);
+                              const calcTotal = Math.ceil(recalcSubtotal || Number(order.subtotal) || 0) + imaginary;
+                              const discountGiven = Math.max(0, calcTotal - Number(order.total));
+                              return (
+                                <div className="space-y-1">
+                                  <p className="text-xs"><span className="text-muted-foreground">Recalc Subtotal:</span> {formatPrice(Math.ceil(recalcSubtotal || Number(order.subtotal) || 0))}</p>
+                                  <p className="text-xs"><span className="text-muted-foreground">Calc Total:</span> {formatPrice(calcTotal)} <span className="text-muted-foreground">(items + shipping)</span></p>
+                                  {discountGiven > 0 && (
+                                    <p className="text-emerald-600">
+                                      <span className="text-muted-foreground">Discount Given:</span> −{formatPrice(discountGiven)}
+                                    </p>
+                                  )}
+                                </div>
+                              );
+                            })()}
+                            {Number(order.discount_amount) > 0 && (
+                              <p className="text-emerald-600">
+                                <span className="text-muted-foreground">Discount:</span> −{formatPrice(order.discount_amount)}
+                              </p>
+                            )}
+                            <p className="text-sm font-semibold text-foreground">
+                              Total: {formatPrice(order.total)}
+                            </p>
+                          </div>
 
                           {order.payment_status === "refund_pending" && (
                             <div className="mt-3 p-2.5 rounded-lg border border-primary/30 bg-blush/30 space-y-1">
@@ -547,7 +646,7 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                       {/* Courier & PostEx Status */}
                       <div className="rounded-xl border border-border p-4 space-y-2.5">
                         <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                          <Truck className="w-3.5 h-3.5 text-primary" />
+                          <Package className="w-3.5 h-3.5 text-primary" />
                           Courier Details
                         </p>
 
@@ -590,7 +689,7 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
                     {/* Order Items */}
                     <div className="rounded-xl border border-border overflow-hidden">
                       <div className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border bg-muted/30">
-                        Items Purchased ({items.length})
+                        Items Purchased ({items.reduce((n: number, i: any) => n + (i.quantity || 0), 0)})
                       </div>
                       <div className="divide-y divide-border">
                         {items.map((item: any) => {

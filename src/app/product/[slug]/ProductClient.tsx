@@ -115,7 +115,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       return;
     }
 
-    const sellable = product.variants.filter((v) => v.availability !== false);
+    const sellable = product.variants.filter((v) => v.stock > 0);
     const pool = sellable.length > 0 ? sellable : product.variants;
 
     const cheapest = pool.reduce((best, v) => {
@@ -189,7 +189,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     });
 
     if (!match) return "no-combo";
-    if (match.availability === false) return "out-of-stock";
+    if (match.stock < 1) return "out-of-stock";
     return "available";
   };
 
@@ -958,7 +958,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                       >
                         {custom.options.map((opt) => {
                           const availability = getOptionAvailability(custom.type, opt.value);
-                          const isDisabled = availability !== "available";
+                          const isDisabled = availability === "no-combo";
+                          const isOutOfStock = availability === "out-of-stock";
                           const isSelected = customizations.color === opt.value;
 
                           // Same priority ProductCard's swatch bar uses: an
@@ -973,7 +974,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                               key={opt.value}
                               disabled={isDisabled}
                               onClick={() => handleSelectCustomization(custom.type, opt.value)}
-                              title={`${opt.label}${availability === "out-of-stock" ? " (Out of stock)" : ""}`}
+                              title={`${opt.label}${isOutOfStock ? " (Out of stock)" : ""}`}
                               aria-label={opt.label}
                               aria-pressed={isSelected}
                               className={`relative shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all ${
@@ -986,7 +987,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                             >
                               <span
                                 className={`w-8 h-8 rounded-full border border-charcoal/15 ring-1 ring-inset ring-white shadow-sm shrink-0 bg-cover bg-center ${
-                                  isDisabled ? "opacity-40" : ""
+                                  isOutOfStock ? "opacity-40 grayscale" : ""
                                 }`}
                                 style={
                                   opt.hex
@@ -998,9 +999,14 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                         : undefined
                                 }
                               />
-                              {isDisabled && (
+                              {isOutOfStock && (
                                 <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
                                   <span className="w-[130%] h-px bg-charcoal/50 rotate-45" />
+                                </span>
+                              )}
+                              {isSelected && isOutOfStock && (
+                                <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-[9px] font-semibold whitespace-nowrap text-charcoal/50">
+                                  Out of stock
                                 </span>
                               )}
                             </button>
@@ -1017,7 +1023,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                       >
                         {custom.options.map((opt) => {
                           const availability = getOptionAvailability(custom.type, opt.value);
-                          const isDisabled = availability !== "available";
+                          const isDisabled = availability === "no-combo";
+                          const isOutOfStock = availability === "out-of-stock";
                           const isSelected =
                             customizations[custom.type as keyof SelectedCustomizations] === opt.value;
 
@@ -1031,12 +1038,14 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                   ? "border-border/50 text-charcoal/30 cursor-not-allowed opacity-50"
                                   : isSelected
                                     ? "border-rose-petal bg-rose-petal/5 text-charcoal font-medium"
-                                    : "border-border hover:border-rose-petal/50 text-charcoal/70"
+                                    : isOutOfStock
+                                      ? "border-border/50 text-charcoal/40 cursor-pointer hover:border-rose-petal/40"
+                                      : "border-border hover:border-rose-petal/50 text-charcoal/70"
                               }`}
-                              title={availability === "out-of-stock" ? "Out of stock" : undefined}
+                              title={isOutOfStock ? "Out of stock" : undefined}
                             >
                               {opt.label}
-                              {availability === "out-of-stock" && (
+                              {isOutOfStock && (
                                 <span className="ml-1 text-[10px] text-charcoal/40">(Out of stock)</span>
                               )}
                             </button>
