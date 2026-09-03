@@ -136,7 +136,6 @@
   }
   html {
     @apply font-sans;
-    scroll-behavior: smooth;
   }
   /* Hide alt text when images fail to load */
   img {
@@ -192,39 +191,6 @@
   animation: shimmer 1.2s ease-in-out;
 }
 
-/* ─── Marquee for announcement bar ─── */
-@keyframes marquee {
-  0% {
-    transform: translateX(0);
-  }
-  100% {
-    transform: translateX(-50%);
-  }
-}
-
-.animate-marquee {
-  animation: marquee 30s linear infinite;
-}
-
-@media (max-width: 639px) {
-  .animate-marquee {
-    animation-duration: 10s;
-  }
-}
-
-/* ─── Slow marquee for testimonials ─── */
-.animate-marquee-slow {
-  animation: marquee 60s linear infinite;
-}
-
-.animate-marquee-slow:hover,
-.reviews-track:hover .animate-marquee-slow {
-  animation-play-state: paused;
-}
-
-.reviews-track:hover .animate-marquee-slow {
-  animation-play-state: paused;
-}
 
 /* ─── Fade in animation ─── */
 @keyframes fadeInUp {
@@ -257,23 +223,6 @@
 .stagger-children > *:nth-child(7) { animation-delay: 0.7s; }
 .stagger-children > *:nth-child(8) { animation-delay: 0.8s; }
 
-/* ─── Custom scrollbar ─── */
-/* ::-webkit-scrollbar {
-  width: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: var(--background);
-}
-
-::-webkit-scrollbar-thumb {
-  background: var(--border);
-  border-radius: 4px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: var(--primary);
-} */
 /* Admin data grids run edge-to-edge: square corners, no side borders.
    The native top border (--border) stays as the toolbar/table divider. */
 [data-slot="grid"] {

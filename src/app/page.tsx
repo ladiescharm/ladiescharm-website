@@ -11,6 +11,7 @@ import { Testimonial } from "@/lib/types";
 import { DarazIcon } from "@/components/svg/DarazIcon";
 import { HomeNewsletterForm } from "@/components/layout/HomeNewsletterForm";
 import { HeroCarousel } from "@/components/layout/HeroCarousel";
+import { Marquee } from "@/components/shadcn-space/animations/marquee";
 
 const testimonials: Testimonial[] = [
   {
@@ -244,8 +245,11 @@ export default async function Home() {
           </div>
 
           {/* Infinite scrolling marquee track */}
-          <div className="reviews-track overflow-hidden -mx-4 px-4 mask-[linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]">
-            <div className="flex gap-6 w-max animate-marquee-slow">
+          <Marquee
+            pauseOnHover
+            repeat={2}
+            className="overflow-hidden -mx-4 px-4 mask-[linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
+          >
               {[...testimonials, ...testimonials].map((t, idx) => (
                 <div
                   key={`${t.id}-${idx}`}
@@ -293,8 +297,7 @@ export default async function Home() {
                   </div>
                 </div>
               ))}
-            </div>
-          </div>
+          </Marquee>
         </div>
       </section>
 
