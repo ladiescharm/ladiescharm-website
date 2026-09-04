@@ -6,7 +6,29 @@ import {
   InvalidTransitionError,
   type OrderRecord,
 } from "@/lib/order-state-machine";
+import { sendWhatsApp, whatsappConfigured } from "@/lib/daraz-sync";
 import { sendOrderDeliveredEmail, sendOrderShippedEmail } from "@/lib/email/send";
+
+/** Notifies the admin's WhatsApp (ADMIN_NUMBERS) about an incoming PostEx
+ * webhook. Fire-and-forget so a slow WhatsApp bridge never delays the ack. */
+function notifyPostexWebhook(summary: string): void {
+  const numbers = (process.env.ADMIN_NUMBERS ?? "")
+    .split(",")
+    .map((n) => n.trim())
+    .filter(Boolean);
+  if (numbers.length === 0 || !whatsappConfigured()) {
+    console.log(`[PostEx Webhook] WhatsApp notify skipped (unconfigured): ${summary}`);
+    return;
+  }
+  const text = `PostEx webhook: ${summary}`;
+  Promise.allSettled(numbers.map((phone) => sendWhatsApp(phone, text))).then((results) => {
+    results.forEach((r, i) => {
+      if (r.status === "rejected") {
+        console.error(`[PostEx Webhook] WhatsApp notify to ${numbers[i]} failed:`, r.reason);
+      }
+    });
+  });
+}
 
 /**
  * PostEx status webhook — the "no buttons needed" cascades from
@@ -47,6 +69,7 @@ export async function POST(request: Request) {
   const rawStatus: string | undefined = body.orderStatus;
 
   if ((!trackingNumber && !orderReferenceNumber) || !rawStatus) {
+    notifyPostexWebhook(`invalid payload (missing trackingNumber/orderReferenceNumber or orderStatus)`);
     return NextResponse.json(
       { error: "Missing trackingNumber/orderReferenceNumber or orderStatus" },
       { status: 400 }
@@ -56,6 +79,7 @@ export async function POST(request: Request) {
   const newCode = getPostexStatusCode(rawStatus);
   if (newCode == null) {
     // Unrecognized status text — ack so PostEx doesn't retry, but don't guess.
+    notifyPostexWebhook(`unrecognized status "${rawStatus}" (ref ${orderReferenceNumber ?? trackingNumber}) — not applied`);
     return NextResponse.json({ handled: false, reason: "unrecognized status" });
   }
 
@@ -80,6 +104,7 @@ export async function POST(request: Request) {
 
   if (!orders || orders.length === 0) {
     // Unknown tracking/reference number — nothing to update, still ack.
+    notifyPostexWebhook(`no matching order (ref ${orderReferenceNumber ?? trackingNumber}, status "${rawStatus}")`);
     return NextResponse.json({ handled: false, reason: "no matching order" });
   }
 
@@ -122,6 +147,14 @@ export async function POST(request: Request) {
     }
     results.push({ orderId: order.id, handled: true, patch });
   }
+
+  notifyPostexWebhook(
+    `ref ${orderReferenceNumber ?? trackingNumber}, status "${rawStatus}": ${results
+      .map((r) =>
+        r.handled ? `order ${r.orderId} ✓ ${JSON.stringify(r.patch)}` : `order ${r.orderId} ✗ ${r.reason}`
+      )
+      .join("; ")}`
+  );
 
   return NextResponse.json({ results });
 }

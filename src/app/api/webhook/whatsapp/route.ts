@@ -109,6 +109,17 @@ export async function POST(req: NextRequest) {
   }
   const phone = inbound.phone.replace(/[^0-9]/g, "").split("@")[0];
 
+  // Only answer messages from the admin's own numbers — anyone else hitting
+  // this endpoint (or the bridge relaying other chats) gets ignored.
+  const adminNumbers = (process.env.ADMIN_NUMBERS ?? "")
+    .split(",")
+    .map((n) => n.trim().replace(/[^0-9]/g, ""))
+    .filter(Boolean);
+  if (!adminNumbers.includes(phone)) {
+    console.log("[WA Webhook] ignored non-admin sender:", phone);
+    return NextResponse.json({ ok: true, ignored: "non-admin sender" });
+  }
+
   // 1. Store the admin's message — atomically once. Bridge retries (our
   // Gemini turns can be slow) land here and exit with a fast 200 instead of
   // triggering duplicate AI replies.
