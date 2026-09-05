@@ -15,6 +15,14 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Combobox,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+  ComboboxEmpty,
+} from "@/components/ui/combobox";
 import { ShippingBreakdownInfo } from "@/components/checkout/ShippingBreakdownInfo";
 import { getAddresses, addAddress, updateAddress, type AddressInput } from "@/app/actions/addresses";
 import type { Address } from "@/lib/types";
@@ -65,6 +73,51 @@ const emptyAddressForm = {
   state: "",
   postal_code: "",
 };
+
+function SearchSelect({
+  id,
+  items,
+  value,
+  onChange,
+  placeholder,
+  disabled,
+  emptyText,
+}: {
+  id?: string;
+  items: readonly string[];
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  emptyText?: string;
+}) {
+  return (
+    <Combobox
+      items={[...items]}
+      value={value || null}
+      onValueChange={(v) => onChange(v === null ? "" : String(v))}
+      itemToStringLabel={(v) => toTitleCase(String(v))}
+      itemToStringValue={(v) => String(v)}
+    >
+      <ComboboxInput
+        id={id}
+        placeholder={placeholder}
+        disabled={disabled}
+        className="mt-1.5 h-10 w-full"
+      />
+      <ComboboxContent align="start">
+        <ComboboxEmpty>{emptyText ?? "No matching option"}</ComboboxEmpty>
+        <ComboboxList>
+          {(item) => (
+            <ComboboxItem key={item} value={item}>
+              {toTitleCase(item)}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
+  );
+}
 
 export default function CheckoutPage() {
   const { items, isLoading: cartLoading } = useCart();
@@ -810,42 +863,33 @@ export default function CheckoutPage() {
                           <div className="grid sm:grid-cols-2 gap-4">
                             <div>
                               <Label htmlFor="addr-city">City *</Label>
-                              <select
+                              <SearchSelect
                                 id="addr-city"
-                                name="city"
-                                required
+                                items={cities}
                                 value={addressForm.city}
-                                onChange={handleAddressFormChange}
+                                onChange={(v) =>
+                                  setAddressForm((prev) => ({ ...prev, city: v }))
+                                }
+                                placeholder={
+                                  citiesLoading
+                                    ? "Loading delivery cities…"
+                                    : "Select a city"
+                                }
                                 disabled={citiesLoading}
-                                className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal disabled:opacity-50"
-                              >
-                                <option value="">
-                                  {citiesLoading ? "Loading delivery cities from PostEx API…" : "Select a city"}
-                                </option>
-                                {cities.map((city) => (
-                                  <option key={city} value={city}>
-                                    {toTitleCase(city)}
-                                  </option>
-                                ))}
-                              </select>
+                                emptyText="No matching city"
+                              />
                             </div>
                             <div>
                               <Label htmlFor="addr-state">Province *</Label>
-                              <select
+                              <SearchSelect
                                 id="addr-state"
-                                name="state"
-                                required
+                                items={PROVINCES}
                                 value={addressForm.state}
-                                onChange={handleAddressFormChange}
-                                className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal"
-                              >
-                                <option value="">Select a province</option>
-                                {PROVINCES.map((p) => (
-                                  <option key={p} value={p}>
-                                    {p}
-                                  </option>
-                                ))}
-                              </select>
+                                onChange={(v) =>
+                                  setAddressForm((prev) => ({ ...prev, state: v }))
+                                }
+                                placeholder="Select a province"
+                              />
                             </div>
                           </div>
 
