@@ -249,6 +249,12 @@ export function Footer() {
                 <span>Lahore, Pakistan</span>
               </div>
             </div>
+            <div className="mt-6">
+              <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-3">
+                Feedback
+              </h4>
+              <FeedbackBox />
+            </div>
           </div>
         </div>
 
@@ -267,9 +273,6 @@ export function Footer() {
               <Link href="/policies/shipping" className="hover:text-rose-petal transition-colors">
                 Shipping
               </Link>
-            </div>
-            <div className="w-full max-w-64">
-              <FeedbackBox />
             </div>
             <div className="flex items-center gap-4">
               <a href="https://www.instagram.com/ladies_charm__" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Instagram</a>
