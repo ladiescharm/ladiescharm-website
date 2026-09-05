@@ -112,7 +112,7 @@ export default function UpdatePasswordPage() {
           />
         </div>
 
-        <ShimmerButton className="w-full" type="submit" disabled={isPending}>
+        <ShimmerButton className="w-full gap-2" type="submit" disabled={isPending}>
           {isPending ? (
             <Loader2 className="w-4 h-4 animate-spin" />
           ) : (

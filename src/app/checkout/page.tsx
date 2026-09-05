@@ -582,7 +582,7 @@ export default function CheckoutPage() {
         <p className="text-muted-foreground">
           Add some items to your cart first.
         </p>
-        <Link href="/">
+        <Link href="/shop">
           <ShimmerButton>
             <ArrowLeft className="w-4 h-4 mr-2" />
             Browse Products
