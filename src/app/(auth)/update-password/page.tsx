@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
@@ -13,6 +13,7 @@ import { KeyRound, Loader2 } from "lucide-react";
 export default function UpdatePasswordPage() {
   const supabase = createClient();
   const router = useRouter();
+  const searchParams = useSearchParams();
   const [isPending, startTransition] = useTransition();
   const [checking, setChecking] = useState(true);
   const [noSession, setNoSession] = useState(false);
@@ -45,7 +46,11 @@ export default function UpdatePasswordPage() {
       }
       await supabase.auth.signOut();
       toast.success("Password updated. Please sign in.");
-      router.push("/login");
+      // Return to the page the user was on before starting the reset flow.
+      const redirectTo = searchParams.get("redirect");
+      router.push(
+        `/login${redirectTo && redirectTo !== "/" ? `?redirect=${encodeURIComponent(redirectTo)}` : ""}`
+      );
       router.refresh();
     });
   };

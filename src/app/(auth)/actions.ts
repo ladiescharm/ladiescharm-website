@@ -112,14 +112,15 @@ export async function signInWithGoogle(redirectTo?: string) {
   }
 }
 
-export async function logout() {
+export async function logout(returnTo?: string) {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
   await supabase.auth.signOut();
+  const target = returnTo && returnTo !== "/" ? returnTo : "/";
   // Without this, Next's router cache can keep serving the previously
   // rendered RootLayout (with the signed-in user's Header/avatar/email)
   // for a while after sign-out, since navigating to "/" alone doesn't
   // guarantee the layout segment's data gets refetched.
   revalidatePath("/", "layout");
-  redirect("/");
+  redirect(target);
 }

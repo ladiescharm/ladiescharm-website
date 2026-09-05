@@ -40,7 +40,7 @@ export async function GET(request: Request) {
       // the reset link is always `?next=${UPDATE_PASSWORD_PATH}` — set in
       // forgot-password/page.tsx — that match is the signal. Shared as a
       // constant so the two call sites can't silently drift apart.
-      const isPasswordReset = next === UPDATE_PASSWORD_PATH;
+      const isPasswordReset = next.split("?")[0] === UPDATE_PASSWORD_PATH;
 
       // Google sign-in (and any other OAuth provider) lands here for both
       // first-time signup and every later login, unlike the email/password

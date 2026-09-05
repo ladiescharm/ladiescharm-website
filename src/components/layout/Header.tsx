@@ -49,6 +49,12 @@ export function Header({
   const router = useRouter();
   const pathname = usePathname();
   const isCategoryPage = pathname.startsWith("/category");
+  // Remember which page the user was on when they open Login/Signup, so the
+  // auth flow can send them right back after signing in. Skipped on the auth
+  // pages themselves (no point redirecting a page to itself).
+  const AUTH_PAGES = ["/login", "/register", "/forgot-password", "/update-password"];
+  const onAuthPage = AUTH_PAGES.some((p) => pathname.startsWith(p));
+  const loginHref = onAuthPage ? "/login" : `/login?redirect=${encodeURIComponent(pathname)}`;
   useEffect(() => {
     let prevScrollY = window.scrollY;
     const handleScroll = () => {
@@ -206,7 +212,7 @@ export function Header({
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem asChild>
-                        <LogoutButton className="cursor-pointer flex w-full items-center text-red-600 focus:text-red-600">
+                        <LogoutButton returnTo={pathname} className="cursor-pointer flex w-full items-center text-red-600 focus:text-red-600">
                           <LogOut className="mr-2 h-4 w-4" />
                           <span>Log out</span>
                         </LogoutButton>
@@ -215,7 +221,7 @@ export function Header({
                   </DropdownMenu>
                 ) : (
                   <Link
-                    href="/login"
+                    href={loginHref}
                     className="p-2 text-charcoal hover:text-rose-petal transition-colors"
                     aria-label="Login"
                   >
@@ -374,7 +380,7 @@ export function Header({
               </Link>
             ) : (
               <Link
-                href="/login"
+                href={loginHref}
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center justify-center gap-2 rounded-2xl bg-charcoal px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-rose-petal"
               >
@@ -477,6 +483,7 @@ export function Header({
             <div className="border-t border-border/60 p-3">
               <LogoutButton
                 onClick={() => setMobileOpen(false)}
+                returnTo={pathname}
                 className="flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-destructive/5 hover:text-destructive"
               >
                 <LogOut className="h-3.5 w-3.5" />

@@ -2,6 +2,7 @@
 
 import { useTransition, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
@@ -13,6 +14,8 @@ export default function ForgotPasswordPage() {
   const [isPending, startTransition] = useTransition();
   const [sent, setSent] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const searchParams = useSearchParams();
+  const redirectTo = searchParams.get("redirect") ?? "/";
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -24,8 +27,14 @@ export default function ForgotPasswordPage() {
       const supabase = createClient();
       const baseUrl =
         process.env.NEXT_PUBLIC_BASE_URL ?? window.location.origin;
+      // Thread the pre-login page through the reset flow so the user lands
+      // right back where they were after signing back in.
+      const updatePath =
+        redirectTo !== "/"
+          ? `${UPDATE_PASSWORD_PATH}?redirect=${encodeURIComponent(redirectTo)}`
+          : UPDATE_PASSWORD_PATH;
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
-        redirectTo: `${baseUrl}/auth/callback?next=${UPDATE_PASSWORD_PATH}`,
+        redirectTo: `${baseUrl}/auth/callback?next=${encodeURIComponent(updatePath)}`,
       });
       if (error) {
         setError(error.message);
@@ -88,7 +97,10 @@ export default function ForgotPasswordPage() {
 
       <div className="text-center text-sm text-muted-foreground">
         Remembered it?{" "}
-        <Link href="/login" className="underline hover:text-rose-petal">
+        <Link
+          href={`/login${redirectTo !== "/" ? `?redirect=${redirectTo}` : ""}`}
+          className="underline hover:text-rose-petal"
+        >
           Back to sign in
         </Link>
       </div>

@@ -29,8 +29,8 @@ import { logout } from "@/app/(auth)/actions";
  */
 export const LogoutButton = forwardRef<
   HTMLButtonElement,
-  ButtonHTMLAttributes<HTMLButtonElement>
->(function LogoutButton({ onClick, disabled, className, ...props }, ref) {
+  ButtonHTMLAttributes<HTMLButtonElement> & { returnTo?: string }
+>(function LogoutButton({ onClick, disabled, className, returnTo, ...props }, ref) {
   const [isPending, startTransition] = useTransition();
 
   const handleClick: React.MouseEventHandler<HTMLButtonElement> = (e) => {
@@ -45,8 +45,8 @@ export const LogoutButton = forwardRef<
       // Still clears cookies server-side (harmless/idempotent if the
       // browser client already synced them), revalidates the root layout
       // so Header's server-fetched `user` prop isn't served stale from the
-      // router cache, and redirects home.
-      await logout();
+      // router cache, and redirects back to the page the user was on.
+      await logout(returnTo);
     });
   };
 
