@@ -17,6 +17,7 @@ import { FaInstagram, FaFacebook } from "react-icons/fa";
 import { DarazIcon } from "@/components/svg/DarazIcon";
 import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 import { NewsletterForm } from "@/components/layout/NewsletterForm";
+import { FeedbackBox } from "@/components/layout/FeedbackBox";
 
 const trustBadges = [
   {
@@ -255,7 +256,7 @@ export function Footer() {
 
         <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/40">
           <p>© 2026. All Rights reserved by Ladies Charm.</p>
-          <div className="flex flex-col sm:flex-row items-center gap-4">
+          <div className="flex flex-col items-center gap-4 sm:gap-6 lg:flex-row">
             <div className="flex items-center gap-4">
               <Link href="/policies/privacy" className="hover:text-rose-petal transition-colors">
                 Privacy
@@ -267,8 +268,10 @@ export function Footer() {
                 Shipping
               </Link>
             </div>
+            <div className="w-full max-w-64">
+              <FeedbackBox />
+            </div>
             <div className="flex items-center gap-4">
-              <span className="text-white/20 hidden sm:block">|</span>
               <a href="https://www.instagram.com/ladies_charm__" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Instagram</a>
               {/* <a href="https://www.facebook.com/ladiescharmofficial" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Facebook</a> */}
               <a href="https://www.daraz.pk/shop/6ribznjt" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Daraz</a>

@@ -141,6 +141,11 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
                   <div className="mt-10 flex justify-center lg:justify-start">
                     <Link
                       href={isSignedUp && slide.ctaHref === "/register" ? "/?r=c" : slide.ctaHref}
+                      onClick={() => {
+                        if (isSignedUp && slide.ctaHref === "/register") {
+                          window.dispatchEvent(new CustomEvent("charm:open-referral"));
+                        }
+                      }}
                       className="inline-flex items-center justify-center px-10 py-4 border border-charcoal text-charcoal text-xs font-medium tracking-[0.2em] uppercase hover:bg-charcoal hover:text-ivory transition-colors duration-300 bg-ivory/80 backdrop-blur-xs lg:bg-transparent"
                     >
                       {isSignedUp && slide.ctaHref === "/register" ? "Get 15% Off" : slide.ctaLabel}

@@ -3,7 +3,7 @@ import { formatPrice, toTitleCase } from "@/lib/utils";
 
 import { useState, useEffect } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useSearchParams, useRouter } from "next/navigation";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { useCart } from "@/components/cart/CartProvider";
 import { createClient } from "@/utils/supabase/client";
@@ -40,9 +40,8 @@ import {
   Percent,
   CheckCircle2,
   X,
-  Sparkles
 } from "lucide-react";
-import { validateCouponCode, isCouponExhausted, type CouponValidationResult } from "@/app/actions/coupons";
+import { validateCouponCode, isCouponExhausted, collectDiscountCode, type CouponValidationResult } from "@/app/actions/coupons";
 
 const paymentMethods = [
   {
@@ -70,6 +69,7 @@ const emptyAddressForm = {
 export default function CheckoutPage() {
   const { items, isLoading: cartLoading } = useCart();
   const searchParams = useSearchParams();
+  const router = useRouter();
   const [paymentMethod, setPaymentMethod] = useState<string>("cod");
   const [isSubmitting, setIsSubmitting] = useState(false);
 
@@ -114,6 +114,7 @@ export default function CheckoutPage() {
   });
 
   const [user, setUser] = useState<User | null>(null);
+  const isAnonymous = Boolean(user?.is_anonymous);
   const supabase = createClient();
 
   const [shippingConfig, setShippingConfig] = useState<ShippingConfig>(DEFAULT_SHIPPING_CONFIG);
@@ -149,6 +150,7 @@ export default function CheckoutPage() {
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResult | null>(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
   const [isCharm15Exhausted, setIsCharm15Exhausted] = useState(false);
+  const [hasCollectedCharm15, setHasCollectedCharm15] = useState<boolean | null>(null);
 
   // Check if CHARM15 is exhausted for this user/email/phone
   useEffect(() => {
@@ -161,6 +163,39 @@ export default function CheckoutPage() {
       setIsCharm15Exhausted(exhausted);
     });
   }, [user?.id, formData.email, formData.phone]);
+
+  // Keep an applied coupon in sync with the selected items: re-validate
+  // (recomputes discountAmount) whenever the subtotal changes, and drop it
+  // entirely when no items are selected anymore.
+  const appliedCouponCode = appliedCoupon?.code;
+  useEffect(() => {
+    if (!appliedCouponCode) return;
+    if (subtotal <= 0) {
+      setAppliedCoupon(null);
+      return;
+    }
+    let cancelled = false;
+    validateCouponCode({
+      code: appliedCouponCode,
+      subtotal,
+      userId: user?.id,
+      email: formData.email,
+      phone: formData.phone,
+      isAnonymous: Boolean(user?.is_anonymous),
+    }).then((res) => {
+      if (cancelled) return;
+      if (res.valid) {
+        setAppliedCoupon((prev) => (prev?.code === res.code ? res : prev));
+      } else {
+        setAppliedCoupon(null);
+      }
+    }).catch(() => {
+      if (!cancelled) setAppliedCoupon(null);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [appliedCouponCode, subtotal, user?.id, formData.email, formData.phone]);
 
   // Auto-apply promo code if set from referral ?r=c or saved in localStorage
   useEffect(() => {
@@ -178,6 +213,10 @@ export default function CheckoutPage() {
     supabase.auth.getUser().then(({ data }) => {
       if (data.user) {
         setUser(data.user);
+
+        // Has this user already collected CHARM15 (RLS-gated to own rows)?
+        supabase.from("user_discounts").select("code").eq("code", "CHARM15").maybeSingle()
+          .then(({ data: collected }) => setHasCollectedCharm15(Boolean(collected)));
 
         // Load data from profile if it exists
         supabase.from('profiles').select('*').eq('id', data.user.id).single()
@@ -221,15 +260,20 @@ export default function CheckoutPage() {
     : addressForm.state;
 
   const cartWeightKg = calculateCartWeightKg(selectedItems);
-  const shippingBreakdown = calculateShippingCost({
-    cartSubtotal: subtotal,
-    weightKg: cartWeightKg,
-    destCity: currentCity,
-    destProvince: currentProvince,
-    config: shippingConfig,
-  });
+  // Shipping is only calculable once the shopper has picked a city; before
+  // that it stays undefined (shown as "—", not a guessed default).
+  const hasDestination = Boolean(currentCity.trim()) && selectedItems.length > 0;
+  const shippingBreakdown = hasDestination
+    ? calculateShippingCost({
+      cartSubtotal: subtotal,
+      weightKg: cartWeightKg,
+      destCity: currentCity,
+      destProvince: currentProvince,
+      config: shippingConfig,
+    })
+    : null;
 
-  const shippingCost = shippingBreakdown.total;
+  const shippingCost = shippingBreakdown?.total ?? 0;
   const discountAmount = appliedCoupon?.valid ? (appliedCoupon.discountAmount || 0) : 0;
   const total = Math.max(0, subtotal + shippingCost - discountAmount);
 
@@ -266,6 +310,18 @@ export default function CheckoutPage() {
     } finally {
       setIsValidatingCoupon(false);
     }
+  };
+
+  const handleCollectAndApply = async (code: string) => {
+    if (!hasCollectedCharm15) {
+      const res = await collectDiscountCode(code);
+      if (res?.error) {
+        toast.error(res.error);
+        return;
+      }
+      setHasCollectedCharm15(true);
+    }
+    handleApplyCoupon(code);
   };
 
   const handleRemoveCoupon = () => {
@@ -986,12 +1042,13 @@ export default function CheckoutPage() {
                         value={couponInput}
                         onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                         placeholder="e.g. ABCXYZ"
-                        className="h-9 text-xs uppercase font-mono bg-white"
+                        disabled={subtotal <= 0}
+                        className="h-9 text-xs uppercase font-mono bg-white disabled:opacity-50"
                       />
                       <button
                         type="button"
                         onClick={() => handleApplyCoupon()}
-                        disabled={isValidatingCoupon || !couponInput.trim()}
+                        disabled={isValidatingCoupon || !couponInput.trim() || subtotal <= 0}
                         className="px-3.5 py-1.5 text-xs font-medium bg-rose-petal text-white hover:bg-velvet rounded-lg disabled:opacity-50 transition-colors shrink-0 flex items-center gap-1"
                       >
                         {isValidatingCoupon ? <Loader2 className="w-3 h-3 animate-spin" /> : "Apply"}
@@ -1001,19 +1058,24 @@ export default function CheckoutPage() {
 
                   {!appliedCoupon && !isCharm15Exhausted && (
                     <div className="pt-1">
-                      <button
+<button
                         type="button"
                         onClick={() => {
+                          if (isAnonymous) {
+                            router.push(`/register?redirect=${encodeURIComponent("/checkout")}`);
+                            return;
+                          }
                           setCouponInput("CHARM15");
-                          handleApplyCoupon("CHARM15");
+                          handleCollectAndApply("CHARM15");
                         }}
-                        className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-rose-petal/10 hover:bg-rose-petal/15 text-rose-petal text-xs font-medium transition-colors border border-rose-petal/20 cursor-pointer"
+                        disabled={subtotal <= 0}
+                        className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-rose-petal/10 hover:bg-rose-petal/15 text-rose-petal text-xs font-medium transition-colors border border-rose-petal/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        <Sparkles className="w-3.5 h-3.5 text-rose-petal shrink-0" />
-                        <span>Use code <span className="font-mono font-bold uppercase tracking-wider">CHARM15</span> for 15% OFF</span>
-                        <span className="text-[10px] bg-rose-petal text-white px-2 py-0.5 rounded-md font-medium ml-1">
-                          Apply
+                        <span className="text-[10px] font-semibold text-rose-petal/80">
+                          {isAnonymous ? "Sign up to get" : hasCollectedCharm15 ? "Apply" : "Collect & Apply"}
                         </span>
+                        <span className="font-mono font-bold uppercase tracking-wider">CHARM15</span>
+                        <span className="text-[10px] font-semibold text-rose-petal/80">for 15% OFF?</span>
                       </button>
                     </div>
                   )}
@@ -1035,12 +1097,14 @@ export default function CheckoutPage() {
                   <div className="flex justify-between items-center">
                     <span className="text-muted-foreground inline-flex items-center gap-1.5">
                       Shipping
-                      {!shippingBreakdown.isFreeShipping && (
+                      {shippingBreakdown && !shippingBreakdown.isFreeShipping && (
                         <ShippingBreakdownInfo breakdown={shippingBreakdown} />
                       )}
                     </span>
                     <span>
-                      {shippingBreakdown.isFreeShipping ? (
+                      {!shippingBreakdown ? (
+                        <span className="text-muted-foreground">—</span>
+                      ) : shippingBreakdown.isFreeShipping ? (
                         <span className="text-green-600 font-semibold">Free</span>
                       ) : (
                         formatPrice(shippingBreakdown.total)

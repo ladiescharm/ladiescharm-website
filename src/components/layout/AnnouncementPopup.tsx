@@ -9,7 +9,7 @@ import {
 } from "@/components/ui/dialog";
 import type { AnnouncementConfig } from "@/lib/announcement";
 import { collectDiscountCode } from "@/app/actions/coupons";
-import { Tag, Check, Sparkles, UserPlus } from "lucide-react";
+import { Tag, Check, Sparkles, UserPlus, Loader2 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 
 // `user` is passed down from the server (RootLayout → Header), which already
@@ -20,8 +20,21 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
   const [imageLoaded, setImageLoaded] = useState(false);
   const [isReferral, setIsReferral] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [isCollecting, setIsCollecting] = useState(false);
   const searchParams = useSearchParams();
   const isSignedUp = Boolean(user && !user.is_anonymous);
+
+  // Clicking the hero's "Get 15% Off" re-opens the referral popup even when
+  // the URL is already `/?r=c` (identical-URL Link navigation is a no-op, so
+  // the searchParams effect below never re-fires).
+  useEffect(() => {
+    const onOpenReferral = () => {
+      setIsReferral(true);
+      setOpen(true);
+    };
+    window.addEventListener("charm:open-referral", onOpenReferral);
+    return () => window.removeEventListener("charm:open-referral", onOpenReferral);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -62,7 +75,14 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
 
   const handleDismiss = () => {
     setOpen(false);
-    if (!isReferral) {
+    if (isReferral) {
+      // Strip `?r=c` from the URL once the referral popup is dismissed.
+      const url = new URL(window.location.href);
+      if (url.searchParams.get("r") === "c") {
+        url.searchParams.delete("r");
+        window.history.replaceState(null, "", url.toString());
+      }
+    } else {
       try {
         localStorage.setItem("announcement_popup_dismissed", String(Date.now()));
       } catch (e) {}
@@ -70,6 +90,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
   };
 
   const handleCopyCode = async () => {
+    setIsCollecting(true);
     try {
       navigator.clipboard.writeText("CHARM15");
       localStorage.setItem("applied_promo_code", "CHARM15");
@@ -79,6 +100,8 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
       setTimeout(() => handleDismiss(), 1200);
     } catch (e) {
       handleDismiss();
+    } finally {
+      setIsCollecting(false);
     }
   };
 
@@ -204,11 +227,14 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
                 <button
                   type="button"
                   onClick={handleCopyCode}
-                  className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-xl bg-charcoal hover:bg-charcoal/90 text-ivory transition-colors flex items-center justify-center gap-2 shadow-sm shrink-0 cursor-pointer"
+                  disabled={isCollecting}
+                  className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-xl bg-charcoal hover:bg-charcoal/90 text-ivory transition-colors flex items-center justify-center gap-2 shadow-sm shrink-0 cursor-pointer disabled:opacity-70 disabled:cursor-wait"
                 >
-                  {copied ? (
+                  {isCollecting ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : copied ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-400" /> Copied & Applied!
+                      <Check className="w-4 h-4 text-emerald-400" /> Copied & Applied at Checkout!
                     </>
                   ) : (
                     <>

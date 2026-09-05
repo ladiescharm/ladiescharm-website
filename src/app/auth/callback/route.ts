@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { cookies } from 'next/headers';
 import { subscribeToAudience } from '@/lib/email/client';
+import { UPDATE_PASSWORD_PATH } from '@/utils/supabase/constants';
 
 // Brand-new accounts get created_at === last_sign_in_at (to the second);
 // on every later login only last_sign_in_at moves. A few seconds of slack
@@ -32,6 +33,14 @@ export async function GET(request: Request) {
       // future OAuth provider (Apple, Facebook, ...) as an email confirmation.
       const provider = user?.app_metadata?.provider;
       const isEmailConfirmation = provider === 'email';
+
+      // Password-reset recovery links land here too (provider is also
+      // `email`), but must NOT be treated as signup confirmations. Signup
+      // only ever passes a user-chosen `next` (e.g. `/` or `/r=c`), while
+      // the reset link is always `?next=${UPDATE_PASSWORD_PATH}` — set in
+      // forgot-password/page.tsx — that match is the signal. Shared as a
+      // constant so the two call sites can't silently drift apart.
+      const isPasswordReset = next === UPDATE_PASSWORD_PATH;
 
       // Google sign-in (and any other OAuth provider) lands here for both
       // first-time signup and every later login, unlike the email/password
@@ -67,7 +76,7 @@ export async function GET(request: Request) {
           ? `https://${forwardedHost}`
           : origin;
 
-      if (isEmailConfirmation) {
+      if (isEmailConfirmation && !isPasswordReset) {
         // Sign the just-confirmed user out and send them to /login to show
         // "Email confirmed!" + sign in, keeping the ?r=c referral as the
         // post-login redirect. The sign-out is required because

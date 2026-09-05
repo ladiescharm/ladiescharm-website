@@ -121,5 +121,5 @@ export async function logout() {
   // for a while after sign-out, since navigating to "/" alone doesn't
   // guarantee the layout segment's data gets refetched.
   revalidatePath("/", "layout");
-  redirect("/shop");
+  redirect("/");
 }
