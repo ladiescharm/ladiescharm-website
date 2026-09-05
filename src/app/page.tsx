@@ -12,6 +12,8 @@ import { DarazIcon } from "@/components/svg/DarazIcon";
 import { HomeNewsletterForm } from "@/components/layout/HomeNewsletterForm";
 import { HeroCarousel } from "@/components/layout/HeroCarousel";
 import { Marquee } from "@/components/shadcn-space/animations/marquee";
+import { createClient } from "@/utils/supabase/server";
+import { cookies } from "next/headers";
 
 const testimonials: Testimonial[] = [
   {
@@ -91,11 +93,15 @@ const testimonials: Testimonial[] = [
 const MAX_HOME_CATEGORIES = 4;
 
 export default async function Home() {
-  const [topCategories, featuredProducts, newArrivals] = await Promise.all([
+  const cookieStore = await cookies();
+  const supabase = createClient(cookieStore);
+  const [{ data: { user } }, topCategories, featuredProducts, newArrivals] = await Promise.all([
+    supabase.auth.getUser(),
     getTopCategories(),
     getFeaturedProducts(),
     getNewArrivals(),
   ]);
+  const isSignedUp = Boolean(user && !user.is_anonymous);
 
   const allProductIds = [...featuredProducts, ...newArrivals].map(p => p.id);
   const reviewSummaries = await getReviewSummaries(allProductIds);
@@ -105,7 +111,7 @@ export default async function Home() {
   return (
     <>
       {/* ───── Hero Section ───── */}
-      <HeroCarousel />
+      <HeroCarousel isSignedUp={isSignedUp} />
 
       <BeadedDivider className="py-8 bg-ivory" />
 

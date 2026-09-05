@@ -19,12 +19,25 @@ type HeroSlide = {
   detailAlt: string;
 };
 
-const UNSPLASH = (id: string, w: number) =>
-  `https://images.unsplash.com/${id}?q=80&w=${w}&auto=format&fit=crop`;
+// const UNSPLASH = (id: string, w: number) =>
+//   `https://images.unsplash.com/${id}?q=80&w=${w}&auto=format&fit=crop`;
 
 const AUTOPLAY_MS = 5000;
 
 const slides: HeroSlide[] = [
+  {
+    eyebrow: "Welcome Offer",
+    headingLine1: "15% Off",
+    headingLine2: "First 3 Orders",
+    ctaLabel: "Sign Up & Collect",
+    ctaHref: "/register",
+    mainImage: "/carousel/all-1.png",
+    mainPosition: "center",
+    detailImage: "/carousel/all-2.png",
+    detailPosition: "center",
+    mainAlt: "Woman wearing a delicate gold necklace over a white blazer",
+    detailAlt: "Gold bracelets stacked on a woman's wrist",
+  },
   {
     eyebrow: "Finest Jewelry",
     headingLine1: "Elegant Jewelry",
@@ -55,7 +68,9 @@ const slides: HeroSlide[] = [
 
 type WrapState = number | null;
 
-export function HeroCarousel() {
+// `isSignedUp` is derived server-side (the homepage's already-fetched real
+// user) and passed down as a prop — no client-side re-fetch here.
+export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
   const [active, setActive] = useState(0);
   const [wrap, setWrap] = useState<WrapState>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -125,10 +140,10 @@ export function HeroCarousel() {
                   </h1>
                   <div className="mt-10 flex justify-center lg:justify-start">
                     <Link
-                      href={slide.ctaHref}
+                      href={isSignedUp && slide.ctaHref === "/register" ? "/?r=c" : slide.ctaHref}
                       className="inline-flex items-center justify-center px-10 py-4 border border-charcoal text-charcoal text-xs font-medium tracking-[0.2em] uppercase hover:bg-charcoal hover:text-ivory transition-colors duration-300 bg-ivory/80 backdrop-blur-xs lg:bg-transparent"
                     >
-                      {slide.ctaLabel}
+                      {isSignedUp && slide.ctaHref === "/register" ? "Get 15% Off" : slide.ctaLabel}
                     </Link>
                   </div>
                 </div>
@@ -149,7 +164,7 @@ export function HeroCarousel() {
 
           {/* WRAPPER: Flex row on mobile, "contents" (invisible wrapper) on desktop */}
           <div className="flex flex-row w-full gap-2 sm:gap-4 lg:contents">
-            
+
             {/* 2. MAIN CENTER IMAGE (2/3 width on mobile, standard grid sizing on lg+) */}
             <div className="relative z-10 w-2/3 lg:w-full h-72 sm:h-120 lg:h-full lg:col-span-6 lg:col-start-4 lg:row-start-1 overflow-hidden">
               {slides.map((slide, i) => (

@@ -11,7 +11,7 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Truck, Loader2, RotateCcw, XCircle, Ban, RefreshCcw, Undo2, StickyNote } from "lucide-react";
+import { Truck, Loader2, RotateCcw, XCircle, Ban, RefreshCcw, Undo2, StickyNote, Mail, RefreshCw, CheckCircle2 } from "lucide-react";
 import {
   bookOrderWithPostEx,
   cancelPostexBooking,
@@ -20,6 +20,8 @@ import {
   adminRejectReturn,
   adminProcessRefund,
   updateOrderAdminNotes,
+  resendOrderDeliveredEmail,
+  syncOrderStockToDaraz,
 } from "../actions";
 import {
   getAdminOrderCourierButtons,
@@ -33,28 +35,26 @@ type AdminOrder = OrderRecord & {
   id: number;
   tracking_number: string | null;
   admin_notes?: string | null;
+  contact_email?: string | null;
+  stock_deducted_at?: string | null;
   returns?: (ReturnRecord & { id: number })[] | null;
 };
 
-function ActionButton({
-  onClick,
-  loading,
-  label,
-  loadingLabel,
-  icon: Icon,
-  className,
-}: {
+interface ActionButtonProps {
   onClick: () => void;
   loading: boolean;
   label: string;
   loadingLabel: string;
   icon: React.ComponentType<{ className?: string }>;
   className: string;
-}) {
+  disabled?: boolean;
+}
+
+function ActionButton({ onClick, loading, label, loadingLabel, icon: Icon, className, disabled }: ActionButtonProps) {
   return (
     <button
       onClick={onClick}
-      disabled={loading}
+      disabled={loading || disabled}
       className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border transition-colors disabled:opacity-50 ${className}`}
     >
       {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Icon className="w-3.5 h-3.5" />}
@@ -74,6 +74,7 @@ export function AdminOrderCourierControls({
 }) {
   const [pending, setPending] = useState<string | null>(null);
   const buttons = getAdminOrderCourierButtons(order);
+  const stockSynced = Boolean(order.stock_deducted_at);
 
   const run = async (name: string, fn: () => Promise<any>, onOk: (res: any) => void) => {
     setPending(name);
@@ -173,6 +174,47 @@ export function AdminOrderCourierControls({
           }}
         />
       )}
+
+      {order.status === "delivered" && (
+        <ActionButton
+          icon={Mail}
+          label="Resend Delivered Email"
+          loadingLabel="Sending..."
+          loading={pending === "resendDeliveredEmail"}
+          className="text-sky-800 bg-sky-50 border-sky-200 hover:bg-sky-100"
+          onClick={() =>
+            run(
+              "resendDeliveredEmail",
+              () => resendOrderDeliveredEmail(order.id),
+              () => toast.success("Delivered email sent.")
+            )
+          }
+        />
+      )}
+
+      <ActionButton
+        icon={stockSynced ? CheckCircle2 : RefreshCw}
+        label={stockSynced ? "Synced To Daraz" : "Sync Stock To Daraz"}
+        loadingLabel="Syncing..."
+        loading={pending === "syncDaraz"}
+        disabled={stockSynced}
+        className="text-indigo-800 bg-indigo-50 border-indigo-200 hover:bg-indigo-100"
+        onClick={() =>
+          run(
+            "syncDaraz",
+            () => syncOrderStockToDaraz(order.id),
+            (res) => {
+              if (res.stockDeductedAt) onUpdate({ stock_deducted_at: res.stockDeductedAt });
+              const { synced, skipped, failed }: { synced: number; skipped: { reason: string }[]; failed: { reason: string }[] } = res;
+              if (synced > 0) toast.success(`Synced ${synced} order${synced > 1 ? "s" : ""} to Daraz.`);
+              const problems = [...skipped, ...failed];
+              if (problems.length > 0) {
+                toast.error(problems.map((p) => p.reason).join(" · "));
+              }
+            }
+          )
+        }
+      />
     </div>
   );
 }

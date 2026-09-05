@@ -20,13 +20,28 @@ export async function GET(request: Request) {
     const supabase = createClient(cookieStore);
     const { data, error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
+      const user = data.user;
+
+      // Google/OAuth callbacks always carry a `next` param and land here for
+      // both new signups and later logins. Email/password confirmations also
+      // land here with a PKCE `code`, but with no provider callback context —
+      // only ever once, right after the user clicks the confirm-email link.
+      // Supabase sets `provider` to `email` for those accounts (vs `google`
+      // etc. for OAuth) — check for that explicitly rather than assuming
+      // "anything that isn't google", which would silently misclassify a
+      // future OAuth provider (Apple, Facebook, ...) as an email confirmation.
+      const provider = user?.app_metadata?.provider;
+      const isEmailConfirmation = provider === 'email';
+
       // Google sign-in (and any other OAuth provider) lands here for both
       // first-time signup and every later login, unlike the email/password
       // signup() action which only ever runs once — so, unlike that action,
       // we have to actively check "is this actually a new account?" before
-      // subscribing, or every login would re-fire the Resend call.
-      const user = data.user;
-      if (user?.email && user.created_at && user.last_sign_in_at) {
+      // subscribing, or every login would re-fire the Resend call. Skipped
+      // entirely for email confirmations: signup() already subscribed them
+      // directly, and re-checking here risked a double subscribe for anyone
+      // (or any email-scanning bot) confirming within the new-signup window.
+      if (!isEmailConfirmation && user?.email && user.created_at && user.last_sign_in_at) {
         const isNewSignup =
           Math.abs(new Date(user.last_sign_in_at).getTime() - new Date(user.created_at).getTime()) <
           NEW_SIGNUP_WINDOW_MS;
@@ -45,6 +60,26 @@ export async function GET(request: Request) {
       // so prefer that whenever we're not running locally.
       const forwardedHost = request.headers.get('x-forwarded-host');
       const isLocalEnv = process.env.NODE_ENV === 'development';
+
+      const base = isLocalEnv
+        ? origin
+        : forwardedHost
+          ? `https://${forwardedHost}`
+          : origin;
+
+      if (isEmailConfirmation) {
+        // Sign the just-confirmed user out and send them to /login to show
+        // "Email confirmed!" + sign in, keeping the ?r=c referral as the
+        // post-login redirect. The sign-out is required because
+        // exchangeCodeForSession() above already opened a session — /login
+        // auto-redirects signed-in users away before they could ever see
+        // the banner.
+        await supabase.auth.signOut();
+        const loginUrl = new URL('/login', base);
+        loginUrl.searchParams.set('message', 'email-confirmed');
+        if (next && next !== '/') loginUrl.searchParams.set('redirect', next);
+        return NextResponse.redirect(loginUrl.toString());
+      }
 
       if (isLocalEnv) {
         // No load balancer locally — origin is already correct.

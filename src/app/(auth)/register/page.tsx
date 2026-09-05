@@ -2,20 +2,38 @@
 
 import { useTransition, useState, useEffect } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Button } from "@/components/ui/button";
 import { signup, signInWithGoogle } from "@/app/(auth)/actions";
+import { createClient } from "@/utils/supabase/client";
 import { toast } from "sonner";
 import { UserPlus } from "lucide-react";
 import { FaGoogle } from "react-icons/fa";
 
 export default function RegisterPage() {
   const [isPending, startTransition] = useTransition();
+  const router = useRouter();
   const searchParams = useSearchParams();
   const [redirectTo, setRedirectTo] = useState<string>("/");
+  const [error, setError] = useState<string | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+
+  // Already signed in (real account)? No need to sign up again — bail out
+  // before the form ever renders, so a returning signed-in user hitting
+  // /register directly doesn't see a flash of the form before redirecting.
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user && !data.user.is_anonymous) {
+        router.replace("/");
+        return;
+      }
+      setCheckingAuth(false);
+    });
+  }, [router]);
 
   useEffect(() => {
     const rTo = searchParams.get("redirect");
@@ -28,14 +46,17 @@ export default function RegisterPage() {
     e.preventDefault();
     const formData = new FormData(e.currentTarget);
     formData.append("redirectTo", redirectTo);
+    setError(null);
 
     startTransition(async () => {
       const result = await signup(formData);
       if (result?.error) {
-        toast.error(result.error);
+        setError(result.error);
       }
     });
   };
+
+  if (checkingAuth) return null;
 
   return (
     <div className="space-y-6">
@@ -47,6 +68,12 @@ export default function RegisterPage() {
           Enter your details to create your account
         </p>
       </div>
+
+      {error && (
+        <div className="rounded-xl border border-rose-petal/20 bg-blush/20 p-3 text-sm text-charcoal">
+          {error}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-4">
         <div className="space-y-2">

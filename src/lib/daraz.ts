@@ -63,6 +63,66 @@ export async function darazGet<T = unknown>(
   }
 }
 
+/** Signed POST — same auth/sign as darazGet but sends params in the body. */
+export async function darazPost<T = unknown>(
+  apiPath: string,
+  businessParams: Record<string, string>,
+  accessToken: string,
+  actionLabel?: string
+): Promise<T> {
+  if (!APP_KEY) throw new Error("DARAZ_APP_KEY not configured");
+  const params: Record<string, string> = {
+    app_key: APP_KEY,
+    timestamp: String(Date.now()),
+    sign_method: "sha256",
+    ...businessParams,
+    access_token: accessToken,
+  };
+  const signValue = await sign(apiPath, params);
+  const body = new URLSearchParams({ ...params, sign: signValue });
+  const action = actionLabel ?? apiPath;
+
+  console.log(`[Daraz] ${action} → POST ${DARAZ_API_BASE}${apiPath}`);
+  const startedAt = Date.now();
+  try {
+    const res = await fetch(`${DARAZ_API_BASE}${apiPath}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: body.toString(),
+      cache: "no-store",
+    });
+    const text = await res.text();
+    console.log(`[Daraz] ${action} ← ${res.status} (${Date.now() - startedAt}ms, ${text.length} bytes)`);
+    return JSON.parse(text) as T;
+  } catch (err) {
+    console.error(`[Daraz] ${action} ← FAILED (${Date.now() - startedAt}ms):`, err instanceof Error ? err.message : err);
+    throw err;
+  }
+}
+
+/**
+ * Set a Daraz SKU's absolute quantity via /product/price_quantity/update.
+ * Matched by ItemId + SellerSku (SkuId not stored/required for this update).
+ */
+export async function updateDarazStock(
+  itemId: string,
+  sellerSku: string,
+  quantity: number
+): Promise<{ code?: string; message?: string }> {
+  const accessToken = await getValidAccessToken();
+  const payload = `<Request><Product><Skus><Sku><ItemId>${itemId}</ItemId><SellerSku>${sellerSku}</SellerSku><Quantity>${quantity}</Quantity></Sku></Skus></Product></Request>`;
+  const res = await darazPost<{ code?: string; message?: string }>(
+    "/product/price_quantity/update",
+    { payload },
+    accessToken,
+    `price_quantity/update ${itemId}/${sellerSku} → ${quantity}`
+  );
+  if (res.code && res.code !== "0") {
+    throw new Error(`Daraz /product/price_quantity/update error ${res.code}: ${res.message ?? "unknown"}`);
+  }
+  return res;
+}
+
 type DarazRawProduct = Record<string, unknown>;
 
 export type DarazSkuSummary = {

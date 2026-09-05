@@ -8,14 +8,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { AnnouncementConfig } from "@/lib/announcement";
-import { Tag, Copy, Check, Sparkles } from "lucide-react";
+import { collectDiscountCode } from "@/app/actions/coupons";
+import { Tag, Check, Sparkles, UserPlus } from "lucide-react";
+import type { User } from "@supabase/supabase-js";
 
-export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popup"] }) {
+// `user` is passed down from the server (RootLayout → Header), which already
+// computes the real, non-anonymous user once per request — no client-side
+// re-fetch needed here.
+export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig["popup"]; user: User | null }) {
   const [open, setOpen] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
   const [isReferral, setIsReferral] = useState(false);
   const [copied, setCopied] = useState(false);
   const searchParams = useSearchParams();
+  const isSignedUp = Boolean(user && !user.is_anonymous);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -27,9 +33,6 @@ export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popu
     if (rParam === "c") {
       setIsReferral(true);
       setOpen(true);
-      try {
-        localStorage.setItem("applied_promo_code", "CHARM15");
-      } catch (e) {}
       return;
     }
 
@@ -66,10 +69,12 @@ export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popu
     }
   };
 
-  const handleCopyCode = () => {
+  const handleCopyCode = async () => {
     try {
       navigator.clipboard.writeText("CHARM15");
       localStorage.setItem("applied_promo_code", "CHARM15");
+      // Persist the collection to the user's account so it shows on the profile.
+      await collectDiscountCode("CHARM15");
       setCopied(true);
       setTimeout(() => handleDismiss(), 1200);
     } catch (e) {
@@ -95,8 +100,70 @@ export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popu
           {isReferral ? "Thanks for Visiting Us!" : config.alt}
         </DialogTitle>
 
-        {isReferral ? (
-          <div className="relative overflow-hidden bg-gradient-to-b from-[#FFFDF9] via-[#FAF6F0] to-[#FFFDF9] p-6 sm:p-8 text-center rounded-2xl border border-[#E8D5C4] shadow-2xl text-charcoal">
+        {isReferral && !isSignedUp ? (
+          <div className="relative overflow-hidden bg-linear-to-b from-[#FFFDF9] via-[#FAF6F0] to-[#FFFDF9] p-6 sm:p-8 text-center rounded-2xl border border-[#E8D5C4] shadow-2xl text-charcoal">
+            {/* Top Metallic Glow Accent */}
+            <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-rose-petal/10 blur-2xl pointer-events-none" />
+            <div className="absolute -bottom-12 -left-12 w-32 h-32 rounded-full bg-champagne/40 blur-2xl pointer-events-none" />
+
+            <div className="relative z-10 space-y-6">
+              {/* Category Badge */}
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-rose-petal/10 border border-rose-petal/20 text-rose-petal text-[10px] font-semibold uppercase tracking-[0.2em] mx-auto">
+                <Sparkles className="w-3 h-3 text-rose-petal" />
+                <span>Exclusive Welcome Gift</span>
+              </div>
+
+              {/* Title & Description */}
+              <div className="space-y-2">
+                <h2 className="font-heading text-2xl sm:text-3xl font-bold text-charcoal tracking-tight">
+                  Get 15% Off
+                </h2>
+                <p className="text-xs sm:text-sm text-charcoal/70 leading-relaxed max-w-sm mx-auto">
+                  Sign up for a free account and unlock an extra{" "}
+                  <strong className="text-charcoal font-semibold">15% OFF</strong> on your first 3 orders across our entire collection.
+                </p>
+              </div>
+
+              {/* Coupon Ticket Pass */}
+              <div className="p-4 sm:p-5 rounded-2xl bg-white/95 backdrop-blur-xs border border-dashed border-rose-petal/30 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-blush/50 flex items-center justify-center text-rose-petal shrink-0 border border-rose-petal/10">
+                    <Tag className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-widest block">
+                      PROMO CODE
+                    </span>
+                    <span className="font-mono text-xl font-extrabold text-charcoal tracking-[0.15em]">
+                      CHARM15
+                    </span>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleDismiss();
+                    window.location.href = "/register?redirect=%2F%3Fr%3Dc";
+                  }}
+                  className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-xl bg-charcoal hover:bg-charcoal/90 text-ivory transition-colors flex items-center justify-center gap-2 shadow-sm shrink-0 cursor-pointer"
+                >
+                  <UserPlus className="w-4 h-4" /> Sign Up & Collect
+                </button>
+              </div>
+
+              {/* Footer Action */}
+              <button
+                type="button"
+                onClick={handleDismiss}
+                className="inline-block text-xs font-medium text-muted-foreground hover:text-charcoal underline underline-offset-4 transition-colors cursor-pointer"
+              >
+                Continue to Store
+              </button>
+            </div>
+          </div>
+        ) : isReferral && isSignedUp ? (
+          <div className="relative overflow-hidden bg-linear-to-b from-[#FFFDF9] via-[#FAF6F0] to-[#FFFDF9] p-6 sm:p-8 text-center rounded-2xl border border-[#E8D5C4] shadow-2xl text-charcoal">
             {/* Top Metallic Glow Accent */}
             <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-rose-petal/10 blur-2xl pointer-events-none" />
             <div className="absolute -bottom-12 -left-12 w-32 h-32 rounded-full bg-champagne/40 blur-2xl pointer-events-none" />
@@ -114,7 +181,7 @@ export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popu
                   Thank You For Visiting Us
                 </h2>
                 <p className="text-xs sm:text-sm text-charcoal/70 leading-relaxed max-w-sm mx-auto">
-                  As our valued guest, enjoy an extra <strong className="text-charcoal font-semibold">15% OFF</strong> on your first 3 orders across our entire collection.
+                  As our valued customer, enjoy an extra <strong className="text-charcoal font-semibold">15% OFF</strong> on your first 3 orders across our entire collection.
                 </p>
               </div>
 
@@ -145,7 +212,7 @@ export function AnnouncementPopup({ config }: { config: AnnouncementConfig["popu
                     </>
                   ) : (
                     <>
-                      <Copy className="w-4 h-4" /> Copy Code
+                      <Sparkles className="w-4 h-4" /> Collect 15% Off
                     </>
                   )}
                 </button>

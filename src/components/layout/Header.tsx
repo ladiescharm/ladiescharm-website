@@ -78,7 +78,7 @@ export function Header({
   const isHeaderVisible = isVisible || mobileOpen || searchOpen;
   return (
     <>
-      <AnnouncementPopup config={announcementConfig.popup} />
+      <AnnouncementPopup config={announcementConfig.popup} user={user} />
       <AnnouncementBar config={announcementConfig.bar} />
       <MainPageNoticeBar />
       {/* Main header */}

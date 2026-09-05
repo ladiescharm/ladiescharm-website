@@ -182,7 +182,7 @@ export async function sendNewOrderAdminAlert(
 export async function sendOrderDeliveredEmail(
   admin: ReturnType<typeof createAdminClient>,
   orderId: number
-): Promise<void> {
+): Promise<boolean> {
   try {
     const { data: order, error: orderError } = await admin
       .from("orders")
@@ -192,11 +192,11 @@ export async function sendOrderDeliveredEmail(
 
     if (orderError || !order) {
       console.error("[Email] Order-delivered — order not found:", orderId, orderError);
-      return;
+      return false;
     }
     if (!order.contact_email) {
       console.warn(`[Email] Skipping delivered email for #${order.order_number} — no contact email on file.`);
-      return;
+      return false;
     }
 
     const { subject, html } = orderDeliveredTemplate({
@@ -208,9 +208,12 @@ export async function sendOrderDeliveredEmail(
     const result = await sendEmail({ from: SENDERS.noreply, to: order.contact_email, subject, html, category: "orderDelivered" });
     if (!result.success) {
       console.error(`[Email] Delivered email for #${order.order_number} failed to send:`, result.error);
+      return false;
     }
+    return true;
   } catch (err) {
     console.error("[Email] Unexpected failure sending delivered email:", err);
+    return false;
   }
 }
 

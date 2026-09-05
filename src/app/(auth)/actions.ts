@@ -22,14 +22,23 @@ export async function signup(formData: FormData) {
   const email = formData.get("email") as string;
   const password = formData.get("password") as string;
   const name = formData.get("name") as string;
+  const redirectTo = (formData.get("redirectTo") as string) || "/";
+  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
 
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
 
+  // Confirmation-redirect target: passed straight through to /auth/callback's
+  // `next` param, then on to /login?redirect=. Referral callers (/ ?r=c) pass
+  // redirectTo=/r=c, which flows: emailRedirectTo → hosted verify appends the
+  // PKCE `code` → /auth/callback (already allowlisted for Google) → callback
+  // redirects to /login?redirect=/r=c => after signing in they land back on
+  // the referral popup.
   const { error } = await supabase.auth.signUp({
     email,
     password,
     options: {
+      emailRedirectTo: `${baseUrl}/auth/callback?next=${encodeURIComponent(redirectTo)}`,
       data: {
         full_name: name,
       },
@@ -52,7 +61,7 @@ export async function signup(formData: FormData) {
   // so explicitly sign out here to undo that before redirecting.
   await supabase.auth.signOut();
 
-  redirect("/login?message=confirm-email");
+  redirect(`/login?message=confirm-email&redirect=${encodeURIComponent(redirectTo)}`);
 }
 
 export async function signInWithGoogle(redirectTo?: string) {

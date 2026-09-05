@@ -352,7 +352,7 @@ export async function getAllOrdersAdmin() {
 
   const { data: orders, error } = await admin
     .from("orders")
-    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, admin_notes, payment_method, payment_status, subtotal, shipping_cost, discount_amount, total, status, tracking_number, postex_status, created_at, order_items(id, product_id, variant_id, product_name, product_options, quantity, unit_price, total_price, products(price, special_price, weight, weight_unit, slug, product_images(image_url)), product_variants(id, product_id, price, special_price, weight, weight_unit, variant_images(image_url))), returns(id, status, reason, created_at)")
+    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, admin_notes, payment_method, payment_status, subtotal, shipping_cost, discount_amount, total, status, tracking_number, postex_status, stock_deducted_at, created_at, order_items(id, product_id, variant_id, product_name, product_options, quantity, unit_price, total_price, products(price, special_price, weight, weight_unit, slug, product_images(image_url)), product_variants(id, product_id, price, special_price, weight, weight_unit, variant_images(image_url))), returns(id, status, reason, created_at)")
     .neq("status", "pending")
     .order("created_at", { ascending: false });
 
@@ -710,6 +710,28 @@ export async function adminCancelOrder(orderId: number) {
   return { success: true, patch };
 }
 
+/** Re-sends the "delivered" email for an order (manual retry when the
+ * automatic send on the PostEx webhook/sync didn't fire). */
+export async function resendOrderDeliveredEmail(orderId: number) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data: order } = await admin
+    .from("orders")
+    .select("id, status")
+    .eq("id", orderId)
+    .single();
+
+  if (!order) return { error: "Order not found." };
+  if (order.status !== "delivered") return { error: "Only delivered orders get a delivered email." };
+
+  const sent = await sendOrderDeliveredEmail(admin, order.id);
+  if (!sent) {
+    return { error: "Could not send delivered email. Check that the order has a contact email and try again." };
+  }
+  return { success: true };
+}
+
 /** "Reject Return" — return requests matrix, section B. Reverts the order
  * back to `delivered`. */
 export async function adminRejectReturn(returnId: number) {
@@ -942,4 +964,169 @@ export async function importDarazSales(rows: DarazSalesRow[]): Promise<SalesImpo
 
   revalidatePath("/admin/products");
   return result;
+}
+
+// ─── Sync selected orders' stock to Daraz ────────────────────────────────────
+
+export type DarazStockSyncResult = {
+  synced: number;
+  skipped: { orderNumber: string; reason: string }[];
+  failed: { orderNumber: string; reason: string }[];
+};
+
+/**
+ * Decrement Daraz stock by the quantities sold in the selected orders. For each
+ * unique Daraz item across those orders, fetches the live Daraz stock and pushes
+ * `new = live − sold`, matched by SellerSku (products.sku for single-SKU items,
+ * product_variants.sku for variant items). Orders without any Daraz-linked items
+ * are skipped. ponytail: no synced-at tracking — re-selecting an order decrements
+ * again; add a daraz_synced_at marker if double-counting ever matters.
+ */
+export async function syncOrdersToDaraz(orderIds: number[]): Promise<DarazStockSyncResult> {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const result: DarazStockSyncResult = { synced: 0, skipped: [], failed: [] };
+  if (orderIds.length === 0) return result;
+
+  const { data: orders, error } = await admin
+    .from("orders")
+    .select("id, order_number, order_items(product_id, variant_id, quantity)")
+    .in("id", orderIds);
+  if (error) throw error;
+
+  // Collect every product/variant id we need to resolve Daraz linkage + seller sku.
+  const productIds = [...new Set((orders ?? []).flatMap((o) => (o.order_items ?? []).map((i: any) => i.product_id).filter(Boolean)))];
+  const variantIds = [...new Set((orders ?? []).flatMap((o) => (o.order_items ?? []).map((i: any) => i.variant_id).filter(Boolean)))];
+
+  const [productsRes, variantsRes] = await Promise.all([
+    productIds.length > 0
+      ? admin.from("products").select("id, daraz_id, sku").in("id", productIds)
+      : { data: [] },
+    variantIds.length > 0
+      ? admin.from("product_variants").select("id, product_id, sku").in("id", variantIds)
+      : { data: [] },
+  ]);
+
+  const productById = new Map<number, { daraz_id: number | null; sku: string | null }>(
+    (productsRes.data ?? []).map((p: any) => [p.id, { daraz_id: p.daraz_id, sku: p.sku }])
+  );
+  const variantById = new Map<number, { product_id: number; sku: string | null }>(
+    (variantsRes.data ?? []).map((v: any) => [v.id, { product_id: v.product_id, sku: v.sku }])
+  );
+
+  // Per order, per Daraz item+sku, total sold quantity.
+  const soldPerOrder = new Map<
+    number,
+    { orderNumber: string; sold: Map<string, number>; hasDarazItem: boolean }
+  >();
+
+  for (const order of orders ?? []) {
+    const entry = { orderNumber: order.order_number, hasDarazItem: false, sold: new Map<string, number>() };
+    for (const item of order.order_items ?? []) {
+      const product = productById.get(item.product_id);
+      if (!product || product.daraz_id == null) continue;
+      let sellerSku: string | null = null;
+      if (item.variant_id) {
+        const v = variantById.get(item.variant_id);
+        if (v) sellerSku = v.sku ?? null;
+      } else {
+        sellerSku = product.sku ?? null;
+      }
+      if (!sellerSku) continue;
+      entry.hasDarazItem = true;
+      const qty = Number(item.quantity) || 0;
+      const key = `${product.daraz_id}::${sellerSku}`;
+      entry.sold.set(key, (entry.sold.get(key) ?? 0) + qty);
+    }
+    soldPerOrder.set(order.id, entry);
+  }
+
+  const { updateDarazStock, fetchDarazProduct } = await import("@/lib/daraz");
+  for (const order of orders ?? []) {
+    const entry = soldPerOrder.get(order.id);
+    if (!entry?.hasDarazItem) {
+      result.skipped.push({ orderNumber: entry?.orderNumber ?? order.order_number, reason: "no Daraz-linked items" });
+      continue;
+    }
+    try {
+      for (const [key, qty] of entry.sold) {
+        const [darazId, sellerSku] = key.split("::");
+        const live = await fetchDarazProduct(darazId);
+        let newQuantity: number | null = null;
+        if (live.skus.length > 0) {
+          const sku = live.skus.find((s) => s.seller_sku === sellerSku);
+          newQuantity = sku ? sku.stock - qty : null;
+        }
+        if (newQuantity == null) {
+          result.failed.push({ orderNumber: entry.orderNumber, reason: `seller sku ${sellerSku} not found on item ${darazId}` });
+          continue;
+        }
+        await updateDarazStock(darazId, sellerSku, Math.max(0, newQuantity));
+      }
+      result.synced++;
+    } catch (err) {
+      result.failed.push({
+        orderNumber: entry.orderNumber,
+        reason: err instanceof Error ? err.message : "Daraz sync failed",
+      });
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Per-order "Sync Stock To Daraz" — the same decrement syncOrdersToDaraz does,
+ * but for a single order from a button on its row. Also records when the order's
+ * stock was deducted: writes `stock_deducted_at = now()` on the first click
+ * (left null before that), so the audit stamp survives even though checkout
+ * already decremented the local products stock.
+ */
+export async function syncOrderStockToDaraz(orderId: number) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data: order } = await admin
+    .from("orders")
+    .select("id, stock_deducted_at")
+    .eq("id", orderId)
+    .single();
+  if (!order) return { error: "Order not found." };
+
+  if (order.stock_deducted_at) {
+    // Already synced — return the idempotent no-op so a stale button disabled
+    // before the row updated can't double-decrement Daraz stock.
+    return { stockDeductedAt: order.stock_deducted_at, synced: 0, skipped: [], failed: [] };
+  }
+
+  // Atomically reserve the stamp so concurrent clicks can't both decrement.
+  const now = new Date().toISOString();
+  const { data: reserve, error: reserveError } = await admin
+    .from("orders")
+    .update({ stock_deducted_at: now })
+    .eq("id", orderId)
+    .is("stock_deducted_at", null)
+    .select("stock_deducted_at")
+    .single();
+  if (reserveError || !reserve) {
+    // Lost the race to another in-flight click — let it own the sync.
+    return { stockDeductedAt: null, synced: 0, skipped: [], failed: [] };
+  }
+
+  let result: DarazStockSyncResult;
+  try {
+    result = await syncOrdersToDaraz([orderId]);
+  } catch (err) {
+    await admin.from("orders").update({ stock_deducted_at: null }).eq("id", orderId).is("stock_deducted_at", now);
+    throw err;
+  }
+
+  if (result.synced > 0) {
+    return { stockDeductedAt: reserve.stock_deducted_at, ...result };
+  }
+
+  // Nothing was actually decremented (no Daraz-linked items / all failed) —
+  // roll back the stamp so the button stays enabled for a retry.
+  await admin.from("orders").update({ stock_deducted_at: null }).eq("id", orderId).is("stock_deducted_at", now);
+  return { stockDeductedAt: null, ...result };
 }

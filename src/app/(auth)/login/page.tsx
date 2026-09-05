@@ -19,6 +19,23 @@ export default function LoginPage() {
   const searchParams = useSearchParams();
   const [redirectTo, setRedirectTo] = useState<string>("/shop");
   const [confirmEmailNotice, setConfirmEmailNotice] = useState(false);
+  const [emailConfirmedNotice, setEmailConfirmedNotice] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(true);
+
+  // Already signed in (real account)? Bail out before the form ever renders,
+  // so a returning signed-in user hitting /login directly doesn't see a
+  // flash of the form before being redirected away.
+  useEffect(() => {
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user && !data.user.is_anonymous) {
+        router.replace("/");
+        return;
+      }
+      setCheckingAuth(false);
+    });
+  }, [router]);
 
   useEffect(() => {
     const errorMsg = searchParams.get("error");
@@ -32,6 +49,9 @@ export default function LoginPage() {
     if (searchParams.get("message") === "confirm-email") {
       setConfirmEmailNotice(true);
     }
+    if (searchParams.get("message") === "email-confirmed") {
+      setEmailConfirmedNotice(true);
+    }
   }, [searchParams]);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
@@ -40,6 +60,7 @@ export default function LoginPage() {
     const email = formData.get("email") as string;
     const password = formData.get("password") as string;
 
+    setError(null);
     startTransition(async () => {
       // Signing in on the browser client (rather than via a server action)
       // is what lets CartProvider/WishlistProvider's onAuthStateChange
@@ -53,7 +74,7 @@ export default function LoginPage() {
       });
 
       if (error) {
-        toast.error(error.message);
+        setError(error.message);
         return;
       }
 
@@ -61,6 +82,8 @@ export default function LoginPage() {
       router.refresh();
     });
   };
+
+  if (checkingAuth) return null;
 
   return (
     <div className="space-y-6">
@@ -79,6 +102,21 @@ export default function LoginPage() {
           <p>
             Account created! Please check your email to confirm your account, then sign in below.
           </p>
+        </div>
+      )}
+
+      {emailConfirmedNotice && (
+        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-50 p-4 text-sm text-charcoal">
+          <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-600" />
+          <p>
+            <strong>Email confirmed!</strong> You can now sign in below.
+          </p>
+        </div>
+      )}
+
+      {error && (
+        <div className="rounded-xl border border-rose-petal/20 bg-blush/20 p-3 text-sm text-charcoal">
+          {error}
         </div>
       )}
 

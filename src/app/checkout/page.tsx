@@ -248,6 +248,7 @@ export default function CheckoutPage() {
         userId: user?.id,
         email: formData.email,
         phone: formData.phone,
+        isAnonymous: Boolean(user?.is_anonymous),
       });
 
       if (res.valid) {

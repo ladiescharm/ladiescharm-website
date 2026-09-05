@@ -1,6 +1,8 @@
 "use server";
 
 import { createAdminClient } from "@/utils/supabase/admin";
+import { createClient } from "@/utils/supabase/server";
+import { cookies } from "next/headers";
 import type { DiscountType } from "@/app/admin/discounts/actions";
 
 export interface ValidateCouponInput {
@@ -9,6 +11,7 @@ export interface ValidateCouponInput {
   userId?: string | null;
   email?: string | null;
   phone?: string | null;
+  isAnonymous?: boolean;
 }
 
 export interface CouponValidationResult {
@@ -28,6 +31,15 @@ export async function validateCouponCode(
   const code = input.code.trim().toUpperCase();
   if (!code) {
     return { valid: false, message: "Please enter a coupon code." };
+  }
+
+  // CHARM15 (15% off first 3 orders) is a signup reward — only real,
+  // non-anonymous accounts can use it. Anonymous guests must sign up first.
+  if (code === "CHARM15" && input.isAnonymous) {
+    return {
+      valid: false,
+      message: "CHARM15 is for signed-up customers. Sign up for an account to collect it.",
+    };
   }
 
   const admin = createAdminClient();
@@ -193,5 +205,38 @@ export async function isCouponExhausted({
   } catch (e) {
     return false;
   }
+}
+
+/**
+ * Record a durable "collection" of a promo code for the signed-up user.
+ * Anonymous users cannot collect (must sign up first). Stored in
+ * user_discounts so the code shows up on the user's profile.
+ */
+export async function collectDiscountCode(code: string): Promise<{ ok?: boolean; error?: string }> {
+  const cookieStore = await cookies();
+  const supabase = createClient(cookieStore);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (!user || user.is_anonymous) {
+    return { error: "Sign up for an account to collect this code." };
+  }
+
+  const { error } = await supabase
+    .from("user_discounts")
+    .upsert(
+      {
+        user_id: user.id,
+        code: code.trim().toUpperCase(),
+      },
+      { onConflict: "user_id,code", ignoreDuplicates: true }
+    );
+
+  if (error) {
+    console.error("[Coupon] Failed to collect discount code:", error.message);
+    return { error: "Could not collect this code." };
+  }
+  return { ok: true };
 }
 
