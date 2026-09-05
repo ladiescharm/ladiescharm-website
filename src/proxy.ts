@@ -24,11 +24,13 @@ export const config = {
      * - api (route handlers authenticate themselves via their own
      *   cookie-based Supabase client — middleware was duplicating that
      *   auth and adding tens of seconds to admin API calls)
+     * - webhook (inbound courier/payment webhooks are auth-less and
+     *   shouldn't pay for a Supabase getUser() round-trip on every hit)
      * - _next/static (static files)
      * - _next/image (image optimization files)
      * - favicon.ico, sitemap.xml, robots.txt
      * - image/font/asset file extensions
      */
-    "/((?!api|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js)$).*)",
+    "/((?!api|webhook|_next/static|_next/image|favicon.ico|sitemap.xml|robots.txt|.*\\.(?:svg|png|jpg|jpeg|gif|webp|ico|css|js)$).*)",
   ],
 };
