@@ -46,7 +46,7 @@ export async function signup(formData: FormData) {
   // PKCE `code` → /auth/callback (already allowlisted for Google) → callback
   // redirects to /login?redirect=/r=c => after signing in they land back on
   // the referral popup.
-  const { error } = await supabase.auth.signUp({
+  const { data, error } = await supabase.auth.signUp({
     email,
     password,
     options: {
@@ -68,10 +68,18 @@ export async function signup(formData: FormData) {
   await subscribeToAudience({ email, firstName: name });
 
   // New accounts should never be auto-logged-in — they need to confirm
-  // their email and sign in explicitly. If email confirmation happens to be
-  // off in Supabase, signUp() above would have already created a session,
-  // so explicitly sign out here to undo that before redirecting.
-  await supabase.auth.signOut();
+  // their email and sign in explicitly. Only sign out if signUp() actually
+  // opened a session, i.e. email confirmation is disabled in Supabase.
+  // Calling signOut() unconditionally is a trap: internally it always wipes
+  // the `sb-...-code-verifier` cookie that signUp() just wrote (regardless
+  // of whether a session existed), and that cookie is exactly what
+  // /auth/callback needs later to complete exchangeCodeForSession() when
+  // the user clicks the confirmation link. With confirmations enabled (our
+  // normal case), signOut() here silently breaks every confirmation email
+  // before it's ever clicked.
+  if (data.session) {
+    await supabase.auth.signOut();
+  }
 
   redirect(`/login?message=confirm-email&redirect=${encodeURIComponent(redirectTo)}`);
 }
