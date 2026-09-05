@@ -1,10 +1,22 @@
 "use server";
 
 import { createClient } from "@/utils/supabase/server";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { subscribeToAudience } from "@/lib/email/client";
+
+// Base URL for auth redirects (email confirmations, Google OAuth). Prefer the
+// env var when set; otherwise derive it from the current request's host, which
+// is ladiescharm.com behind Vercel's proxy and localhost:3000 in dev — so the
+// email link is correct on the first deploy without any env configuration.
+async function getBaseUrl(): Promise<string> {
+  if (process.env.NEXT_PUBLIC_BASE_URL) return process.env.NEXT_PUBLIC_BASE_URL;
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host");
+  const proto = h.get("x-forwarded-proto") ?? "http";
+  return host ? `${proto}://${host}` : "http://localhost:3000";
+}
 
 // Email/password sign-in is performed client-side (see login/page.tsx),
 // not via a server action here. Reason: CartProvider/WishlistProvider only
@@ -23,7 +35,7 @@ export async function signup(formData: FormData) {
   const password = formData.get("password") as string;
   const name = formData.get("name") as string;
   const redirectTo = (formData.get("redirectTo") as string) || "/";
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || "http://localhost:3000";
+  const baseUrl = await getBaseUrl();
 
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
@@ -69,7 +81,7 @@ export async function signInWithGoogle(redirectTo?: string) {
   const supabase = createClient(cookieStore);
 
   // We need to pass the base URL so Supabase knows where to redirect
-  const baseUrl = process.env.NEXT_PUBLIC_BASE_URL || 'http://localhost:3000';
+  const baseUrl = await getBaseUrl();
   const callbackUrl = new URL('/auth/callback', baseUrl);
 
   if (redirectTo) {
