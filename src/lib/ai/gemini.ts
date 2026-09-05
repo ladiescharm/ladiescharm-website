@@ -14,10 +14,7 @@ import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 
 const GEMINI_MODEL = process.env.GEMINI_API_MODEL;
-if (!GEMINI_MODEL) {
-  throw new Error("GEMINI_API_MODEL is not configured on the server");
-}
-const GEMINI_URL = `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`;
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 
 export type AuthCheckResult =
   | { user: { id: string; email?: string | null }; error: null; status: null }
@@ -72,8 +69,11 @@ export async function generateGeminiJson({
   if (!apiKey) {
     return { ok: false, error: "GEMINI_API_KEY is not configured on the server", status: 500 };
   }
+  if (!GEMINI_MODEL) {
+    return { ok: false, error: "GEMINI_API_MODEL is not configured on the server", status: 500 };
+  }
 
-  const geminiResponse = await fetch(`${GEMINI_URL}?key=${apiKey}`, {
+  const geminiResponse = await fetch(`${GEMINI_BASE}/${GEMINI_MODEL}:generateContent?key=${apiKey}`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
