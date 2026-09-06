@@ -10,7 +10,7 @@
  *                                    page refresh never double-sends)
  */
 import { createAdminClient } from "@/utils/supabase/admin";
-import { sendEmail, SENDERS, getOrderEmails, allowOrderEmails } from "./client";
+import { sendEmail, SENDERS, getOrderEmails } from "./client";
 import { SITE_URL } from "./components";
 import { orderConfirmationTemplate, orderDeliveredTemplate, orderShippedTemplate, paymentFailedTemplate, type EmailOrderItem } from "./templates/orders";
 import { newOrderAdminAlertTemplate } from "./templates/admin";
@@ -106,8 +106,8 @@ export async function sendOrderConfirmationEmail(
 
 /**
  * Fetches order + order_items and sends the "new order" alert to every
- * address in ORDER_EMAILS (falls back to ADMIN_EMAILS), skipped entirely when
- * ALLOW_ORDER_EMAILS is false. Same call sites and once-per-order guarantee as
+ * address in ORDER_EMAILS. Skipped entirely when ORDER_EMAILS isn't
+ * configured. Same call sites and once-per-order guarantee as
  * sendOrderConfirmationEmail — call both together; each fails independently
  * and never throws.
  */
@@ -117,12 +117,8 @@ export async function sendNewOrderAdminAlert(
 ): Promise<void> {
   try {
     const adminEmails = getOrderEmails();
-    if (!allowOrderEmails()) {
-      console.warn("[Email] Skipping new-order admin alert — ALLOW_ORDER_EMAILS is disabled.");
-      return;
-    }
     if (adminEmails.length === 0) {
-      console.warn("[Email] Skipping new-order admin alert — ORDER_EMAILS/ADMIN_EMAILS is not configured.");
+      console.warn("[Email] Skipping new-order admin alert — ORDER_EMAILS is not configured.");
       return;
     }
 

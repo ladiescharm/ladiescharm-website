@@ -24,14 +24,6 @@ export const SENDERS = {
   admin: "Ladies Charm Admin <admin@ladiescharm.com>",
 } as const;
 
-/** Comma-separated ADMIN_EMAILS from .env.local, as a clean array. */
-export function getAdminEmails(): string[] {
-  return (process.env.ADMIN_EMAILS || "")
-    .split(",")
-    .map((e) => e.trim())
-    .filter(Boolean);
-}
-
 /** Comma-separated FEEDBACK_EMAILS from .env.local — the only addresses the
  * footer feedback form sends to. Deliberately no fallback to ADMIN_EMAILS:
  * if it isn't configured, feedback fails loudly rather than spilling the
@@ -43,21 +35,15 @@ export function getFeedbackEmails(): string[] {
     .filter(Boolean);
 }
 
-/** Comma-separated ORDER_EMAILS from .env.local — the addresses that receive
- * order/product notifications (a subset of ADMIN_EMAILS). Falls back to
- * ADMIN_EMAILS when not configured. */
+/** Comma-separated ORDER_EMAILS from .env.local — the only addresses that
+ * receive order/product notifications. Deliberately no fallback to
+ * ADMIN_EMAILS: if it isn't configured, alerts fail loudly rather than
+ * spilling into the owner's mailbox. */
 export function getOrderEmails(): string[] {
-  const orderEmails = (process.env.ORDER_EMAILS || "")
+  return (process.env.ORDER_EMAILS || "")
     .split(",")
     .map((e) => e.trim())
     .filter(Boolean);
-  return orderEmails.length > 0 ? orderEmails : getAdminEmails();
-}
-
-/** When false, order/product notification emails (the new-order admin alert)
- * are skipped entirely. Defaults to true so existing setups keep working. */
-export function allowOrderEmails(): boolean {
-  return (process.env.ALLOW_ORDER_EMAILS ?? "true").toLowerCase() !== "false";
 }
 
 export interface SendEmailParams {
