@@ -60,7 +60,9 @@ export function AdminSidebarContent({ userEmail }: { userEmail: string }) {
       {/* Header */}
       <div className="px-6 h-20 border-b border-border flex items-center justify-between">
         <div>
-          <span className="font-logo text-xl text-foreground leading-none">Ladies Charm</span>
+          <span className="font-logo text-xl font-semibold text-charcoal">
+            Ladies<span className="text-rose-petal"> Charm</span>
+          </span>
           <p className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-[0.15em] pl-0.5">Admin</p>
         </div>
       </div>

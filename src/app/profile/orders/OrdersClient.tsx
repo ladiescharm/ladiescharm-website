@@ -272,11 +272,11 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                         >
                           {order.tracking_number}
                         </a>
-                        {order.postex_status && (
+                        {/* {order.postex_status && (
                           <span className="text-[10px] text-muted-foreground font-medium">
                             Status: {getPostexCustomerStatusLabel(order.postex_status)}
                           </span>
-                        )}
+                        )} */}
                       </div>
                     </div>
                   ) : order.shipping_name ? (

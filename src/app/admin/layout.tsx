@@ -26,7 +26,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         {/* Mobile top bar */}
         <div className="md:hidden fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2.5 border-b border-border bg-background px-4">
           <MobileAdminNav userEmail={user.email!} />
-          <span className="font-logo text-base text-foreground leading-none">Ladies Charm</span>
+          <span className="font-logo font-semibold text-charcoal">
+            Ladies<span className="text-rose-petal"> Charm</span>
+          </span>
           <span className="ml-auto text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Admin</span>
         </div>
 
