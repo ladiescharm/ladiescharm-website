@@ -236,10 +236,18 @@ export function guardFailOnlinePayment(order: Pick<OrderRecord, "status" | "paym
 
 /** "Cancel Order" — customer side. Only while still `confirmed`; once the
  * admin moves it to `processing` the request is locked (matches the existing
- * behavior in profile/orders/actions.ts). */
-export function guardCustomerCancelOrder(order: OrderRecord): OrderPatch {
+ * behavior in profile/orders/actions.ts). If a PostEx booking is still
+ * sitting unbooked (postex_status == 1), cancelling the order also unassigns
+ * it — the caller (cancelOrder in app/profile/orders/actions.ts) is
+ * responsible for actually calling PostEx's cancel API when `postex_status`
+ * comes back set on this patch. */
+export function guardCustomerCancelOrder(order: OrderRecord): OrderPatch & { postex_status?: string } {
   assert("customerCancelOrder", order.status === "confirmed", "order.status must be 'confirmed'");
-  return cancelPatch(order, "customer");
+  const patch: OrderPatch & { postex_status?: string } = cancelPatch(order, "customer");
+  if (getPostexStatusCode(order.postex_status) === 1) {
+    patch.postex_status = postexLabel(7);
+  }
+  return patch;
 }
 
 /** "Initiate Return" — delivered order, no existing returns row yet. */

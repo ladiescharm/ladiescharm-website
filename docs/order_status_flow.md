@@ -58,7 +58,7 @@ stateDiagram-v2
     state "postex_status.6 (Returned)" as PX_6
     state "postex_status.8 (Expired)" as PX_8
 
-    OS_confirmed --> PX_1 : Admin Clicks 'Book PostEx'
+    OS_confirmed --> PX_1 : Admin Clicks 'Book PostEx' OR Auto-Book PostEx (Checkout / Payment Success)
     PX_1 --> PX_2 : PostEx System Assigns
 
     %% Forward Cancel & Rebook Loop
@@ -142,12 +142,20 @@ stateDiagram-v2
 
 These rules control which buttons render on the customer's order detail and account pages based on database state combinations.
 
-| Button Label        | Visible / Enabled Conditions                                            | Hidden / Disabled Conditions                                                                                      | Triggered State Transition                                                                                     |
+> **Note — Auto-Book PostEx:** when the `auto_book_postex` store setting is on
+> (default: **on** — see `getAutoBookPostExSetting` in `app/admin/actions.ts`),
+> checkout (COD) and the payment-success page (RapidPay) book the PostEx
+> courier immediately, without an admin clicking "Book PostEx" and without
+> moving `order_status` out of `'confirmed'`. So `postex_status == 1
+> (Unbooked)` while `order_status == 'confirmed'` is the common case, not an
+> edge case — which is why **Cancel Order** below has to check for it.
+
+| Button Label | Visible / Enabled Conditions | Hidden / Disabled Conditions | Triggered State Transition |
 | ------------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| **Cancel Order**    | `order_status == 'confirmed'`                                           | `order_status` in (`'processing'`, `'shipped'`, `'delivered'`, `'cancelled_by_admin'`, `'cancelled_by_customer'`, `'return_requested'`, `'returned'`) | Sets `order_status` ➔ `'cancelled_by_customer'`. If `payment_status == 'paid'`, sets `payment_status` ➔ `'refund_pending'` |
-| **Initiate Return** | `order_status == 'delivered'` **AND** no record in `returns` table      | `order_status != 'delivered'` **OR** `returns` record already exists                                              | Sets `order_status` ➔ `'return_requested'`. Creates `returns` record with `return_status` ➔ `'pending'`        |
-| **Write Review**    | `order_status == 'delivered'` **AND** no review exists for product/user | `order_status != 'delivered'` **OR** `review_status` exists                                                       | Creates `product_reviews` record with `review_status` ➔ `'pending'`                                            |
-| **Reorder Items**   | `order_status` in (`'delivered'`, `'cancelled_by_admin'`, `'cancelled_by_customer'`, `'returned'`) | `order_status` in (`'confirmed'`, `'processing'`, `'shipped'`, `'return_requested'`)                              | Fetches order items and adds them to active cart (`pending`)                                                   |
+| **Cancel Order** | `order_status == 'confirmed'` | `order_status` in (`'processing'`, `'shipped'`, `'delivered'`, `'cancelled_by_admin'`, `'cancelled_by_customer'`, `'return_requested'`, `'returned'`) | Sets `order_status` ➔ `'cancelled_by_customer'`. If `payment_status == 'paid'`, sets `payment_status` ➔ `'refund_pending'`. If `postex_status == 1`, calls PostEx Cancel API & sets `postex_status` ➔ `7` |
+| **Initiate Return** | `order_status == 'delivered'` **AND** no record in `returns` table      | `order_status != 'delivered'` **OR** `returns` record already exists | Sets `order_status` ➔ `'return_requested'`. Creates `returns` record with `return_status` ➔ `'pending'` |
+| **Write Review**    | `order_status == 'delivered'` **AND** no review exists for product/user | `order_status != 'delivered'` **OR** `review_status` exists | Creates `product_reviews` record with `review_status` ➔ `'pending'` |
+| **Reorder Items** | `order_status` in (`'delivered'`, `'cancelled_by_admin'`, `'cancelled_by_customer'`, `'returned'`) | `order_status` in (`'confirmed'`, `'processing'`, `'shipped'`, `'return_requested'`) | Fetches order items and adds them to active cart (`pending`) |
 
 ---
 

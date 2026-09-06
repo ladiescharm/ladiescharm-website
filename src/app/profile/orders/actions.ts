@@ -25,7 +25,7 @@ export async function cancelOrder(orderId: number, reason: string) {
 
   const { data: order } = await supabase
     .from("orders")
-    .select("status, payment_method, payment_status, postex_status")
+    .select("status, payment_method, payment_status, postex_status, tracking_number")
     .eq("id", orderId)
     .eq("customer_id", user.id)
     .single();
@@ -38,6 +38,18 @@ export async function cancelOrder(orderId: number, reason: string) {
   } catch (err) {
     if (err instanceof InvalidTransitionError) return { error: "This order is no longer eligible for cancellation." };
     throw err;
+  }
+
+  if (patch.postex_status && order.tracking_number) {
+    // Cancel the PostEx delivery so the parcel isn't shipped after the
+    // order is cancelled. Best-effort — a courier API hiccup doesn't block
+    // the order cancellation; leave postex_status untouched so the admin
+    // "Cancel PostEx" action stays available as a manual fallback.
+    const { cancelPostExOrder } = await import("@/lib/postex");
+    const res = await cancelPostExOrder(order.tracking_number);
+    if (!res.success) {
+      delete patch.postex_status;
+    }
   }
 
   const { error: cancelError } = await supabase
