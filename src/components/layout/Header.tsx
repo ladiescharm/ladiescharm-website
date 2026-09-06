@@ -48,7 +48,8 @@ export function Header({
   const [isVisible, setIsVisible] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
-  const isCategoryPage = pathname.startsWith("/category");
+  const isCategoryPage =
+    pathname.startsWith("/category") || pathname.startsWith("/shop");
   // Remember which page the user was on when they open Login/Signup, so the
   // auth flow can send them right back after signing in. Skipped on the auth
   // pages themselves (no point redirecting a page to itself).
@@ -59,7 +60,12 @@ export function Header({
     let prevScrollY = window.scrollY;
     const handleScroll = () => {
       const currentScrollY = window.scrollY;
-      if (currentScrollY <= 20) {
+      if (isCategoryPage) {
+        // On shop/category pages the sticky search toolbar takes over the top.
+        // Only show the header when scrolled back near the very top so it never
+        // re-covers the pinned search bar on scroll-up.
+        setIsVisible(currentScrollY <= 100);
+      } else if (currentScrollY <= 20) {
         setIsVisible(true);
       } else if (currentScrollY > prevScrollY && currentScrollY > 80) {
         setIsVisible(false);
@@ -70,7 +76,7 @@ export function Header({
     };
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+  }, [isCategoryPage]);
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!searchQuery.trim()) return;
