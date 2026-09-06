@@ -279,7 +279,7 @@ function SuccessContent() {
 
           {/* Actions */}
           <div className="flex flex-col sm:flex-row gap-3">
-            <Link href="/" className="flex-1">
+            <Link href="/shop" className="flex-1">
               <ShimmerButton className="w-full gap-2">
                 Continue Shopping
                 <ArrowRight className="w-4 h-4" />

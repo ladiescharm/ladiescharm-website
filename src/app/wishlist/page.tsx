@@ -24,7 +24,7 @@ export default async function WishlistPage() {
           Save the pieces you love by tapping the heart on any product, and
           they&apos;ll show up here.
         </p>
-        <Link href="/">
+        <Link href="/shop">
           <ShimmerButton>
             <ArrowLeft className="w-4 h-4 mr-2" />
             Continue Shopping

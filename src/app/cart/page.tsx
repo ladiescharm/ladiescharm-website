@@ -128,7 +128,7 @@ export default function CartPage() {
           Looks like you haven&apos;t added anything yet. Browse our collection
           and find something you love.
         </p>
-        <Link href="/">
+        <Link href="/shop">
           <ShimmerButton>
             <ArrowLeft className="w-4 h-4 mr-2" />
             Continue Shopping
