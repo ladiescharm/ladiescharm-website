@@ -13,6 +13,7 @@ export const EMAIL_CATEGORIES = [
   "orderDelivered",
   "paymentFailed",
   "newOrderAdminAlert",
+  "siteFeedback",
 ] as const;
 
 export type EmailCategory = (typeof EMAIL_CATEGORIES)[number];
@@ -25,6 +26,7 @@ export const DEFAULT_EMAIL_TOGGLES: EmailToggles = {
   orderDelivered: true,
   paymentFailed: true,
   newOrderAdminAlert: true,
+  siteFeedback: true,
 };
 
 export const EMAIL_CATEGORY_INFO: Record<EmailCategory, { label: string; hint: string }> = {
@@ -47,5 +49,9 @@ export const EMAIL_CATEGORY_INFO: Record<EmailCategory, { label: string; hint: s
   newOrderAdminAlert: {
     label: "New Order Alert (Admin)",
     hint: "Sent to every address in ORDER_EMAILS (falls back to ADMIN_EMAILS, gated by ALLOW_ORDER_EMAILS) whenever a new order comes in.",
+  },
+  siteFeedback: {
+    label: "Site Feedback",
+    hint: "Sent to every address in FEEDBACK_EMAILS when someone submits the feedback form in the Footer.",
   },
 };

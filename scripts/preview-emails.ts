@@ -8,7 +8,7 @@
  * Then open: email-previews/index.html in a browser.
  */
 
-import { writeFileSync, mkdirSync, existsSync } from "fs";
+import { writeFileSync, mkdirSync, existsSync, readdirSync } from "fs";
 import { join } from "path";
 
 import {
@@ -20,7 +20,7 @@ import {
   orderConfirmationTemplate, orderDeliveredTemplate,
   orderShippedTemplate, paymentFailedTemplate,
 } from "../src/lib/email/templates/orders";
-import { newOrderAdminAlertTemplate } from "../src/lib/email/templates/admin";
+import { newOrderAdminAlertTemplate, siteFeedbackTemplate } from "../src/lib/email/templates/admin";
 import { promotionTemplate, abandonedCartTemplate, backInStockTemplate, welcomeTemplate } from "../src/lib/email/templates/marketing";
 
 const OUT_DIR = join(process.cwd(), "email-previews");
@@ -105,6 +105,12 @@ const templates: Record<string, { subject: string; html: string }> = {
     dashboardUrl: "https://ladiescharm.com/admin/orders/10482",
   }),
 
+  "admin-02-site-feedback": siteFeedbackTemplate({
+    name: "Ayesha Khan",
+    replyTo: "ayesha@example.com",
+    message: "Love the new drop earrings! Was wondering if you offer custom sizing for bracelets?",
+  }),
+
   "marketing-01-sale": promotionTemplate({
     eyebrowText: "For 48 Hours Only",
     headline: "20% off everything",
@@ -142,6 +148,14 @@ const links: string[] = [];
 for (const [name, tpl] of Object.entries(templates)) {
   writeFileSync(join(OUT_DIR, `${name}.html`), tpl.html, "utf-8");
   links.push(`<li><a href="${name}.html" target="preview">${name}</a><span class="subj">${tpl.subject}</span></li>`);
+}
+
+// Any standalone html already sitting in OUT_DIR (drafts, samples) belongs
+// in the browse index too, even though it isn't a generated template.
+for (const file of readdirSync(OUT_DIR).sort()) {
+  if (!file.endsWith(".html") || file === "index.html") continue;
+  if (Object.hasOwn(templates, file.replace(/\.html$/, ""))) continue;
+  links.push(`<li><a href="${file}" target="preview">${file.replace(/\.html$/, "")}</a></li>`);
 }
 
 const indexHtml = `<!DOCTYPE html>

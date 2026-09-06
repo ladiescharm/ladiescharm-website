@@ -18,7 +18,21 @@ export async function getTopCategories(): Promise<Category[]> {
     console.error("Error fetching top categories:", error);
     return [];
   }
-  return data as Category[];
+
+  // The main-page "Shop by Category" cards render these four categories locally
+  // from public/categories/ instead of hitting Supabase storage at request
+  // time. Only the categories with local files are remapped; the rest keep
+  // their DB image (or null).
+  const LOCAL_IMAGE = {
+    beads: "/categories/beads.png",
+    jewelry: "/categories/jewelry.png",
+    handmade: "/categories/handmade.png",
+    "jewelry-making-findings": "/categories/jewelry-making-findings.png",
+  } as Record<string, string>;
+
+  return (data as Category[]).map((cat) =>
+    LOCAL_IMAGE[cat.slug] ? { ...cat, image_url: LOCAL_IMAGE[cat.slug] } : cat
+  );
 }
 
 export async function getSubcategories(parentId: number): Promise<Category[]> {

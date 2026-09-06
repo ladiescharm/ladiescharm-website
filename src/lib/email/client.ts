@@ -32,6 +32,17 @@ export function getAdminEmails(): string[] {
     .filter(Boolean);
 }
 
+/** Comma-separated FEEDBACK_EMAILS from .env.local — the only addresses the
+ * footer feedback form sends to. Deliberately no fallback to ADMIN_EMAILS:
+ * if it isn't configured, feedback fails loudly rather than spilling the
+ * owner's mailbox elsewhere. */
+export function getFeedbackEmails(): string[] {
+  return (process.env.FEEDBACK_EMAILS || "")
+    .split(",")
+    .map((e) => e.trim())
+    .filter(Boolean);
+}
+
 /** Comma-separated ORDER_EMAILS from .env.local — the addresses that receive
  * order/product notifications (a subset of ADMIN_EMAILS). Falls back to
  * ADMIN_EMAILS when not configured. */
