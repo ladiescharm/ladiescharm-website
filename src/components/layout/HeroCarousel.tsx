@@ -112,6 +112,11 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
 
   useEffect(() => clearPending, [clearPending]);
 
+  // Only materialize images for the active slide plus the next one (for a
+  // smooth crossfade), instead of mounting all slides' images in the DOM.
+  const preloadIndex = (active + 1) % slides.length;
+  const renderedIndexes = [active, preloadIndex];
+
   return (
     <section className="relative overflow-hidden bg-ivory">
       <div className="mx-auto px-3 sm:px-5 lg:px-12">
@@ -172,15 +177,15 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
 
             {/* 2. MAIN CENTER IMAGE (2/3 width on mobile, standard grid sizing on lg+) */}
             <div className="relative z-10 w-2/3 lg:w-full h-72 sm:h-120 lg:h-full lg:col-span-6 lg:col-start-4 lg:row-start-1 overflow-hidden">
-              {slides.map((slide, i) => (
+              {renderedIndexes.map((i) => (
                 <ProductImage
                   key={i}
-                  src={slide.mainImage}
-                  alt={slide.mainAlt}
+                  src={slides[i].mainImage}
+                  alt={slides[i].mainAlt}
                   fill
                   priority={i === 0}
                   sizes="(min-width: 1024px) 50vw, 66vw"
-                  style={{ objectPosition: slide.mainPosition }}
+                  style={{ objectPosition: slides[i].mainPosition }}
                   className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
                     }`}
                 />
@@ -191,14 +196,14 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
 
             {/* 3. DETAIL IMAGE (1/3 width on mobile, standard grid sizing on lg+) */}
             <div className="relative z-10 w-1/3 lg:w-full h-72 sm:h-120 lg:h-[85%] lg:col-span-3 lg:col-start-10 lg:row-start-1 overflow-hidden lg:justify-self-end">
-              {slides.map((slide, i) => (
+              {renderedIndexes.map((i) => (
                 <ProductImage
                   key={i}
-                  src={slide.detailImage}
-                  alt={slide.detailAlt}
+                  src={slides[i].detailImage}
+                  alt={slides[i].detailAlt}
                   fill
                   sizes="(min-width: 1024px) 25vw, 33vw"
-                  style={{ objectPosition: slide.detailPosition }}
+                  style={{ objectPosition: slides[i].detailPosition }}
                   className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
                     }`}
                 />

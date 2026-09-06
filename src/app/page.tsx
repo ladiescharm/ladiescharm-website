@@ -140,7 +140,7 @@ export default async function Home() {
       </section>
 
       {/* ───── Featured Products ───── */}
-      <section className="py-16 lg:py-24 bg-white">
+      <section className="py-16 lg:py-24 bg-white" style={{ contentVisibility: "auto", containIntrinsicSize: "0 400px" }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-end justify-between mb-10">
             <div>
@@ -208,7 +208,7 @@ export default async function Home() {
       </section>
 
       {/* ───── New Arrivals ───── */}
-      <section className="py-16 lg:py-24 bg-ivory">
+      <section className="py-16 lg:py-24 bg-ivory" style={{ contentVisibility: "auto", containIntrinsicSize: "0 500px" }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-end justify-between mb-10">
             <div>
@@ -239,7 +239,7 @@ export default async function Home() {
       <BeadedDivider className="py-8 bg-ivory" count={5} dotSize="sm" />
 
       {/* ───── Testimonials ───── */}
-      <section className="py-16 lg:py-24 bg-white">
+      <section className="py-16 lg:py-24 bg-white" style={{ contentVisibility: "auto", containIntrinsicSize: "0 400px" }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
             <p className="text-xs font-medium tracking-[0.2em] uppercase text-rose-petal mb-2">
@@ -309,7 +309,7 @@ export default async function Home() {
       </section>
 
       {/* ───── Newsletter ───── */}
-      <section className="py-16 lg:py-24 bg-linear-to-br from-blush via-champagne to-blush">
+      <section className="py-16 lg:py-24 bg-linear-to-br from-blush via-champagne to-blush" style={{ contentVisibility: "auto", containIntrinsicSize: "0 300px" }}>
         <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
           <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
             Stay in the Loop

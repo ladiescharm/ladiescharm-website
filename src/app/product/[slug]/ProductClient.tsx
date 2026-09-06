@@ -1186,6 +1186,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
         </div>
 
         {/* Reviews */}
+        <div style={{ contentVisibility: "auto", containIntrinsicSize: "0 400px" }}>
         <ProductReviews
           productId={product.id}
           productName={product.name}
@@ -1195,9 +1196,11 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           myReview={myReview}
           hasPurchased={hasPurchased}
         />
+        </div>
 
         {/* Related Products */}
         {relatedProducts.length > 0 && (
+          <div style={{ contentVisibility: "auto", containIntrinsicSize: "0 500px" }}>
           <div className="mt-16">
             <h2 className="font-heading text-2xl font-bold text-charcoal mb-8">
               You May Also Like
@@ -1207,6 +1210,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 <ProductCard key={p.id} product={p} reviewSummary={relatedReviewSummaries?.get(p.id)} />
               ))}
             </div>
+          </div>
           </div>
         )}
       </div>

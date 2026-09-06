@@ -1,6 +1,9 @@
+"use client";
+
 import { ComponentPropsWithoutRef } from "react";
  
 import { cn } from "@/lib/utils";
+import { useInView } from "@/hooks/use-in-view";
  
 interface MarqueeProps extends ComponentPropsWithoutRef<"div"> {
   className?: string;
@@ -39,8 +42,10 @@ export function Marquee({
   repeat = 4,
   ...props
 }: MarqueeProps) {
+  const { ref, inView } = useInView<HTMLDivElement>({ once: false, rootMargin: "100px 0px" });
+
   return (
-    <>
+    <div ref={ref}>
       <style>
         {`
           @keyframes marquee {
@@ -106,6 +111,7 @@ export function Marquee({
           .map((_, i) => (
             <div
               key={i}
+              style={inView ? undefined : { animationPlayState: "paused" }}
               className={cn("flex shrink-0 justify-around gap-(--gap)", {
                 "animate-marquee flex-row": !vertical,
                 "animate-marquee-vertical flex-col": vertical,
@@ -116,6 +122,6 @@ export function Marquee({
             </div>
           ))}
       </div>
-    </>
+    </div>
   );
 }
