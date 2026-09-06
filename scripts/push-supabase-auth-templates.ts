@@ -28,6 +28,7 @@ import {
   emailChangeTemplate,
   recoveryTemplate,
   reauthenticationTemplate,
+  securityNotificationTemplates,
   type AuthEmailTemplate,
 } from "../src/lib/email/templates/auth";
 
@@ -63,7 +64,8 @@ loadEnvLocal();
 
 // Maps our internal template keys to Supabase's Management API field names
 // (see PATCH /v1/projects/{ref}/config/auth in the Supabase docs).
-const TEMPLATE_FIELD_MAP: Record<string, { subjectField: string; contentField: string; label: string }> = {
+// `enabledField` flips the project-level security-notification toggle on.
+const TEMPLATE_FIELD_MAP: Record<string, { subjectField: string; contentField: string; label: string; enabledField?: string }> = {
   confirmation: {
     subjectField: "mailer_subjects_confirmation",
     contentField: "mailer_templates_confirmation_content",
@@ -94,6 +96,48 @@ const TEMPLATE_FIELD_MAP: Record<string, { subjectField: string; contentField: s
     contentField: "mailer_templates_reauthentication_content",
     label: "Reauthentication",
   },
+  password_changed: {
+    subjectField: "mailer_subjects_password_changed_notification",
+    contentField: "mailer_templates_password_changed_notification_content",
+    enabledField: "mailer_notifications_password_changed_enabled",
+    label: "Password Changed Notification",
+  },
+  email_changed: {
+    subjectField: "mailer_subjects_email_changed_notification",
+    contentField: "mailer_templates_email_changed_notification_content",
+    enabledField: "mailer_notifications_email_changed_enabled",
+    label: "Email Changed Notification",
+  },
+  phone_changed: {
+    subjectField: "mailer_subjects_phone_changed_notification",
+    contentField: "mailer_templates_phone_changed_notification_content",
+    enabledField: "mailer_notifications_phone_changed_enabled",
+    label: "Phone Changed Notification",
+  },
+  mfa_factor_enrolled: {
+    subjectField: "mailer_subjects_mfa_factor_enrolled_notification",
+    contentField: "mailer_templates_mfa_factor_enrolled_notification_content",
+    enabledField: "mailer_notifications_mfa_enrolled_enabled",
+    label: "MFA Method Added Notification",
+  },
+  mfa_factor_unenrolled: {
+    subjectField: "mailer_subjects_mfa_factor_unenrolled_notification",
+    contentField: "mailer_templates_mfa_factor_unenrolled_notification_content",
+    enabledField: "mailer_notifications_mfa_unenrolled_enabled",
+    label: "MFA Method Removed Notification",
+  },
+  identity_linked: {
+    subjectField: "mailer_subjects_identity_linked_notification",
+    contentField: "mailer_templates_identity_linked_notification_content",
+    enabledField: "mailer_notifications_identity_linked_enabled",
+    label: "Sign-in Method Linked Notification",
+  },
+  identity_unlinked: {
+    subjectField: "mailer_subjects_identity_unlinked_notification",
+    contentField: "mailer_templates_identity_unlinked_notification_content",
+    enabledField: "mailer_notifications_identity_unlinked_enabled",
+    label: "Sign-in Method Removed Notification",
+  },
 };
 
 const templates: Record<string, AuthEmailTemplate> = {
@@ -103,6 +147,7 @@ const templates: Record<string, AuthEmailTemplate> = {
   email_change: emailChangeTemplate,
   recovery: recoveryTemplate,
   reauthentication: reauthenticationTemplate,
+  ...securityNotificationTemplates(),
 };
 
 function getProjectRef(): string {
@@ -138,11 +183,12 @@ async function main(): Promise<void> {
   }
 
   const projectRef = getProjectRef();
-  const body: Record<string, string> = {};
+  const body: Record<string, string | boolean> = {};
   for (const [key, tpl] of Object.entries(templates)) {
     const fields = TEMPLATE_FIELD_MAP[key];
     body[fields.subjectField] = tpl.subject;
     body[fields.contentField] = tpl.html;
+    if (fields.enabledField) body[fields.enabledField] = true;
   }
 
   console.log(`Project ref: ${projectRef}`);

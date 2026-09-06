@@ -138,3 +138,73 @@ export const reauthenticationTemplate: AuthEmailTemplate = {
       smallMuted("If you didn't request this, you can safely ignore this email.")
   ),
 };
+
+// ── 7. Security notifications ────────────────────────────────────────────
+// Security notification emails (unlike the auth templates above) are only
+// sent when the matching `mailer_notifications_*_enabled` flag is on — the
+// push script sets it. They never use {{ .ConfirmationURL }}.
+function securityNotification(
+  subject: string,
+  preheader: string,
+  title: string,
+  body: string
+): AuthEmailTemplate {
+  return {
+    subject,
+    html: renderEmail(
+      preheader,
+      title,
+      eyebrow("Security") +
+        heading(title) +
+        paragraph(body) +
+        divider() +
+        smallMuted("You received this email because security notifications are enabled on your account.")
+    ),
+  };
+}
+export function securityNotificationTemplates(): Record<string, AuthEmailTemplate> {
+  return {
+    password_changed: securityNotification(
+      "Your password was changed",
+      "The password for your Ladies Charm account was recently changed.",
+      "Your password was changed",
+      "The password for your Ladies Charm account was recently changed. If you didn't make this change, reset your password immediately and contact our support team."
+    ),
+    email_changed: securityNotification(
+      "Your email address was changed",
+      "The email address on your Ladies Charm account was recently changed.",
+      "Your email address was changed",
+      "The email address associated with your Ladies Charm account was changed from {{ .OldEmail }} to {{ .Email }}. If you didn't make this change, contact our support team immediately."
+    ),
+    phone_changed: securityNotification(
+      "Your phone number was changed",
+      "The phone number on your Ladies Charm account was recently changed.",
+      "Your phone number was changed",
+      "The phone number associated with your Ladies Charm account was changed from {{ .OldPhone }} to {{ .Phone }}. If you didn't make this change, contact our support team immediately."
+    ),
+    mfa_factor_enrolled: securityNotification(
+      "A new verification method was added to your account",
+      "A new verification method was added to your Ladies Charm account.",
+      "New verification method added",
+      "A {{ .FactorType }} verification method was just added to your Ladies Charm account. If you didn't add this, contact our support team immediately."
+    ),
+    mfa_factor_unenrolled: securityNotification(
+      "A verification method was removed from your account",
+      "A verification method was removed from your Ladies Charm account.",
+      "Verification method removed",
+      "A {{ .FactorType }} verification method was just removed from your Ladies Charm account. If you didn't remove this, contact our support team immediately."
+    ),
+    identity_linked: securityNotification(
+      "A sign-in method was linked to your account",
+      "A sign-in method was linked to your Ladies Charm account.",
+      "Sign-in method linked",
+      "A {{ .Provider }} sign-in method was just linked to your Ladies Charm account ({{ .Email }}). If you didn't do this, contact our support team immediately."
+    ),
+    identity_unlinked: securityNotification(
+      "A sign-in method was removed from your account",
+      "A sign-in method was removed from your Ladies Charm account.",
+      "Sign-in method removed",
+      "A {{ .Provider }} sign-in method was just removed from your Ladies Charm account ({{ .Email }}). If you didn't do this, contact our support team immediately."
+    ),
+  };
+}

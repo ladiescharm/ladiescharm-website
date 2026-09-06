@@ -14,6 +14,7 @@ import { join } from "path";
 import {
   confirmationTemplate, inviteTemplate, magicLinkTemplate,
   emailChangeTemplate, recoveryTemplate, reauthenticationTemplate,
+  securityNotificationTemplates,
 } from "../src/lib/email/templates/auth";
 import {
   orderConfirmationTemplate, orderDeliveredTemplate,
@@ -31,7 +32,13 @@ function fillAuthTokens(html: string): string {
   return html
     .replaceAll("{{ .ConfirmationURL }}", "https://ladiescharm.com/auth/confirm?token=sample")
     .replaceAll("{{ .Token }}", "482913")
-    .replaceAll("{{ .NewEmail }}", "new-email@example.com");
+    .replaceAll("{{ .NewEmail }}", "new-email@example.com")
+    .replaceAll("{{ .OldEmail }}", "old-email@example.com")
+    .replaceAll("{{ .Email }}", "email@example.com")
+    .replaceAll("{{ .OldPhone }}", "+924212345678")
+    .replaceAll("{{ .Phone }}", "+923001234567")
+    .replaceAll("{{ .FactorType }}", "TOTP")
+    .replaceAll("{{ .Provider }}", "Google");
 }
 
 const sampleAddress = "Ayesha Khan<br>House 12, Street 4, DHA Phase 5<br>Lahore, Punjab 54000<br>Pakistan";
@@ -49,6 +56,13 @@ const templates: Record<string, { subject: string; html: string }> = {
   "auth-04-email-change": { ...emailChangeTemplate, html: fillAuthTokens(emailChangeTemplate.html) },
   "auth-05-password-reset": { ...recoveryTemplate, html: fillAuthTokens(recoveryTemplate.html) },
   "auth-06-reauthentication": { ...reauthenticationTemplate, html: fillAuthTokens(reauthenticationTemplate.html) },
+
+  ...Object.fromEntries(
+    Object.entries(securityNotificationTemplates()).map(([key, tpl]) => [
+      `auth-sec-${key}`,
+      { ...tpl, html: fillAuthTokens(tpl.html) },
+    ])
+  ),
 
   "order-01-confirmation": orderConfirmationTemplate({
     customerName: "Ayesha",
