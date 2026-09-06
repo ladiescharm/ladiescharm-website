@@ -298,7 +298,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
           <Filter className="w-4 h-4 text-rose-petal" />
         </button>
       </SheetTrigger>
-      <SheetContent side="left" className="w-75 sm:w-90 overflow-y-auto p-6">
+      <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto p-6">
         <SheetHeader className="p-0 pb-4 mb-4 border-b border-border/40">
           <SheetTitle className="text-sm font-semibold uppercase tracking-wider text-charcoal flex items-center gap-2 p-0 m-0">
             <Filter className="w-4 h-4 text-rose-petal" />

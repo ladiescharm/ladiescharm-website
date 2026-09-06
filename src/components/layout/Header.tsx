@@ -337,7 +337,7 @@ export function Header({
       </header>
       {/* Mobile navigation drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="w-[84%] max-w-sm gap-0 bg-ivory p-0">
+        <SheetContent side="top" className="max-h-[85dvh] gap-0 overflow-y-auto bg-ivory p-0">
           {/* Header: wordmark + tagline */}
           <SheetHeader className="gap-0 border-b border-border/60 bg-linear-to-b from-blush/40 to-transparent p-5 pb-4">
             <SheetTitle asChild>
