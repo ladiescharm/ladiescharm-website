@@ -19,9 +19,6 @@ type HeroSlide = {
   detailAlt: string;
 };
 
-// const UNSPLASH = (id: string, w: number) =>
-//   `https://images.unsplash.com/${id}?q=80&w=${w}&auto=format&fit=crop`;
-
 const AUTOPLAY_MS = 5000;
 
 const slides: HeroSlide[] = [
@@ -31,12 +28,12 @@ const slides: HeroSlide[] = [
     headingLine2: "First 3 Orders",
     ctaLabel: "Sign Up & Collect",
     ctaHref: "/register",
-    mainImage: "/carousel/all-1.png",
+    mainImage: "/carousel/offer-1-main.png",
     mainPosition: "center",
-    detailImage: "/carousel/all-2.png",
+    detailImage: "/carousel/offer-1-detail.png",
     detailPosition: "center",
     mainAlt: "Woman wearing a delicate gold necklace over a white blazer",
-    detailAlt: "Gold bracelets stacked on a woman's wrist",
+    detailAlt: "Close-up of gold jewelry",
   },
   {
     eyebrow: "Finest Jewelry",
@@ -44,12 +41,12 @@ const slides: HeroSlide[] = [
     headingLine2: "Collections",
     ctaLabel: "Explore Collections",
     ctaHref: "/shop",
-    mainImage: "/carousel/all-1.png",
+    mainImage: "/carousel/offer-2-main.jpg",
     mainPosition: "center",
-    detailImage: "/carousel/all-2.png",
+    detailImage: "/carousel/offer-2-detail.jpg",
     detailPosition: "center",
-    mainAlt: "Woman wearing a delicate gold necklace over a white blazer",
-    detailAlt: "Gold bracelets stacked on a woman's wrist",
+    mainAlt: "Woman wearing a gold necklace against a warm neutral background",
+    detailAlt: "Woman wearing gold jewelry with pearl accents",
   },
   {
     eyebrow: "Handcrafted Jewelry",
@@ -61,8 +58,34 @@ const slides: HeroSlide[] = [
     mainPosition: "center",
     detailImage: '/carousel/handmade-2.jpg',
     detailPosition: "center",
-    mainAlt: "",
-    detailAlt: "",
+    mainAlt: "Handcrafted beaded necklace",
+    detailAlt: "Handmade jewelry detail",
+  },
+  // {
+  //   eyebrow: "Beads & Findings",
+  //   headingLine1: "DIY Jewelry",
+  //   headingLine2: "Supplies & Beads",
+  //   ctaLabel: "Shop Beads",
+  //   ctaHref: "/category/beads",
+  //   mainImage: "/carousel/offer-3-main.jpg",
+  //   mainPosition: "center",
+  //   detailImage: "/carousel/offer-3-detail.jpg",
+  //   detailPosition: "center",
+  //   mainAlt: "A collection of colorful beaded bracelets arranged on display",
+  //   detailAlt: "Colorful braided bracelets with beads",
+  // },
+  {
+    eyebrow: "Statement Pieces",
+    headingLine1: "Bold Statement",
+    headingLine2: "To Stand Out",
+    ctaLabel: "Shop Jewelry",
+    ctaHref: "/category/jewelry",
+    mainImage: "/carousel/offer-4-main.jpg",
+    mainPosition: "center",
+    detailImage: "/carousel/offer-4-detail.jpg",
+    detailPosition: "center",
+    mainAlt: "Woman wearing elaborate jewelry with a headwrap",
+    detailAlt: "Elegant evening jewelry",
   },
 ];
 
@@ -112,10 +135,9 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
 
   useEffect(() => clearPending, [clearPending]);
 
-  // Only materialize images for the active slide plus the next one (for a
-  // smooth crossfade), instead of mounting all slides' images in the DOM.
+  const previousIndex = (active - 1 + slides.length) % slides.length;
   const preloadIndex = (active + 1) % slides.length;
-  const renderedIndexes = [active, preloadIndex];
+  const renderedIndexes = [previousIndex, active, preloadIndex];
 
   return (
     <section className="relative overflow-hidden bg-ivory">

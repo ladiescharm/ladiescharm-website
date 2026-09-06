@@ -119,7 +119,8 @@ export function CarouselIndicator({
                 onClick={() => onSelect(i)}
                 aria-label={`Show slide ${i + 1}`}
                 aria-current={i === active}
-                className="absolute top-1/2 left-0 text-charcoal/25 hover:text-charcoal/50 animate-[hero-number-wrap_640ms_linear_forwards]"
+                className="absolute top-1/2 left-0 text-center text-charcoal/25 hover:text-charcoal/50 animate-[hero-number-wrap_640ms_linear_forwards]"
+                style={{ width: NUMBER_W }}
               >
                 {String(i + 1).padStart(2, "0")}
               </button>
@@ -134,13 +135,14 @@ export function CarouselIndicator({
               aria-label={`Show slide ${i + 1}`}
               aria-current={i === active}
               className={
-                "absolute top-1/2 left-0 " +
+                "absolute top-1/2 left-0 text-center " +
                 (normalPos === 0
                   ? "text-charcoal font-medium"
                   : "text-charcoal/25 hover:text-charcoal/50")
               }
               style={{
                 opacity: 1,
+                width: NUMBER_W,
                 transform: `translate(${slotX[normalPos]}px, -50%)`,
                 // color is listed explicitly (not just "transition-all") so the
                 // active/inactive swap and the hover state both ease smoothly.
