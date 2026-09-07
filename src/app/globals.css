@@ -27,6 +27,29 @@
   --color-input: var(--input);
   --color-border: var(--border);
   --color-destructive: var(--destructive);
+
+  /* ─── Semantic status colours ─── */
+  --color-success: var(--success);
+  --color-success-strong: var(--success-strong);
+  --color-success-soft: var(--success-soft);
+  --color-success-border: var(--success-border);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-border: var(--warning-border);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-border: var(--danger-border);
+  --color-info: var(--info);
+  --color-info-soft: var(--info-soft);
+  --color-info-border: var(--info-border);
+  --color-violet: var(--violet);
+  --color-violet-soft: var(--violet-soft);
+  --color-violet-border: var(--violet-border);
+  --color-indigo: var(--indigo);
+  --color-indigo-soft: var(--indigo-soft);
+  --color-indigo-border: var(--indigo-border);
+  --color-star: var(--star);
+
   --color-accent-foreground: var(--accent-foreground);
   --color-accent: var(--accent);
   --color-muted-foreground: var(--muted-foreground);
@@ -82,6 +105,29 @@
   --chart-4: #E8D8CE;
   --chart-5: #2D2A2E;
   --radius: 0.75rem;
+
+  /* ─── Semantic status colours (light) ─── */
+  --success: #059669;
+  --success-strong: #047857;
+  --success-soft: #ECFDF5;
+  --success-border: #A7F3D0;
+  --warning: #D97706;
+  --warning-soft: #FFFBEB;
+  --warning-border: #FDE68A;
+  --danger: #DC2626;
+  --danger-soft: #FEF2F2;
+  --danger-border: #FECACA;
+  --info: #2563EB;
+  --info-soft: #EFF6FF;
+  --info-border: #BFDBFE;
+  --violet: #7C3AED;
+  --violet-soft: #F5F3FF;
+  --violet-border: #DDD6FE;
+  --indigo: #4F46E5;
+  --indigo-soft: #EEF2FF;
+  --indigo-border: #C7D2FE;
+  --star: #FACC15;
+
   --sidebar: #FFFBF7;
   --sidebar-foreground: #2D2A2E;
   --sidebar-primary: #D4728C;
@@ -117,6 +163,29 @@
   --chart-3: #6B5E5E;
   --chart-4: #4A3F42;
   --chart-5: #2D2528;
+
+  /* ─── Semantic status colours (dark) ─── */
+  --success: #34D399;
+  --success-strong: #10B981;
+  --success-soft: rgba(16, 185, 129, 0.15);
+  --success-border: rgba(16, 185, 129, 0.30);
+  --warning: #FBBF24;
+  --warning-soft: rgba(245, 158, 11, 0.15);
+  --warning-border: rgba(245, 158, 11, 0.30);
+  --danger: #F87171;
+  --danger-soft: rgba(239, 68, 68, 0.15);
+  --danger-border: rgba(239, 68, 68, 0.30);
+  --info: #60A5FA;
+  --info-soft: rgba(59, 130, 246, 0.15);
+  --info-border: rgba(59, 130, 246, 0.30);
+  --violet: #A78BFA;
+  --violet-soft: rgba(139, 92, 246, 0.15);
+  --violet-border: rgba(139, 92, 246, 0.30);
+  --indigo: #818CF8;
+  --indigo-soft: rgba(99, 102, 241, 0.15);
+  --indigo-border: rgba(99, 102, 241, 0.30);
+  --star: #FACC15;
+
   --sidebar: #231E20;
   --sidebar-foreground: #F5EBE0;
   --sidebar-primary: #D4728C;

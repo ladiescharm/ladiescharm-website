@@ -183,7 +183,7 @@ export default function CartPage() {
                   <span className="font-medium">{formatPrice(selectedSubtotal)}</span>
                 </div>
                 {totalSavings > 0 && (
-                  <div className="flex justify-between text-green-700">
+                  <div className="flex justify-between text-success">
                     <span className="font-medium">Discount</span>
                     <span className="font-semibold">
                       − {formatPrice(totalSavings)}

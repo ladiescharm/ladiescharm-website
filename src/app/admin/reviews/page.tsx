@@ -100,7 +100,7 @@ export default async function AdminReviewsPage({
                           {Array.from({ length: 5 }).map((_, i) => (
                             <Star
                               key={i}
-                              className={`h-3.5 w-3.5 ${i < review.rating ? "fill-amber-400 text-amber-400" : "text-muted-foreground/30"}`}
+                              className={`h-3.5 w-3.5 ${i < review.rating ? "fill-star text-star" : "text-muted-foreground/30"}`}
                             />
                           ))}
                         </div>
@@ -108,8 +108,8 @@ export default async function AdminReviewsPage({
                           variant="outline"
                           className={
                             review.source === "daraz"
-                              ? "text-[10px] py-0 h-4 border-blue-500/40 text-blue-600 gap-1"
-                              : "text-[10px] py-0 h-4 border-green-600/40 text-green-700 gap-1"
+                              ? "text-[10px] py-0 h-4 border-info-border text-info gap-1"
+                              : "text-[10px] py-0 h-4 border-success/40 text-success gap-1"
                           }
                         >
                           {review.source === "daraz" ? "Daraz" : <><ShieldCheck className="h-3 w-3" /> Verified purchase</>}
@@ -119,7 +119,7 @@ export default async function AdminReviewsPage({
                             href={`https://www.daraz.pk/products/i${review.products.daraz_id}`}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="text-muted-foreground hover:text-blue-600 transition-colors"
+                            className="text-muted-foreground hover:text-info transition-colors"
                             title="View on Daraz"
                           >
                             <ExternalLink className="w-3.5 h-3.5" />

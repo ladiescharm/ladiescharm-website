@@ -39,7 +39,7 @@ export function ReturnOrderButton({ orderId }: { orderId: number }) {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <button className="text-xs font-medium text-orange-600 hover:text-orange-700 transition-colors underline underline-offset-2">
+        <button className="text-xs font-medium text-warning hover:text-warning transition-colors underline underline-offset-2">
           Initiate Return
         </button>
       </DialogTrigger>

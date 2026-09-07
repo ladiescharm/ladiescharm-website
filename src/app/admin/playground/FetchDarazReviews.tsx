@@ -51,7 +51,7 @@ function Stars({ rating }: { rating: string }) {
       {Array.from({ length: 5 }, (_, i) => (
         <Star
           key={i}
-          className={`w-3 h-3 ${i < n ? "fill-amber-400 text-amber-400" : "fill-muted text-muted"}`}
+          className={`w-3 h-3 ${i < n ? "fill-star text-star" : "fill-muted text-muted"}`}
         />
       ))}
       <span className="ml-1">{rating}</span>

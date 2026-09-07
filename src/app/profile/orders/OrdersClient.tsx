@@ -30,11 +30,11 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 /* ── Status config ──────────────────────────────────────────── */
 
 const statusConfig: Record<string, { label: string; className: string; icon: any }> = {
-  confirmed: { label: "Confirmed", className: "text-blue-700 bg-blue-50 border border-blue-200 dark:text-blue-300 dark:bg-blue-500/15 dark:border-blue-500/30", icon: CheckCircle2 },
-  processing: { label: "Processing", className: "text-purple-700 bg-purple-50 border border-purple-200 dark:text-purple-300 dark:bg-purple-500/15 dark:border-purple-500/30", icon: Package },
-  shipped: { label: "Shipped", className: "text-indigo-700 bg-indigo-50 border border-indigo-200 dark:text-indigo-300 dark:bg-indigo-500/15 dark:border-indigo-500/30", icon: Truck },
-  delivered: { label: "Delivered", className: "text-green-700 bg-green-50 border border-green-200 dark:text-green-300 dark:bg-green-500/15 dark:border-green-500/30", icon: MapPin },
-  return_requested: { label: "Return Requested", className: "text-orange-700 bg-orange-50 border border-orange-200", icon: RefreshCcw },
+  confirmed: { label: "Confirmed", className: "text-info bg-info-soft border border-info-border", icon: CheckCircle2 },
+  processing: { label: "Processing", className: "text-violet bg-violet-soft border border-violet-border", icon: Package },
+  shipped: { label: "Shipped", className: "text-indigo bg-indigo-soft border border-indigo-border", icon: Truck },
+  delivered: { label: "Delivered", className: "text-success bg-success-soft border border-success-border", icon: MapPin },
+  return_requested: { label: "Return Requested", className: "text-warning bg-warning-soft border border-warning-border", icon: RefreshCcw },
   returned: { label: "Returned", className: "text-muted-foreground bg-muted border border-border", icon: RefreshCcw },
   cancelled_by_admin: { label: "Cancelled by Store", className: "text-destructive bg-destructive/10 border border-destructive/20", icon: XCircle },
   cancelled_by_customer: { label: "Cancelled by You", className: "text-destructive bg-destructive/10 border border-destructive/20", icon: XCircle },
@@ -268,7 +268,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                           href={getPostExTrackingUrl(order.tracking_number)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="text-xs font-mono font-bold text-rose-600 hover:underline"
+                          className="text-xs font-mono font-bold text-primary hover:underline"
                         >
                           {order.tracking_number}
                         </a>
@@ -392,10 +392,10 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                     </div>
                   ) : ["returned", "return_requested"].includes(order.status) ? (
                     <div className="flex items-center gap-2.5">
-                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-orange-100">
-                        <RefreshCcw className="h-3.5 w-3.5 text-orange-600" />
+                      <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-warning-soft">
+                        <RefreshCcw className="h-3.5 w-3.5 text-warning" />
                       </div>
-                      <p className="text-xs font-medium text-orange-600">
+                      <p className="text-xs font-medium text-warning">
                         {order.status === "return_requested"
                           ? existingReturn?.status === "approved"
                             ? "Return Approved — Pickup Scheduled"
@@ -411,7 +411,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                     <div className="relative pt-2">
                       <div className="absolute left-0 top-5 h-0.5 w-full rounded-full bg-border/50" />
                       <div
-                        className="absolute left-0 top-5 h-0.5 rounded-full bg-green-500 transition-all duration-500"
+                        className="absolute left-0 top-5 h-0.5 rounded-full bg-success transition-all duration-500"
                         style={{
                           width: `${currentStep === 0 ? 0 : (currentStep / (timelineSteps.length - 1)) * 100}%`,
                         }}
@@ -425,9 +425,9 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                             <div key={step.key} className="flex flex-col items-center gap-2">
                               <div
                                 className={`z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors ${isCompleted
-                                    ? "border-green-500 bg-green-500 text-white"
+                                    ? "border-success bg-success text-white"
                                     : "border-border bg-card text-muted-foreground/50"
-                                  } ${isCurrent ? "ring-4 ring-green-500/20" : ""}`}
+                                  } ${isCurrent ? "ring-4 ring-success/20" : ""}`}
                               >
                                 <StepIcon className="h-3 w-3" />
                               </div>

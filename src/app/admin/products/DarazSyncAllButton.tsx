@@ -87,7 +87,7 @@ export function DarazSyncAllButton() {
         {running ? label : "Sync Daraz"}
       </Button>
       {running && (
-        <span className="text-[11px] text-amber-600 font-medium">
+        <span className="text-[11px] text-warning font-medium">
           Don&apos;t close this tab until syncing finishes.
         </span>
       )}

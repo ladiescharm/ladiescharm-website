@@ -277,12 +277,12 @@ export function CategorySidebar({
               </span>
             )}
             {currentStock === "in_stock" && (
-              <span className="text-[11px] bg-card border border-border/60 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-md shadow-2xs font-medium">
+              <span className="text-[11px] bg-card border border-border/60 text-success px-2 py-0.5 rounded-md shadow-2xs font-medium">
                 In Stock Only
               </span>
             )}
             {currentStock === "out_of_stock" && (
-              <span className="text-[11px] bg-card border border-border/60 text-rose-700 dark:text-rose-300 px-2 py-0.5 rounded-md shadow-2xs font-medium">
+              <span className="text-[11px] bg-card border border-border/60 text-danger px-2 py-0.5 rounded-md shadow-2xs font-medium">
                 Out of Stock
               </span>
             )}

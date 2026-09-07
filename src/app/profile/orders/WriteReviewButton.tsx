@@ -139,7 +139,7 @@ export function WriteReviewButton({
                 >
                   <Star
                     className={`w-7 h-7 ${star <= (hoverRating || rating)
-                        ? "fill-yellow-400 text-yellow-400"
+                        ? "fill-star text-star"
                         : "fill-transparent text-muted-foreground/30"
                       }`}
                   />

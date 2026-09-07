@@ -324,16 +324,16 @@ export function CreateCustomOrderModal({
               <div
                 className={`text-xs p-2.5 rounded-lg flex items-center gap-2 ${
                   lookupMessage.type === "success"
-                    ? "bg-emerald-500/10 text-emerald-800 border border-emerald-200"
+                    ? "bg-success-soft text-success border border-success-border"
                     : lookupMessage.type === "error"
-                    ? "bg-rose-500/10 text-rose-800 border border-rose-200"
-                    : "bg-blue-50 text-blue-800 border border-blue-200"
+                    ? "bg-danger-soft text-danger border border-danger-border"
+                    : "bg-info-soft text-info border border-info-border"
                 }`}
               >
                 {lookupMessage.type === "success" ? (
-                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                 ) : (
-                  <AlertCircle className="w-4 h-4 text-blue-600 shrink-0" />
+                  <AlertCircle className="w-4 h-4 text-info shrink-0" />
                 )}
                 <span>{lookupMessage.text}</span>
               </div>
@@ -508,7 +508,7 @@ export function CreateCustomOrderModal({
                   <Truck className="w-4 h-4 text-primary" />
                   <span>Shipping Cost Calculator</span>
                   {calculatedShippingCost === 0 && subtotal > 0 && (
-                    <span className="bg-emerald-100 text-emerald-800 text-[10px] font-semibold px-2 py-0.5 rounded-full">
+                    <span className="bg-success-soft text-success text-[10px] font-semibold px-2 py-0.5 rounded-full">
                       Free Shipping Threshold Met
                     </span>
                   )}

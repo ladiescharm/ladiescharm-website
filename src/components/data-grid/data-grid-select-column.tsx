@@ -38,7 +38,7 @@ function DataGridSelectHitbox({
         htmlFor={htmlFor}
         className={cn(
           "absolute inset-0 cursor-pointer",
-          debug && "border border-red-500 border-dashed bg-red-500/20",
+          debug && "border border-danger border-dashed bg-danger-soft",
         )}
       />
     </div>

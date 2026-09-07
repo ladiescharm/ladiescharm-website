@@ -56,8 +56,8 @@ export default function ForgotPasswordPage() {
       </div>
 
       {sent && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-foreground">
-          <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-600" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-success-border bg-success-soft p-4 text-sm text-foreground">
+          <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-success" />
           <p>
             If an account exists for that email, a password reset link has
             been sent. Please check your inbox.

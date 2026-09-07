@@ -218,7 +218,7 @@ export function Header({
                       </DropdownMenuItem>
                       <DropdownMenuSeparator />
                       <DropdownMenuItem asChild>
-                        <LogoutButton returnTo={pathname} className="cursor-pointer flex w-full items-center text-red-600 focus:text-red-600">
+                        <LogoutButton returnTo={pathname} className="cursor-pointer flex w-full items-center text-danger focus:text-danger">
                           <LogOut className="mr-2 h-4 w-4" />
                           <span>Log out</span>
                         </LogoutButton>

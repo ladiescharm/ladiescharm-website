@@ -85,7 +85,7 @@ function SuccessContent() {
   return (
     <div className="min-h-screen bg-background">
       {/* Decorative top gradient bar */}
-      <div className="h-1.5 bg-linear-to-r from-green-400 via-emerald-500 to-green-400" />
+      <div className="h-1.5 bg-linear-to-r from-success via-success to-success" />
 
       <div className="flex items-center justify-center px-4 py-12 lg:py-20">
         <div className="max-w-lg w-full space-y-8">
@@ -93,11 +93,11 @@ function SuccessContent() {
           <div className="text-center space-y-5">
             {/* Animated success icon */}
             <div className="relative mx-auto w-28 h-28">
-              <div className="absolute inset-0 rounded-full bg-green-200/50 animate-ping opacity-20" />
-              <div className="absolute -inset-3 rounded-full bg-linear-to-br from-green-100/60 to-emerald-50/40 blur-md" />
-              <div className="relative w-28 h-28 rounded-full bg-linear-to-br from-green-50 to-emerald-50 border-2 border-green-200/80 flex items-center justify-center shadow-lg shadow-green-100/50">
+              <div className="absolute inset-0 rounded-full bg-success-border/50 animate-ping opacity-20" />
+              <div className="absolute -inset-3 rounded-full bg-linear-to-br from-success-soft/60 to-success-soft/40 blur-md" />
+              <div className="relative w-28 h-28 rounded-full bg-linear-to-br from-success-soft to-success-soft border-2 border-success-border/80 flex items-center justify-center shadow-lg shadow-success-soft/50">
                 <CheckCircle2
-                  className="w-14 h-14 text-green-500"
+                  className="w-14 h-14 text-success"
                   strokeWidth={1.5}
                 />
               </div>
@@ -120,11 +120,11 @@ function SuccessContent() {
           {/* Order details card */}
           <div className="bg-card rounded-2xl border border-border/50 shadow-sm overflow-hidden">
             {/* Card header */}
-            <div className="bg-linear-to-r from-green-50 to-emerald-50/50 px-6 py-4 border-b border-green-100/50">
+            <div className="bg-linear-to-r from-success-soft to-success-soft/50 px-6 py-4 border-b border-success-border/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-card border border-green-200/50 flex items-center justify-center shadow-sm">
-                    <ShoppingBag className="w-5 h-5 text-green-600" />
+                  <div className="w-10 h-10 rounded-xl bg-card border border-success-border/50 flex items-center justify-center shadow-sm">
+                    <ShoppingBag className="w-5 h-5 text-success" />
                   </div>
                   <div>
                     <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">
@@ -160,8 +160,8 @@ function SuccessContent() {
                   <p className="text-[11px] text-muted-foreground uppercase tracking-wider">
                     Status
                   </p>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200 dark:bg-green-500/15 dark:text-green-300 dark:border-green-500/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block animate-pulse" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-success-soft text-success border border-success-border">
+                    <span className="w-1.5 h-1.5 rounded-full bg-success inline-block animate-pulse" />
                     {orderStatus}
                   </span>
                 </div>
@@ -176,7 +176,7 @@ function SuccessContent() {
               </div>
 
               {trackingNumber && (
-                <div className="p-3 bg-rose-500/50 rounded-xl border border-rose-100 flex items-center justify-between">
+                <div className="p-3 bg-primary/15 rounded-xl border border-primary/25 flex items-center justify-between">
                   <div className="flex items-center gap-2">
                     <Truck className="w-4 h-4 text-primary" />
                     <span className="text-xs font-medium text-foreground">
@@ -188,7 +188,7 @@ function SuccessContent() {
                     href={getPostExTrackingUrl(trackingNumber)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs font-mono font-semibold text-rose-700 dark:text-rose-300 bg-card px-2 py-0.5 rounded border border-rose-200 hover:underline"
+                    className="text-xs font-mono font-semibold text-primary bg-card px-2 py-0.5 rounded border border-primary/25 hover:underline"
                   >
                     {trackingNumber}
                   </a>
@@ -233,14 +233,14 @@ function SuccessContent() {
                       <div
                         className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                           step.active
-                            ? "bg-green-100 border border-green-200"
+                            ? "bg-success-soft border border-success-border"
                             : "bg-muted border border-border/50"
                         }`}
                       >
                         <step.icon
                           className={`w-4 h-4 ${
                             step.active
-                              ? "text-green-600"
+                              ? "text-success"
                               : "text-muted-foreground/50"
                           }`}
                         />

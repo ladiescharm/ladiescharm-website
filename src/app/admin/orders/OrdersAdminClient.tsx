@@ -61,14 +61,14 @@ function matchesTab(order: any, tabId: string) {
 // needs attention (refund pending).
 
 const STATUS_STYLES: Record<string, string> = {
-  confirmed: "bg-sky-50 text-sky-800 border-sky-200",
-  processing: "bg-amber-50 text-amber-800 border-amber-200",
-  shipped: "bg-indigo-50 text-indigo-800 border-indigo-200",
-  delivered: "bg-emerald-500/10 text-emerald-800 border-emerald-200",
-  return_requested: "bg-orange-50 text-orange-800 border-orange-200",
-  returned: "bg-orange-50 text-orange-800 border-orange-200",
-  cancelled_by_admin: "bg-red-50 text-red-800 border-red-200",
-  cancelled_by_customer: "bg-red-50 text-red-800 border-red-200",
+  confirmed: "bg-info-soft text-info border-info-border",
+  processing: "bg-warning-soft text-warning border-warning-border",
+  shipped: "bg-indigo-soft text-indigo border-indigo-border",
+  delivered: "bg-success-soft text-success border-success-border",
+  return_requested: "bg-warning-soft text-warning border-warning-border",
+  returned: "bg-warning-soft text-warning border-warning-border",
+  cancelled_by_admin: "bg-danger-soft text-danger border-danger-border",
+  cancelled_by_customer: "bg-danger-soft text-danger border-danger-border",
 };
 
 function StatusPill({ order }: { order: any }) {
@@ -79,7 +79,7 @@ function StatusPill({ order }: { order: any }) {
         {toTitleCase(order.status.replace(/_/g, " "))}
       </span>
       {order.payment_status === "refund_pending" && (
-        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-rose-500/10 text-rose-800 border-rose-200 whitespace-nowrap">
+        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-danger-soft text-danger border-danger-border whitespace-nowrap">
           Refund Pending
         </span>
       )}
@@ -482,7 +482,7 @@ function OrderRow({
 
       {!isExpanded && order.returns && order.returns.length > 0 && (
         <div className="px-5 pb-3 -mt-1">
-          <span className="text-[11px] font-semibold uppercase tracking-wider text-orange-700 bg-orange-50 border border-orange-200 rounded-full px-2 py-0.5">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-warning bg-warning-soft border border-warning-border rounded-full px-2 py-0.5">
             Return: {order.returns[0].status}
           </span>
         </div>
@@ -611,14 +611,14 @@ function OrderRow({
                 {Number(order.discount_amount) > 0 && (
                   <>
                     <span className="mx-1.5 text-muted-foreground">·</span>
-                    <span className="text-emerald-600">Discount −{formatPrice(order.discount_amount)}</span>
+                    <span className="text-success">Discount −{formatPrice(order.discount_amount)}</span>
                   </>
                 )}
               </p>
               <p className="text-sm font-semibold">Total {formatPrice(order.total)}</p>
 
               {pricingCheck?.mismatch && (
-                <p className="flex items-center gap-1.5 text-[11px] text-amber-700 bg-amber-50 border border-amber-200 rounded-md px-2 py-1 mt-1">
+                <p className="flex items-center gap-1.5 text-[11px] text-warning bg-warning-soft border border-warning-border rounded-md px-2 py-1 mt-1">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
                   Recalculated total is ~{formatPrice(pricingCheck.estimatedTotal)} — worth a second look.
                 </p>

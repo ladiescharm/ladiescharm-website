@@ -1359,8 +1359,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               isOutOfStock
                 ? "bg-primary/10 text-primary"
                 : isLowStock
-                  ? "bg-amber-500/10 text-amber-700"
-                  : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  ? "bg-warning-soft text-warning"
+                  : "bg-success-soft text-success"
             }`}
           >
             {isOutOfStock

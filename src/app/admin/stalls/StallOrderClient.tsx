@@ -812,7 +812,7 @@ export function StallOrderClient() {
                 </div>
 
                 {numDiscount > 0 && (
-                  <div className="flex justify-between text-emerald-600 font-medium">
+                  <div className="flex justify-between text-success font-medium">
                     <span>Discount ({numDiscountPercent}%)</span>
                     <span className="tabular-nums">-{formatRs(numDiscount)}</span>
                   </div>

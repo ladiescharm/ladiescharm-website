@@ -48,7 +48,7 @@ export default async function ShippingPage() {
               <ul className="space-y-2">
                 <li className="flex justify-between">
                   <span>Orders {formatPrice(config.freeShippingThreshold)} and above</span>
-                  <strong className="text-green-600">Free Shipping</strong>
+                  <strong className="text-success">Free Shipping</strong>
                 </li>
                 {hasDiscountTier && (
                   <li className="flex justify-between">

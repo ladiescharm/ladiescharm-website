@@ -33,7 +33,7 @@ export default async function AdminDashboardPage() {
             <div className="flex items-baseline gap-2">
               <p className="text-2xl font-bold text-foreground tabular-nums">{fmt(data.thisMonthRevenue)}</p>
               {data.revenueGrowth !== null && (
-                <span className={`flex items-center text-xs font-medium gap-0.5 ${growthPositive ? "text-green-600" : "text-destructive"}`}>
+                <span className={`flex items-center text-xs font-medium gap-0.5 ${growthPositive ? "text-success" : "text-destructive"}`}>
                   {growthPositive ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
                   {Math.abs(data.revenueGrowth).toFixed(1)}%
                 </span>
@@ -51,7 +51,7 @@ export default async function AdminDashboardPage() {
 
           {/* Confirmed (newly placed, not yet in processing) */}
           <div>
-            <p className={`text-2xl font-bold tabular-nums ${data.confirmedOrders > 0 ? "text-blue-600" : "text-foreground"}`}>
+            <p className={`text-2xl font-bold tabular-nums ${data.confirmedOrders > 0 ? "text-info" : "text-foreground"}`}>
               {data.confirmedOrders}
             </p>
             <p className="text-xs text-muted-foreground mt-1">Confirmed Orders</p>
@@ -64,10 +64,10 @@ export default async function AdminDashboardPage() {
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-5">Order Pipeline</p>
         <div className="grid grid-cols-5 gap-6">
           {[
-            { label: "Confirmed",  value: data.confirmedOrders,  className: "text-blue-600" },
-            { label: "Processing", value: data.processingOrders, className: "text-purple-600" },
-            { label: "Shipped",    value: data.shippedOrders,    className: "text-indigo-600" },
-            { label: "Delivered",  value: data.deliveredOrders,  className: "text-green-700" },
+            { label: "Confirmed",  value: data.confirmedOrders,  className: "text-info" },
+            { label: "Processing", value: data.processingOrders, className: "text-violet" },
+            { label: "Shipped",    value: data.shippedOrders,    className: "text-indigo" },
+            { label: "Delivered",  value: data.deliveredOrders,  className: "text-success" },
             { label: "Cancelled",  value: data.cancelledOrders,  className: "text-destructive" },
           ].map(({ label, value, className }) => (
             <div key={label} className="border-l-2 border-border pl-4">

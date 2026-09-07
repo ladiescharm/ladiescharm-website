@@ -35,7 +35,7 @@ export function CustomOrderBanner() {
                 <Gem className="w-4 h-4 text-primary" /> Handcrafted with Precision
               </span>
               <span className="flex items-center gap-1.5">
-                <ShieldCheck className="w-4 h-4 text-emerald-600" /> Premium Quality Guarantee
+                <ShieldCheck className="w-4 h-4 text-success" /> Premium Quality Guarantee
               </span>
               <span className="flex items-center gap-1.5">
                 <HeartHandshake className="w-4 h-4 text-primary" /> Direct WhatsApp Order

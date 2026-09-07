@@ -100,7 +100,7 @@ export function AdminOrderCourierControls({
           label="Book PostEx"
           loadingLabel="Booking..."
           loading={pending === "book"}
-          className="text-rose-800 bg-rose-500/10 border-rose-200 hover:bg-rose-100"
+          className="text-primary bg-primary/10 border-primary/20 hover:bg-primary/15"
           onClick={() =>
             run(
               "book",
@@ -120,7 +120,7 @@ export function AdminOrderCourierControls({
           label="Cancel PostEx"
           loadingLabel="Cancelling..."
           loading={pending === "cancelPostex"}
-          className="text-red-700 bg-red-50 border-red-200 hover:bg-red-100"
+          className="text-danger bg-danger-soft border-danger-border hover:bg-danger-soft"
           onClick={() =>
             run(
               "cancelPostex",
@@ -140,7 +140,7 @@ export function AdminOrderCourierControls({
           label="Rebook PostEx"
           loadingLabel="Rebooking..."
           loading={pending === "rebook"}
-          className="text-orange-800 bg-orange-50 border-orange-200 hover:bg-orange-100"
+          className="text-warning bg-warning-soft border-warning-border hover:bg-warning-soft"
           onClick={() =>
             run(
               "rebook",
@@ -181,7 +181,7 @@ export function AdminOrderCourierControls({
           label="Resend Delivered Email"
           loadingLabel="Sending..."
           loading={pending === "resendDeliveredEmail"}
-          className="text-sky-800 bg-sky-50 border-sky-200 hover:bg-sky-100"
+          className="text-info bg-info-soft border-info-border hover:bg-info-soft"
           onClick={() =>
             run(
               "resendDeliveredEmail",
@@ -198,7 +198,7 @@ export function AdminOrderCourierControls({
         loadingLabel="Syncing..."
         loading={pending === "syncDaraz"}
         disabled={stockSynced}
-        className="text-indigo-800 bg-indigo-50 border-indigo-200 hover:bg-indigo-100"
+        className="text-indigo bg-indigo-soft border-indigo-border hover:bg-indigo-soft"
         onClick={() =>
           run(
             "syncDaraz",
@@ -258,7 +258,7 @@ export function AdminReturnControls({
 
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <span className="text-[11px] font-semibold uppercase tracking-wider text-orange-700 bg-orange-50 border border-orange-200 rounded-full px-2 py-0.5">
+      <span className="text-[11px] font-semibold uppercase tracking-wider text-warning bg-warning-soft border border-warning-border rounded-full px-2 py-0.5">
         Return: {ret.status}
       </span>
 
@@ -268,7 +268,7 @@ export function AdminReturnControls({
           label="Book Return (Reverse)"
           loadingLabel="Booking..."
           loading={pending === "bookReturn"}
-          className="text-orange-800 bg-orange-50 border-orange-200 hover:bg-orange-100"
+          className="text-warning bg-warning-soft border-warning-border hover:bg-warning-soft"
           onClick={() =>
             run(
               "bookReturn",
@@ -291,7 +291,7 @@ export function AdminReturnControls({
           label="Reject Return"
           loadingLabel="Rejecting..."
           loading={pending === "rejectReturn"}
-          className="text-red-700 bg-red-50 border-red-200 hover:bg-red-100"
+          className="text-danger bg-danger-soft border-danger-border hover:bg-danger-soft"
           onClick={() =>
             run(
               "rejectReturn",
@@ -348,7 +348,7 @@ export function AdminPaymentControls({
       label="Process Refund"
       loadingLabel="Processing..."
       loading={pending}
-      className="text-emerald-800 bg-emerald-500/10 border-emerald-200 hover:bg-emerald-100"
+      className="text-success bg-success-soft border-success-border hover:bg-success-soft"
       onClick={handleClick}
     />
   );

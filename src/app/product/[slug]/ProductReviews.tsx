@@ -14,7 +14,7 @@ function Stars({ rating, size = "w-4 h-4" }: { rating: number; size?: string }) 
         <Star
           key={star}
           className={`${size} ${star <= Math.round(rating)
-            ? "fill-yellow-400 text-yellow-400"
+            ? "fill-star text-star"
             : "fill-transparent text-muted-foreground/30"
             }`}
         />
@@ -243,7 +243,7 @@ export function ProductReviews({
                       <span className="w-6 shrink-0 text-left">{star}★</span>
                       <div className="h-1.5 flex-1 rounded-full bg-border/60 overflow-hidden">
                         <div
-                          className="h-full rounded-full bg-yellow-400"
+                          className="h-full rounded-full bg-star"
                           style={{ width: `${pct}%` }}
                         />
                       </div>
@@ -329,7 +329,7 @@ export function ProductReviews({
                     <span className="text-[11px] text-muted-foreground">
                       {timeAgo(review.created_at)}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-medium text-green-700 border border-green-200 w-fit dark:bg-green-500/15 dark:text-green-300 dark:border-green-500/30">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[10px] font-medium text-success border border-success-border w-fit">
                       <BadgeCheck className="h-3 w-3" />
                       Verified Purchase
                     </span>

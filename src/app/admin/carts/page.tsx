@@ -1,22 +1,14 @@
 import { Users, ShoppingCart } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ProductRow } from "@/components/ui/ProductRow";
 import { getAdminCarts } from "./actions";
-
-function fmt(n: number) {
-  return "Rs. " + Math.round(n).toLocaleString("en-PK");
-}
+import { formatPrice } from "@/lib/utils";
 
 function itemUnitPrice(item: any) {
   const variant = item.product_variants;
   if (variant) return variant.special_price ?? variant.price ?? 0;
   const product = item.products;
   return product?.special_price ?? product?.price ?? 0;
-}
-
-function itemLabel(item: any) {
-  const name = item.products?.name ?? "Unknown product";
-  const sku = item.product_variants?.sku;
-  return sku ? `${name} (${sku})` : name;
 }
 
 export default async function AdminCartsPage() {
@@ -62,7 +54,7 @@ export default async function AdminCartsPage() {
           <p className="text-xs text-muted-foreground mt-1">From Guest Accounts</p>
         </div>
         <div>
-          <p className="text-2xl font-bold text-foreground tabular-nums">{fmt(totalCartValue)}</p>
+          <p className="text-2xl font-bold text-foreground tabular-nums">{formatPrice(totalCartValue)}</p>
           <p className="text-xs text-muted-foreground mt-1">Total Cart Value</p>
         </div>
       </div>
@@ -104,19 +96,43 @@ export default async function AdminCartsPage() {
                 </div>
               </TableCell>
               <TableCell>
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-1">
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
                   <ShoppingCart className="h-3 w-3" />
                   {cart.itemCount} item{cart.itemCount !== 1 ? "s" : ""}
                 </div>
-                <ul className="space-y-0.5">
-                  {cart.items.map((item: any) => (
-                    <li key={item.id} className="text-xs text-muted-foreground">
-                      {item.quantity}× {itemLabel(item)}
-                    </li>
-                  ))}
-                </ul>
+                <div className="space-y-2 min-w-[240px]">
+                  {cart.items.map((item: any) => {
+                    const variantImages = item.product_variants?.variant_images
+                      ?.slice()
+                      ?.sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+                      ?.map((vi: any) => vi.image_url);
+                    const imgUrl = (variantImages && variantImages[0]) || item.products?.product_images?.[0]?.image_url;
+                    return (
+                      <ProductRow
+                        key={item.id}
+                        image={imgUrl}
+                        name={item.products?.name ?? "Unknown product"}
+                        slug={item.products?.slug}
+                        variant="compact"
+                        linkProps={{ target: "_blank", rel: "noopener noreferrer" }}
+                        actions={
+                          <div className="text-right shrink-0">
+                            <p className="font-medium text-foreground">
+                              {formatPrice(itemUnitPrice(item))} × {item.quantity}
+                            </p>
+                            <p className="text-muted-foreground font-mono">{formatPrice(itemUnitPrice(item) * item.quantity)}</p>
+                          </div>
+                        }
+                      >
+                        {item.special_note && (
+                          <p className="text-[11px] text-muted-foreground">{item.special_note}</p>
+                        )}
+                      </ProductRow>
+                    );
+                  })}
+                </div>
               </TableCell>
-              <TableCell className="text-sm font-semibold text-foreground tabular-nums">{fmt(cart.subtotal)}</TableCell>
+              <TableCell className="text-sm font-semibold text-foreground tabular-nums">{formatPrice(cart.subtotal)}</TableCell>
               <TableCell className="text-xs text-muted-foreground">
                 {new Date(cart.updated_at).toLocaleString("en-PK", {
                   day: "numeric",

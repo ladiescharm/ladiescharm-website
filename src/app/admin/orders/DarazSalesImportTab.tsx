@@ -186,7 +186,7 @@ export function DarazSalesImportTab() {
         <div className="rounded-lg border border-border bg-background p-5 space-y-2 text-sm">
           <h3 className="font-medium text-foreground">Import Results</h3>
           <div className="flex gap-4 text-muted-foreground">
-            <span className="text-green-600">{result.imported} updated</span>
+            <span className="text-success">{result.imported} updated</span>
             <span>{result.unmatched} unmatched (no website product)</span>
           </div>
           {result.errors.length > 0 && (

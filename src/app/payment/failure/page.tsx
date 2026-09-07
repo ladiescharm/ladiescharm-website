@@ -31,7 +31,7 @@ function FailureContent() {
   return (
     <div className="min-h-screen bg-background">
       {/* Decorative top gradient bar */}
-      <div className="h-1.5 bg-gradient-to-r from-red-300 via-rose-400 to-red-300" />
+      <div className="h-1.5 bg-gradient-to-r from-danger via-danger to-danger" />
 
       <div className="flex items-center justify-center px-4 py-12 lg:py-20">
         <div className="max-w-lg w-full space-y-8">
@@ -39,11 +39,11 @@ function FailureContent() {
           <div className="text-center space-y-5">
             {/* Animated error icon */}
             <div className="relative mx-auto w-28 h-28">
-              <div className="absolute inset-0 rounded-full bg-red-200/40 animate-ping opacity-20" />
-              <div className="absolute -inset-3 rounded-full bg-gradient-to-br from-red-100/50 to-rose-50/30 blur-md" />
-              <div className="relative w-28 h-28 rounded-full bg-gradient-to-br from-red-50 to-rose-50 border-2 border-red-200/80 flex items-center justify-center shadow-lg shadow-red-100/50">
+              <div className="absolute inset-0 rounded-full bg-danger-border/40 animate-ping opacity-20" />
+              <div className="absolute -inset-3 rounded-full bg-gradient-to-br from-danger-soft/50 to-danger-soft/30 blur-md" />
+              <div className="relative w-28 h-28 rounded-full bg-gradient-to-br from-danger-soft to-danger-soft border-2 border-danger-border/80 flex items-center justify-center shadow-lg shadow-danger-soft/50">
                 <XCircle
-                  className="w-14 h-14 text-red-400"
+                  className="w-14 h-14 text-danger"
                   strokeWidth={1.5}
                 />
               </div>
@@ -63,10 +63,10 @@ function FailureContent() {
           {/* Details card */}
           <div className="bg-card rounded-2xl border border-border/50 shadow-sm overflow-hidden">
             {/* Card header */}
-            <div className="bg-gradient-to-r from-red-50 to-rose-50/50 px-6 py-4 border-b border-red-100/50">
+            <div className="bg-gradient-to-r from-danger-soft to-danger-soft/50 px-6 py-4 border-b border-danger-border/50">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-card border border-red-200/50 flex items-center justify-center shadow-sm">
-                  <ShieldAlert className="w-5 h-5 text-red-500" />
+                <div className="w-10 h-10 rounded-xl bg-card border border-danger-border/50 flex items-center justify-center shadow-sm">
+                  <ShieldAlert className="w-5 h-5 text-danger" />
                 </div>
                 <div>
                   <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">
@@ -86,8 +86,8 @@ function FailureContent() {
                   <p className="text-[11px] text-muted-foreground uppercase tracking-wider">
                     Status
                   </p>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30">
-                    <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" />
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-danger-soft text-danger border border-danger-border">
+                    <span className="w-1.5 h-1.5 rounded-full bg-danger inline-block" />
                     Failed
                   </span>
                 </div>
@@ -95,7 +95,7 @@ function FailureContent() {
                   <p className="text-[11px] text-muted-foreground uppercase tracking-wider">
                     Charged
                   </p>
-                  <p className="text-sm font-medium text-green-600">
+                  <p className="text-sm font-medium text-success">
                     Rs. 0.00
                   </p>
                 </div>

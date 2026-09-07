@@ -167,7 +167,7 @@ export function CustomOrderModal({
           ) : !user ? (
             /* Unauthenticated state prompt */
             <div className="py-8 text-center space-y-4">
-              <div className="w-14 h-14 bg-rose-500/10 text-rose-500 rounded-full flex items-center justify-center mx-auto">
+              <div className="w-14 h-14 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto">
                 <LogIn className="w-7 h-7" />
               </div>
               <div>
@@ -200,7 +200,7 @@ export function CustomOrderModal({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="productDetails" className="text-xs font-medium text-foreground">
-                    Product Details & Specifications <span className="text-rose-500">*</span>
+                    Product Details & Specifications <span className="text-primary">*</span>
                   </Label>
                   <Textarea
                     id="productDetails"
@@ -225,7 +225,7 @@ export function CustomOrderModal({
                     <MapPin className="w-3.5 h-3.5 text-primary" />
                     2. Contact & Shipping Details
                   </h4>
-                  <span className="text-[11px] text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
+                  <span className="text-[11px] text-success bg-success-soft px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" /> Logged In
                   </span>
                 </div>
@@ -233,7 +233,7 @@ export function CustomOrderModal({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
                     <Label htmlFor="name" className="text-xs font-medium text-foreground">
-                      Full Name <span className="text-rose-500">*</span>
+                      Full Name <span className="text-primary">*</span>
                     </Label>
                     <Input
                       id="name"
@@ -246,7 +246,7 @@ export function CustomOrderModal({
 
                   <div className="space-y-1.5">
                     <Label htmlFor="phone" className="text-xs font-medium text-foreground">
-                      Phone / WhatsApp Number <span className="text-rose-500">*</span>
+                      Phone / WhatsApp Number <span className="text-primary">*</span>
                     </Label>
                     <Input
                       id="phone"
@@ -268,7 +268,7 @@ export function CustomOrderModal({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="sm:col-span-2 space-y-1.5">
                     <Label htmlFor="address" className="text-xs font-medium text-foreground">
-                      Shipping Address <span className="text-rose-500">*</span>
+                      Shipping Address <span className="text-primary">*</span>
                     </Label>
                     <Input
                       id="address"
@@ -281,7 +281,7 @@ export function CustomOrderModal({
 
                   <div className="space-y-1.5">
                     <Label htmlFor="city" className="text-xs font-medium text-foreground">
-                      City <span className="text-rose-500">*</span>
+                      City <span className="text-primary">*</span>
                     </Label>
                     <Input
                       id="city"
@@ -303,7 +303,7 @@ export function CustomOrderModal({
                   type="submit"
                   disabled={isSubmitting}
                   size="sm"
-                  className="bg-emerald-600 hover:bg-emerald-700 text-white gap-2 font-medium px-5"
+                  className="bg-success hover:bg-success-strong text-white gap-2 font-medium px-5"
                 >
                   <MessageCircle className="w-4 h-4 fill-white/20" />
                   {isSubmitting ? "Processing..." : "Proceed to WhatsApp →"}

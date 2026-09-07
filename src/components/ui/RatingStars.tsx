@@ -18,7 +18,7 @@ export function RatingStars({ rating, size = "w-3.5 h-3.5", className }: RatingS
       </div>
       <div className="absolute inset-y-0 left-0 flex gap-0.5 overflow-hidden" style={{ width: `${pct}%` }}>
         {[1, 2, 3, 4, 5].map((star) => (
-          <Star key={star} className={`${size} shrink-0 fill-amber-400 text-amber-400`} />
+          <Star key={star} className={`${size} shrink-0 fill-star text-star`} />
         ))}
       </div>
     </div>

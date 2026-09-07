@@ -13,9 +13,9 @@ export async function getAdminCarts() {
       `
       id, auth_user_id, created_at, updated_at,
       cart_items(
-        id, quantity,
-        products(id, name, price, special_price),
-        product_variants(id, price, special_price, sku)
+        id, quantity, special_note,
+        products(id, name, price, special_price, slug, product_images(image_url, sort_order)),
+        product_variants(id, price, special_price, sku, variant_images(image_url, sort_order))
       )
     `
     )

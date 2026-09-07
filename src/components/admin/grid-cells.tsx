@@ -135,11 +135,11 @@ export function SelectIdCell<TData>(props: DataGridCellProps<TData>) {
 // ── Status badge cell: reads statusLabel / statusTone off the row ───────────
 
 const TONE_CLASSES: Record<string, string> = {
-  green: "border-green-600/40 text-green-700",
+  green: "border-success/40 text-success",
   red: "border-destructive/40 text-destructive",
-  amber: "border-amber-500/40 text-amber-600",
-  blue: "border-blue-500/40 text-blue-600",
-  purple: "border-purple-500/40 text-purple-600",
+  amber: "border-warning-border text-warning",
+  blue: "border-info-border text-info",
+  purple: "border-violet-border text-violet",
   gray: "border-muted-foreground/40 text-muted-foreground",
 };
 

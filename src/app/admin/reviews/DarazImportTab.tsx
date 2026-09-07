@@ -167,7 +167,7 @@ export function DarazImportTab() {
                     {Array.from({ length: 5 }, (_, j) => (
                       <Star
                         key={j}
-                        className={`w-3 h-3 ${j < (r.overallRating ?? r.productRating ?? 0) ? "fill-amber-400 text-amber-400" : "text-muted"}`}
+                        className={`w-3 h-3 ${j < (r.overallRating ?? r.productRating ?? 0) ? "fill-star text-star" : "text-muted"}`}
                       />
                     ))}
                   </div>
@@ -208,7 +208,7 @@ export function DarazImportTab() {
         <div className="rounded-lg border border-border bg-background p-5 space-y-2 text-sm">
           <h3 className="font-medium text-foreground">Import Results</h3>
           <div className="flex gap-4 text-muted-foreground">
-            <span className="text-green-600">{result.imported} imported</span>
+            <span className="text-success">{result.imported} imported</span>
             <span>{result.skipped} skipped (duplicates)</span>
             <span>{result.unmatched} unmatched (no website product)</span>
           </div>

@@ -233,7 +233,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
                     <Loader2 className="w-4 h-4 animate-spin" />
                   ) : copied ? (
                     <>
-                      <Check className="w-4 h-4 text-emerald-400" /> Copied & Applied at Checkout!
+                      <Check className="w-4 h-4 text-success" /> Copied & Applied at Checkout!
                     </>
                   ) : (
                     <>

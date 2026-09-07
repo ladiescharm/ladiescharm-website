@@ -1050,12 +1050,12 @@ export default function CheckoutPage() {
                   </label>
 
                   {appliedCoupon?.valid ? (
-                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-200 text-xs">
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-success-soft border border-success-border text-xs">
                       <div className="flex items-center gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                        <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                         <div>
-                          <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300 uppercase">{appliedCoupon.code}</span>
-                          <span className="text-emerald-700 dark:text-emerald-300 ml-1.5 font-medium">
+                          <span className="font-mono font-bold text-success uppercase">{appliedCoupon.code}</span>
+                          <span className="text-success ml-1.5 font-medium">
                             (-{formatPrice(discountAmount)})
                           </span>
                         </div>
@@ -1120,7 +1120,7 @@ export default function CheckoutPage() {
                     <span>{formatPrice(subtotal)}</span>
                   </div>
                   {discountAmount > 0 && (
-                    <div className="flex justify-between text-emerald-600 font-medium">
+                    <div className="flex justify-between text-success font-medium">
                       <span className="inline-flex items-center gap-1">
                         <Percent className="w-3.5 h-3.5" /> Discount ({appliedCoupon?.code})
                       </span>
@@ -1138,7 +1138,7 @@ export default function CheckoutPage() {
                       {!shippingBreakdown ? (
                         <span className="text-muted-foreground">—</span>
                       ) : isFreeShipping || shippingBreakdown.isFreeShipping ? (
-                        <span className="text-green-600 font-semibold">Free</span>
+                        <span className="text-success font-semibold">Free</span>
                       ) : (
                         formatPrice(shippingBreakdown.total)
                       )}

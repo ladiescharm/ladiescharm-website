@@ -134,7 +134,7 @@ export function ProductRow({
             </p>
           )}
           {savings > 0 && (
-            <p className="text-[11px] font-medium text-green-700 dark:text-green-400">
+            <p className="text-[11px] font-medium text-success">
               Save {formatPrice(savings)}
             </p>
           )}
@@ -199,7 +199,7 @@ export function ProductRow({
       {leading}
       <div
         style={{ width: imageSize, height: imageSize }}
-        className={`relative overflow-hidden shrink-0 ring-1 ring-inset ring-border/50 ${variant === "compact" ? "rounded-lg bg-secondary" : "rounded-xl bg-secondary"
+        className={`relative overflow-hidden shrink-0 ring-1 ring-inset ring-border/50 max-w-24 max-h-24 sm:max-w-none sm:max-h-none ${variant === "compact" ? "rounded-lg bg-secondary" : "rounded-xl bg-secondary"
           }`}
       >
         {productImage ? (
