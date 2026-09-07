@@ -659,6 +659,7 @@ function OrderRow({
                     image={imgUrl}
                     name={item.product_name}
                     slug={item.products?.slug}
+                    variant="compact"
                     linkProps={{
                       target: "_blank",
                       rel: "noopener noreferrer",

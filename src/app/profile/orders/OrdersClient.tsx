@@ -332,6 +332,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                                 image={imageUrl}
                                 name={item.product_name}
                                 slug={slug}
+                                variant="compact"
                                 actions={
                                   <p className="shrink-0 text-xs font-medium tabular-nums text-foreground">
                                     {formatPrice(item.total_price)}

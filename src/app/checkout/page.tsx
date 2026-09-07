@@ -327,7 +327,8 @@ export default function CheckoutPage() {
     })
     : null;
 
-  const shippingCost = shippingBreakdown?.total ?? 0;
+  const isFreeShipping = appliedCoupon?.valid && appliedCoupon.discountType === "free_shipping";
+  const shippingCost = isFreeShipping ? 0 : (shippingBreakdown?.total ?? 0);
   const discountAmount = appliedCoupon?.valid ? (appliedCoupon.discountAmount || 0) : 0;
   const total = Math.max(0, subtotal + shippingCost - discountAmount);
 
@@ -1018,6 +1019,7 @@ export default function CheckoutPage() {
                       <ProductRow
                         key={item.cartItemId}
                         item={item}
+                        variant="compact"
                         leading={
                           <Checkbox
                             checked={isSelected}
@@ -1135,7 +1137,7 @@ export default function CheckoutPage() {
                     <span>
                       {!shippingBreakdown ? (
                         <span className="text-muted-foreground">—</span>
-                      ) : shippingBreakdown.isFreeShipping ? (
+                      ) : isFreeShipping || shippingBreakdown.isFreeShipping ? (
                         <span className="text-green-600 font-semibold">Free</span>
                       ) : (
                         formatPrice(shippingBreakdown.total)

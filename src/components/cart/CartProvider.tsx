@@ -17,6 +17,7 @@ import {
   removeCartItem,
   clearCartItems,
 } from "@/app/actions/cart";
+import { getItemPricing } from "@/lib/item-pricing";
 
 interface CartContextType {
   items: CartItem[];
@@ -321,7 +322,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = items.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
+    (sum, item) => sum + getItemPricing(item).effectivePrice * item.quantity,
     0
   );
 

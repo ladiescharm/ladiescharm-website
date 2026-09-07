@@ -230,6 +230,7 @@ export interface ShippingCostBreakdown {
   weightKg: number;
   baseRate: number;
   fuelSurcharge: number;
+  fuelSurchargeRate: number;
   flyerSize: FlyerSize;
   flyerCost: number;
   isFragile: boolean;
@@ -304,6 +305,7 @@ export function calculateShippingCost(params: {
     weightKg: params.weightKg,
     baseRate,
     fuelSurcharge,
+    fuelSurchargeRate: config.fuelSurchargeRate,
     flyerSize,
     flyerCost,
     isFragile,

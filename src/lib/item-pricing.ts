@@ -20,7 +20,7 @@ export function getItemPricing(item: CartItem): {
         : null;
     return { effectivePrice, originalPrice };
   }
-  const effectivePrice = item.product.price;
+  const effectivePrice = item.product.special_price ?? item.product.price;
   const originalPrice = item.product.compareAtPrice ?? null;
   return { effectivePrice, originalPrice };
 }

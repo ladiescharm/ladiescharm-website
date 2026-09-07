@@ -24,7 +24,7 @@ export function ShippingBreakdownInfo({ breakdown }: ShippingBreakdownInfoProps)
     // { label: "Zone", value: ZONE_LABELS[breakdown.zone] },
     // { label: "Cart weight", value: `${breakdown.weightKg.toFixed(2)}kg` },
     { label: "Base rate", value: formatPrice(breakdown.baseRate) },
-    { label: `Fuel surcharge (${(breakdown.fuelSurcharge).toFixed(0)}%)`, value: formatPrice(breakdown.fuelSurcharge) },
+    { label: `Fuel surcharge (${(breakdown.fuelSurchargeRate * 100).toFixed(0)}%)`, value: formatPrice(breakdown.fuelSurcharge) },
     ...(breakdown.packagingCost > 0 ? [{ label: "Packaging", value: formatPrice(breakdown.packagingCost) }] : []),
     ...(breakdown.taxRate > 0 ? [{ label: `Tax (${(breakdown.taxRate * 100).toFixed(0)}%)`, value: formatPrice(breakdown.salesTax) }] : []),
     ...(breakdown.discountAmount > 0 ? [{ label: `Discount (${(breakdown.discountRate * 100).toFixed(0)}% off)`, value: `− ${formatPrice(breakdown.discountAmount)}` }] : []),
