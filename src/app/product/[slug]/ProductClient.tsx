@@ -306,7 +306,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       if (types.length === 0) continue;
 
       const label = types
-        .map((t) => allValues[t].join(", "))
+        .map((t) => allValues[t].slice().sort(VALUE_SORTER).join(", "))
         .join(" / ");
 
       blocks.push({
@@ -387,9 +387,13 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     []
   );
 
-  const stopAutoScroll = () => {
-    autoplayPlugin.stop();
-  };
+  // One-way latch: the first manual interaction (thumbnail tap, variant pick,
+  // hero arrow, lightbox open, or drag on the hero itself) takes the autoplay
+  // plugin OUT of the carousel for good. Latched in state instead of calling
+  // plugin.stop() so no remount/re-init/visibility path can ever restart it.
+  const [userInteracted, setUserInteracted] = useState(false);
+  const stopAutoScroll = () => setUserInteracted(true);
+  const carouselPlugins = userInteracted ? [] : [autoplayPlugin];
 
   useEffect(() => {
     if (!mainApi) return;
@@ -425,8 +429,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     };
 
     mainApi.on("select", onSelect);
+    mainApi.on("pointerDown", stopAutoScroll);
     return () => {
       mainApi.off("select", onSelect);
+      mainApi.off("pointerDown", stopAutoScroll);
     };
   }, [mainApi, variantBlocks]);
 
@@ -591,7 +597,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   key={galleryImages.length}
                   setApi={setMainApi}
                   opts={{ loop: true }}
-                  plugins={[autoplayPlugin]}
+                  plugins={carouselPlugins}
                   className="w-full h-full"
                 >
                   <CarouselContent className="ml-0 h-full">
@@ -720,7 +726,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
             {/* Thumbnail strip: [product images][divider][every variant block, in order] */}
             {galleryImages.length > 1 && (
-              <div ref={galleryRef} className="flex items-start gap-1 sm:gap-2 mt-3 sm:mt-4 overflow-x-auto pb-1">
+              <div ref={galleryRef} className="flex items-start mt-3 overflow-x-auto gap-1.5">
                 {baseImages.map((img, idx) => (
                   <button
                     key={`base-${idx}`}
@@ -739,7 +745,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
                 {variantBlocks.length > 0 && (
                   <>
-                    <div className="w-px self-stretch shrink-0 bg-border/70 mx-1" aria-hidden="true" />
+                    <div className="w-px self-stretch shrink-0 bg-border/70 my-2 ml-1.5" aria-hidden="true" />
                     {variantBlocks.map((blockItem, blockIdx) => {
                       const isFirstBlockInView =
                         blockIdx === 0; // used only to decide whether this block gets the scroll-anchor ref
@@ -763,15 +769,15 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                       return (
                         <div
                           key={blockItem.key}
-                          className={`flex flex-col gap-1 shrink-0 rounded-lg border pt-1.5 px-1.5 pb-1.5 transition-colors ${
+                          className={`flex flex-col gap-1 shrink-0 rounded-xl pt-1.5 px-1.5 pb-1.5 transition-colors ${
                             isSelectedBlock
-                              ? "bg-primary/5 border-primary/30"
-                              : "border-transparent"
+                              ? "bg-primary/5 ring-1 ring-inset ring-border"
+                              : "ring-0"
                           }`}
                         >
                           <div
                             ref={isFirstBlockInView ? variantImagesRef : undefined}
-                            className="flex gap-1 sm:gap-2"
+                            className="flex gap-1.5"
                           >
                             {blockItem.images.map((img, imgIdx) => {
                               const galleryIdx = blockItem.startIndex + imgIdx;

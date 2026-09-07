@@ -87,16 +87,23 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
   const variantDataMap: ExistingProductData["variantDataMap"] = {};
   const variantImagesMap: ExistingProductData["variantImagesMap"] = {};
   for (const variant of row.product_variants ?? []) {
-    const optionValues: Record<string, string> = {};
-    for (const vo of variant.variant_options ?? []) {
-      const optionValue = vo.product_option_values;
-      if (!optionValue) continue;
-      const parentOption = unwrapOne(optionValue.product_options);
-      if (!parentOption) continue;
-      optionValues[parentOption.name] = optionValue.value;
+    // Variant keys must be serialized in the SAME property order the form's
+    // combos come in (row.product_options order). variant_options come back in
+    // their own id order, which can differ from the option layout, and
+    // JSON.stringify is key-order-sensitive — a mismatch sends every
+    // variantDataMap[k] lookup to {} and the table renders empty.
+    const combo: Record<string, string> = {};
+    for (const opt of row.product_options ?? []) {
+      if (!opt.name) continue;
+      const match = (variant.variant_options ?? []).find(vo => {
+        const parent = vo.product_option_values?.product_options;
+        return parent && unwrapOne(parent)?.name === opt.name;
+      });
+      const value = match?.product_option_values?.value;
+      if (value != null) combo[opt.name] = value;
     }
 
-    const comboKey = JSON.stringify(optionValues);
+    const comboKey = JSON.stringify(combo);
     variantDataMap[comboKey] = {
       id: variant.id,
       price: variant.price,
@@ -112,7 +119,7 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
     if (imageOptionNames.length > 0) {
       const imageCombo: Record<string, string> = {};
       imageOptionNames.forEach(name => {
-        if (optionValues[name] !== undefined) imageCombo[name] = optionValues[name];
+        if (combo[name] !== undefined) imageCombo[name] = combo[name];
       });
       const imageComboKey = JSON.stringify(imageCombo);
       const images = (variant.variant_images ?? [])
