@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ArrowRight } from "lucide-react";
 import { ProductImage } from "@/components/ui/ProductImage";
 import type { Category } from "@/lib/types";
 
@@ -45,8 +46,8 @@ export function CategoryCard({ category }: CategoryCardProps) {
           <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
             {category.description}
           </p>
-          <span className="inline-block mt-2 text-xs font-medium text-primary group-hover:text-accent-foreground transition-colors">
-            Explore →
+          <span className="inline-flex items-center gap-1 mt-2 text-xs font-medium text-primary group-hover:text-accent-foreground transition-colors">
+            Explore <ArrowRight className="w-3 h-3" />
           </span>
         </div>
       </div>

@@ -16,7 +16,7 @@ import { CategorySidebar } from "@/components/category/CategorySidebar";
 import { CustomOrderBanner } from "@/components/custom-order/CustomOrderBanner";
 import type { Metadata } from "next";
 import type { Product, Category, CategoryWithSubs } from "@/lib/types";
-import { ChevronRight, SearchX, Grid, Filter } from "lucide-react";
+import { ChevronRight, SearchX, Filter, ArrowLeft } from "lucide-react";
 import {
   Sheet,
   SheetContent,
@@ -181,7 +181,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const listingPath = isAllProducts ? "/shop" : `/category/${slug}`;
 
   // 1. Handle "all" slug virtually or fetch specific category
-  let category = isAllProducts
+  const category = isAllProducts
     ? { id: -1, name: "Unveil the Collection", description: "From first sparkle to forever favorite.", parent_id: null, slug: "all" }
     : await getCategoryBySlug(slug);
 
@@ -279,8 +279,6 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   );
 
   // 5. Handle Sidebar and Breadcrumbs navigation data
-  const isTopLevel = category.parent_id === null;
-
   let parentCategory = null;
   if (!isAllProducts && category.parent_id) {
     const topCats = await getTopCategories();
@@ -292,9 +290,6 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const badgeCategories = isAllProducts
     ? await getTopCategories()
     : await getSubcategories(category.id);
-  const siblingCategories =
-    !isTopLevel && category.parent_id ? await getSubcategories(category.parent_id) : [];
-
   const categoriesWithSubs = await getCategoryTree();
 
   // Ancestors of the current category (root first, excluding itself) for the
@@ -493,7 +488,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                     href="/"
                     className="inline-block text-sm font-medium text-foreground hover:text-primary transition-colors px-4 py-2 rounded-full border border-border"
                   >
-                    ← Back to Home
+                    <ArrowLeft className="w-4 h-4 inline-block align-text-bottom mr-1" /> Back to Home
                   </Link>
                 </div>
               </div>

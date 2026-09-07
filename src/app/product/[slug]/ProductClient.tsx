@@ -34,6 +34,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import {
   ChevronRight,
   ChevronLeft,
@@ -49,7 +50,6 @@ import {
   Check,
   Share2,
   ExternalLink,
-  X,
 } from "lucide-react";
 
 // Natural sort: "10" sorts before "2", plain text stays alphabetical.
@@ -92,12 +92,34 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   const [quantity, setQuantity] = useState(1);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const isDescriptionLong = (product.product_description?.length ?? 0) > 240;
-  const [customizations, setCustomizations] = useState<SelectedCustomizations>({});
+  const [heroIndex, setHeroIndex] = useState(0);
+
+  // ─── Default selection: cheapest AVAILABLE variant, seeded once ───
+  // Computed during render (memoized) and used to lazy-initialize the
+  // selection state — no mount effect needed.
+  const defaultVariant = useMemo(() => {
+    if (!product.variants || product.variants.length === 0) return null;
+    const sellable = product.variants.filter((v) => v.stock > 0);
+    const pool = sellable.length > 0 ? sellable : product.variants;
+    return pool.reduce((best, v) => {
+      const vPrice = v.special_price ?? v.price;
+      const bestPrice = best.special_price ?? best.price;
+      return vPrice < bestPrice ? v : best;
+    }, pool[0]);
+  }, [product.variants]);
+
+  const [customizations, setCustomizations] = useState<SelectedCustomizations>(() => {
+    if (!defaultVariant) return {};
+    // Derive customizations from the default variant's own options so the
+    // buttons visually reflect a REAL, resolved variant on first paint.
+    const derived: SelectedCustomizations = {};
+    Object.entries(defaultVariant.options).forEach(([key, value]) => {
+      derived[key.toLowerCase() as keyof SelectedCustomizations] = value;
+    });
+    return derived;
+  });
   const [specialNote, setSpecialNote] = useState("");
   const isWishlisted = isInWishlist(product.id);
-  const [activeVariant, setActiveVariant] = useState<ProductVariant | null>(null);
-  const [hasInitialized, setHasInitialized] = useState(false);
-  const [heroIndex, setHeroIndex] = useState(0);
 
   // Lightbox: separate open/index/zoom state so it can be opened from any
   // thumbnail regardless of what's currently the hero.
@@ -109,57 +131,23 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   const galleryRef = useRef<HTMLDivElement>(null);
   const variantImagesRef = useRef<HTMLDivElement>(null);
 
-  // ─── Initial selection: cheapest AVAILABLE variant, on mount ───
-  useEffect(() => {
-    if (!product.variants || product.variants.length === 0) {
-      setHasInitialized(true);
-      return;
-    }
-
-    const sellable = product.variants.filter((v) => v.stock > 0);
-    const pool = sellable.length > 0 ? sellable : product.variants;
-
-    const cheapest = pool.reduce((best, v) => {
-      const vPrice = v.special_price ?? v.price;
-      const bestPrice = best.special_price ?? best.price;
-      return vPrice < bestPrice ? v : best;
-    }, pool[0]);
-
-    // Derive customizations from the cheapest variant's own options so the
-    // buttons visually reflect a REAL, resolved variant on first paint.
-    const derived: SelectedCustomizations = {};
-    Object.entries(cheapest.options).forEach(([key, value]) => {
-      const typeKey = key.toLowerCase() as keyof SelectedCustomizations;
-      derived[typeKey] = value;
-    });
-
-    setCustomizations(derived);
-    setActiveVariant(cheapest);
-    setHasInitialized(true);
-    // Intentionally run once on mount only — this seeds the default selection,
-    // it should not re-run when `product.variants` reference changes shape later.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // ─── Keep activeVariant in sync whenever customizations change post-init ───
-  useEffect(() => {
-    if (!hasInitialized) return;
-    if (!product.variants || product.variants.length === 0) return;
-
-    const matchingVariant = product.variants.find((v) => {
-      return Object.entries(v.options).every(([key, value]) => {
-        const typeKey = key.toLowerCase();
-        if (customizations[typeKey as keyof SelectedCustomizations]) {
-          return customizations[typeKey as keyof SelectedCustomizations] === value;
-        }
-        return true;
-      });
-    });
-
-    if (matchingVariant) {
-      setActiveVariant(matchingVariant);
-    }
-  }, [customizations, product.variants, hasInitialized]);
+  // ─── Resolve the active variant from the current selection each render ───
+  // Derived, not state, so option clicks flow straight through customizations
+  // without an effect. Falls back to the cheapest default while the current
+  // combo matches no variant (e.g. mid-way through picking options).
+  const matchingVariant =
+    defaultVariant && product.variants?.length
+      ? product.variants.find((v) =>
+          Object.entries(v.options).every(([key, value]) => {
+            const typeKey = key.toLowerCase();
+            if (customizations[typeKey as keyof SelectedCustomizations]) {
+              return customizations[typeKey as keyof SelectedCustomizations] === value;
+            }
+            return true;
+          })
+        )
+      : null;
+  const activeVariant = matchingVariant ?? defaultVariant;
 
   // ─── Cross-option availability: does a combo exist, and if so is it enabled? ───
   // Recomputed on every render since `customizations` changes on every click —
@@ -210,11 +198,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   const isOutOfStock = currentStock < 1;
   const isLowStock = currentStock > 0 && currentStock <= LOW_STOCK_THRESHOLD;
 
-  useEffect(() => {
-    if (currentStock > 0) {
-      setQuantity((q) => Math.min(q, currentStock));
-    }
-  }, [currentStock]);
+  // Quantity never exceeds the current stock — derived during render (the
+  // +/- buttons already clamp state; this only corrects it when the variant's
+  // stock changes, e.g. after switching variants).
+  const effectiveQuantity = currentStock > 0 ? Math.min(quantity, currentStock) : quantity;
 
   const hasDiscount = currentComparePrice && currentComparePrice > currentPrice;
   const discountPercent = hasDiscount
@@ -395,12 +382,13 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   // component just listens for "select" to keep heroIndex/customizations in
   // sync, rather than driving the index itself.
   const [mainApi, setMainApi] = useState<CarouselApi>();
-  const autoplayPlugin = useRef(
-    Autoplay({ delay: 5000, stopOnInteraction: true })
+  const autoplayPlugin = useMemo(
+    () => Autoplay({ delay: 5000, stopOnInteraction: true }),
+    []
   );
 
   const stopAutoScroll = () => {
-    autoplayPlugin.current.stop();
+    autoplayPlugin.stop();
   };
 
   useEffect(() => {
@@ -516,7 +504,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
   const confirmAddToCart = () => {
     setConfirmOpen(false);
-    addItem(product, activeVariant?.id ?? null, quantity, specialNote, customizations);
+    addItem(product, activeVariant?.id ?? null, effectiveQuantity, specialNote, customizations);
   };
 
   const selectedCustomizationsForDisplay = product.customizations.filter((c) =>
@@ -603,7 +591,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   key={galleryImages.length}
                   setApi={setMainApi}
                   opts={{ loop: true }}
-                  plugins={[autoplayPlugin.current]}
+                  plugins={[autoplayPlugin]}
                   className="w-full h-full"
                 >
                   <CarouselContent className="ml-0 h-full">
@@ -1073,19 +1061,19 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
             <div className="hidden lg:flex items-center gap-4 mt-4">
               <div className="flex items-center border border-border rounded-lg">
                 <button
-                  onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                  disabled={quantity <= 1}
+                  onClick={() => setQuantity(Math.max(1, effectiveQuantity - 1))}
+                  disabled={effectiveQuantity <= 1}
                   className="w-10 h-10 flex items-center justify-center hover:bg-muted transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                   aria-label="Decrease quantity"
                 >
                   <Minus className="w-4 h-4" />
                 </button>
                 <span className="w-12 text-center text-sm font-medium">
-                  {quantity}
+                  {effectiveQuantity}
                 </span>
                 <button
                   onClick={() => setQuantity((q) => Math.min(currentStock, q + 1))}
-                  disabled={quantity >= currentStock}
+                  disabled={effectiveQuantity >= currentStock}
                   className="w-10 h-10 flex items-center justify-center hover:bg-muted transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                   aria-label="Increase quantity"
                 >
@@ -1228,19 +1216,19 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
         <div className="flex items-center gap-3">
           <div className="flex items-center border border-border rounded-lg shrink-0">
             <button
-              onClick={() => setQuantity(Math.max(1, quantity - 1))}
-              disabled={quantity <= 1}
+              onClick={() => setQuantity(Math.max(1, effectiveQuantity - 1))}
+              disabled={effectiveQuantity <= 1}
               className="w-9 h-9 flex items-center justify-center hover:bg-muted transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               aria-label="Decrease quantity"
             >
               <Minus className="w-3.5 h-3.5" />
             </button>
             <span className="w-8 text-center text-sm font-medium">
-              {quantity}
+              {effectiveQuantity}
             </span>
             <button
               onClick={() => setQuantity((q) => Math.min(currentStock, q + 1))}
-              disabled={quantity >= currentStock}
+              disabled={effectiveQuantity >= currentStock}
               className="w-9 h-9 flex items-center justify-center hover:bg-muted transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               aria-label="Increase quantity"
             >
@@ -1269,71 +1257,23 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       </div>
 
       {/* Zoomable image lightbox */}
-      {lightboxOpen && lightboxImages[lightboxIndex] && (
-        <div
-          className="fixed inset-0 z-50 bg-charcoal/80 flex items-center justify-center p-8 cursor-zoom-out"
-          onClick={closeLightbox}
-          onKeyDown={(e) => {
-            if (e.key === "Escape") closeLightbox();
-            if (e.key === "ArrowLeft") goToPrevImage();
-            if (e.key === "ArrowRight") goToNextImage();
-          }}
-          tabIndex={-1}
-          ref={(el) => el?.focus()}
-        >
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              closeLightbox();
-            }}
-            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-card text-foreground hover:bg-card/90 shadow-lg flex items-center justify-center transition-colors z-10"
-            aria-label="Close"
-          >
-            <X className="w-5 h-5" />
-          </button>
-          {lightboxImages.length > 1 && (
-            <>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  goToPrevImage();
-                }}
-                className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-card/10 hover:bg-card/20 flex items-center justify-center transition-colors z-10"
-                aria-label="Previous image"
-              >
-                <ChevronRight className="w-5 h-5 text-white rotate-180" />
-              </button>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  goToNextImage();
-                }}
-                className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-card/10 hover:bg-card/20 flex items-center justify-center transition-colors z-10"
-                aria-label="Next image"
-              >
-                <ChevronRight className="w-5 h-5 text-white" />
-              </button>
-            </>
-          )}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={lightboxImages[lightboxIndex]}
-            alt={product.name}
-            draggable={false}
-            onClick={(e) => e.stopPropagation()}
-            className="max-w-full max-h-full object-contain rounded-xl shadow-2xl select-none"
-          />
-        </div>
-      )}
+      <ImageLightbox
+        open={lightboxOpen}
+        onClose={closeLightbox}
+        src={lightboxImages[lightboxIndex]}
+        alt={product.name}
+        onPrev={lightboxImages.length > 1 ? goToPrevImage : undefined}
+        onNext={lightboxImages.length > 1 ? goToNextImage : undefined}
+      />
 
       {/* Add-to-cart confirmation — shows the exact variant + stock before
           committing. "Go back & change" closes it so the shopper can adjust
           the selection; only the confirm button actually adds to the cart. */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-sm">
-          <DialogHeader className="text-left">
-            <DialogTitle className="font-heading text-lg text-foreground">Confirm your selection</DialogTitle>
-            <DialogDescription className="text-xs text-foreground/60">
+          <DialogHeader>
+            <DialogTitle>Confirm your selection</DialogTitle>
+            <DialogDescription>
               Review the variant before adding it to your cart.
             </DialogDescription>
           </DialogHeader>
@@ -1373,19 +1313,17 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 : "In stock."}
           </div>
 
-          <DialogFooter className="sm:justify-stretch gap-2 mt-1">
+          <DialogFooter>
             <Button
               type="button"
               variant="outline"
               onClick={() => setConfirmOpen(false)}
-              className="flex-1 py-2 border-foreground/20 text-foreground/70 hover:text-foreground"
             >
               Go back & change
             </Button>
             <Button
               type="button"
               variant="default"
-              className="flex-1 py-2"
               onClick={confirmAddToCart}
             >
               <ShoppingBag className="w-4 h-4 mr-2" />
@@ -1398,9 +1336,9 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       {/* Share modal */}
       <Dialog open={shareOpen} onOpenChange={setShareOpen}>
         <DialogContent className="sm:max-w-sm">
-          <DialogHeader className="text-left">
-            <DialogTitle className="font-heading text-lg text-foreground">Share this product</DialogTitle>
-            <p className="text-xs text-foreground/60 mt-0.5">Choose a platform to share</p>
+          <DialogHeader>
+            <DialogTitle>Share this product</DialogTitle>
+            <DialogDescription>Choose a platform to share</DialogDescription>
           </DialogHeader>
           <div className="grid grid-cols-3 gap-3 pt-1">
             {[

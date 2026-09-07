@@ -13,6 +13,16 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { Truck, Loader2, RotateCcw, XCircle, Ban, RefreshCcw, Undo2, StickyNote, Mail, RefreshCw, CheckCircle2 } from "lucide-react";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   bookOrderWithPostEx,
   cancelPostexBooking,
   rebookPostex,
@@ -31,13 +41,31 @@ import {
   type ReturnRecord,
 } from "@/lib/order-state-machine";
 
+type AdminOrderReturn = ReturnRecord & { id: number; created_at: string };
+
 type AdminOrder = OrderRecord & {
   id: number;
   tracking_number: string | null;
   admin_notes?: string | null;
   contact_email?: string | null;
   stock_deducted_at?: string | null;
-  returns?: (ReturnRecord & { id: number })[] | null;
+  returns?: AdminOrderReturn[] | null;
+};
+
+/** Shape of the success/error objects returned by the admin server actions
+ * this component calls — the union the actions actually return has disjoint
+ * success/error branches, so a permissive optional-field record keeps the
+ * `run` callbacks type-safe without `any`. */
+type ActionResult = {
+  error?: string;
+  trackingNumber?: string;
+  orderPatch?: object;
+  patch?: object;
+  returnPatch?: object;
+  stockDeductedAt?: string | null;
+  synced?: number;
+  skipped?: { reason: string }[];
+  failed?: { reason: string }[];
 };
 
 interface ActionButtonProps {
@@ -70,13 +98,14 @@ export function AdminOrderCourierControls({
   onUpdate,
 }: {
   order: AdminOrder;
-  onUpdate: (fields: Record<string, any>) => void;
+  onUpdate: (fields: Record<string, unknown>) => void;
 }) {
   const [pending, setPending] = useState<string | null>(null);
+  const [confirmCancel, setConfirmCancel] = useState(false);
   const buttons = getAdminOrderCourierButtons(order);
   const stockSynced = Boolean(order.stock_deducted_at);
 
-  const run = async (name: string, fn: () => Promise<any>, onOk: (res: any) => void) => {
+  const run = async (name: string, fn: () => Promise<ActionResult>, onOk: (res: ActionResult) => void) => {
     setPending(name);
     try {
       const res = await fn();
@@ -106,7 +135,7 @@ export function AdminOrderCourierControls({
               "book",
               () => bookOrderWithPostEx(order.id, "Normal"),
               (res) => {
-                onUpdate(res.orderPatch);
+                onUpdate(res.orderPatch as Record<string, unknown>);
                 toast.success(`Booked with PostEx: ${res.trackingNumber}`);
               }
             )
@@ -126,7 +155,7 @@ export function AdminOrderCourierControls({
               "cancelPostex",
               () => cancelPostexBooking(order.id),
               (res) => {
-                onUpdate(res.patch);
+                onUpdate(res.patch as Record<string, unknown>);
                 toast.success("PostEx booking unassigned.");
               }
             )
@@ -146,7 +175,7 @@ export function AdminOrderCourierControls({
               "rebook",
               () => rebookPostex(order.id),
               (res) => {
-                onUpdate(res.patch);
+                onUpdate(res.patch as Record<string, unknown>);
                 toast.success(`Rebooked with PostEx: ${res.trackingNumber}`);
               }
             )
@@ -161,17 +190,7 @@ export function AdminOrderCourierControls({
           loadingLabel="Cancelling..."
           loading={pending === "cancelOrder"}
           className="text-destructive bg-destructive/10 border-destructive/20 hover:bg-destructive/20"
-          onClick={() => {
-            if (!confirm("Cancel this order? Stock will be restored and a refund queued if it was paid.")) return;
-            run(
-              "cancelOrder",
-              () => adminCancelOrder(order.id),
-              (res) => {
-                onUpdate(res.patch);
-                toast.success("Order cancelled.");
-              }
-            );
-          }}
+          onClick={() => setConfirmCancel(true)}
         />
       )}
 
@@ -205,9 +224,9 @@ export function AdminOrderCourierControls({
             () => syncOrderStockToDaraz(order.id),
             (res) => {
               if (res.stockDeductedAt) onUpdate({ stock_deducted_at: res.stockDeductedAt });
-              const { synced, skipped, failed }: { synced: number; skipped: { reason: string }[]; failed: { reason: string }[] } = res;
+              const synced = res.synced ?? 0;
+              const problems = [...(res.skipped ?? []), ...(res.failed ?? [])];
               if (synced > 0) toast.success(`Synced ${synced} order${synced > 1 ? "s" : ""} to Daraz.`);
-              const problems = [...skipped, ...failed];
               if (problems.length > 0) {
                 toast.error(problems.map((p) => p.reason).join(" · "));
               }
@@ -215,6 +234,37 @@ export function AdminOrderCourierControls({
           )
         }
       />
+
+      <AlertDialog open={confirmCancel} onOpenChange={setConfirmCancel}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Cancel this order?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Stock will be restored and a refund queued if it was paid.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending === "cancelOrder"}>Keep Order</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={pending === "cancelOrder"}
+              onClick={() =>
+                run(
+                  "cancelOrder",
+                  () => adminCancelOrder(order.id),
+                  (res) => {
+                    onUpdate(res.patch as Record<string, unknown>);
+                    toast.success("Order cancelled.");
+                  }
+                )
+              }
+            >
+              {pending === "cancelOrder" ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Cancel Order
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -226,21 +276,21 @@ export function AdminReturnControls({
   onUpdate,
 }: {
   order: AdminOrder;
-  onUpdate: (fields: Record<string, any>) => void;
+  onUpdate: (fields: Record<string, unknown>) => void;
 }) {
   const [pending, setPending] = useState<string | null>(null);
 
   // Most recent non-rejected return record, if any — the one currently "in play".
   const ret = (order.returns ?? [])
     .slice()
-    .sort((a: any, b: any) => (a.created_at < b.created_at ? 1 : -1))[0] as (ReturnRecord & { id: number }) | undefined;
+    .sort((a: AdminOrderReturn, b: AdminOrderReturn) => (a.created_at < b.created_at ? 1 : -1))[0];
 
   if (!ret) return null;
 
   const buttons = getAdminReturnButtons(order, ret);
   if (!buttons.bookPostexReturn.visible && !buttons.rejectReturn.visible) return null;
 
-  const run = async (name: string, fn: () => Promise<any>, onOk: (res: any) => void) => {
+  const run = async (name: string, fn: () => Promise<ActionResult>, onOk: (res: ActionResult) => void) => {
     setPending(name);
     try {
       const res = await fn();
@@ -275,8 +325,8 @@ export function AdminReturnControls({
               () => bookOrderWithPostEx(order.id, "Reversed"),
               (res) => {
                 onUpdate({
-                  ...res.orderPatch,
-                  returns: (order.returns ?? []).map((r: any) => (r.id === ret.id ? { ...r, status: "approved" } : r)),
+                  ...(res.orderPatch as Record<string, unknown>),
+                  returns: (order.returns ?? []).map((r: AdminOrderReturn) => (r.id === ret.id ? { ...r, status: "approved" } : r)),
                 });
                 toast.success(`Booked return pickup: ${res.trackingNumber}`);
               }
@@ -298,8 +348,8 @@ export function AdminReturnControls({
               () => adminRejectReturn(ret.id),
               (res) => {
                 onUpdate({
-                  ...res.orderPatch,
-                  returns: (order.returns ?? []).map((r: any) => (r.id === ret.id ? { ...r, ...res.returnPatch } : r)),
+                  ...(res.orderPatch as Record<string, unknown>),
+                  returns: (order.returns ?? []).map((r: AdminOrderReturn) => (r.id === ret.id ? { ...r, ...res.returnPatch } : r)),
                 });
                 toast.success("Return request rejected — order reverted to delivered.");
               }
@@ -318,14 +368,14 @@ export function AdminPaymentControls({
   onUpdate,
 }: {
   order: AdminOrder;
-  onUpdate: (fields: Record<string, any>) => void;
+  onUpdate: (fields: Record<string, unknown>) => void;
 }) {
   const [pending, setPending] = useState(false);
+  const [confirmRefund, setConfirmRefund] = useState(false);
   const buttons = getAdminPaymentButtons(order);
   if (!buttons.processRefund.visible) return null;
 
   const handleClick = async () => {
-    if (!confirm("Confirm you've already sent the manual refund (Bank/JazzCash/Easypaisa)?")) return;
     setPending(true);
     try {
       const res = await adminProcessRefund(order.id);
@@ -343,14 +393,38 @@ export function AdminPaymentControls({
   };
 
   return (
-    <ActionButton
-      icon={RefreshCcw}
-      label="Process Refund"
-      loadingLabel="Processing..."
-      loading={pending}
-      className="text-success bg-success-soft border-success-border hover:bg-success-soft"
-      onClick={handleClick}
-    />
+    <>
+      <ActionButton
+        icon={RefreshCcw}
+        label="Process Refund"
+        loadingLabel="Processing..."
+        loading={pending}
+        className="text-success bg-success-soft border-success-border hover:bg-success-soft"
+        onClick={() => setConfirmRefund(true)}
+      />
+
+      <AlertDialog open={confirmRefund} onOpenChange={setConfirmRefund}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Mark order as refunded?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Confirm you&apos;ve already sent the manual refund (Bank/JazzCash/Easypaisa).
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={pending}
+              onClick={handleClick}
+            >
+              {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Confirm
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
 
@@ -365,7 +439,7 @@ export function AdminOrderNotes({
   onUpdate,
 }: {
   order: AdminOrder;
-  onUpdate: (fields: Record<string, any>) => void;
+  onUpdate: (fields: Record<string, unknown>) => void;
 }) {
   const [value, setValue] = useState(order.admin_notes ?? "");
   const [saving, setSaving] = useState(false);

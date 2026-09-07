@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import {
@@ -108,29 +108,36 @@ export function CategorySidebar({
   const [minInput, setMinInput] = useState(queryMinPrice);
   const [maxInput, setMaxInput] = useState(queryMaxPrice);
 
+  // Slider bounds derived from URL params and category price bounds
+  const minVal = queryMinPrice ? Math.max(minCategoryPrice, Number(queryMinPrice)) : minCategoryPrice;
+  const maxVal = queryMaxPrice ? Math.min(effectiveMaxPrice, Number(queryMaxPrice)) : effectiveMaxPrice;
+
   // Local state for shadcn Slider range
-  const [sliderValue, setSliderValue] = useState<[number, number]>(() => {
-    const minVal = queryMinPrice ? Math.max(minCategoryPrice, Number(queryMinPrice)) : minCategoryPrice;
-    const maxVal = queryMaxPrice ? Math.min(effectiveMaxPrice, Number(queryMaxPrice)) : effectiveMaxPrice;
-    return [minVal, maxVal];
-  });
+  const [sliderValue, setSliderValue] = useState<[number, number]>([minVal, maxVal]);
+
+  // Adjust local filter state when URL params / category bounds change
+  const priceSignature = [queryMinPrice, queryMaxPrice, minCategoryPrice, effectiveMaxPrice].join("|");
+  const [prevPriceSignature, setPrevPriceSignature] = useState(priceSignature);
+  if (priceSignature !== prevPriceSignature) {
+    setPrevPriceSignature(priceSignature);
+    setMinInput(queryMinPrice);
+    setMaxInput(queryMaxPrice);
+    setSliderValue([minVal, maxVal]);
+  }
 
   // Expand / collapse state for categories
   const [expandedCatIds, setExpandedCatIds] = useState<Set<number>>(() =>
     collectExpandedIds(categoriesWithSubs, currentSlug)
   );
 
-  useEffect(() => {
-    const minVal = queryMinPrice ? Math.max(minCategoryPrice, Number(queryMinPrice)) : minCategoryPrice;
-    const maxVal = queryMaxPrice ? Math.min(effectiveMaxPrice, Number(queryMaxPrice)) : effectiveMaxPrice;
-    setSliderValue([minVal, maxVal]);
-    setMinInput(queryMinPrice);
-    setMaxInput(queryMaxPrice);
-  }, [queryMinPrice, queryMaxPrice, minCategoryPrice, effectiveMaxPrice]);
-
-  useEffect(() => {
+  // Re-expand ancestors when navigating to a different category
+  const [prevSlug, setPrevSlug] = useState(currentSlug);
+  const [prevCats, setPrevCats] = useState(categoriesWithSubs);
+  if (currentSlug !== prevSlug || categoriesWithSubs !== prevCats) {
+    setPrevSlug(currentSlug);
+    setPrevCats(categoriesWithSubs);
     setExpandedCatIds(collectExpandedIds(categoriesWithSubs, currentSlug));
-  }, [currentSlug, categoriesWithSubs]);
+  }
 
   const toggleExpand = (catId: number, e: React.MouseEvent) => {
     e.stopPropagation();

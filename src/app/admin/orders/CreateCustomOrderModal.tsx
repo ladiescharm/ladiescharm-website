@@ -10,7 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { lookupCustomerByEmail, createAdminCustomOrder } from "@/app/actions/custom-orders";
 import { calculateShippingCost, PROVINCES } from "@/lib/shipping";
 import { toast } from "sonner";
-import { Search, Plus, Trash2, CheckCircle2, AlertCircle, ShoppingBag, Truck, Receipt } from "lucide-react";
+import { Search, Plus, Trash2, CheckCircle2, AlertCircle, Truck, Receipt } from "lucide-react";
 
 
 function createEmptyRow(): ManualOrderRow {
@@ -182,7 +182,7 @@ export function CreateCustomOrderModal({
           text: "No previous customer profile found. Enter details below.",
         });
       }
-    } catch (err) {
+    } catch {
       toast.error("Error searching customer.");
     } finally {
       setIsSearching(false);
@@ -268,7 +268,7 @@ export function CreateCustomOrderModal({
         onClose();
         if (onOrderCreated) onOrderCreated();
       }
-    } catch (err) {
+    } catch {
       toast.error("Failed to create custom order.");
     } finally {
       setIsSubmitting(false);
@@ -279,12 +279,9 @@ export function CreateCustomOrderModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-3xl max-h-[92vh] overflow-y-auto">
         {/* Header */}
-        <DialogHeader className="border-b border-border pb-4">
-          <DialogTitle className="text-xl font-semibold text-foreground flex items-center gap-2">
-            <ShoppingBag className="w-5 h-5 text-primary" />
-            Create Custom Order
-          </DialogTitle>
-          <DialogDescription className="text-sm text-muted-foreground">
+        <DialogHeader>
+          <DialogTitle>Create Custom Order</DialogTitle>
+          <DialogDescription>
             Enter customer email to lookup details and add custom order items.
           </DialogDescription>
         </DialogHeader>
@@ -433,15 +430,13 @@ export function CreateCustomOrderModal({
                     const rowQty = parseInt(row.quantity) || 0;
                     const rowTotal = rowPrice * rowQty;
 
-                    if (!inputRefs.current[idx]) {
-                      inputRefs.current[idx] = [null, null, null];
-                    }
-
                     return (
                       <tr key={row.id} className="hover:bg-muted/30 transition-colors">
                         <td className="p-1.5">
                           <Input
                             ref={(el) => {
+                              inputRefs.current[idx] =
+                                inputRefs.current[idx] ?? [null, null, null];
                               inputRefs.current[idx][0] = el;
                             }}
                             value={row.name}
@@ -454,6 +449,8 @@ export function CreateCustomOrderModal({
                         <td className="p-1.5">
                           <Input
                             ref={(el) => {
+                              inputRefs.current[idx] =
+                                inputRefs.current[idx] ?? [null, null, null];
                               inputRefs.current[idx][1] = el;
                             }}
                             type="number"
@@ -468,6 +465,8 @@ export function CreateCustomOrderModal({
                         <td className="p-1.5">
                           <Input
                             ref={(el) => {
+                              inputRefs.current[idx] =
+                                inputRefs.current[idx] ?? [null, null, null];
                               inputRefs.current[idx][2] = el;
                             }}
                             type="number"

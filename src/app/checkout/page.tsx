@@ -1,7 +1,7 @@
 "use client";
-import { formatPrice, toTitleCase } from "@/lib/utils";
+import { formatPrice } from "@/lib/utils";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ProductRow } from "@/components/ui/ProductRow";
@@ -15,20 +15,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Separator } from "@/components/ui/separator";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Combobox,
-  ComboboxInput,
-  ComboboxContent,
-  ComboboxList,
-  ComboboxItem,
-  ComboboxEmpty,
-} from "@/components/ui/combobox";
 import { ShippingBreakdownInfo } from "@/components/checkout/ShippingBreakdownInfo";
-import { getAddresses, addAddress, updateAddress, type AddressInput } from "@/app/actions/addresses";
-import type { Address } from "@/lib/types";
 import {
-  PROVINCES,
+  ContactShippingDetails,
+  type ContactShippingRef,
+  type ResolvedShipping,
+} from "@/components/checkout/ContactShippingDetails";
+import {
   DEFAULT_SHIPPING_CONFIG,
   mergeShippingConfig,
   calculateShippingCost,
@@ -41,10 +34,6 @@ import {
   ShoppingBag,
   Loader2,
   CreditCard,
-  MapPin,
-  Plus,
-  Star,
-  Pencil,
   Tag,
   Percent,
   CheckCircle2,
@@ -67,65 +56,13 @@ const paymentMethods = [
   },
 ] as const;
 
-const emptyAddressForm = {
-  title: "Home",
-  address_line_1: "",
-  city: "",
-  state: "",
-  postal_code: "",
-};
-
-function SearchSelect({
-  id,
-  items,
-  value,
-  onChange,
-  placeholder,
-  disabled,
-  emptyText,
-}: {
-  id?: string;
-  items: readonly string[];
-  value: string;
-  onChange: (value: string) => void;
-  placeholder?: string;
-  disabled?: boolean;
-  emptyText?: string;
-}) {
-  return (
-    <Combobox
-      items={[...items]}
-      value={value || null}
-      onValueChange={(v) => onChange(v === null ? "" : String(v))}
-      itemToStringLabel={(v) => toTitleCase(String(v))}
-      itemToStringValue={(v) => String(v)}
-    >
-      <ComboboxInput
-        id={id}
-        placeholder={placeholder}
-        disabled={disabled}
-        className="mt-1.5 h-10 w-full"
-      />
-      <ComboboxContent align="start">
-        <ComboboxEmpty>{emptyText ?? "No matching option"}</ComboboxEmpty>
-        <ComboboxList>
-          {(item) => (
-            <ComboboxItem key={item} value={item}>
-              {toTitleCase(item)}
-            </ComboboxItem>
-          )}
-        </ComboboxList>
-      </ComboboxContent>
-    </Combobox>
-  );
-}
-
 export default function CheckoutPage() {
   const { items, isLoading: cartLoading } = useCart();
   const searchParams = useSearchParams();
   const router = useRouter();
   const [paymentMethod, setPaymentMethod] = useState<string>("cod");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isSavingAddress, setIsSavingAddress] = useState(false);
 
   // Which cart items the shopper wants to actually order this time. When the
   // cart page forwarded its selection (via `?items=<cartItemId>`), start with
@@ -158,8 +95,6 @@ export default function CheckoutPage() {
     (sum, item) => sum + getItemPricing(item).effectivePrice * item.quantity,
     0
   );
-  const [cities, setCities] = useState<string[]>([]);
-  const [citiesLoading, setCitiesLoading] = useState(true);
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -173,34 +108,46 @@ export default function CheckoutPage() {
 
   const [shippingConfig, setShippingConfig] = useState<ShippingConfig>(DEFAULT_SHIPPING_CONFIG);
 
-  // Load PostEx Operational Delivery Cities & Shipping Settings dynamically
+  const contactShippingRef = useRef<ContactShippingRef>(null);
+
+  // Live mirror of the shared ContactShippingDetails fields (used for the
+  // shipping cost estimate + coupon checks). Kept in sync via onResolve.
+  const [resolved, setResolved] = useState<ResolvedShipping>({
+    name: "",
+    phone: "",
+    email: "",
+    address_line_1: "",
+    city: "",
+    state: "",
+    postal_code: "",
+  });
+
+  const handleResolve = useCallback((r: ResolvedShipping) => {
+    setResolved(r);
+    setFormData((prev) => ({ ...prev, name: r.name, phone: r.phone, email: r.email }));
+  }, [setResolved, setFormData]);
+
+  // Load PostEx shipping settings dynamically
   useEffect(() => {
     fetch("/api/shipping/cities")
       .then((res) => res.json())
       .then((data) => {
-        if (data.cities && Array.isArray(data.cities) && data.cities.length > 0) {
-          setCities(data.cities);
-        }
         if (data.shippingConfig) {
           setShippingConfig(mergeShippingConfig(data.shippingConfig));
         }
       })
-      .catch((err) => console.error("[Checkout] Error loading delivery cities:", err))
-      .finally(() => setCitiesLoading(false));
+      .catch((err) => console.error("[Checkout] Error loading shipping settings:", err));
   }, []);
 
-  // Saved addresses
-  const [addresses, setAddresses] = useState<Address[]>([]);
-  const [addressesLoading, setAddressesLoading] = useState(false);
-  const [selectedAddressId, setSelectedAddressId] = useState<number | "new">("new");
-  const [addressForm, setAddressForm] = useState(emptyAddressForm);
-  const [saveAddress, setSaveAddress] = useState(true);
-  const [setAsDefault, setSetAsDefault] = useState(false);
-  const [isSavingAddress, setIsSavingAddress] = useState(false);
-  const [editingAddressId, setEditingAddressId] = useState<number | null>(null);
-
   // Coupon Code State
-  const [couponInput, setCouponInput] = useState("");
+  const [couponInput, setCouponInput] = useState(() => {
+    if (typeof window === "undefined") return "";
+    try {
+      return localStorage.getItem("applied_promo_code") || "";
+    } catch {
+      return "";
+    }
+  });
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResult | null>(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
   const [isCharm15Exhausted, setIsCharm15Exhausted] = useState(false);
@@ -224,10 +171,7 @@ export default function CheckoutPage() {
   const appliedCouponCode = appliedCoupon?.code;
   useEffect(() => {
     if (!appliedCouponCode) return;
-    if (subtotal <= 0) {
-      setAppliedCoupon(null);
-      return;
-    }
+    if (subtotal <= 0) return;
     let cancelled = false;
     validateCouponCode({
       code: appliedCouponCode,
@@ -249,19 +193,7 @@ export default function CheckoutPage() {
     return () => {
       cancelled = true;
     };
-  }, [appliedCouponCode, subtotal, user?.id, formData.email, formData.phone]);
-
-  // Auto-apply promo code if set from referral ?r=c or saved in localStorage
-  useEffect(() => {
-    try {
-      const savedCode = localStorage.getItem("applied_promo_code");
-      if (savedCode) {
-        setCouponInput(savedCode);
-      }
-    } catch (e) {
-      // ignore
-    }
-  }, []);
+  }, [appliedCouponCode, subtotal, user?.id, user?.is_anonymous, formData.email, formData.phone]);
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
@@ -271,49 +203,13 @@ export default function CheckoutPage() {
         // Has this user already collected CHARM15 (RLS-gated to own rows)?
         supabase.from("user_discounts").select("code").eq("code", "CHARM15").maybeSingle()
           .then(({ data: collected }) => setHasCollectedCharm15(Boolean(collected)));
-
-        // Load data from profile if it exists
-        supabase.from('profiles').select('*').eq('id', data.user.id).single()
-          .then(({ data: profileData }) => {
-            setFormData(prev => ({
-              ...prev,
-              name: data.user!.user_metadata?.full_name || prev.name,
-              email: data.user!.email || prev.email,
-              phone: profileData?.phone_number || prev.phone,
-            }));
-          });
-
-        // Load saved addresses
-        setAddressesLoading(true);
-        getAddresses()
-          .then((data) => {
-            setAddresses(data as Address[]);
-            const defaultAddr = data.find((a) => a.is_default) ?? data[0];
-            if (defaultAddr) {
-              setSelectedAddressId(defaultAddr.id);
-              setSaveAddress(false);
-              setFormData((prev) => ({
-                ...prev,
-                name: prev.name || defaultAddr.full_name || prev.name,
-                phone: prev.phone || defaultAddr.phone || prev.phone,
-                email: prev.email || defaultAddr.email || prev.email,
-              }));
-            } else {
-              setSetAsDefault(true);
-            }
-          })
-          .finally(() => setAddressesLoading(false));
       }
     });
   }, [supabase]);
 
-  // Determine currently selected city/province from active address or address form
-  const currentCity = selectedAddressId !== "new"
-    ? (addresses.find((a) => a.id === selectedAddressId)?.city || "")
-    : addressForm.city;
-  const currentProvince = selectedAddressId !== "new"
-    ? (addresses.find((a) => a.id === selectedAddressId)?.state || "")
-    : addressForm.state;
+  // Determine currently selected city/province from the shared address section
+  const currentCity = resolved.city;
+  const currentProvince = resolved.state;
 
   const cartWeightKg = calculateCartWeightKg(selectedItems);
   // Shipping is only calculable once the shopper has picked a city; before
@@ -329,9 +225,13 @@ export default function CheckoutPage() {
     })
     : null;
 
-  const isFreeShipping = appliedCoupon?.valid && appliedCoupon.discountType === "free_shipping";
+  // When no items are selected the coupon cannot apply — derive the effective
+  // coupon during render instead of setting state from an effect.
+  const effectiveCoupon = subtotal <= 0 ? null : appliedCoupon;
+
+  const isFreeShipping = effectiveCoupon?.valid && effectiveCoupon.discountType === "free_shipping";
   const shippingCost = isFreeShipping ? 0 : (shippingBreakdown?.total ?? 0);
-  const discountAmount = appliedCoupon?.valid ? (appliedCoupon.discountAmount || 0) : 0;
+  const discountAmount = effectiveCoupon?.valid ? (effectiveCoupon.discountAmount || 0) : 0;
   const total = Math.max(0, subtotal + shippingCost - discountAmount);
 
   const handleApplyCoupon = async (codeToApply?: string) => {
@@ -356,7 +256,7 @@ export default function CheckoutPage() {
         setAppliedCoupon(res);
         try {
           localStorage.setItem("applied_promo_code", res.code!);
-        } catch (e) { }
+        } catch { }
       } else {
         setAppliedCoupon(null);
         toast.error(res.message || "Invalid coupon code.");
@@ -386,7 +286,7 @@ export default function CheckoutPage() {
     setCouponInput("");
     try {
       localStorage.removeItem("applied_promo_code");
-    } catch (e) { }
+    } catch { }
   };
 
   const handleInputChange = (
@@ -400,36 +300,6 @@ export default function CheckoutPage() {
     }));
   };
 
-  const handleAddressFormChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
-  ) => {
-    setAddressForm((prev) => ({
-      ...prev,
-      [e.target.name]: e.target.value,
-    }));
-  };
-
-  const startNewAddress = () => {
-    setEditingAddressId(null);
-    setAddressForm(emptyAddressForm);
-    setSetAsDefault(false);
-    setSaveAddress(true);
-    setSelectedAddressId("new");
-  };
-
-  const startEditAddress = (addr: Address) => {
-    setEditingAddressId(addr.id);
-    setAddressForm({
-      title: addr.title,
-      address_line_1: addr.address_line_1,
-      city: addr.city,
-      state: addr.state,
-      postal_code: addr.postal_code || "",
-    });
-    setSetAsDefault(addr.is_default);
-    setSelectedAddressId("new");
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -438,93 +308,12 @@ export default function CheckoutPage() {
       return;
     }
 
-    if (
-      selectedAddressId === "new" &&
-      (!addressForm.address_line_1 || !addressForm.city || !addressForm.state)
-    ) {
-      toast.error("Please fill in your shipping address.");
-      return;
-    }
-
     setIsSubmitting(true);
     try {
-      // Resolve the shipping address: either a previously saved one, or
-      // whatever was just typed into the "new address" form below.
-      let shipping = { address: "", city: "", state: "" };
-
-      if (selectedAddressId !== "new") {
-        const saved = addresses.find((a) => a.id === selectedAddressId);
-        if (saved) {
-          shipping = {
-            address: saved.address_line_1,
-            city: saved.city,
-            state: saved.state,
-          };
-
-          // If the shopper tweaked their name/phone/email in Contact
-          // Information for this order, keep the saved address in sync.
-          if (
-            user &&
-            (saved.full_name !== formData.name ||
-              saved.phone !== formData.phone ||
-              (saved.email || "") !== formData.email)
-          ) {
-            setIsSavingAddress(true);
-            await updateAddress(saved.id, {
-              title: saved.title,
-              full_name: formData.name,
-              phone: formData.phone,
-              email: formData.email,
-              address_line_1: saved.address_line_1,
-              city: saved.city,
-              state: saved.state,
-              postal_code: saved.postal_code || undefined,
-              is_default: saved.is_default,
-            } satisfies AddressInput);
-            setIsSavingAddress(false);
-          }
-        }
-      }
-
-      if (selectedAddressId === "new") {
-        shipping = {
-          address: addressForm.address_line_1,
-          city: addressForm.city,
-          state: addressForm.state,
-        };
-
-        // Persist this address to the account: update it if we're editing
-        // a previously saved one, otherwise save it as new (if opted in).
-        if (user && editingAddressId) {
-          setIsSavingAddress(true);
-          await updateAddress(editingAddressId, {
-            title: addressForm.title || "Home",
-            full_name: formData.name,
-            phone: formData.phone,
-            email: formData.email,
-            address_line_1: addressForm.address_line_1,
-            city: addressForm.city,
-            state: addressForm.state,
-            postal_code: addressForm.postal_code || undefined,
-            is_default: setAsDefault,
-          } satisfies AddressInput);
-          setIsSavingAddress(false);
-        } else if (user && saveAddress) {
-          setIsSavingAddress(true);
-          await addAddress({
-            title: addressForm.title || "Home",
-            full_name: formData.name,
-            phone: formData.phone,
-            email: formData.email,
-            address_line_1: addressForm.address_line_1,
-            city: addressForm.city,
-            state: addressForm.state,
-            postal_code: addressForm.postal_code || undefined,
-            is_default: setAsDefault,
-          } satisfies AddressInput);
-          setIsSavingAddress(false);
-        }
-      }
+      // Resolve the shipping address; the shared component also syncs it to
+      // the account when the shopper opted to save it.
+      const resolvedShipping = await contactShippingRef.current!.persistAndResolve();
+      const shipping = { address: resolvedShipping.address_line_1, city: resolvedShipping.city, state: resolvedShipping.state };
 
       const orderId = `LC-${Date.now()}`;
 
@@ -555,7 +344,7 @@ export default function CheckoutPage() {
           shippingCost,
           paymentMethod,
           discountAmount,
-          couponCode: appliedCoupon?.valid ? appliedCoupon.code : undefined,
+          couponCode: effectiveCoupon?.valid ? effectiveCoupon.code : undefined,
         }),
       });
       const data = await res.json();
@@ -682,251 +471,20 @@ export default function CheckoutPage() {
           <div className="grid lg:grid-cols-3 gap-8">
             {/* Left: Form */}
             <div className="lg:col-span-2 space-y-8 min-w-0">
-              {/* Contact & Shipping */}
-              <div className="bg-card rounded-2xl border border-border/50 p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <h2 className="font-heading text-lg font-bold text-foreground">
-                    Contact & Shipping Information
-                  </h2>
-                  {user && addresses.length > 0 && selectedAddressId !== "new" && (
-                    <button
-                      type="button"
-                      onClick={startNewAddress}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
-                    >
-                      <Plus className="w-3.5 h-3.5" />
-                      Add new address
-                    </button>
-                  )}
-                </div>
+{/* Contact & Shipping */}
+          <div className="bg-card rounded-2xl border border-border/50 p-6">
+            <h2 className="font-heading text-lg font-bold text-foreground mb-4">
+              Contact & Shipping Information
+            </h2>
+            <ContactShippingDetails
+              user={user}
+              ref={contactShippingRef}
+              onResolve={handleResolve}
+              onSavingChange={setIsSavingAddress}
+            />
+          </div>
 
-                {addressesLoading ? (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    Loading your addresses…
-                  </div>
-                ) : (
-                  <>
-                    {/* ── Saved address chooser (up top) ─────────────── */}
-                    {user && addresses.length > 0 && (
-                      <div className={`grid sm:grid-cols-2 gap-3 ${selectedAddressId === "new" ? "mb-6" : ""}`}>
-                        {addresses.map((addr) => (
-                          <div
-                            key={addr.id}
-                            className={`relative p-4 rounded-xl border transition-all ${selectedAddressId === addr.id
-                              ? "border-primary bg-primary/5 ring-1 ring-primary/20"
-                              : "border-border hover:border-primary/30"
-                              }`}
-                          >
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setSelectedAddressId(addr.id);
-                                setFormData((prev) => ({
-                                  ...prev,
-                                  name: addr.full_name || prev.name,
-                                  phone: addr.phone || prev.phone,
-                                  email: addr.email || prev.email,
-                                }));
-                              }}
-                              className="w-full text-left"
-                            >
-                              <div className="flex items-center gap-1.5 mb-1 pr-6">
-                                <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                                <span className="text-sm font-medium text-foreground">
-                                  {addr.title}
-                                </span>
-                                {addr.is_default && (
-                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-primary bg-primary/10 rounded-full px-1.5 py-0.5">
-                                    <Star className="w-2.5 h-2.5 fill-current" />
-                                    Default
-                                  </span>
-                                )}
-                              </div>
-                              {addr.full_name && (
-                                <p className="text-xs font-medium text-foreground">{addr.full_name}</p>
-                              )}
-                              <p className="text-xs text-muted-foreground leading-relaxed">
-                                {addr.address_line_1}, {addr.city}, {addr.state}
-                              </p>
-                              <p className="text-xs text-muted-foreground mt-0.5">{addr.phone}</p>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => startEditAddress(addr)}
-                              className="absolute top-3 right-3 text-muted-foreground hover:text-primary transition-colors"
-                              aria-label="Edit address"
-                            >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
-                        {selectedAddressId === "new" && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingAddressId(null);
-                              setAddressForm(emptyAddressForm);
-                              setSelectedAddressId(addresses.find((a) => a.is_default)?.id ?? addresses[0]?.id ?? "new");
-                            }}
-                            className="p-4 rounded-xl border border-dashed border-border text-sm text-muted-foreground hover:border-primary/30 hover:text-primary transition-colors"
-                          >
-                            Cancel and use a saved address
-                          </button>
-                        )}
-                      </div>
-                    )}
-
-                    {/* ── Contact fields + new/edit address form ──────── */}
-                    {selectedAddressId === "new" && (
-                      <>
-                        {user && addresses.length > 0 && <Separator className="mb-6" />}
-                        <div className="space-y-4">
-                          {editingAddressId && (
-                            <p className="text-xs font-medium text-primary">Editing saved address</p>
-                          )}
-
-                          <div className="grid sm:grid-cols-2 gap-4">
-                            <div>
-                              <Label htmlFor="name">Full Name *</Label>
-                              <Input
-                                id="name"
-                                name="name"
-                                required
-                                value={formData.name}
-                                onChange={handleInputChange}
-                                placeholder="Your full name"
-                                className="mt-1.5 bg-card"
-                              />
-                            </div>
-                            <div>
-                              <Label htmlFor="phone">Phone Number *</Label>
-                              <Input
-                                id="phone"
-                                name="phone"
-                                type="tel"
-                                required
-                                value={formData.phone}
-                                onChange={handleInputChange}
-                                placeholder="03XX-XXXXXXX"
-                                className="mt-1.5 bg-card"
-                              />
-                            </div>
-                          </div>
-                          <div>
-                            <Label htmlFor="email">Email *</Label>
-                            <Input
-                              id="email"
-                              name="email"
-                              type="email"
-                              required
-                              value={formData.email}
-                              onChange={handleInputChange}
-                              placeholder="your@email.com"
-                              className="mt-1.5 bg-card"
-                            />
-                          </div>
-
-                          <div className="grid sm:grid-cols-2 gap-4">
-                            <div>
-                              <Label htmlFor="addr-title">Address Label</Label>
-                              <Input
-                                id="addr-title"
-                                name="title"
-                                value={addressForm.title}
-                                onChange={handleAddressFormChange}
-                                placeholder="Home, Office, etc."
-                                className="mt-1.5 bg-card"
-                              />
-                            </div>
-                            <div>
-                              <Label htmlFor="addr-postal">Postal Code (optional)</Label>
-                              <Input
-                                id="addr-postal"
-                                name="postal_code"
-                                value={addressForm.postal_code}
-                                onChange={handleAddressFormChange}
-                                placeholder="54000"
-                                className="mt-1.5 bg-card"
-                              />
-                            </div>
-                          </div>
-                          <div>
-                            <Label htmlFor="address_line_1">Street Address *</Label>
-                            <Textarea
-                              id="address_line_1"
-                              name="address_line_1"
-                              required
-                              value={addressForm.address_line_1}
-                              onChange={handleAddressFormChange}
-                              placeholder="House/Flat no., Street, Area"
-                              className="mt-1.5 bg-card resize-none"
-                              rows={2}
-                            />
-                          </div>
-                          <div className="grid sm:grid-cols-2 gap-4">
-                            <div>
-                              <Label htmlFor="addr-city">City *</Label>
-                              <SearchSelect
-                                id="addr-city"
-                                items={cities}
-                                value={addressForm.city}
-                                onChange={(v) =>
-                                  setAddressForm((prev) => ({ ...prev, city: v }))
-                                }
-                                placeholder={
-                                  citiesLoading
-                                    ? "Loading delivery cities…"
-                                    : "Select a city"
-                                }
-                                disabled={citiesLoading}
-                                emptyText="No matching city"
-                              />
-                            </div>
-                            <div>
-                              <Label htmlFor="addr-state">Province *</Label>
-                              <SearchSelect
-                                id="addr-state"
-                                items={PROVINCES}
-                                value={addressForm.state}
-                                onChange={(v) =>
-                                  setAddressForm((prev) => ({ ...prev, state: v }))
-                                }
-                                placeholder="Select a province"
-                              />
-                            </div>
-                          </div>
-
-                          {user && (
-                            <div className="space-y-2 pt-1">
-                              {!editingAddressId && (
-                                <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
-                                  <Checkbox
-                                    checked={saveAddress}
-                                    onCheckedChange={(v) => setSaveAddress(v === true)}
-                                  />
-                                  Save this address for future orders
-                                </label>
-                              )}
-                              {(editingAddressId || saveAddress) && (
-                                <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
-                                  <Checkbox
-                                    checked={setAsDefault}
-                                    onCheckedChange={(v) => setSetAsDefault(v === true)}
-                                  />
-                                  Set as default address
-                                </label>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      </>
-                    )}
-                  </>
-                )}
-              </div>
-
-              {/* Order Notes */}
+          {/* Order Notes */}
               <div className="bg-card rounded-2xl border border-border/50 p-6">
                 <h2 className="font-heading text-lg font-bold text-foreground mb-4">
                   Order Notes
@@ -1045,12 +603,12 @@ export default function CheckoutPage() {
                     <Tag className="w-3.5 h-3.5 text-primary" /> Coupon Code
                   </label>
 
-                  {appliedCoupon?.valid ? (
+                  {effectiveCoupon?.valid ? (
                     <div className="flex items-center justify-between p-2.5 rounded-lg bg-success-soft border border-success-border text-xs">
                       <div className="flex items-center gap-2">
                         <CheckCircle2 className="w-4 h-4 text-success shrink-0" />
                         <div>
-                          <span className="font-mono font-bold text-success uppercase">{appliedCoupon.code}</span>
+                          <span className="font-mono font-bold text-success uppercase">{effectiveCoupon.code}</span>
                           <span className="text-success ml-1.5 font-medium">
                             (-{formatPrice(discountAmount)})
                           </span>
@@ -1085,7 +643,7 @@ export default function CheckoutPage() {
                     </div>
                   )}
 
-                  {!appliedCoupon && !isCharm15Exhausted && (
+                  {!effectiveCoupon && !isCharm15Exhausted && (
                     <div className="pt-1">
                       <button
                         type="button"
@@ -1118,7 +676,7 @@ export default function CheckoutPage() {
                   {discountAmount > 0 && (
                     <div className="flex justify-between text-success font-medium">
                       <span className="inline-flex items-center gap-1">
-                        <Percent className="w-3.5 h-3.5" /> Discount ({appliedCoupon?.code})
+                        <Percent className="w-3.5 h-3.5" /> Discount ({effectiveCoupon?.code})
                       </span>
                       <span>-{formatPrice(discountAmount)}</span>
                     </div>

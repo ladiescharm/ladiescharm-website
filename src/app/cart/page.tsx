@@ -212,7 +212,7 @@ export default function CartPage() {
                 href="/shop"
                 className="block mt-3 text-center text-sm text-muted-foreground hover:text-primary transition-colors"
               >
-                ← Continue Shopping
+                <ArrowLeft className="w-4 h-4 inline-block align-text-bottom mr-1" /> Continue Shopping
               </Link>
             </div>
           </div>

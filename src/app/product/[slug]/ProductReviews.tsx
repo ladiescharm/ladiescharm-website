@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useRef, useCallback, useEffect } from "react";
+import { useState } from "react";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
-import { Star, BadgeCheck, ChevronLeft, ChevronRight, X } from "lucide-react";
+import { Star, BadgeCheck } from "lucide-react";
 import { WriteReviewButton } from "@/app/profile/orders/WriteReviewButton";
+import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import type { ProductReview, ReviewSummary } from "@/lib/data/reviews";
 
 function Stars({ rating, size = "w-4 h-4" }: { rating: number; size?: string }) {
@@ -26,73 +27,6 @@ function Stars({ rating, size = "w-4 h-4" }: { rating: number; size?: string }) 
 function timeAgo(dateStr: string): string {
   const date = new Date(dateStr);
   return date.toLocaleDateString("en-PK", { day: "numeric", month: "long", year: "numeric" });
-}
-
-interface ReviewImageLightboxProps {
-  images: string[];
-  index: number;
-  alt: string;
-  onClose: () => void;
-  onPrev: () => void;
-  onNext: () => void;
-}
-
-function ReviewImageLightbox({ images, index, alt, onClose, onPrev, onNext }: ReviewImageLightboxProps) {
-  const ref = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    ref.current?.focus();
-  }, []);
-
-  const handleKey = useCallback((e: React.KeyboardEvent) => {
-    if (e.key === "Escape") onClose();
-    if (e.key === "ArrowLeft") onPrev();
-    if (e.key === "ArrowRight") onNext();
-  }, [onClose, onPrev, onNext]);
-
-  return (
-    <div
-      ref={ref}
-      className="fixed inset-0 z-50 bg-charcoal/80 flex items-center justify-center p-4 sm:p-8 cursor-zoom-out"
-      onClick={onClose}
-      onKeyDown={handleKey}
-      tabIndex={-1}
-    >
-      <button
-        onClick={(e) => { e.stopPropagation(); onClose(); }}
-        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-card text-foreground hover:bg-card/90 shadow-lg flex items-center justify-center transition-colors z-10"
-        aria-label="Close"
-      >
-        <X className="w-5 h-5" />
-      </button>
-      {images.length > 1 && (
-        <>
-          <button
-            onClick={(e) => { e.stopPropagation(); onPrev(); }}
-            className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-card/10 hover:bg-card/20 flex items-center justify-center transition-colors z-10"
-            aria-label="Previous image"
-          >
-            <ChevronLeft className="w-5 h-5 text-white" />
-          </button>
-          <button
-            onClick={(e) => { e.stopPropagation(); onNext(); }}
-            className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-card/10 hover:bg-card/20 flex items-center justify-center transition-colors z-10"
-            aria-label="Next image"
-          >
-            <ChevronRight className="w-5 h-5 text-white" />
-          </button>
-        </>
-      )}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={images[index]}
-        alt={alt}
-        draggable={false}
-        onClick={(e) => e.stopPropagation()}
-        className="max-w-full max-h-full object-contain rounded-xl shadow-2xl select-none"
-      />
-    </div>
-  );
 }
 
 interface ProductReviewsProps {
@@ -391,16 +325,14 @@ export function ProductReviews({
       </div>
 
       {/* Review image lightbox */}
-      {lightboxImages.length > 0 && (
-        <ReviewImageLightbox
-          images={lightboxImages}
-          index={lightboxIndex}
-          alt="Review image"
-          onClose={closeLightbox}
-          onPrev={goToPrevImage}
-          onNext={goToNextImage}
-        />
-      )}
+      <ImageLightbox
+        open={lightboxImages.length > 0}
+        onClose={closeLightbox}
+        src={lightboxImages[lightboxIndex]}
+        alt="Review image"
+        onPrev={lightboxImages.length > 1 ? goToPrevImage : undefined}
+        onNext={lightboxImages.length > 1 ? goToNextImage : undefined}
+      />
     </div>
   );
 }

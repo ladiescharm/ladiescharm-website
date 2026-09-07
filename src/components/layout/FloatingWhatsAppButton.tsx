@@ -1,9 +1,10 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { WhatsAppIcon } from "@/components/svg/WhatsAppIcon";
 
 export function FloatingWhatsAppButton() {
+  const pathname = usePathname();
   const whatsappUrl =
     "https://wa.me/923218865127?text=" +
     encodeURIComponent("Hi Ladies Charm! I would like to inquire / place an order.");
@@ -11,15 +12,12 @@ export function FloatingWhatsAppButton() {
   // Product pages float a fixed mobile add-to-cart strip above the bottom
   // nav, so the WhatsApp button rides higher there to clear it. Desktop is
   // unaffected (the strip is lg:hidden).
-  const [isProductPage, setIsProductPage] = useState(false);
-  useEffect(() => {
-    setIsProductPage(window.location.pathname.startsWith("/product/"));
-  }, []);
+  const isProductPage = pathname?.startsWith("/product/") ?? false;
 
   return (
     <div
       className={`fixed right-5 bottom-[calc(env(safe-area-inset-bottom)+5rem)] z-50 flex items-center group lg:right-6 lg:bottom-6 ${
-        isProductPage ? "bottom-[calc(env(safe-area-inset-bottom)+11rem)]" : ""
+        isProductPage ? "bottom-[calc(env(safe-area-inset-bottom)+9rem)]" : ""
       }`}
     >
       {/* Tooltip text bubble */}

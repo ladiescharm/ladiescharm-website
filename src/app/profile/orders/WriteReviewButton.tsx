@@ -6,31 +6,17 @@ import { submitReview } from "@/app/actions/reviews";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Star, ImagePlus, X } from "lucide-react";
 
 const MAX_IMAGES = 4;
-
-/** Object-URL previews for the currently-selected files, revoked on change/unmount. */
-function useImagePreviews(files: File[]): string[] {
-  const [urls, setUrls] = useState<string[]>([]);
-
-  useEffect(() => {
-    const next = files.map((f) => URL.createObjectURL(f));
-    setUrls(next);
-    return () => {
-      next.forEach((u) => URL.revokeObjectURL(u));
-    };
-  }, [files]);
-
-  return urls;
-}
 
 export function WriteReviewButton({
   productId,
@@ -52,26 +38,32 @@ export function WriteReviewButton({
   const [hoverRating, setHoverRating] = useState(0);
   const [comment, setComment] = useState("");
   const [images, setImages] = useState<File[]>([]);
+  const [previews, setPreviews] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const previews = useImagePreviews(images);
+  // Previews are created in the handlers that change `images`; the only job
+  // of this effect is to revoke them on change/unmount (no setState here).
+  useEffect(() => {
+    return () => {
+      previews.forEach((u) => URL.revokeObjectURL(u));
+    };
+  }, [previews]);
 
   const handleFilesSelected = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? []);
     if (files.length === 0) return;
-    setImages((prev) => {
-      const combined = [...prev, ...files];
-      if (combined.length > MAX_IMAGES) {
-        toast.error(`You can attach up to ${MAX_IMAGES} photos.`);
-        return combined.slice(0, MAX_IMAGES);
-      }
-      return combined;
-    });
+    const combined = [...images, ...files];
+    const next = combined.length > MAX_IMAGES ? combined.slice(0, MAX_IMAGES) : combined;
+    if (combined.length > MAX_IMAGES) toast.error(`You can attach up to ${MAX_IMAGES} photos.`);
+    setImages(next);
+    setPreviews(next.map((f) => URL.createObjectURL(f)));
     e.target.value = "";
   };
 
   const removeImage = (idx: number) => {
-    setImages((prev) => prev.filter((_, i) => i !== idx));
+    const next = images.filter((_, i) => i !== idx);
+    setImages(next);
+    setPreviews(next.map((f) => URL.createObjectURL(f)));
   };
 
   const resetForm = () => {
@@ -79,6 +71,7 @@ export function WriteReviewButton({
     setHoverRating(0);
     setComment("");
     setImages([]);
+    setPreviews([]);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -119,6 +112,9 @@ export function WriteReviewButton({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Write a Review</DialogTitle>
+          <DialogDescription className="sr-only">
+            Share your experience with this product by rating it and leaving a comment.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           <div>
@@ -204,14 +200,14 @@ export function WriteReviewButton({
             </div>
           </div>
 
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isPending}>
               Cancel
             </Button>
             <Button type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit Review"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

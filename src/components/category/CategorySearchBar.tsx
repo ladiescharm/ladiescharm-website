@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { Search, X } from "lucide-react";
 
@@ -13,11 +13,7 @@ export function CategorySearchBar({ categoryName, initialQuery = "" }: CategoryS
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [query, setQuery] = useState(initialQuery);
-
-  useEffect(() => {
-    setQuery(searchParams.get("q") ?? "");
-  }, [searchParams]);
+  const [query, setQuery] = useState(() => searchParams.get("q") ?? initialQuery);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();

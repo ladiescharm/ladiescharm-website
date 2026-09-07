@@ -114,11 +114,10 @@ export function FeedbackBox() {
               />
             </div>
 
-            <DialogFooter showCloseButton>
+            <DialogFooter>
               <Button
                 type="submit"
                 disabled={isPending}
-                className="bg-primary hover:bg-velvet text-white gap-2 font-medium px-5"
               >
                 {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
                 {isPending ? "Sending…" : "Send message"}

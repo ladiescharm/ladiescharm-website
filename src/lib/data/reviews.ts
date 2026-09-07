@@ -7,6 +7,11 @@ export interface ReviewImageRow {
   image_url: string;
 }
 
+/** Raw `product_reviews.review_images` row (has the sort_order we use to order them). */
+export interface ReviewImageRowWithOrder extends ReviewImageRow {
+  sort_order: number;
+}
+
 export interface ProductReview {
   id: number;
   rating: number;
@@ -29,7 +34,7 @@ interface ReviewRow {
   source: "website" | "daraz";
   buyer_name: string | null;
   products?: Array<{ daraz_id: number | null }> | { daraz_id: number | null } | null;
-  review_images?: Array<{ id: number; image_url: string; sort_order: number }>;
+  review_images?: ReviewImageRowWithOrder[];
 }
 
 export interface ReviewSummary {

@@ -25,6 +25,7 @@ import { updateProductCells, bulkUpdatePrices, type ProductCellPatch, type Price
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { charmRound } from "@/lib/utils";
+import { ImageLightbox } from "@/components/ui/ImageLightbox";
 
 export interface CategoryOption {
   id: number;
@@ -464,14 +465,6 @@ export function ProductsGridClient({
 
   // Fullscreen image preview from the grid's image cell
   const [previewUrl, setPreviewUrl] = React.useState<string | null>(null);
-  React.useEffect(() => {
-    if (!previewUrl) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setPreviewUrl(null);
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [previewUrl]);
 
   const gridContext = React.useMemo<GridRowContextValue>(
     () => ({
@@ -713,18 +706,12 @@ export function ProductsGridClient({
           </div>
         </div>
         {previewUrl && (
-          <div
-            className="fixed inset-0 z-50 bg-charcoal/80 flex items-center justify-center p-8 cursor-zoom-out"
-            onClick={() => setPreviewUrl(null)}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={previewUrl}
-              alt=""
-              className="max-w-full max-h-full object-contain rounded-xl shadow-2xl"
-              onClick={(e) => e.stopPropagation()}
-            />
-          </div>
+          <ImageLightbox
+            open
+            onClose={() => setPreviewUrl(null)}
+            src={previewUrl}
+            alt="Product image preview"
+          />
         )}
       </GridRowProvider>
     </CellHighlightProvider>

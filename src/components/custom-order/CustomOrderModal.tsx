@@ -1,16 +1,20 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
+import { useState, useEffect, useRef } from "react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/utils/supabase/client";
 import { submitCustomOrderInquiry } from "@/app/actions/custom-orders";
+import {
+  ContactShippingDetails,
+  type ContactShippingRef,
+} from "@/components/checkout/ContactShippingDetails";
 import { toast } from "sonner";
 import Link from "next/link";
-import { Sparkles, MessageCircle, LogIn, MapPin, CheckCircle2 } from "lucide-react";
+import type { User } from "@supabase/supabase-js";
+import { Sparkles, MessageCircle, LogIn, MapPin, CheckCircle2, ArrowRight } from "lucide-react";
 
 interface CustomOrderModalProps {
   isOpen: boolean;
@@ -23,74 +27,36 @@ export function CustomOrderModal({
   isOpen,
   onClose,
 }: CustomOrderModalProps) {
-  const [loadingUser, setLoadingUser] = useState(true);
-  const [user, setUser] = useState<any | null>(null);
+  const [user, setUser] = useState<User | null>(null);
+  const [fetched, setFetched] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
-
   // Form state (single text for product details)
   const [productDetails, setProductDetails] = useState("");
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [address, setAddress] = useState("");
-  const [city, setCity] = useState("");
-  const [state, setState] = useState("");
+  const contactShippingRef = useRef<ContactShippingRef>(null);
 
   const supabase = createClient();
+
+  // Derived from isOpen so there's no synchronous setState in the effect —
+  // while the modal is open and the user hasn't been loaded yet, show the
+  // auth-check spinner.
+  const loadingUser = isOpen && !fetched;
 
   useEffect(() => {
     if (!isOpen) return;
 
-    setLoadingUser(true);
-    supabase.auth.getUser().then(async ({ data }) => {
+    let cancelled = false;
+    supabase.auth.getUser().then(({ data }) => {
       // Guest carts ride an anonymous Supabase session — that is NOT a real
       // login, so strip it here or the form would claim "Logged In".
       const u = data.user?.is_anonymous ? null : data.user;
+      if (cancelled) return;
       setUser(u);
-
-      if (u) {
-        setName(u.user_metadata?.full_name || "");
-        setEmail(u.email || "");
-
-        // Fetch phone and profile details
-        try {
-          const { data: profile } = await supabase
-            .from("profiles")
-            .select("phone_number")
-            .eq("id", u.id)
-            .maybeSingle();
-
-          if (profile?.phone_number) {
-            setPhone(profile.phone_number);
-          }
-        } catch (err) {
-          console.error("Profile fetch error:", err);
-        }
-
-        // Fetch default saved address if available
-        try {
-          const { data: addresses } = await supabase
-            .from("user_addresses")
-            .select("*")
-            .eq("user_id", u.id)
-            .order("is_default", { ascending: false })
-            .limit(1);
-
-          if (addresses && addresses.length > 0) {
-            const addr = addresses[0];
-            setAddress(addr.address_line1 || addr.address || "");
-            setCity(addr.city || "");
-            setState(addr.state || "");
-            if (addr.phone && !phone) setPhone(addr.phone);
-            if (addr.full_name && !name) setName(addr.full_name);
-          }
-        } catch (err) {
-          // ignore if table not present
-        }
-      }
-      setLoadingUser(false);
+      if (!cancelled) setFetched(true);
     });
+    return () => {
+      cancelled = true;
+    };
   }, [isOpen, supabase]);
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -106,22 +72,18 @@ export function CustomOrderModal({
       return;
     }
 
-    if (!name.trim() || !phone.trim() || !address.trim() || !city.trim()) {
-      toast.error("Please fill in all contact details and shipping address.");
-      return;
-    }
-
     setIsSubmitting(true);
     try {
+      const resolved = await contactShippingRef.current!.persistAndResolve();
       const result = await submitCustomOrderInquiry({
         itemTitle: "Custom Item",
         customText: productDetails.trim(),
-        name,
-        email,
-        phone,
-        address,
-        city,
-        state,
+        name: resolved.name,
+        email: resolved.email,
+        phone: resolved.phone,
+        address: resolved.address_line_1,
+        city: resolved.city,
+        state: resolved.state,
       });
 
       if (result.error) {
@@ -133,7 +95,7 @@ export function CustomOrderModal({
         window.open(result.whatsappUrl, "_blank");
       }
     } catch (err) {
-      toast.error("Failed to process custom order. Please try again.");
+      toast.error(err instanceof Error ? err.message : "Failed to process custom order. Please try again.");
     } finally {
       setIsSubmitting(false);
     }
@@ -141,53 +103,46 @@ export function CustomOrderModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto p-0 gap-0">
-        {/* Header styling */}
-        <div className="relative overflow-hidden bg-linear-to-r from-muted via-secondary to-muted p-6 border-b border-primary/20">
-          <div className="absolute -top-10 -right-10 w-40 h-40 bg-primary/15 rounded-full blur-2xl pointer-events-none" />
-          <div className="relative z-10">
-            <div className="flex items-center gap-2 text-primary text-xs font-semibold uppercase tracking-wider mb-1">
-              <Sparkles className="w-4 h-4 text-primary animate-pulse" />
-              Handmade & Custom Collection
-            </div>
-            <DialogTitle className="text-xl sm:text-2xl font-heading font-bold text-foreground">
-              Place a Custom Order
-            </DialogTitle>
-            <DialogDescription className="text-sm text-foreground/75 mt-1">
-              Describe your custom item details. Your specifications and contact info will be formatted and sent via WhatsApp!
-            </DialogDescription>
-          </div>
-        </div>
+      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>
+            Place a Custom Order
+          </DialogTitle>
+          <DialogDescription>
+            Describe your custom item details. Your specifications and contact info will be formatted and sent via WhatsApp!
+          </DialogDescription>
+        </DialogHeader>
 
-        <div className="p-6">
+        <div>
           {loadingUser ? (
             <div className="py-12 text-center text-muted-foreground animate-pulse text-sm">
               Checking account authentication status...
             </div>
           ) : !user ? (
             /* Unauthenticated state prompt */
-            <div className="py-8 text-center space-y-4">
-              <div className="w-14 h-14 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto">
-                <LogIn className="w-7 h-7" />
+            <>
+              <div className="py-8 text-center space-y-4">
+                <div className="w-14 h-14 bg-primary/10 text-primary rounded-full flex items-center justify-center mx-auto">
+                  <LogIn className="w-7 h-7" />
+                </div>
+                <div>
+                  <h3 className="font-semibold text-lg text-foreground">Sign In Required</h3>
+                  <p className="text-sm text-muted-foreground max-w-md mx-auto mt-1">
+                    Please log in to your account before placing a custom order so we can attach your contact info and order history.
+                  </p>
+                </div>
               </div>
-              <div>
-                <h3 className="font-semibold text-lg text-foreground">Sign In Required</h3>
-                <p className="text-sm text-muted-foreground max-w-md mx-auto mt-1">
-                  Please log in to your account before placing a custom order so we can attach your contact info and order history.
-                </p>
-              </div>
-              <div className="pt-2 flex justify-center gap-3">
-                <Button variant="outline" onClick={onClose} size="sm">
+              <DialogFooter>
+                <Button variant="outline" onClick={onClose}>
                   Cancel
                 </Button>
-
-                <Button asChild size="sm" className="bg-primary hover:bg-velvet text-white">
+                <Button asChild>
                   <Link href={`/login?returnUrl=${encodeURIComponent(typeof window !== "undefined" ? window.location.href : "/")}`}>
-                    Sign In to Continue →
+                    Sign In to Continue <ArrowRight className="w-4 h-4" />
                   </Link>
                 </Button>
-              </div>
-            </div>
+              </DialogFooter>
+            </>
           ) : (
             /* Authenticated Form */
             <form onSubmit={handleSubmit} className="space-y-6">
@@ -230,85 +185,23 @@ export function CustomOrderModal({
                   </span>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div className="space-y-1.5">
-                    <Label htmlFor="name" className="text-xs font-medium text-foreground">
-                      Full Name <span className="text-primary">*</span>
-                    </Label>
-                    <Input
-                      id="name"
-                      value={name}
-                      onChange={(e) => setName(e.target.value)}
-                      placeholder="Jane Doe"
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="phone" className="text-xs font-medium text-foreground">
-                      Phone / WhatsApp Number <span className="text-primary">*</span>
-                    </Label>
-                    <Input
-                      id="phone"
-                      value={phone}
-                      onChange={(e) => setPhone(e.target.value)}
-                      placeholder="03XX-XXXXXXX"
-                      required
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5">
-                  <Label htmlFor="email" className="text-xs font-medium text-foreground">
-                    Email Address
-                  </Label>
-                  <Input id="email" value={email} disabled className="bg-muted/40 text-muted-foreground text-sm" />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div className="sm:col-span-2 space-y-1.5">
-                    <Label htmlFor="address" className="text-xs font-medium text-foreground">
-                      Shipping Address <span className="text-primary">*</span>
-                    </Label>
-                    <Input
-                      id="address"
-                      value={address}
-                      onChange={(e) => setAddress(e.target.value)}
-                      placeholder="Street address, house number, area"
-                      required
-                    />
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Label htmlFor="city" className="text-xs font-medium text-foreground">
-                      City <span className="text-primary">*</span>
-                    </Label>
-                    <Input
-                      id="city"
-                      value={city}
-                      onChange={(e) => setCity(e.target.value)}
-                      placeholder="Lahore, Karachi..."
-                      required
-                    />
-                  </div>
-                </div>
+                <ContactShippingDetails user={user} ref={contactShippingRef} />
               </div>
 
               {/* Action Buttons */}
-              <div className="pt-4 border-t border-border flex items-center justify-end gap-3">
-                <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting} size="sm">
+              <DialogFooter>
+                <Button type="button" variant="outline" onClick={onClose} disabled={isSubmitting}>
                   Cancel
                 </Button>
                 <Button
                   type="submit"
                   disabled={isSubmitting}
-                  size="sm"
-                  className="bg-success hover:bg-success-strong text-white gap-2 font-medium px-5"
                 >
-                  <MessageCircle className="w-4 h-4 fill-white/20" />
-                  {isSubmitting ? "Processing..." : "Proceed to WhatsApp →"}
+                  <MessageCircle className="w-4 h-4" />
+                  {isSubmitting ? "Processing..." : "Proceed to WhatsApp "}
+                  {!isSubmitting && <ArrowRight className="w-4 h-4" />}
                 </Button>
-              </div>
+              </DialogFooter>
             </form>
           )}
         </div>

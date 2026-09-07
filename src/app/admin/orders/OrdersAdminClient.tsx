@@ -24,14 +24,69 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { ProductRow } from "@/components/ui/ProductRow";
-import Link from "next/link";
 import { formatPrice, toTitleCase } from "@/lib/utils";
 import { calculateShippingCost, DEFAULT_SHIPPING_CONFIG } from "@/lib/shipping";
 import { CreateCustomOrderModal } from "./CreateCustomOrderModal";
 import { DarazSalesImportTab } from "./DarazSalesImportTab";
+import type { OrderStatus, PaymentMethod, PaymentStatus, ReturnStatus } from "@/lib/order-state-machine";
+
+export type AdminOrderItem = {
+  id: number;
+  product_id: number | null;
+  variant_id: number | null;
+  product_name: string | null;
+  product_options: Record<string, string> | null;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  stock_deducted_at?: string | null;
+  products?: {
+    price: number | null;
+    special_price: number | null;
+    weight: number | null;
+    weight_unit: string | null;
+    slug: string | null;
+    product_images?: { image_url: string }[] | null;
+  } | null;
+  product_variants?: {
+    price: number | null;
+    special_price: number | null;
+    weight: number | null;
+    weight_unit: string | null;
+    variant_images?: { image_url: string; sort_order?: number | null }[] | null;
+  } | null;
+};
+
+export type AdminOrderRow = {
+  id: number;
+  order_number: string;
+  customer_id: string | null;
+  contact_email: string | null;
+  contact_phone: string;
+  shipping_name: string;
+  shipping_address: string;
+  shipping_city: string;
+  shipping_state: string | null;
+  shipping_country: string | null;
+  notes: string | null;
+  admin_notes?: string | null;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  subtotal: number;
+  shipping_cost: number;
+  discount_amount: number;
+  total: number;
+  status: OrderStatus;
+  tracking_number: string | null;
+  postex_status: string | null;
+  stock_deducted_at?: string | null;
+  created_at: string;
+  order_items?: AdminOrderItem[] | null;
+  returns?: { id: number; status: ReturnStatus; reason: string | null; created_at: string }[] | null;
+};
 
 interface OrdersAdminClientProps {
-  initialOrders: any[];
+  initialOrders: AdminOrderRow[];
 }
 
 const TABS = [
@@ -44,7 +99,7 @@ const TABS = [
   { id: "cancelled", label: "Cancelled" },
 ];
 
-function matchesTab(order: any, tabId: string) {
+function matchesTab(order: AdminOrderRow, tabId: string) {
   if (tabId === "all") return true;
   if (tabId === "confirmed") return order.status === "confirmed";
   if (tabId === "processing") return order.status === "processing";
@@ -71,7 +126,7 @@ const STATUS_STYLES: Record<string, string> = {
   cancelled_by_customer: "bg-danger-soft text-danger border-danger-border",
 };
 
-function StatusPill({ order }: { order: any }) {
+function StatusPill({ order }: { order: AdminOrderRow }) {
   const style = STATUS_STYLES[order.status] || "bg-muted text-muted-foreground border-border";
   return (
     <div className="flex items-center gap-1.5 shrink-0">
@@ -99,12 +154,12 @@ type PricingCheck = {
   mismatch: boolean;
 };
 
-function checkOrderPricing(order: any): PricingCheck | null {
+function checkOrderPricing(order: AdminOrderRow): PricingCheck | null {
   const items = order.order_items || [];
   let totalWeight = 0;
   let recalcSubtotal = 0;
 
-  items.forEach((i: any) => {
+  items.forEach((i: AdminOrderItem) => {
     const weight = i.product_variants?.weight ?? i.products?.weight;
     const unit = i.product_variants?.weight_unit ?? i.products?.weight_unit ?? "kg";
     totalWeight += (unit === "g" ? (weight ?? 0) / 1000 : weight ?? 0) * (i.quantity || 1);
@@ -119,7 +174,7 @@ function checkOrderPricing(order: any): PricingCheck | null {
     cartSubtotal: recalcSubtotal || Number(order.subtotal) || 0,
     weightKg: totalWeight,
     destCity: order.shipping_city,
-    destProvince: order.shipping_state,
+    destProvince: order.shipping_state ?? "",
     config: DEFAULT_SHIPPING_CONFIG,
   });
 
@@ -136,7 +191,7 @@ function checkOrderPricing(order: any): PricingCheck | null {
 }
 
 export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
-  const [orders, setOrders] = useState<any[]>(initialOrders);
+  const [orders, setOrders] = useState<AdminOrderRow[]>(initialOrders);
   const [isSyncingPostEx, setIsSyncingPostEx] = useState(false);
   const [activeTab, setActiveTab] = useState("confirmed");
   const [searchQuery, setSearchQuery] = useState("");
@@ -177,8 +232,21 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
   };
 
   useEffect(() => {
-    handleSyncPostEx(false);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    let cancelled = false;
+    (async () => {
+      try {
+        const res = await syncPostExOrdersStatus();
+        if (!cancelled && res.success) {
+          const freshOrders = await getAllOrdersAdmin();
+          setOrders(freshOrders);
+        }
+      } catch {
+        // Silent on mount — the manual Sync button surfaces errors.
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const toggleExpand = (id: number) => {
@@ -237,8 +305,8 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
     }
   };
 
-  const handleOrderUpdate = (orderId: number, fields: Record<string, any>) => {
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...fields } : o)));
+  const handleOrderUpdate = (orderId: number, fields: object) => {
+    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, ...(fields as Partial<AdminOrderRow>) } : o)));
   };
 
   const filteredOrders = useMemo(() => {
@@ -254,7 +322,7 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
         order.contact_email?.toLowerCase().includes(q) ||
         order.shipping_city?.toLowerCase().includes(q) ||
         order.tracking_number?.toLowerCase().includes(q) ||
-        order.order_items?.some((i: any) => i.product_name?.toLowerCase().includes(q))
+        order.order_items?.some((i: AdminOrderItem) => i.product_name?.toLowerCase().includes(q))
       );
     });
   }, [orders, activeTab, searchQuery]);
@@ -410,7 +478,7 @@ function OrderRow({
   onCopy,
   onUpdate,
 }: {
-  order: any;
+  order: AdminOrderRow;
   isExpanded: boolean;
   isSelectedForAwb: boolean;
   isPrintingAwb: boolean;
@@ -418,7 +486,7 @@ function OrderRow({
   onToggleAwb: () => void;
   onPrintOne: () => void;
   onCopy: (text: string, label: string) => void;
-  onUpdate: (fields: Record<string, any>) => void;
+  onUpdate: (fields: object) => void;
 }) {
   const items = order.order_items || [];
   const trackingUrl = order.tracking_number ? getPostExTrackingUrl(order.tracking_number) : null;
@@ -644,21 +712,21 @@ function OrderRow({
           {/* Items */}
           <section className="rounded-xl border border-border overflow-hidden">
             <div className="px-4 py-2.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border bg-muted/30">
-              Items ({items.reduce((n: number, i: any) => n + (i.quantity || 0), 0)})
+              Items ({items.reduce((n: number, i: AdminOrderItem) => n + (i.quantity || 0), 0)})
             </div>
             <div className="divide-y divide-border">
-              {items.map((item: any) => {
+              {items.map((item: AdminOrderItem) => {
                 const variantImages = item.product_variants?.variant_images
                   ?.slice()
-                  ?.sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-                  ?.map((vi: any) => vi.image_url);
+                  ?.sort((a, b) => ((a.sort_order ?? 0) - (b.sort_order ?? 0)))
+                  ?.map((vi) => vi.image_url);
                 const imgUrl = (variantImages && variantImages[0]) || item.products?.product_images?.[0]?.image_url;
                 return (
                   <ProductRow
                     key={item.id}
                     image={imgUrl}
-                    name={item.product_name}
-                    slug={item.products?.slug}
+                    name={item.product_name ?? undefined}
+                    slug={item.products?.slug ?? undefined}
                     variant="compact"
                     linkProps={{
                       target: "_blank",

@@ -38,6 +38,10 @@ function formatRs(amount: number) {
   return "Rs. " + Math.round(amount).toLocaleString("en-PK");
 }
 
+function stallNow(): number {
+  return Date.now();
+}
+
 export function StallOrderClient() {
   const [customerName, setCustomerName] = useState("");
   const [contactPhone, setContactPhone] = useState("");
@@ -50,7 +54,14 @@ export function StallOrderClient() {
   const [deliveryPaidByCustomer, setDeliveryPaidByCustomer] = useState(true);
   const [deliveryCharges, setDeliveryCharges] = useState("200");
   const [discountPercent, setDiscountPercent] = useState("0");
-  const [sendEmail, setSendEmail] = useState(false);
+  // Saved email preference — loaded once, lazily, no effect needed.
+  const [sendEmail, setSendEmail] = useState(() => {
+    try {
+      return localStorage.getItem("stall_order_send_email_pref") === "true";
+    } catch {
+      return false;
+    }
+  });
 
   const [includeGift, setIncludeGift] = useState(false);
   const [giftItemName, setGiftItemName] = useState("");
@@ -58,30 +69,24 @@ export function StallOrderClient() {
   const [items, setItems] = useState<ManualOrderRow[]>([createEmptyRow()]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [lastSubmittedOrder, setLastSubmittedOrder] = useState<any | null>(null);
+  const [lastSubmittedOrder, setLastSubmittedOrder] = useState<{
+    orderNumber: string;
+    customerName: string;
+    total: number;
+    itemsCount: number;
+    receiptText: string;
+  } | null>(null);
 
   // Focus Matrix Refs: inputRefs.current[rowIndex][colIndex]
   // colIndex: 0 = Name, 1 = Price, 2 = Quantity
   const inputRefs = useRef<Array<Array<HTMLInputElement | null>>>([]);
-
-  // Load saved email preference from localStorage
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem("stall_order_send_email_pref");
-      if (saved !== null) {
-        setSendEmail(saved === "true");
-      }
-    } catch (e) {
-      // ignore
-    }
-  }, []);
 
   // Save email preference when changed
   const handleSendEmailChange = (checked: boolean) => {
     setSendEmail(checked);
     try {
       localStorage.setItem("stall_order_send_email_pref", String(checked));
-    } catch (e) {
+    } catch {
       // ignore
     }
   };
@@ -286,7 +291,8 @@ export function StallOrderClient() {
     setItems([createEmptyRow()]);
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (now?: number) => {
+    const orderTime = now ?? stallNow();
     if (!customerName.trim()) {
       toast.error("Please enter the customer's name.");
       return;
@@ -346,8 +352,8 @@ export function StallOrderClient() {
       if (res.error || !res.success) {
         toast.error(`Order save failed: ${res.error || "Unknown error"}`);
         // Even if network/submit issue happens, download backup text file!
-        const fallbackOrderNum = `STALL-BACKUP-${Date.now()}`;
-        const receiptText = generateReceiptText(fallbackOrderNum, new Date(), validItems);
+        const fallbackOrderNum = `STALL-BACKUP-${now}`;
+        const receiptText = generateReceiptText(fallbackOrderNum, new Date(orderTime), validItems);
         downloadReceipt(`Stall_Order_Backup_${fallbackOrderNum}.txt`, receiptText);
         toast.info("A local backup copy of the order text file was downloaded.");
         setIsSubmitting(false);
@@ -358,7 +364,7 @@ export function StallOrderClient() {
       toast.success(`Stall Order ${res.orderNumber} placed successfully!`);
 
       // Always download local text file receipt as per prompt requirement
-      const receiptText = generateReceiptText(res.orderNumber!, new Date(), validItems);
+      const receiptText = generateReceiptText(res.orderNumber!, new Date(orderTime), validItems);
       downloadReceipt(`Stall_Order_${res.orderNumber}.txt`, receiptText);
 
       setLastSubmittedOrder({
@@ -370,7 +376,7 @@ export function StallOrderClient() {
       });
 
       resetForm();
-    } catch (err: any) {
+    } catch (err) {
       toast.error("An unexpected error occurred while placing order.");
       console.error(err);
     } finally {
@@ -424,7 +430,7 @@ export function StallOrderClient() {
 
           <button
             type="button"
-            onClick={handleSubmit}
+            onClick={() => handleSubmit()}
             disabled={isSubmitting}
             className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground transition-colors disabled:opacity-50 cursor-pointer"
           >
@@ -692,16 +698,13 @@ export function StallOrderClient() {
                     const rowQty = parseInt(row.quantity) || 0;
                     const rowTotal = rowPrice * rowQty;
 
-                    if (!inputRefs.current[idx]) {
-                      inputRefs.current[idx] = [null, null, null];
-                    }
-
                     return (
                       <tr key={row.id} className="hover:bg-muted/30 transition-colors">
                         {/* Col 0: Product Name */}
                         <td className="p-1.5">
                           <Input
                             ref={(el) => {
+                              inputRefs.current[idx] = inputRefs.current[idx] ?? [null, null, null];
                               inputRefs.current[idx][0] = el;
                             }}
                             value={row.name}
@@ -716,6 +719,7 @@ export function StallOrderClient() {
                         <td className="p-1.5">
                           <Input
                             ref={(el) => {
+                              inputRefs.current[idx] = inputRefs.current[idx] ?? [null, null, null];
                               inputRefs.current[idx][1] = el;
                             }}
                             type="number"
@@ -732,6 +736,7 @@ export function StallOrderClient() {
                         <td className="p-1.5">
                           <Input
                             ref={(el) => {
+                              inputRefs.current[idx] = inputRefs.current[idx] ?? [null, null, null];
                               inputRefs.current[idx][2] = el;
                             }}
                             type="number"
@@ -844,7 +849,7 @@ export function StallOrderClient() {
 
               <button
                 type="button"
-                onClick={handleSubmit}
+                onClick={() => handleSubmit()}
                 disabled={isSubmitting}
                 className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground transition-colors disabled:opacity-50 cursor-pointer"
               >

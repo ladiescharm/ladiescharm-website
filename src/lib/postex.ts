@@ -114,16 +114,7 @@ export interface PostExOrderListItem {
   invoicePayment?: number;
 }
 
-interface PostExOrderItemResponse {
-  trackingNumber?: string;
-  orderRefNumber?: string;
-  transactionStatus?: string;
-  customerName?: string;
-  customerPhone?: string;
-  deliveryAddress?: string;
-  cityName?: string;
-  invoicePayment?: number;
-}
+interface PostExOrderItemResponse extends Partial<PostExOrderListItem> {}
 
 interface PostExOrderItem {
   trackingNumber?: string;

@@ -19,6 +19,43 @@ function sseHeaders() {
   });
 }
 
+// Supabase row shapes (service-role via createAdminClient)
+interface ProductRow extends Record<string, unknown> {
+  id: number;
+  name: string;
+  slug: string;
+  product_description: string | null;
+  highlights: string | null;
+  tags: string[] | null;
+  category_id: number | null;
+  sku?: string | null;
+  daraz_id?: string | null;
+  price?: number | null;
+  special_price?: number | null;
+  stock?: number | null;
+  categories?: Array<{ id: number; name: string }> | { id: number; name: string } | null;
+  product_variants?: VariantRow[] | null;
+}
+
+interface VariantRow extends Record<string, unknown> {
+  id: number;
+  price?: number | null;
+  special_price?: number | null;
+  stock?: number | null;
+  sku?: string | null;
+  weight?: number | null;
+  length?: number | null;
+  width?: number | null;
+  height?: number | null;
+  weight_unit?: string | null;
+  dimension_unit?: string | null;
+}
+
+function categoryName(categories: ProductRow["categories"]): string | null {
+  if (Array.isArray(categories)) return categories[0]?.name ?? null;
+  return categories?.name ?? null;
+}
+
 // GET: fetch next batch of products with full details
 export async function GET(req: NextRequest) {
   const cookieStore = await cookies();
@@ -50,14 +87,14 @@ export async function GET(req: NextRequest) {
     }
 
     return Response.json({
-      products: (products ?? []).map((p: any) => ({
+      products: (products ?? []).map((p: ProductRow) => ({
         id: p.id,
         name: p.name,
         slug: p.slug,
         description: p.product_description ?? "",
         highlights: p.highlights ?? "",
         tags: p.tags ?? [],
-        category: p.categories?.name ?? null,
+        category: categoryName(p.categories),
         categoryId: p.category_id,
         sku: p.sku,
         darazId: p.daraz_id,
@@ -96,21 +133,21 @@ export async function GET(req: NextRequest) {
   const totalCount = countResult.count ?? 0;
 
   return Response.json({
-    products: (products ?? []).map((p: any) => ({
+    products: (products ?? []).map((p: ProductRow) => ({
       id: p.id,
       name: p.name,
       slug: p.slug,
       description: p.product_description ?? "",
       highlights: p.highlights ?? "",
       tags: p.tags ?? [],
-      category: p.categories?.name ?? null,
+      category: categoryName(p.categories),
       categoryId: p.category_id,
       sku: p.sku,
       darazId: p.daraz_id,
       price: p.price,
       specialPrice: p.special_price,
       stock: p.stock,
-      variants: (p.product_variants ?? []).map((v: any) => ({
+      variants: (p.product_variants ?? []).map((v: VariantRow) => ({
         id: v.id,
         price: v.price,
         specialPrice: v.special_price,
@@ -234,17 +271,17 @@ export async function POST(req: NextRequest) {
         const categories = cats ?? [];
 
         // Build a single prompt for all 10 products
-        const productList = products.map((p: any) => ({
+        const productList = products.map((p: ProductRow) => ({
           id: p.id,
           name: p.name,
           description: p.product_description ?? "",
           highlights: p.highlights ?? "",
-          category: p.categories?.name ?? null,
+          category: categoryName(p.categories),
           categoryId: p.category_id,
           tags: p.tags ?? [],
           price: p.price,
           stock: p.stock,
-          variants: (p.product_variants ?? []).map((v: any) => ({
+          variants: (p.product_variants ?? []).map((v: VariantRow) => ({
             sku: v.sku,
             price: v.price,
             specialPrice: v.special_price,
@@ -412,7 +449,6 @@ export async function POST(req: NextRequest) {
 
         // Apply updates — report before/after to the client, which keeps the
         // audit trail in session state (nothing extra persisted on the row).
-        let processed = 0;
         const updateResults: Array<{
           id: number; name: string; updated: boolean;
           before?: Record<string, unknown>; after?: Record<string, unknown>;
@@ -421,7 +457,7 @@ export async function POST(req: NextRequest) {
 
         for (const r of results) {
           const productId = Number(r.id);
-          const product = products.find((p: any) => p.id === productId);
+          const product = products.find((p: ProductRow) => p.id === productId);
           if (!product) {
             updateResults.push({ id: productId, name: "Unknown", updated: false, error: "Product not found" });
             continue;
@@ -435,7 +471,7 @@ export async function POST(req: NextRequest) {
             switch (action) {
               case "recategorize": {
                 const catId = Number(r.category_id);
-                if (Number.isFinite(catId) && categories.some((c: any) => Number(c.id) === catId)) {
+                if (Number.isFinite(catId) && categories.some((c) => Number(c.id) === catId)) {
                   if (product.category_id !== catId) {
                     previousValues.category_id = product.category_id;
                     updates.category_id = catId;
@@ -495,7 +531,6 @@ export async function POST(req: NextRequest) {
           } catch (err) {
             updateResults.push({ id: productId, name: product.name, updated: false, error: err instanceof Error ? err.message : "Unknown error" });
           }
-          processed++;
         }
 
         send({

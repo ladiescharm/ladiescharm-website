@@ -6,6 +6,28 @@ import { adjustStockForOrderItems } from '@/lib/stock';
 import { createPostExOrder } from '@/lib/postex';
 import { sendOrderConfirmationEmail, sendNewOrderAdminAlert } from '@/lib/email/send';
 
+interface CartVariant {
+  id: number;
+  price: number;
+  special_price?: number | null;
+  options?: unknown;
+}
+
+interface CartProduct {
+  id: number;
+  name: string;
+  price: number;
+  special_price?: number | null;
+  variants?: CartVariant[];
+}
+
+interface CartItem {
+  product: CartProduct;
+  variantId: number | null;
+  quantity: number;
+  customizations?: unknown;
+}
+
 /**
  * Checks that every order item still has enough stock to fulfill the order.
  * Returns the offending item name + requested/available qty, or null if OK.
@@ -137,9 +159,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Insert order items
-    const orderItems = items.map((item: any) => {
+    const orderItems = items.map((item: CartItem) => {
       const variant = item.variantId
-        ? item.product.variants?.find((v: any) => v.id === item.variantId)
+        ? item.product.variants?.find((v: CartVariant) => v.id === item.variantId)
         : null;
 
       const unitPrice = variant
@@ -162,7 +184,7 @@ export async function POST(req: NextRequest) {
       .from('order_items')
       .insert(orderItems);
 
-    stockItems = orderItems.map((oi: any) => ({
+    stockItems = orderItems.map((oi: { product_id: number; variant_id: number | null; quantity: number }) => ({
       product_id: oi.product_id,
       variant_id: oi.variant_id,
       quantity: oi.quantity,
@@ -204,7 +226,7 @@ export async function POST(req: NextRequest) {
 
       if (autoBookEnabled) {
         const orderDetail = `Ladies Charm Order ${orderId}`;
-        const totalItemsCount = items.reduce((sum: number, i: any) => sum + (i.quantity || 1), 0);
+        const totalItemsCount = items.reduce((sum: number, i: CartItem) => sum + (i.quantity || 1), 0);
 
         const postexRes = await createPostExOrder({
           orderRefNumber: orderId,

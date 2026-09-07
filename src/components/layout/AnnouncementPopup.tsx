@@ -16,65 +16,56 @@ import type { User } from "@supabase/supabase-js";
 // computes the real, non-anonymous user once per request — no client-side
 // re-fetch needed here.
 export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig["popup"]; user: User | null }) {
-  const [open, setOpen] = useState(false);
+  // Referral popup is opened via the hero CTA, which both sets `?r=c` (picked
+  // up reactively through searchParams below) and fires `charm:open-referral`
+  // for the already-`?r=c` case, where the identical-URL Link navigation is a
+  // no-op and searchParams never changes.
+  const [referralEvent, setReferralEvent] = useState(false);
   const [imageLoaded, setImageLoaded] = useState(false);
-  const [isReferral, setIsReferral] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isCollecting, setIsCollecting] = useState(false);
+  // Session close flag (set in handleDismiss). The 12-hour window is persisted
+  // to localStorage and read lazily here, same as MainPageNoticeBar.
+  const [dismissed, setDismissed] = useState(false);
+  const [storedDismissal] = useState(() => {
+    try {
+      const stored = localStorage.getItem("announcement_popup_dismissed");
+      return !!stored && Date.now() - parseInt(stored, 10) < 12 * 60 * 60 * 1000;
+    } catch {
+      return false;
+    }
+  });
   const searchParams = useSearchParams();
   const isSignedUp = Boolean(user && !user.is_anonymous);
 
-  // Clicking the hero's "Get 15% Off" re-opens the referral popup even when
-  // the URL is already `/?r=c` (identical-URL Link navigation is a no-op, so
-  // the searchParams effect below never re-fires).
+  // Derived open state — no effect drives `open` directly.
+  const isReferral = referralEvent || searchParams?.get("r") === "c";
+  const onHomePage = typeof window !== "undefined" && ["/", "/shop"].includes(window.location.pathname);
+  const open =
+    !dismissed &&
+    (isReferral || (config.enabled && imageLoaded && onHomePage && !storedDismissal));
+
+  // Re-open the referral popup from the hero CTA even when the URL is already
+  // `/?r=c` (event handler — allowed to set state).
   useEffect(() => {
     const onOpenReferral = () => {
-      setIsReferral(true);
-      setOpen(true);
+      setReferralEvent(true);
+      setDismissed(false);
     };
     window.addEventListener("charm:open-referral", onOpenReferral);
     return () => window.removeEventListener("charm:open-referral", onOpenReferral);
   }, []);
 
+  // Preload the popup image; opening is derived from `imageLoaded`.
   useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    // Direct search check + Next.js searchParams check for bulletproof detection of ?r=c
-    const urlParams = new URLSearchParams(window.location.search);
-    const rParam = searchParams?.get("r") || urlParams.get("r");
-
-    if (rParam === "c") {
-      setIsReferral(true);
-      setOpen(true);
-      return;
-    }
-
     if (!config.enabled || !config.imageUrl) return;
-
-    // Respect 12-hour dismissal window
-    try {
-      const stored = localStorage.getItem("announcement_popup_dismissed");
-      if (stored && Date.now() - parseInt(stored, 10) < 12 * 60 * 60 * 1000) return;
-    } catch (e) {}
-
-    setImageLoaded(false);
     const img = new window.Image();
+    img.onload = () => setImageLoaded(true);
     img.src = config.imageUrl;
-    if (img.complete) {
-      setImageLoaded(true);
-    } else {
-      img.onload = () => setImageLoaded(true);
-    }
-  }, [config.enabled, config.imageUrl, searchParams]);
-
-  useEffect(() => {
-    if (!isReferral && config.enabled && imageLoaded && typeof window !== "undefined" && ["/", "/shop"].includes(window.location.pathname)) {
-      setOpen(true);
-    }
-  }, [config.enabled, imageLoaded, isReferral]);
+  }, [config.enabled, config.imageUrl]);
 
   const handleDismiss = () => {
-    setOpen(false);
+    setDismissed(true);
     if (isReferral) {
       // Strip `?r=c` from the URL once the referral popup is dismissed.
       const url = new URL(window.location.href);
@@ -85,7 +76,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
     } else {
       try {
         localStorage.setItem("announcement_popup_dismissed", String(Date.now()));
-      } catch (e) {}
+      } catch {}
     }
   };
 
@@ -98,7 +89,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
       await collectDiscountCode("CHARM15");
       setCopied(true);
       setTimeout(() => handleDismiss(), 1200);
-    } catch (e) {
+    } catch {
       handleDismiss();
     } finally {
       setIsCollecting(false);

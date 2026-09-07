@@ -5,6 +5,27 @@ import { requireAdmin } from "../actions";
 import { guardAdminApproveReview, guardAdminRejectReview, InvalidTransitionError } from "@/lib/order-state-machine";
 
 import type { ReviewStatus } from "@/lib/order-state-machine";
+import type { ReviewImageRowWithOrder } from "@/lib/data/reviews";
+
+export type AdminReviewImage = ReviewImageRowWithOrder;
+
+export type AdminReview = {
+  id: number;
+  created_at: string;
+  rating: number;
+  comment: string | null;
+  status: ReviewStatus;
+  helpful_count: number;
+  auth_user_id: string | null;
+  source: string;
+  buyer_name: string | null;
+  daraz_order_id: string | null;
+  order_item_id: number | null;
+  products: { id: number; name: string; slug: string | null; daraz_id: string | null } | null;
+  order_items: { variant_id: number | null; product_options: Record<string, string> | null } | null;
+  review_images: AdminReviewImage[];
+  reviewer: { email: string | null } | null;
+};
 
 export async function getAdminReviews(status: ReviewStatus | "all" = "pending", source?: "website" | "daraz" | "all") {
   await requireAdmin();
@@ -53,7 +74,7 @@ export async function getAdminReviews(status: ReviewStatus | "all" = "pending", 
     })
   );
 
-  return { reviews: reviewsWithAuthors };
+  return { reviews: reviewsWithAuthors as unknown as AdminReview[] };
 }
 
 /** "Approve Review" / "Reject Review" — reviews & refund matrix, section C.

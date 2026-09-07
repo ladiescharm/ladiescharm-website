@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { toast } from "sonner";
 import type { Address } from "@/lib/types";
 import {
@@ -11,12 +11,11 @@ import {
   type AddressInput,
 } from "@/app/actions/addresses";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
+import { AddressFormFields } from "@/components/ui/AddressFormFields";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
@@ -32,12 +31,6 @@ import {
   AlertDialogAction,
 } from "@/components/ui/alert-dialog";
 import { MapPin, Plus, Star, Pencil, Trash2, Loader2 } from "lucide-react";
-import { toTitleCase } from "@/lib/utils";
-
-const provinces = [
-  "Punjab", "Sindh", "Khyber Pakhtunkhwa", "Balochistan",
-  "Islamabad Capital Territory", "Gilgit-Baltistan", "Azad Kashmir",
-];
 
 const emptyForm: AddressInput = {
   title: "Home",
@@ -57,8 +50,6 @@ export default function AddressesClient({
   initialAddresses: Address[];
 }) {
   const [addresses, setAddresses] = useState<Address[]>(initialAddresses);
-  const [cities, setCities] = useState<string[]>([]);
-  const [citiesLoading, setCitiesLoading] = useState(true);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [form, setForm] = useState<AddressInput>(emptyForm);
@@ -66,24 +57,6 @@ export default function AddressesClient({
   const [deleteId, setDeleteId] = useState<number | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [settingDefaultId, setSettingDefaultId] = useState<number | null>(null);
-
-  useEffect(() => {
-    fetch("/api/shipping/cities")
-      .then((res) => res.json())
-      .then((data) => {
-        if (data.cities && Array.isArray(data.cities) && data.cities.length > 0) {
-          setCities(data.cities);
-        }
-      })
-      .catch(console.error)
-      .finally(() => setCitiesLoading(false));
-  }, []);
-
-  const handleChange = (
-    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>
-  ) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
-  };
 
   const openAddDialog = () => {
     setEditingId(null);
@@ -258,61 +231,14 @@ export default function AddressesClient({
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>{editingId ? "Edit Address" : "Add Address"}</DialogTitle>
+            <DialogDescription className="sr-only">
+              {editingId ? "Edit your saved delivery address." : "Add a new delivery address."}
+            </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="title">Label</Label>
-                <Input id="title" name="title" value={form.title} onChange={handleChange} placeholder="Home, Office…" className="mt-1.5" />
-              </div>
-              <div>
-                <Label htmlFor="full_name">Full Name *</Label>
-                <Input id="full_name" name="full_name" value={form.full_name} onChange={handleChange} placeholder="Your full name" className="mt-1.5" required />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="phone">Phone *</Label>
-                <Input id="phone" name="phone" value={form.phone} onChange={handleChange} placeholder="03XX-XXXXXXX" className="mt-1.5" required />
-              </div>
-              <div>
-                <Label htmlFor="email">Email</Label>
-                <Input id="email" name="email" type="email" value={form.email} onChange={handleChange} placeholder="your@email.com" className="mt-1.5" />
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="address_line_1">Street Address *</Label>
-              <Input id="address_line_1" name="address_line_1" value={form.address_line_1} onChange={handleChange} placeholder="House/Flat no., Street, Area" className="mt-1.5" required />
-            </div>
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <Label htmlFor="city">City *</Label>
-                <select id="city" name="city" required value={form.city} onChange={handleChange} disabled={citiesLoading} className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary disabled:opacity-50">
-                  <option value="">{citiesLoading ? "Loading cities from PostEx API…" : "Select a city"}</option>
-                  {cities.map((c) => <option key={c} value={c}>{toTitleCase(c)}</option>)}
-                </select>
-              </div>
-              <div>
-                <Label htmlFor="state">Province *</Label>
-                <select id="state" name="state" required value={form.state} onChange={handleChange} className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
-                  <option value="">Select</option>
-                  {provinces.map((p) => <option key={p} value={p}>{p}</option>)}
-                </select>
-              </div>
-            </div>
-            <div>
-              <Label htmlFor="postal_code">Postal Code</Label>
-              <Input id="postal_code" name="postal_code" value={form.postal_code} onChange={handleChange} className="mt-1.5" />
-            </div>
-            <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
-              <Checkbox
-                checked={!!form.is_default}
-                onCheckedChange={(v) => setForm((prev) => ({ ...prev, is_default: v === true }))}
-              />
-              Set as default address
-            </label>
+            <AddressFormFields form={form} onChange={setForm} showIsDefault />
             <DialogFooter>
-              <Button type="submit" disabled={isSaving} className="w-full">
+              <Button type="submit" disabled={isSaving}>
                 {isSaving ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
                 {editingId ? "Save Changes" : "Save Address"}
               </Button>
@@ -332,7 +258,11 @@ export default function AddressesClient({
           </AlertDialogHeader>
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={confirmDelete} disabled={isDeleting}>
+            <AlertDialogAction
+              onClick={confirmDelete}
+              disabled={isDeleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
               {isDeleting ? <Loader2 className="w-4 h-4 animate-spin mr-1.5" /> : null}
               Remove
             </AlertDialogAction>

@@ -6,6 +6,8 @@ import { cancelOrder } from "./actions";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -46,6 +48,9 @@ export function CancelOrderButton({ orderId }: { orderId: number }) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Cancel Order</DialogTitle>
+          <DialogDescription className="sr-only">
+            Confirm you want to cancel this order. This action cannot be undone.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           <p className="text-sm text-muted-foreground">
@@ -65,14 +70,14 @@ export function CancelOrderButton({ orderId }: { orderId: number }) {
               rows={3}
             />
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isPending}>
               Keep Order
             </Button>
             <Button type="submit" variant="destructive" disabled={isPending}>
               {isPending ? "Cancelling..." : "Cancel Order"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

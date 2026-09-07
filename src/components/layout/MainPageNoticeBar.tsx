@@ -1,28 +1,26 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Sparkles, X } from "lucide-react";
+import { useState } from "react";
+import { X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/svg/WhatsAppIcon";
 
 export function MainPageNoticeBar() {
-  const [dismissed, setDismissed] = useState(true);
-
-  useEffect(() => {
+  const [dismissed, setDismissed] = useState(() => {
     try {
       const stored = localStorage.getItem("hide_main_notice");
       if (stored) {
         const dismissedAt = parseInt(stored, 10);
-        if (Date.now() - dismissedAt < 12 * 60 * 60 * 1000) return;
+        if (Date.now() - dismissedAt < 12 * 60 * 60 * 1000) return true;
       }
-    } catch (e) { }
-    setDismissed(false);
-  }, []);
+    } catch { }
+    return false;
+  });
 
   const handleDismiss = () => {
     setDismissed(true);
     try {
       localStorage.setItem("hide_main_notice", String(Date.now()));
-    } catch (e) { }
+    } catch { }
   };
 
   if (dismissed) return null;
@@ -36,7 +34,7 @@ export function MainPageNoticeBar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11px] sm:text-xs">
         <div className="flex-1 flex items-center justify-center sm:justify-start gap-2 tracking-wide flex-wrap">
           <span className="text-foreground/70">
-            We're constantly adding new items — if you can't find what you're looking for, reach out to us on WhatsApp!
+            We&apos;re constantly adding new items — if you can&apos;t find what you&apos;re looking for, reach out to us on WhatsApp!
           </span>
         </div>
 

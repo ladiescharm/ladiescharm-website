@@ -90,7 +90,7 @@ export function CategoryForm({
   existingCategory,
 }: {
   parentCategories: ParentCategoryOption[];
-  existingCategory?: any;
+  existingCategory?: Category | null;
 }) {
   const router = useRouter();
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -111,7 +111,7 @@ export function CategoryForm({
 
   // For dirty state in edit mode, we could do a deep comparison, but since
   // this is a simple form, just checking if they typed anything beyond initial is fine.
-  const initialSnapshotRef = useRef(JSON.stringify({
+  const [initialSnapshot] = useState(JSON.stringify({
     name: existingCategory?.name ?? "",
     slug: existingCategory?.slug ?? "",
     description: existingCategory?.description ?? "",
@@ -122,7 +122,7 @@ export function CategoryForm({
   }));
   const currentSnapshot = JSON.stringify({ name, slug, description, imageUrl, parentId, sortOrder, hidden });
   
-  const isDirty = currentSnapshot !== initialSnapshotRef.current || Boolean(aiPrompt);
+  const isDirty = currentSnapshot !== initialSnapshot || Boolean(aiPrompt);
   const { setClean } = useUnsavedChangesGuard(isDirty);
   const hasSavedRef = useRef(false);
 
@@ -201,7 +201,7 @@ export function CategoryForm({
 
       if (isEditMode) {
         const payload: UpdateCategoryInput = {
-          categoryId: existingCategory.id,
+          categoryId: existingCategory!.id,
           name,
           slug,
           description,
@@ -246,7 +246,7 @@ export function CategoryForm({
         <div className="mb-8 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-foreground mb-1">
-              {isEditMode ? `Edit Category: ${existingCategory.name}` : "Add Category"}
+              {isEditMode ? `Edit Category: ${existingCategory!.name}` : "Add Category"}
             </h1>
             <p className="text-muted-foreground text-sm">
               {isEditMode ? "Update the details for this category." : "Create a new product category."}
@@ -261,10 +261,7 @@ export function CategoryForm({
             </DialogTrigger>
             <DialogContent className="sm:max-w-2xl">
               <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  Describe the category
-                </DialogTitle>
+                <DialogTitle>Describe the category</DialogTitle>
                 <DialogDescription>
                   Tell Gemini what the category is about. The form will be populated for you.
                 </DialogDescription>

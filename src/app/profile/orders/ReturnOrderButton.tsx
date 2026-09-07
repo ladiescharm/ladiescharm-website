@@ -6,6 +6,8 @@ import { initiateReturn } from "./actions";
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -46,6 +48,9 @@ export function ReturnOrderButton({ orderId }: { orderId: number }) {
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>Initiate Return</DialogTitle>
+          <DialogDescription className="sr-only">
+            Provide a reason to initiate a return for this order.
+          </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4 py-2">
           <div className="space-y-2">
@@ -62,14 +67,14 @@ export function ReturnOrderButton({ orderId }: { orderId: number }) {
               placeholder="Tell us why you are returning this order..."
             />
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+          <DialogFooter>
             <Button type="button" variant="outline" onClick={() => setIsOpen(false)} disabled={isPending}>
               Cancel
             </Button>
             <Button type="submit" disabled={isPending}>
               {isPending ? "Submitting..." : "Submit Return"}
             </Button>
-          </div>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

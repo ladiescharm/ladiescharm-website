@@ -66,13 +66,10 @@ export function ShortTextCell<TData>({
   const containerRef = React.useRef<HTMLDivElement>(null);
   const prevIsEditingRef = React.useRef(false);
 
-  const prevInitialValueRef = React.useRef(initialValue);
-  if (initialValue !== prevInitialValueRef.current) {
-    prevInitialValueRef.current = initialValue;
+  const [prevInitialValue, setPrevInitialValue] = React.useState(initialValue);
+  if (initialValue !== prevInitialValue) {
+    setPrevInitialValue(initialValue);
     setValue(initialValue);
-    if (cellRef.current && !isEditing) {
-      cellRef.current.textContent = initialValue;
-    }
   }
 
   const onBlur = React.useCallback(() => {
@@ -227,13 +224,19 @@ export function LongTextCell<TData>({
   const textareaRef = React.useRef<HTMLTextAreaElement>(null);
   const containerRef = React.useRef<HTMLDivElement>(null);
   const pendingCharRef = React.useRef<string | null>(null);
-  const sideOffset = -(containerRef.current?.clientHeight ?? 0);
 
-  const prevInitialValueRef = React.useRef(initialValue);
-  if (initialValue !== prevInitialValueRef.current) {
-    prevInitialValueRef.current = initialValue;
+  const [prevInitialValue, setPrevInitialValue] = React.useState(initialValue);
+  if (initialValue !== prevInitialValue) {
+    setPrevInitialValue(initialValue);
     setValue(initialValue ?? "");
   }
+
+  const [containerHeight, setContainerHeight] = React.useState(0);
+  const sideOffset = -(containerHeight ?? 0);
+
+  React.useEffect(() => {
+    setContainerHeight(containerRef.current?.clientHeight ?? 0);
+  }, []);
 
   const debouncedSave = useDebouncedCallback((newValue: string) => {
     if (!readOnly) {
@@ -431,9 +434,9 @@ export function NumberCell<TData>({
 
   const prevIsEditingRef = React.useRef(false);
 
-  const prevInitialValueRef = React.useRef(initialValue);
-  if (initialValue !== prevInitialValueRef.current) {
-    prevInitialValueRef.current = initialValue;
+  const [prevInitialValue, setPrevInitialValue] = React.useState(initialValue);
+  if (initialValue !== prevInitialValue) {
+    setPrevInitialValue(initialValue);
     setValue(String(initialValue ?? ""));
   }
 
@@ -553,13 +556,10 @@ export function UrlCell<TData>({
   const containerRef = React.useRef<HTMLDivElement>(null);
   const prevIsEditingRef = React.useRef(false);
 
-  const prevInitialValueRef = React.useRef(initialValue);
-  if (initialValue !== prevInitialValueRef.current) {
-    prevInitialValueRef.current = initialValue;
+  const [prevInitialValue, setPrevInitialValue] = React.useState(initialValue);
+  if (initialValue !== prevInitialValue) {
+    setPrevInitialValue(initialValue);
     setValue(initialValue ?? "");
-    if (cellRef.current && !isEditing) {
-      cellRef.current.textContent = initialValue ?? "";
-    }
   }
 
   const onBlur = React.useCallback(() => {
@@ -770,9 +770,9 @@ export function CheckboxCell<TData>({
   const [value, setValue] = React.useState(Boolean(initialValue));
   const containerRef = React.useRef<HTMLDivElement>(null);
 
-  const prevInitialValueRef = React.useRef(initialValue);
-  if (initialValue !== prevInitialValueRef.current) {
-    prevInitialValueRef.current = initialValue;
+  const [prevInitialValue, setPrevInitialValue] = React.useState(initialValue);
+  if (initialValue !== prevInitialValue) {
+    setPrevInitialValue(initialValue);
     setValue(Boolean(initialValue));
   }
 
@@ -892,9 +892,9 @@ export function SelectCell<TData>({
     [options],
   );
 
-  const prevInitialValueRef = React.useRef(initialValue);
-  if (initialValue !== prevInitialValueRef.current) {
-    prevInitialValueRef.current = initialValue;
+  const [prevInitialValue, setPrevInitialValue] = React.useState(initialValue);
+  if (initialValue !== prevInitialValue) {
+    setPrevInitialValue(initialValue);
     setValue(initialValue);
   }
 
@@ -1023,7 +1023,6 @@ export function MultiSelectCell<TData>({
   }, [cell]);
 
   const cellKey = getCellKey(rowIndex, columnId);
-  const prevCellKeyRef = React.useRef(cellKey);
 
   const [selectedValues, setSelectedValues] =
     React.useState<string[]>(cellValue);
@@ -1039,18 +1038,25 @@ export function MultiSelectCell<TData>({
     () => new Map(options.map((option) => [option.value, option])),
     [options],
   );
-  const sideOffset = -(containerRef.current?.clientHeight ?? 0);
 
-  const prevCellValueRef = React.useRef(cellValue);
-  if (cellValue !== prevCellValueRef.current) {
-    prevCellValueRef.current = cellValue;
+  const [prevCellValue, setPrevCellValue] = React.useState(cellValue);
+  if (cellValue !== prevCellValue) {
+    setPrevCellValue(cellValue);
     setSelectedValues(cellValue);
   }
 
-  if (prevCellKeyRef.current !== cellKey) {
-    prevCellKeyRef.current = cellKey;
+  const [prevCellKey, setPrevCellKey] = React.useState(cellKey);
+  if (cellKey !== prevCellKey) {
+    setPrevCellKey(cellKey);
     setSearchValue("");
   }
+
+  const [containerHeight, setContainerHeight] = React.useState(0);
+  const sideOffset = -(containerHeight ?? 0);
+
+  React.useEffect(() => {
+    setContainerHeight(containerRef.current?.clientHeight ?? 0);
+  }, []);
 
   const onValueChange = React.useCallback(
     (value: string) => {
@@ -1325,9 +1331,9 @@ export function DateCell<TData>({
   const [value, setValue] = React.useState(initialValue ?? "");
   const containerRef = React.useRef<HTMLDivElement>(null);
 
-  const prevInitialValueRef = React.useRef(initialValue);
-  if (initialValue !== prevInitialValueRef.current) {
-    prevInitialValueRef.current = initialValue;
+  const [prevInitialValue, setPrevInitialValue] = React.useState(initialValue);
+  if (initialValue !== prevInitialValue) {
+    setPrevInitialValue(initialValue);
     setValue(initialValue ?? "");
   }
 
@@ -1437,7 +1443,6 @@ export function FileCell<TData>({
   );
 
   const cellKey = getCellKey(rowIndex, columnId);
-  const prevCellKeyRef = React.useRef(cellKey);
 
   const labelId = React.useId();
   const descriptionId = React.useId();
@@ -1460,7 +1465,6 @@ export function FileCell<TData>({
   const fileInputRef = React.useRef<HTMLInputElement>(null);
   const dropzoneRef = React.useRef<HTMLDivElement>(null);
   const cellOpts = cell.column.columnDef.meta?.cell;
-  const sideOffset = -(containerRef.current?.clientHeight ?? 0);
 
   const fileCellOpts = cellOpts?.variant === "file" ? cellOpts : null;
   const maxFileSize = fileCellOpts?.maxFileSize ?? 10 * 1024 * 1024;
@@ -1473,20 +1477,24 @@ export function FileCell<TData>({
     [accept],
   );
 
-  const prevCellValueRef = React.useRef(cellValue);
-  if (cellValue !== prevCellValueRef.current) {
-    prevCellValueRef.current = cellValue;
-    for (const file of files) {
-      if (file.url) {
-        URL.revokeObjectURL(file.url);
-      }
-    }
+  const [prevCellValue, setPrevCellValue] = React.useState(cellValue);
+
+  const [containerHeight, setContainerHeight] = React.useState(0);
+  const sideOffset = -(containerHeight ?? 0);
+
+  React.useEffect(() => {
+    setContainerHeight(containerRef.current?.clientHeight ?? 0);
+  }, []);
+
+  if (cellValue !== prevCellValue) {
+    setPrevCellValue(cellValue);
     setFiles(cellValue);
     setError(null);
   }
 
-  if (prevCellKeyRef.current !== cellKey) {
-    prevCellKeyRef.current = cellKey;
+  const [prevCellKey, setPrevCellKey] = React.useState(cellKey);
+  if (cellKey !== prevCellKey) {
+    setPrevCellKey(cellKey);
     setError(null);
   }
 
@@ -1975,10 +1983,9 @@ export function FileCell<TData>({
                 File upload
               </span>
               <div
-                role="region"
+                role="button"
                 aria-labelledby={labelId}
                 aria-describedby={descriptionId}
-                aria-invalid={!!error}
                 aria-disabled={isPending}
                 data-dragging={isDragging ? "" : undefined}
                 data-invalid={error ? "" : undefined}

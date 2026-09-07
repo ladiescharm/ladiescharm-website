@@ -7,7 +7,8 @@ import { ReturnOrderButton } from "./ReturnOrderButton";
 import { WriteReviewButton } from "./WriteReviewButton";
 import { ReorderButton } from "./ReorderButton";
 import { getPostExTrackingUrl } from "@/lib/postex";
-import { getCustomerOrderButtons, getWriteReviewButton, getPostexCustomerStatusLabel } from "@/lib/order-state-machine";
+import { getCustomerOrderButtons, getWriteReviewButton } from "@/lib/order-state-machine";
+import type { OrderStatus, PaymentMethod, PaymentStatus, ReturnStatus, ReviewStatus } from "@/lib/order-state-machine";
 import {
   ShoppingBag,
   Package,
@@ -19,6 +20,8 @@ import {
   Search,
   X,
   ChevronDown,
+  ArrowRight,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
@@ -29,7 +32,37 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /* ── Status config ──────────────────────────────────────────── */
 
-const statusConfig: Record<string, { label: string; className: string; icon: any }> = {
+export type CustomerOrderItem = {
+  id: number;
+  product_id: number;
+  product_name: string;
+  product_options: Record<string, string> | null;
+  quantity: number;
+  unit_price: number;
+  total_price: number;
+  products: { slug: string | null; product_images: { image_url: string }[] } | null;
+};
+
+export type CustomerOrderRow = {
+  id: number;
+  order_number: string;
+  total: number;
+  subtotal: number | null;
+  shipping_cost: number | null;
+  status: OrderStatus;
+  payment_method: PaymentMethod;
+  payment_status: PaymentStatus;
+  shipping_name: string | null;
+  shipping_address: string | null;
+  shipping_city: string | null;
+  tracking_number: string | null;
+  postex_status: string | null;
+  created_at: string;
+  order_items: CustomerOrderItem[];
+  returns: { id: number; status: ReturnStatus }[];
+};
+
+const statusConfig: Record<string, { label: string; className: string; icon: LucideIcon }> = {
   confirmed: { label: "Confirmed", className: "text-info bg-info-soft border border-info-border", icon: CheckCircle2 },
   processing: { label: "Processing", className: "text-violet bg-violet-soft border border-violet-border", icon: Package },
   shipped: { label: "Shipped", className: "text-indigo bg-indigo-soft border border-indigo-border", icon: Truck },
@@ -68,7 +101,7 @@ const tabs = [
   { id: "returns", label: "Returns" },
 ];
 
-function matchesTab(order: any, tabId: string) {
+function matchesTab(order: CustomerOrderRow, tabId: string) {
   if (tabId === "all") return true;
   if (tabId === "to-ship") return ["confirmed", "processing"].includes(order.status);
   if (tabId === "to-receive") return order.status === "shipped";
@@ -79,7 +112,7 @@ function matchesTab(order: any, tabId: string) {
 
 /* ── Component ──────────────────────────────────────────────── */
 
-export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders: any[]; reviewsByProductId?: Record<number, string> }) {
+export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders: CustomerOrderRow[]; reviewsByProductId?: Record<number, string> }) {
   const [activeTab, setActiveTab] = useState("all");
   const [search, setSearch] = useState("");
   // Delivered orders start expanded so the "Write a Review" button (which
@@ -96,7 +129,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
       if (!matchesTab(order, activeTab)) return false;
       if (!query) return true;
       const inNumber = order.order_number?.toLowerCase().includes(query);
-      const inItems = order.order_items?.some((i: any) =>
+      const inItems = order.order_items?.some((i: CustomerOrderItem) =>
         i.product_name?.toLowerCase().includes(query)
       );
       return inNumber || inItems;
@@ -176,7 +209,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
               href="/"
               className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary/80"
             >
-              Start Shopping →
+              Start Shopping <ArrowRight className="w-3.5 h-3.5" />
             </Link>
           ) : hasActiveFilters ? (
             <Button
@@ -192,7 +225,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
       ) : (
         /* ── Order list ────────────────────────────────────── */
         <div className="space-y-4">
-          {filteredOrders.map((order: any) => {
+          {filteredOrders.map((order: CustomerOrderRow) => {
             const s = statusConfig[order.status] ?? {
               label: order.status,
               className: "text-muted-foreground bg-muted border border-border",
@@ -319,7 +352,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
 
                       {isExpanded && (
                         <div className="mt-3 space-y-3">
-                          {items.map((item: any) => {
+                          {items.map((item: CustomerOrderItem) => {
                             const options = item.product_options
                               ? Object.entries(item.product_options).map(([k, v]) => `${k}: ${v}`).join(", ")
                               : "";
@@ -347,7 +380,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                                   const existingStatus = reviewsByProductId[item.product_id];
                                   const writeReviewButton = getWriteReviewButton(
                                     order,
-                                    existingStatus ? { status: existingStatus as any } : null
+                                    existingStatus ? { status: existingStatus as ReviewStatus } : null
                                   );
                                   if (writeReviewButton.visible) {
                                     return (

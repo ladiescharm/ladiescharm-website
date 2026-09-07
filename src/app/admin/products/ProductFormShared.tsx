@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -33,7 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
-import type { Category, DimensionUnit, ProductVariant, WeightUnit } from "@/lib/types";
+import type { DimensionUnit, ProductVariant, WeightUnit } from "@/lib/types";
 import {
   uploadImage,
 } from "../actions";
@@ -42,7 +42,6 @@ import {
   updateProduct,
   OptionInput,
   OptionValueInput,
-  VariantInput,
   EditVariantInput,
 } from "./actions";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
@@ -364,13 +363,13 @@ export function ProductFormShared({
     [options]
   );
 
-  const getImageComboKey = (combo: Record<string, string>) => {
+  const getImageComboKey = useCallback((combo: Record<string, string>) => {
     const picked: Record<string, string> = {};
     imageOptionNames.forEach(n => {
       if (combo[n] !== undefined) picked[n] = combo[n];
     });
     return JSON.stringify(picked);
-  };
+  }, [imageOptionNames]);
 
   // One card per unique combination of ONLY the image-enabled option values,
   // deduped across every full variant combination that shares it.
@@ -391,7 +390,7 @@ export function ProductFormShared({
       values,
       label: Object.values(values).join(" / "),
     }));
-  }, [combinations, imageOptionNames]);
+  }, [combinations, imageOptionNames, getImageComboKey]);
 
   // Only show image sub-combos where at least one full variant combination
   // is still visible (not hidden by the user via the trash button).
@@ -430,7 +429,7 @@ export function ProductFormShared({
     [dimensionsOnVariantTable]
   );
 
-  const variantFieldLabels: Record<keyof VariantRowData, string> = {
+  const variantFieldLabels = useMemo<Record<keyof VariantRowData, string>>(() => ({
     price: "Price *",
     specialPrice: "Sale Price",
     weight: `Weight (${weightUnit})`,
@@ -439,7 +438,7 @@ export function ProductFormShared({
     height: `Height (${dimensionUnit})`,
     stock: "Stock *",
     sku: "SKU",
-  };
+  }), [weightUnit, dimensionUnit]);
 
   const requiredVariantFields: (keyof VariantRowData)[] = ["price", "stock"];
 
@@ -450,7 +449,7 @@ export function ProductFormShared({
       field === "sku" ? "text" : "number",
       field === "sku" || field === "stock" ? undefined : "0.01",
     ] as [keyof VariantRowData, string, "number" | "text", string | undefined]);
-  }, [variantTableFields, weightUnit, dimensionUnit]);
+  }, [variantTableFields, variantFieldLabels]);
 
   const updateVariantField = (key: string, field: keyof VariantRowData, value: string) => {
     setVariantDataMap(prev => ({
@@ -715,7 +714,7 @@ export function ProductFormShared({
 
   // ── Dirty-state tracking ────────────────────────────────────────────────
 
-  const initialSnapshotRef = useRef<string>(
+  const [initialSnapshot, setInitialSnapshot] = useState<string>(
     buildSnapshot({
       name: existingProduct?.name ?? "",
       slug: existingProduct?.slug ?? "",
@@ -744,12 +743,12 @@ export function ProductFormShared({
     variantDataMap, variantImagesMap, weightUnit, dimensionUnit, dimensionsAtVariantLevel,
   });
 
-  const isDirty = currentSnapshot !== initialSnapshotRef.current;
+  const isDirty = currentSnapshot !== initialSnapshot;
 
   const { setClean } = useUnsavedChangesGuard(isDirty);
 
   const markSaved = () => {
-    initialSnapshotRef.current = currentSnapshot;
+    setInitialSnapshot(currentSnapshot);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -946,10 +945,7 @@ export function ProductFormShared({
             </DialogTrigger>
             <DialogContent className="sm:max-w-2xl">
               <DialogHeader>
-                <DialogTitle className="flex items-center gap-2">
-                  <Sparkles className="h-4 w-4 text-primary" />
-                  Describe the product
-                </DialogTitle>
+                <DialogTitle>Describe the product</DialogTitle>
                 <DialogDescription>
                   Tell Gemini what the product is, what options it has, and the variant details.
                   {isEditMode ? " This will replace the current form contents." : " The form will be populated for you."}
@@ -1546,7 +1542,7 @@ export function ProductFormShared({
                   <div className="mt-4 rounded-lg border border-border/60 bg-muted/10 p-4 space-y-3">
                     <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Upload to a specific combination</p>
                     <p className="text-xs text-muted-foreground">
-                      Use this to upload a set of images and assign them directly to a chosen combination — for example, assign one set of photos to "Silver + Floral" shared across all sizes.
+                      Use this to upload a set of images and assign them directly to a chosen combination — for example, assign one set of photos to &quot;Silver + Floral&quot; shared across all sizes.
                     </p>
                     <div className="flex flex-wrap items-center gap-3">
                       <select

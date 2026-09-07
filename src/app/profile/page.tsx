@@ -1,6 +1,6 @@
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
-import { ShoppingBag } from "lucide-react";
+import { ShoppingBag, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
 import { DarkModeToggle } from "@/components/layout/DarkModeToggle";
@@ -56,8 +56,8 @@ export default async function ProfileOverviewPage() {
             <dd className="text-foreground">{user?.email}</dd>
           </div>
         </dl>
-        <Link href="/profile/edit" className="inline-block text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors mt-1">
-          Edit profile →
+        <Link href="/profile/edit" className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors mt-1">
+          Edit profile <ArrowRight className="w-3 h-3" />
         </Link>
       </div>
 
@@ -95,8 +95,8 @@ export default async function ProfileOverviewPage() {
         <div className="flex items-center justify-between">
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Recent Orders</h2>
           {recentOrders.length > 0 && (
-            <Link href="/profile/orders" className="text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors">
-              View all →
+            <Link href="/profile/orders" className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors">
+              View all <ArrowRight className="w-3 h-3" />
             </Link>
           )}
         </div>
@@ -126,8 +126,8 @@ export default async function ProfileOverviewPage() {
           <div className="py-10 text-center">
             <ShoppingBag className="w-7 h-7 text-muted-foreground/40 mx-auto mb-3" />
             <p className="text-sm text-muted-foreground">No orders yet.</p>
-            <Link href="/" className="text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors mt-2 inline-block">
-              Start shopping →
+            <Link href="/" className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors mt-2">
+              Start shopping <ArrowRight className="w-3 h-3" />
             </Link>
           </div>
         )}

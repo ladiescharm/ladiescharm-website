@@ -3,6 +3,36 @@
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "../actions";
 
+export type AdminCartItem = {
+  id: number;
+  quantity: number;
+  special_note: string | null;
+  products: {
+    id: number;
+    name: string;
+    price: number;
+    special_price: number | null;
+    slug: string | null;
+    product_images: { image_url: string; sort_order: number }[];
+  } | null;
+  product_variants: {
+    id: number;
+    price: number;
+    special_price: number | null;
+    sku: string | null;
+    variant_images: { image_url: string; sort_order: number }[];
+  } | null;
+};
+
+export type AdminCart = {
+  id: number;
+  auth_user_id: string;
+  created_at: string;
+  updated_at: string;
+  cart_items: AdminCartItem[];
+  owner: { email: string | null; isAnonymous: boolean } | null;
+};
+
 export async function getAdminCarts() {
   await requireAdmin();
   const admin = createAdminClient();
@@ -44,5 +74,5 @@ export async function getAdminCarts() {
     })
   );
 
-  return { carts: cartsWithOwners };
+  return { carts: cartsWithOwners as unknown as AdminCart[] };
 }

@@ -381,31 +381,29 @@ function DataGridFilterItem<TData>({
     [filter.id, filterValue?.value, filterValue?.endValue, onFilterUpdate],
   );
 
-  const onValueChange = React.useCallback(
-    (newValue: string | number | string[] | undefined) => {
-      onFilterUpdate(filter.id, {
-        value: {
-          operator,
-          value: newValue,
-          endValue: filterValue?.endValue,
-        },
-      });
-    },
-    [filter.id, operator, filterValue?.endValue, onFilterUpdate],
-  );
+  const onValueChange = (
+    newValue: string | number | string[] | undefined,
+  ) => {
+    onFilterUpdate(filter.id, {
+      value: {
+        operator,
+        value: newValue,
+        endValue: filterValue?.endValue,
+      },
+    });
+  };
 
-  const onEndValueChange = React.useCallback(
-    (newValue: string | number | string[] | undefined) => {
-      onFilterUpdate(filter.id, {
-        value: {
-          operator,
-          value: filterValue?.value,
-          endValue: newValue as string | number | undefined,
-        },
-      });
-    },
-    [filter.id, operator, filterValue?.value, onFilterUpdate],
-  );
+  const onEndValueChange = (
+    newValue: string | number | string[] | undefined,
+  ) => {
+    onFilterUpdate(filter.id, {
+      value: {
+        operator,
+        value: filterValue?.value,
+        endValue: newValue as string | number | undefined,
+      },
+    });
+  };
 
   return (
     <SortableItem value={filter.id} asChild>

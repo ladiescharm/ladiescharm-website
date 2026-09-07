@@ -28,7 +28,7 @@ export function CartDrawer() {
         </SheetHeader>
 
         {items.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
+          <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-4 sm:px-6">
             <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center">
               <ShoppingBag className="w-8 h-8 text-primary" />
             </div>
@@ -42,7 +42,7 @@ export function CartDrawer() {
           </div>
         ) : (
           <>
-            <div className="flex-1 min-w-0 overflow-y-auto py-4 space-y-4 px-6">
+            <div className="flex-1 min-w-0 overflow-y-auto py-4 space-y-4 px-4 sm:px-6">
               {items.map((item) => (
                 <ProductRow
                   key={item.cartItemId}
@@ -61,7 +61,7 @@ export function CartDrawer() {
               ))}
             </div>
 
-            <div className="border-t border-border pt-4 space-y-3 px-6 pb-6">
+            <div className="border-t border-border pt-4 space-y-3 px-4 sm:px-6 pb-6">
               <div className="flex items-center justify-between text-base font-semibold">
                 <span>Subtotal</span>
                 <span className="text-primary">{formatPrice(subtotal)}</span>

@@ -1,10 +1,10 @@
 import { Users, ShoppingCart } from "lucide-react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProductRow } from "@/components/ui/ProductRow";
-import { getAdminCarts } from "./actions";
+import { getAdminCarts, type AdminCart, type AdminCartItem } from "./actions";
 import { formatPrice } from "@/lib/utils";
 
-function itemUnitPrice(item: any) {
+function itemUnitPrice(item: AdminCartItem) {
   const variant = item.product_variants;
   if (variant) return variant.special_price ?? variant.price ?? 0;
   const product = item.products;
@@ -18,26 +18,26 @@ export default async function AdminCartsPage() {
     return <div className="px-10 py-10 text-destructive text-sm">Error loading carts: {error}</div>;
   }
 
-  const cartsWithTotals = carts.map((cart: any) => {
+  const cartsWithTotals = carts.map((cart: AdminCart) => {
     const items = cart.cart_items ?? [];
-    const itemCount = items.reduce((sum: number, item: any) => sum + item.quantity, 0);
-    const subtotal = items.reduce((sum: number, item: any) => sum + itemUnitPrice(item) * item.quantity, 0);
+    const itemCount = items.reduce((sum: number, item: AdminCartItem) => sum + item.quantity, 0);
+    const subtotal = items.reduce((sum: number, item: AdminCartItem) => sum + itemUnitPrice(item) * item.quantity, 0);
     return { ...cart, items, itemCount, subtotal };
   });
 
   // Empty carts (everything added then removed) aren't interesting to
   // review here, so only carts that currently hold something are listed —
   // but they still count toward the KPI totals below via nonEmptyCarts.
-  const nonEmptyCarts = cartsWithTotals.filter((c: any) => c.itemCount > 0);
-  const guestCartCount = nonEmptyCarts.filter((c: any) => c.owner?.isAnonymous).length;
+  const nonEmptyCarts = cartsWithTotals.filter((c) => c.itemCount > 0);
+  const guestCartCount = nonEmptyCarts.filter((c) => c.owner?.isAnonymous).length;
   const registeredCartCount = nonEmptyCarts.length - guestCartCount;
-  const totalCartValue = nonEmptyCarts.reduce((sum: number, c: any) => sum + c.subtotal, 0);
+  const totalCartValue = nonEmptyCarts.reduce((sum: number, c) => sum + c.subtotal, 0);
 
   return (
     <div className="px-10 py-10">
       <div className="mb-8">
         <h1 className="text-xl font-semibold text-foreground mb-1">Carts</h1>
-        <p className="text-sm text-muted-foreground">See what's currently sitting in shoppers' carts</p>
+        <p className="text-sm text-muted-foreground">See what&apos;s currently sitting in shoppers&apos; carts</p>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-x-10 gap-y-6 mb-10">
@@ -76,7 +76,7 @@ export default async function AdminCartsPage() {
               </TableCell>
             </TableRow>
           )}
-          {nonEmptyCarts.map((cart: any) => (
+          {nonEmptyCarts.map((cart) => (
             <TableRow key={cart.id}>
               <TableCell>
                 <div className="flex items-center gap-2">
@@ -101,11 +101,11 @@ export default async function AdminCartsPage() {
                   {cart.itemCount} item{cart.itemCount !== 1 ? "s" : ""}
                 </div>
                 <div className="space-y-2 min-w-[240px]">
-                  {cart.items.map((item: any) => {
+                  {cart.items.map((item) => {
                     const variantImages = item.product_variants?.variant_images
                       ?.slice()
-                      ?.sort((a: any, b: any) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
-                      ?.map((vi: any) => vi.image_url);
+                      ?.sort((a, b) => ((a.sort_order ?? 0) - (b.sort_order ?? 0)))
+                      ?.map((vi) => vi.image_url);
                     const imgUrl = (variantImages && variantImages[0]) || item.products?.product_images?.[0]?.image_url;
                     return (
                       <ProductRow
