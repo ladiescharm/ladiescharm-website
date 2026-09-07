@@ -6,7 +6,6 @@ import {
   CheckCircle2,
   ShoppingBag,
   ArrowRight,
-  Home,
   Package,
   Truck,
   MapPin,

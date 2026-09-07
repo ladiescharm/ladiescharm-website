@@ -73,13 +73,6 @@ export interface ShippingRateTier {
 
 export type FlyerSize = "small" | "medium" | "large" | "xl";
 
-const FLYER_LABELS: Record<FlyerSize, string> = {
-  small: "Small (10x12)",
-  medium: "Medium (12x16)",
-  large: "Large (14x19)",
-  xl: "XL (18x21)",
-};
-
 export interface FlyerPrices {
   small: number;
   medium: number;

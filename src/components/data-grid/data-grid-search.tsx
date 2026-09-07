@@ -26,7 +26,7 @@ function onTriggerPointerDown(event: React.PointerEvent<HTMLButtonElement>) {
   }
 }
 
-interface DataGridSearchProps extends SearchState {}
+type DataGridSearchProps = SearchState;
 
 export const DataGridSearch = React.memo(DataGridSearchImpl, (prev, next) => {
   if (prev.searchOpen !== next.searchOpen) return false;
@@ -87,7 +87,6 @@ function DataGridSearchImpl({
     }
 
     isComposingRef.current = false;
-    setHasQuery(false);
   }, [searchOpen]);
 
   React.useEffect(() => {
@@ -96,6 +95,7 @@ function DataGridSearchImpl({
     function onEscape(event: KeyboardEvent) {
       if (event.key === "Escape") {
         event.preventDefault();
+        setHasQuery(false);
         propsRef.current.onSearchOpenChange(false);
       }
     }
@@ -143,6 +143,7 @@ function DataGridSearchImpl({
   }
 
   function onClose() {
+    setHasQuery(false);
     propsRef.current.onSearchOpenChange(false);
   }
 

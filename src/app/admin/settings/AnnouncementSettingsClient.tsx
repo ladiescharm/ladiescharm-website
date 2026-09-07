@@ -215,10 +215,7 @@ export function AnnouncementSettingsClient({ initialConfig }: { initialConfig: A
               </DialogTrigger>
               <DialogContent className="sm:max-w-2xl">
                 <DialogHeader>
-                  <DialogTitle className="flex items-center gap-2">
-                    <Sparkles className="h-4 w-4 text-primary" />
-                    Describe the promotion
-                  </DialogTitle>
+                  <DialogTitle>Describe the promotion</DialogTitle>
                   <DialogDescription>
                     Tell Gemini what you&apos;re announcing — the bar items will be generated for you.
                   </DialogDescription>

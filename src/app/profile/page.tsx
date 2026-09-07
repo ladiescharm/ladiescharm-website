@@ -102,7 +102,7 @@ export default async function ProfileOverviewPage() {
         </div>
         {recentOrders.length > 0 ? (
           <div className="divide-y divide-border">
-            {recentOrders.map((order: any) => {
+            {recentOrders.map((order: { id: number; order_number: string; total: number; status: string; payment_method: string; created_at: string }) => {
               const s = statusConfig[order.status] ?? { label: order.status, className: "text-muted-foreground bg-muted" };
               return (
                 <div key={order.id} className="flex justify-between items-center py-4">

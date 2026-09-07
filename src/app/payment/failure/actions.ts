@@ -2,7 +2,7 @@
 
 import { createAdminClient } from "@/utils/supabase/admin";
 import { revalidatePath } from "next/cache";
-import { adjustStockForOrderItems } from "@/lib/stock";
+import { adjustStockForOrderItems, type StockAdjustItem } from "@/lib/stock";
 import { guardFailOnlinePayment, InvalidTransitionError } from "@/lib/order-state-machine";
 import { sendPaymentFailedEmail } from "@/lib/email/send";
 import { SITE_URL } from "@/lib/email/components";
@@ -69,7 +69,7 @@ export async function markPaymentFailure(orderNumber: string) {
   // docs/supabase_schema.sql).
   await adjustStockForOrderItems(
     supabase,
-    (order.order_items || []).map((i: any) => ({
+    (order.order_items || []).map((i: StockAdjustItem) => ({
       product_id: i.product_id,
       variant_id: i.variant_id,
       quantity: i.quantity,

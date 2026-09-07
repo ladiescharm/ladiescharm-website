@@ -15,7 +15,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield, Sparkles, ChevronDown, Grid } from "lucide-react";
+import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield, ChevronDown } from "lucide-react";
 import type { CategoryWithSubs } from "@/lib/types";
 import { User } from "@supabase/supabase-js";
 import {
@@ -27,7 +27,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogoutButton } from "@/components/auth/LogoutButton";
-import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 import type { AnnouncementConfig } from "@/lib/announcement";
 export function Header({
   categories,

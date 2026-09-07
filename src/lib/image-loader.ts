@@ -54,26 +54,3 @@ export function getProxiedImageUrl(src: string, width: number, quality = 75): st
   // wsrv.nl: Cloudflare-backed, no auth required
   return buildWsrvUrl(src, width, quality);
 }
-
-/**
- * Next.js custom image loader — called by <Image loader={imageLoader} />.
- * Returns a proxied URL; Next.js srcset generation calls this repeatedly with
- * each deviceSizes/imageSizes width, so the function must be pure and fast.
- */
-export default function imageLoader({
-  src,
-  width,
-  quality,
-}: {
-  src: string;
-  width: number;
-  quality?: number;
-}) {
-  if (src.startsWith("/")) {
-    return `${src}?w=${width}`;
-  }
-  if (src.startsWith("data:") || src.startsWith("blob:")) {
-    return src;
-  }
-  return getProxiedImageUrl(src, width, quality ?? 75);
-}

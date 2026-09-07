@@ -125,7 +125,7 @@ export async function markPaymentSuccess({ orderNumber, gatewayParams = {} }: Ma
       .eq("order_id", order.id);
 
     const orderDetail = `Ladies Charm Order ${order.order_number}`;
-    const itemsCount = (items || []).reduce((acc: number, i: any) => acc + (i.quantity || 1), 0);
+    const itemsCount = (items || []).reduce((acc: number, i: { quantity: number | null }) => acc + (i.quantity || 1), 0);
 
     const isCOD = order.payment_method === "cod";
     const invoicePayment = isCOD ? order.total : 0;

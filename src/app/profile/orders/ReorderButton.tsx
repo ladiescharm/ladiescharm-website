@@ -4,11 +4,9 @@ import { useTransition } from "react";
 import { toast } from "sonner";
 import { reorderOrderItems } from "./actions";
 import { RefreshCw } from "lucide-react";
-import { useRouter } from "next/navigation";
 
 export function ReorderButton({ orderId }: { orderId: number }) {
   const [isPending, startTransition] = useTransition();
-  const router = useRouter();
 
   const handleReorder = () => {
     startTransition(async () => {

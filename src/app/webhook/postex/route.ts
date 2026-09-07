@@ -57,7 +57,7 @@ function notifyPostexWebhook(summary: string): void {
  * auth header, token, or IP allowlist, that check should be added here.
  */
 export async function POST(request: Request) {
-  let body: any;
+  let body: { trackingNumber?: string; orderReferenceNumber?: string; orderStatus?: string };
   try {
     body = await request.json();
   } catch {

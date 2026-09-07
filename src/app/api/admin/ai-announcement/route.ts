@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAuthenticatedUser, generateGeminiJson } from "@/lib/ai/gemini";
-import { ANNOUNCEMENT_ICON_KEYS } from "@/lib/announcement";
+import { ANNOUNCEMENT_ICON_KEYS, AnnouncementIconKey } from "@/lib/announcement";
 
 // ── JSON schema Gemini must follow ──────────────────────────────────────────
 
@@ -49,13 +49,13 @@ function buildSystemPrompt() {
 
 // ── Normalize Gemini's output into the shape AnnouncementSettingsClient expects ─
 
-function normalizeGeneratedAnnouncement(parsed: any) {
-  const rawItems = Array.isArray(parsed?.items) ? parsed.items : [];
+function normalizeGeneratedAnnouncement(parsed: Record<string, unknown>) {
+  const rawItems = Array.isArray(parsed?.items) ? (parsed.items as Record<string, unknown>[]) : [];
   return {
     items: rawItems
-      .filter((i: any) => i && typeof i.label === "string" && i.label.trim())
-      .map((i: any) => ({
-        icon: ANNOUNCEMENT_ICON_KEYS.includes(i.icon) ? i.icon : "Sparkles",
+      .filter((i) => i && typeof i.label === "string" && i.label.trim())
+      .map((i) => ({
+        icon: ANNOUNCEMENT_ICON_KEYS.includes(i.icon as AnnouncementIconKey) ? (i.icon as AnnouncementIconKey) : "Sparkles",
         label: String(i.label ?? ""),
         highlight: String(i.highlight ?? ""),
         suffix: i.suffix ? String(i.suffix) : "",
@@ -90,7 +90,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    return NextResponse.json(normalizeGeneratedAnnouncement(result.data));
+    return NextResponse.json(normalizeGeneratedAnnouncement(result.data as Record<string, unknown>));
   } catch (error) {
     console.error("AI announcement generation failed:", error);
     return NextResponse.json({ error: "Something went wrong generating the announcement bar" }, { status: 500 });

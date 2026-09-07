@@ -52,8 +52,8 @@ export async function GET() {
       const postexCities = await getPostExOperationalCities('Delivery');
       if (Array.isArray(postexCities) && postexCities.length > 0) {
         const names = postexCities
-          .map((c: any) => c.operationalCityName)
-          .filter(Boolean)
+          .map((c: { operationalCityName?: string }) => c.operationalCityName)
+          .filter((n): n is string => Boolean(n))
           .sort((a: string, b: string) => a.localeCompare(b));
 
         if (names.length > 0) {

@@ -61,7 +61,7 @@ export function DiscountRowActions({ discountId, discountCode }: { discountId: n
       <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete "{discountCode}"?</AlertDialogTitle>
+            <AlertDialogTitle>Delete &quot;{discountCode}&quot;?</AlertDialogTitle>
             <AlertDialogDescription>
               This permanently removes the discount code. Past orders that already used it keep their
               applied discount amount — only the code reference is cleared.

@@ -10,7 +10,10 @@ import { useCallback, useEffect, useRef } from "react";
  */
 export function useUnsavedChangesGuard(isDirty: boolean) {
   const isDirtyRef = useRef(isDirty);
-  isDirtyRef.current = isDirty;
+
+  useEffect(() => {
+    isDirtyRef.current = isDirty;
+  }, [isDirty]);
 
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {

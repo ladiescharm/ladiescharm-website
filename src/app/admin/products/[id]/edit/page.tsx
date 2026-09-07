@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { getAdminProductForEdit } from "../../actions";
 import { getAdminCategories } from "../../../categories/actions";
 import { ProductFormShared } from "../../ProductFormShared";
-import { normalizeProductForEdit } from "./normalizeProductForEdit";
+import { normalizeProductForEdit, type RawProductRow } from "./normalizeProductForEdit";
 
 export default async function EditProductPage({
   params,
@@ -20,7 +20,7 @@ export default async function EditProductPage({
 
   if (result.error || !result.product) notFound();
 
-  const existingProduct = normalizeProductForEdit(result.product as any);
+  const existingProduct = normalizeProductForEdit(result.product as unknown as RawProductRow);
 
   return (
     <div className="p-8 max-w-5xl mx-auto">

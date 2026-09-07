@@ -1,6 +1,6 @@
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
-import { OrdersClient } from "./OrdersClient";
+import { OrdersClient, type CustomerOrderRow } from "./OrdersClient";
 
 export default async function OrdersPage() {
   const cookieStore = await cookies();
@@ -25,7 +25,7 @@ export default async function OrdersPage() {
     .select("product_id, status")
     .eq("auth_user_id", user?.id ?? "");
 
-  const allOrders = orders ?? [];
+  const allOrders = (orders ?? []) as unknown as CustomerOrderRow[];
   const reviewsByProductId = new Map((reviews ?? []).map((r) => [r.product_id, r.status]));
 
   return (

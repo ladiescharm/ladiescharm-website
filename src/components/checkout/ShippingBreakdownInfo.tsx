@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Info } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
-import { ZONE_LABELS, type ShippingCostBreakdown } from "@/lib/shipping";
+import { type ShippingCostBreakdown } from "@/lib/shipping";
 
 interface ShippingBreakdownInfoProps {
   breakdown: ShippingCostBreakdown;

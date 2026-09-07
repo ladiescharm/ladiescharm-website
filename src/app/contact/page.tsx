@@ -4,7 +4,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Mail, Phone, MapPin, Clock } from "lucide-react";
-import { FaInstagram, FaFacebook } from "react-icons/fa";
+import { FaInstagram } from "react-icons/fa";
 import { DarazIcon } from "@/components/svg/DarazIcon";
 
 export const metadata: Metadata = {

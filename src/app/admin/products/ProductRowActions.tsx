@@ -71,10 +71,10 @@ export function ProductRowActions({ productId, productName }: { productId: numbe
       <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete "{productName}"?</AlertDialogTitle>
+            <AlertDialogTitle>Delete &quot;{productName}&quot;?</AlertDialogTitle>
             <AlertDialogDescription>
               This permanently removes the product, its options, and its variants. Products with past orders
-              can't be deleted — you'll get an error if this one has any.
+              can&apos;t be deleted — you&apos;ll get an error if this one has any.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

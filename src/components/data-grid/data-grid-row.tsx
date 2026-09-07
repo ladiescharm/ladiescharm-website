@@ -155,8 +155,6 @@ function DataGridRowImpl<TData>({
   measureElement,
   rowMapRef,
   rowHeight,
-  columnVisibility,
-  columnPinning,
   focusedCell,
   editingCell,
   cellSelectionKeys,
@@ -193,10 +191,9 @@ function DataGridRowImpl<TData>({
 
   // Memoize visible cells to avoid recreating cell array on every render
   // Though TanStack returns new Cell wrappers, memoizing the array helps React's reconciliation
-  // biome-ignore lint/correctness/useExhaustiveDependencies: columnVisibility and columnPinning are used for calculating the visible cells
   const visibleCells = React.useMemo(
     () => row.getVisibleCells(),
-    [row, columnVisibility, columnPinning],
+    [row],
   );
 
   return (

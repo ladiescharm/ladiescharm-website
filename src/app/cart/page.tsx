@@ -151,7 +151,7 @@ export default function CartPage() {
 
           {/* Order Summary */}
           <div>
-            <div className="sticky top-24 bg-card rounded-2xl border border-border/50 p-6">
+            <div className="sticky top-24 bg-card rounded-2xl border border-border/50 p-4 sm:p-6">
               <h2 className="font-heading text-lg font-bold text-foreground mb-4 flex items-center justify-between">
                 Order Summary
                 {items.length > 1 && (

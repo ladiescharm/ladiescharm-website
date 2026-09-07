@@ -6,11 +6,13 @@ import { Footer } from "./Footer";
 import { FloatingWhatsAppButton } from "./FloatingWhatsAppButton";
 import { AdminProvider } from "@/components/ui/AdminProductEditLink";
 import type { AnnouncementConfig } from "@/lib/announcement";
+import type { CategoryWithSubs } from "@/lib/types";
+import type { User } from "@supabase/supabase-js";
 
 interface SiteLayoutWrapperProps {
   children: React.ReactNode;
-  categories: any[];
-  user: any;
+  categories: CategoryWithSubs[];
+  user: User | null;
   announcementConfig: AnnouncementConfig;
   isAdminUser: boolean;
 }

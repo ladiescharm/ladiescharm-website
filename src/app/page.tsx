@@ -107,7 +107,6 @@ export default async function Home() {
   const reviewSummaries = await getReviewSummaries(allProductIds);
 
   const displayedCategories = topCategories.slice(0, MAX_HOME_CATEGORIES);
-  const hasMoreCategories = topCategories.length > MAX_HOME_CATEGORIES;
   return (
     <>
       {/* ───── Hero Section ───── */}

@@ -96,7 +96,7 @@ export function ReviewRowActions({ reviewId, status }: { reviewId: number; statu
           <AlertDialogHeader>
             <AlertDialogTitle>Delete this review?</AlertDialogTitle>
             <AlertDialogDescription>
-              This permanently removes the review and its images. This can't be undone.
+              This permanently removes the review and its images. This can&apos;t be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

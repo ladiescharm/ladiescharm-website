@@ -33,7 +33,7 @@ function buildSystemPrompt(parentCategoryNames: string[]) {
 
 // ── Normalize Gemini's output into the shape CategoryForm expects ──────────
 
-function normalizeGeneratedCategory(parsed: any) {
+function normalizeGeneratedCategory(parsed: Record<string, unknown>) {
   return {
     name: String(parsed?.name ?? ""),
     slug: String(parsed?.slug ?? ""),
@@ -71,7 +71,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    return NextResponse.json(normalizeGeneratedCategory(result.data));
+    return NextResponse.json(normalizeGeneratedCategory(result.data as Record<string, unknown>));
   } catch (error) {
     console.error("AI category generation failed:", error);
     return NextResponse.json({ error: "Something went wrong generating the category" }, { status: 500 });

@@ -3,7 +3,7 @@ import { ProductImage } from "@/components/ui/ProductImage";
 import { Star, ShieldCheck, Download, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import type { ReviewStatus } from "@/lib/order-state-machine";
-import { getAdminReviews } from "./actions";
+import { getAdminReviews, type AdminReview, type AdminReviewImage } from "./actions";
 import { ReviewRowActions } from "./ReviewRowActions";
 import { DarazImportTab } from "./DarazImportTab";
 
@@ -91,7 +91,7 @@ export default async function AdminReviewsPage({
             </p>
           ) : (
             <div className="space-y-4">
-              {reviews.map((review: any) => (
+              {reviews.map((review: AdminReview) => (
                 <div key={review.id} className="rounded-lg border border-border/60 bg-background p-5">
                   <div className="flex items-start justify-between gap-4">
                     <div>
@@ -156,8 +156,8 @@ export default async function AdminReviewsPage({
                     <div className="flex flex-wrap gap-2 mt-3">
                       {review.review_images
                         .slice()
-                        .sort((a: any, b: any) => a.sort_order - b.sort_order)
-                        .map((img: any) => (
+                        .sort((a: AdminReviewImage, b: AdminReviewImage) => a.sort_order - b.sort_order)
+                        .map((img: AdminReviewImage) => (
                           <ProductImage
                             key={img.id}
                             src={img.image_url}

@@ -9,7 +9,6 @@ import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Button } from "@/components/ui/button";
 import { signup, signInWithGoogle } from "@/app/(auth)/actions";
 import { createClient } from "@/utils/supabase/client";
-import { toast } from "sonner";
 import { UserPlus } from "lucide-react";
 import { FaGoogle } from "react-icons/fa";
 
@@ -17,7 +16,7 @@ export default function RegisterPage() {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [redirectTo, setRedirectTo] = useState<string>("/");
+  const redirectTo = searchParams.get("redirect") ?? "/";
   const [error, setError] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
@@ -34,13 +33,6 @@ export default function RegisterPage() {
       setCheckingAuth(false);
     });
   }, [router]);
-
-  useEffect(() => {
-    const rTo = searchParams.get("redirect");
-    if (rTo) {
-      setRedirectTo(rTo);
-    }
-  }, [searchParams]);
 
   const handleSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

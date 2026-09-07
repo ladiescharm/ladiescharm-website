@@ -33,6 +33,7 @@ import {
   type ReturnRecord,
 } from "@/lib/order-state-machine";
 import { notFound } from "next/navigation";
+import type { AdminOrderRow } from "./orders/OrdersAdminClient";
 
 // ── Auth guard ────────────────────────────────────────────────────────────────
 
@@ -164,7 +165,7 @@ export async function getAutoBookPostExSetting(): Promise<boolean> {
       return true; // Default to true if setting not saved yet
     }
     return data.value === "true";
-  } catch (err) {
+  } catch {
     return true;
   }
 }
@@ -214,7 +215,7 @@ export async function getEmailTogglesSetting(): Promise<EmailToggles> {
 
     if (error || !data) return DEFAULT_EMAIL_TOGGLES;
     return { ...DEFAULT_EMAIL_TOGGLES, ...JSON.parse(data.value) };
-  } catch (err) {
+  } catch {
     return DEFAULT_EMAIL_TOGGLES;
   }
 }
@@ -346,7 +347,7 @@ export async function setAnnouncementConfig(config: AnnouncementConfig) {
 
 // ── Orders ────────────────────────────────────────────────────────────────────
 
-export async function getAllOrdersAdmin() {
+export async function getAllOrdersAdmin(): Promise<AdminOrderRow[]> {
   await requireAdmin();
   const admin = createAdminClient();
 
@@ -361,7 +362,7 @@ export async function getAllOrdersAdmin() {
     return [];
   }
 
-  return orders || [];
+  return (orders || []) as unknown as AdminOrderRow[];
 }
 
 /**
@@ -393,8 +394,8 @@ export async function clearPendingOrdersOlderThanOneHour() {
     if (order.order_items && order.order_items.length > 0) {
       await adjustStockForOrderItems(
         admin,
-        order.order_items.map((i: any) => ({
-          product_id: i.product_id,
+        order.order_items.map((i: { product_id: number | null; variant_id: number | null; quantity: number }) => ({
+          product_id: i.product_id as number,
           variant_id: i.variant_id,
           quantity: i.quantity,
         })),
@@ -492,7 +493,7 @@ export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' |
 
   // const orderDetail = (items || []).map((i: any) => `${i.product_name || 'Item'} (x${i.quantity})`).join(", ");
   const orderDetail = `${orderType === 'Reversed' ? '[RETURN] ' : ''}Ladies Charm Order ${order.order_number}`;
-  const itemsCount = (items || []).reduce((acc: number, i: any) => acc + (i.quantity || 1), 0);
+  const itemsCount = (items || []).reduce((acc: number, i: { quantity: number | null }) => acc + (i.quantity || 1), 0);
 
   // For COD Normal order: amount to collect is order.total. For Reverse return or paid online orders: invoicePayment = 0.
   const isPrepaid = orderType === 'Reversed' || order.payment_status === "paid" || order.payment_method !== "cod";
@@ -516,7 +517,7 @@ export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' |
     return { error: postexRes.error || "PostEx booking failed" };
   }
 
-  const updates: any = {
+  const updates: Record<string, unknown> = {
     tracking_number: postexRes.trackingNumber,
     postex_status: postexLabel(1), // Unbooked — a fresh booking always starts here regardless of what text PostEx echoed back
   };
@@ -615,7 +616,7 @@ export async function rebookPostex(orderId: number) {
 
   // const orderDetail = (items || []).map((i: any) => `${i.product_name || 'Item'} (x${i.quantity})`).join(", ");
   const orderDetail = `Ladies Charm Order ${order.order_number}`;
-  const itemsCount = (items || []).reduce((acc: number, i: any) => acc + (i.quantity || 1), 0);
+  const itemsCount = (items || []).reduce((acc: number, i: { quantity: number | null }) => acc + (i.quantity || 1), 0);
   const invoicePayment = order.payment_status === "paid" || order.payment_method !== "cod" ? 0 : order.total;
 
   const { createPostExOrder } = await import("@/lib/postex");
@@ -864,7 +865,7 @@ export async function syncPostExOrdersStatus() {
       }
 
       if (!order.tracking_number && px.trackingNumber) {
-        (patch as any).tracking_number = px.trackingNumber;
+        (patch as { tracking_number?: string }).tracking_number = px.trackingNumber;
       }
 
       const { return_status, ...orderPatch } = patch;
@@ -995,8 +996,8 @@ export async function syncOrdersToDaraz(orderIds: number[]): Promise<DarazStockS
   if (error) throw error;
 
   // Collect every product/variant id we need to resolve Daraz linkage + seller sku.
-  const productIds = [...new Set((orders ?? []).flatMap((o) => (o.order_items ?? []).map((i: any) => i.product_id).filter(Boolean)))];
-  const variantIds = [...new Set((orders ?? []).flatMap((o) => (o.order_items ?? []).map((i: any) => i.variant_id).filter(Boolean)))];
+  const productIds = [...new Set((orders ?? []).flatMap((o) => (o.order_items ?? []).map((i: { product_id: number | null }) => i.product_id).filter(Boolean)))];
+  const variantIds = [...new Set((orders ?? []).flatMap((o) => (o.order_items ?? []).map((i: { variant_id: number | null }) => i.variant_id).filter(Boolean)))];
 
   const [productsRes, variantsRes] = await Promise.all([
     productIds.length > 0
@@ -1008,10 +1009,10 @@ export async function syncOrdersToDaraz(orderIds: number[]): Promise<DarazStockS
   ]);
 
   const productById = new Map<number, { daraz_id: number | null; sku: string | null }>(
-    (productsRes.data ?? []).map((p: any) => [p.id, { daraz_id: p.daraz_id, sku: p.sku }])
+    (productsRes.data ?? []).map((p: { id: number; daraz_id: number | null; sku: string | null }) => [p.id, { daraz_id: p.daraz_id, sku: p.sku }])
   );
   const variantById = new Map<number, { product_id: number; sku: string | null }>(
-    (variantsRes.data ?? []).map((v: any) => [v.id, { product_id: v.product_id, sku: v.sku }])
+    (variantsRes.data ?? []).map((v: { id: number; product_id: number; sku: string | null }) => [v.id, { product_id: v.product_id, sku: v.sku }])
   );
 
   // Per order, per Daraz item+sku, total sold quantity.

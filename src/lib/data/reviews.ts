@@ -19,6 +19,19 @@ export interface ProductReview {
   review_images: ReviewImageRow[];
 }
 
+interface ReviewRow {
+  id: number;
+  auth_user_id: string | null;
+  rating: number;
+  comment: string | null;
+  created_at: string;
+  helpful_count: number;
+  source: "website" | "daraz";
+  buyer_name: string | null;
+  products?: Array<{ daraz_id: number | null }> | { daraz_id: number | null } | null;
+  review_images?: Array<{ id: number; image_url: string; sort_order: number }>;
+}
+
 export interface ReviewSummary {
   average: number;
   count: number;
@@ -62,7 +75,7 @@ export async function getApprovedReviews(productId: number): Promise<ProductRevi
 
   // Only look up addresses for website reviews (daraz reviews have buyer_name)
   const websiteUserIds = Array.from(
-    new Set(reviews.filter((r: any) => r.auth_user_id && r.source !== "daraz").map((r: any) => r.auth_user_id))
+    new Set(reviews.filter((r: ReviewRow) => r.auth_user_id && r.source !== "daraz").map((r: ReviewRow) => r.auth_user_id))
   );
   const nameByUser = new Map<string, string>();
 
@@ -81,22 +94,22 @@ export async function getApprovedReviews(productId: number): Promise<ProductRevi
     }
   }
 
-  return reviews.map((r: any) => ({
+  return reviews.map((r: ReviewRow) => ({
     id: r.id,
     rating: r.rating,
     comment: r.comment,
     created_at: r.created_at,
     helpful_count: r.helpful_count,
     source: r.source ?? "website",
-    daraz_id: r.products?.daraz_id ?? null,
+    daraz_id: Array.isArray(r.products) ? r.products[0]?.daraz_id ?? null : r.products?.daraz_id ?? null,
     reviewer_name:
       r.source === "daraz"
         ? (r.buyer_name ?? "Daraz Buyer")
-        : nameByUser.get(r.auth_user_id) ?? "Verified Customer",
+        : nameByUser.get(r.auth_user_id ?? "") ?? "Verified Customer",
     review_images: (r.review_images ?? [])
       .slice()
-      .sort((a: any, b: any) => a.sort_order - b.sort_order)
-      .map((img: any) => ({ id: img.id, image_url: img.image_url })),
+      .sort((a: { sort_order: number }, b: { sort_order: number }) => a.sort_order - b.sort_order)
+      .map((img: { id: number; image_url: string }) => ({ id: img.id, image_url: img.image_url })),
   }));
 }
 

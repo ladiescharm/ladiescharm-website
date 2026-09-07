@@ -95,7 +95,9 @@ function Carousel({
 
   React.useEffect(() => {
     if (!api) return
-    onSelect(api)
+    // Embla fires the "select" event on init, so no initial onSelect call is
+    // needed here — calling it synchronously in the effect would set state
+    // and trigger a cascading render (react-hooks/set-state-in-effect).
     api.on("reInit", onSelect)
     api.on("select", onSelect)
 

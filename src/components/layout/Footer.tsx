@@ -13,7 +13,7 @@ import {
   Mail,
   MapPin,
 } from "lucide-react";
-import { FaInstagram, FaFacebook } from "react-icons/fa";
+import { FaInstagram } from "react-icons/fa";
 import { DarazIcon } from "@/components/svg/DarazIcon";
 import { LadiesCharmLogo } from "@/components/svg/LadiesCharmLogo";
 import { NewsletterForm } from "@/components/layout/NewsletterForm";

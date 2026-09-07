@@ -6,7 +6,7 @@ import type { ExistingProductData } from "../../ProductFormShared";
 // intentionally permissive (any-ish) since Supabase's generated types for
 // deep nested joins are unwieldy and this function's only job is a one-time
 // reshape at the edit-page boundary.
-interface RawProductRow {
+export interface RawProductRow {
   id: number;
   name: string;
   slug: string;

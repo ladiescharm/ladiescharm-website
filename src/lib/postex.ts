@@ -114,6 +114,22 @@ export interface PostExOrderListItem {
   invoicePayment?: number;
 }
 
+interface PostExOrderItemResponse {
+  trackingNumber?: string;
+  orderRefNumber?: string;
+  transactionStatus?: string;
+  customerName?: string;
+  customerPhone?: string;
+  deliveryAddress?: string;
+  cityName?: string;
+  invoicePayment?: number;
+}
+
+interface PostExOrderItem {
+  trackingNumber?: string;
+  trackingResponse?: PostExOrderItemResponse;
+}
+
 const POSTEX_BASE_URL = 'https://api.postex.pk/services/integration/api';
 
 function getApiToken(): string | null {
@@ -242,8 +258,8 @@ export async function getAllPostExOrders(
       return [];
     }
 
-    return data.dist.map((item: any) => {
-      const resp = item.trackingResponse || item;
+    return data.dist.map((item: PostExOrderItem) => {
+      const resp: PostExOrderItemResponse = item.trackingResponse || (item as PostExOrderItemResponse);
       return {
         trackingNumber: item.trackingNumber || resp.trackingNumber,
         orderRefNumber: resp.orderRefNumber,
@@ -254,7 +270,7 @@ export async function getAllPostExOrders(
         cityName: resp.cityName,
         invoicePayment: resp.invoicePayment,
       };
-    }).filter((i: any) => Boolean(i.trackingNumber));
+    }).filter((i: PostExOrderListItem) => Boolean(i.trackingNumber));
   } catch (err) {
     console.error('[PostEx] Failed calling get-all-order:', err);
     return [];
@@ -286,7 +302,7 @@ export async function getPostExOperationalCities(type: 'Pickup' | 'Delivery' = '
     }
 
     const flagKey = type === 'Pickup' ? 'isPickupCity' : 'isDeliveryCity';
-    return data.dist.filter((c: any) => {
+    return data.dist.filter((c: Record<string, unknown>) => {
       const val = c[flagKey];
       return val === true || val === 'true';
     });

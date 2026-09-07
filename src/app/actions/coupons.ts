@@ -25,6 +25,17 @@ export interface CouponValidationResult {
   maxUsesPerUser?: number;
 }
 
+interface DiscountCodeData {
+  code?: string;
+  discount_type?: DiscountType;
+  discount_value?: number;
+  min_order_value?: number;
+  is_active?: boolean;
+  start_date?: string;
+  end_date?: string;
+  usage_limit?: number | null;
+}
+
 export async function validateCouponCode(
   input: ValidateCouponInput
 ): Promise<CouponValidationResult> {
@@ -45,7 +56,7 @@ export async function validateCouponCode(
   const admin = createAdminClient();
 
   // Special hardcoded fallback support for CHARM15 if DB row doesn't exist yet
-  let discountCodeData: any = null;
+  let discountCodeData: DiscountCodeData | null = null;
 
   const { data: dbCode, error: fetchErr } = await admin
     .from("discount_codes")
@@ -202,7 +213,7 @@ export async function isCouponExhausted({
       return res.usesCount >= res.maxUsesPerUser;
     }
     return false;
-  } catch (e) {
+  } catch {
     return false;
   }
 }

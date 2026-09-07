@@ -94,7 +94,7 @@ export async function submitCustomOrderInquiry(input: CustomOrderInquiryInput) {
       notes: input.notes || "",
       created_at: new Date().toISOString(),
     });
-  } catch (e) {
+  } catch {
     // Graceful fallback if custom_order_inquiries table is optional
     console.log("Custom order inquiry logged locally.");
   }
@@ -161,7 +161,7 @@ export async function lookupCustomerByEmail(email: string) {
         notes: inquiry.notes || "",
       };
     }
-  } catch (e) {
+  } catch {
     // ignore table error if not existing
   }
 

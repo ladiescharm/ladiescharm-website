@@ -1,6 +1,6 @@
 "use client";
 
-import { useTransition, useState, useEffect } from "react";
+import { useTransition, useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Input } from "@/components/ui/input";
@@ -17,9 +17,9 @@ export default function LoginPage() {
   const [isPending, startTransition] = useTransition();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const [redirectTo, setRedirectTo] = useState<string>("/shop");
-  const [confirmEmailNotice, setConfirmEmailNotice] = useState(false);
-  const [emailConfirmedNotice, setEmailConfirmedNotice] = useState(false);
+  const redirectTo = searchParams.get("redirect") ?? "/shop";
+  const confirmEmailNotice = searchParams.get("message") === "confirm-email";
+  const emailConfirmedNotice = searchParams.get("message") === "email-confirmed";
   const [error, setError] = useState<string | null>(null);
   const [checkingAuth, setCheckingAuth] = useState(true);
 
@@ -37,20 +37,13 @@ export default function LoginPage() {
     });
   }, [router]);
 
+  // Show OAuth/auth error messages passed back via ?error= query param.
+  const errorToastShown = useRef(false);
   useEffect(() => {
     const errorMsg = searchParams.get("error");
-    if (errorMsg) {
+    if (errorMsg && !errorToastShown.current) {
+      errorToastShown.current = true;
       toast.error(errorMsg);
-    }
-    const rTo = searchParams.get("redirect");
-    if (rTo) {
-      setRedirectTo(rTo);
-    }
-    if (searchParams.get("message") === "confirm-email") {
-      setConfirmEmailNotice(true);
-    }
-    if (searchParams.get("message") === "email-confirmed") {
-      setEmailConfirmedNotice(true);
     }
   }, [searchParams]);
 
