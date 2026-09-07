@@ -1,6 +1,5 @@
 "use client";
 
-import type { Category } from "@/lib/types";
 import { ProductFormShared } from "../ProductFormShared";
 
 type CategoryOption = {

@@ -1,12 +1,9 @@
 import type { Metadata } from "next";
 import { DM_Sans, WindSong, Playfair_Display } from "next/font/google";
 import "./globals.css";
-import { Header } from "@/components/layout/Header";
-import { Footer } from "@/components/layout/Footer";
 import { CartProvider } from "@/components/cart/CartProvider";
 import { WishlistProvider } from "@/components/wishlist/WishlistProvider";
 import { getCategoryTree } from "@/lib/data/categories";
-import type { CategoryWithSubs } from "@/lib/types";
 import { getAnnouncementConfig, isAdminUser } from "@/app/admin/actions";
 import { Toaster } from "@/components/ui/sonner";
 import { createClient } from "@/utils/supabase/server";
