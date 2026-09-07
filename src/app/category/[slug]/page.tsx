@@ -15,7 +15,7 @@ import { CategoryPagination } from "@/components/category/CategoryPagination";
 import { CategorySidebar } from "@/components/category/CategorySidebar";
 import { CustomOrderBanner } from "@/components/custom-order/CustomOrderBanner";
 import type { Metadata } from "next";
-import type { Product, Category } from "@/lib/types";
+import type { Product, Category, CategoryWithSubs } from "@/lib/types";
 import { ChevronRight, SearchX, Grid, Filter } from "lucide-react";
 import {
   Sheet,
@@ -129,6 +129,20 @@ function sortProducts(
 const ITEMS_PER_PAGE = 50;
 
 // Fisher–Yates shuffle — "random items" tier of the curated /shop listing.
+// Root-first chain of ancestors for the current category, derived from the
+// full category tree (e.g. [top, middle, child]).
+function findAncestorChain(
+  nodes: CategoryWithSubs[],
+  targetId: number
+): CategoryWithSubs[] | null {
+  for (const node of nodes) {
+    if (node.id === targetId) return [node];
+    const found = findAncestorChain(node.subs, targetId);
+    if (found) return [node, ...found];
+  }
+  return null;
+}
+
 function shuffle<T>(arr: T[]): T[] {
   const a = [...arr];
   for (let i = a.length - 1; i > 0; i--) {
@@ -283,6 +297,12 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
   const categoriesWithSubs = await getCategoryTree();
 
+  // Ancestors of the current category (root first, excluding itself) for the
+  // chip row, so nested categories render as: parent > grandchild > active…
+  const ancestorChips = isAllProducts
+    ? []
+    : (findAncestorChain(categoriesWithSubs, category.id) ?? []).slice(0, -1);
+
   // Handmade/custom categories float their own banner; the mobile filter is
   // now a compact icon inside the search toolbar (see toolbar render below).
   const isHandmade =
@@ -409,19 +429,44 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
               </div>
 
               {/* Category badges directly under the search bar */}
-              {badgeCategories.length > 0 && (
-                <div className="flex flex-wrap gap-1.5 mt-3">
-                  {badgeCategories.map((sub) => (
-                    <Link
-                      key={sub.id}
-                      href={`/category/${sub.slug}`}
-                      className="inline-flex items-center rounded-full border border-border/60 bg-card px-3 py-1 text-xs font-medium text-foreground/70 hover:border-primary/40 hover:text-primary transition-colors"
-                    >
-                      {sub.name}
-                    </Link>
-                  ))}
-                </div>
-              )}
+              <div className="flex flex-wrap gap-1.5 mt-3">
+                <Link
+                  href="/shop"
+                  className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    isAllProducts
+                      ? "bg-primary text-primary-foreground border-primary"
+                      : "border-border/60 bg-card text-foreground/70 hover:border-primary/40 hover:text-primary"
+                  }`}
+                >
+                  All Products
+                </Link>
+                {ancestorChips.map((anc) => (
+                  <Link
+                    key={anc.id}
+                    href={`/category/${anc.slug}`}
+                    className="inline-flex items-center rounded-full border border-border/60 bg-card px-3 py-1 text-xs font-medium text-foreground/70 hover:border-primary/40 hover:text-primary transition-colors"
+                  >
+                    {anc.name}
+                  </Link>
+                ))}
+                {!isAllProducts && (
+                  <Link
+                    href={`/category/${slug}`}
+                    className="inline-flex items-center rounded-full border bg-primary text-primary-foreground border-primary px-3 py-1 text-xs font-medium transition-colors"
+                  >
+                    {category.name}
+                  </Link>
+                )}
+                {badgeCategories.map((sub) => (
+                  <Link
+                    key={sub.id}
+                    href={`/category/${sub.slug}`}
+                    className="inline-flex items-center rounded-full border border-border/60 bg-card px-3 py-1 text-xs font-medium text-foreground/70 hover:border-primary/40 hover:text-primary transition-colors"
+                  >
+                    {sub.name}
+                  </Link>
+                ))}
+              </div>
             </div>
 
             {sortedProducts.length === 0 ? (
