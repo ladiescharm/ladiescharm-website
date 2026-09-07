@@ -636,7 +636,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   jumps the hero into that block, so it doubles as the "which
                   variant am I looking at" hint in either case. */}
               {activeBlock && (
-                <div className="absolute bottom-2 right-2 max-w-[70%] bg-charcoal/30 backdrop-blur-sm rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-right">
+                <div className="absolute bottom-2 right-2 max-w-[70%] bg-charcoal/60 sm:bg-charcoal/30 sm:backdrop-blur-sm rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-right">
                   <p className="text-white text-xs sm:text-sm font-medium truncate">{activeBlock.label}</p>
                   {isActiveBlockOutOfStock ? (
                     <p className="text-primary text-[10px] sm:text-xs font-semibold">Out of Stock</p>
@@ -693,18 +693,18 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               <div className="absolute top-2 right-2 flex items-center gap-2">
                 <AdminProductEditLink
                   productId={product.id}
-                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card/80 backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card sm:bg-card/80 sm:backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
                 />
                 <AdminInstagramCardLink
                   productId={product.id}
-                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card/80 backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card sm:bg-card/80 sm:backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
                 />
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     setShareOpen(true);
                   }}
-                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card/80 backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card sm:bg-card/80 sm:backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
                   aria-label="Share this product"
                 >
                   <Share2 className="w-4 h-4 sm:w-5 sm:h-5 text-foreground/50" />
@@ -714,7 +714,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                     e.stopPropagation();
                     toggleWishlist(product);
                   }}
-                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card/80 backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card sm:bg-card/80 sm:backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
                   aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
                   aria-pressed={isWishlisted}
                 >
@@ -1219,7 +1219,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           to Cart row on small screens. Sits just above the site's fixed
           bottom nav (h-16), so bottom-16 aligns it right on top of that. */}
       <div
-        className="lg:hidden fixed bottom-16 inset-x-0 z-30 bg-background/95 backdrop-blur-md border-t border-border/50 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
+        className="lg:hidden fixed bottom-16 inset-x-0 z-30 bg-background backdrop-blur-none sm:bg-background/95 sm:backdrop-blur-md border-t border-border/50 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
         style={{ paddingBottom: "calc(0.625rem + env(safe-area-inset-bottom))" }}
       >
         <div className="flex items-center gap-3">

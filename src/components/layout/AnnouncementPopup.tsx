@@ -147,7 +147,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
               </div>
 
               {/* Coupon Ticket Pass */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-card/95 backdrop-blur-xs border border-dashed border-primary/30 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
+              <div className="p-4 sm:p-5 rounded-2xl bg-card sm:bg-card/95 sm:backdrop-blur-xs border border-dashed border-primary/30 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-muted/50 flex items-center justify-center text-primary shrink-0 border border-primary/10">
                     <Tag className="w-5 h-5" />
@@ -208,7 +208,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
               </div>
 
               {/* Coupon Ticket Pass */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-card/95 backdrop-blur-xs border border-dashed border-primary/30 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
+              <div className="p-4 sm:p-5 rounded-2xl bg-card sm:bg-card/95 sm:backdrop-blur-xs border border-dashed border-primary/30 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 rounded-xl bg-muted/50 flex items-center justify-center text-primary shrink-0 border border-primary/10">
                     <Tag className="w-5 h-5" />

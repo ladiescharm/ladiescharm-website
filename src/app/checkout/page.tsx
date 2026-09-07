@@ -298,6 +298,8 @@ export default function CheckoutPage() {
                 phone: prev.phone || defaultAddr.phone || prev.phone,
                 email: prev.email || defaultAddr.email || prev.email,
               }));
+            } else {
+              setSetAsDefault(true);
             }
           })
           .finally(() => setAddressesLoading(false));
@@ -662,7 +664,7 @@ export default function CheckoutPage() {
           Checkout
         </h1>
 
-        {!user && (
+        {(!user || isAnonymous) && (
           <div className="bg-muted/20 border border-primary/20 rounded-xl p-4 mb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
               <h3 className="font-bold text-foreground font-heading">Have an account?</h3>
@@ -1020,14 +1022,8 @@ export default function CheckoutPage() {
                         key={item.cartItemId}
                         item={item}
                         variant="compact"
-                        leading={
-                          <Checkbox
-                            checked={isSelected}
-                            onCheckedChange={() => toggleItemSelected(item.cartItemId)}
-                            aria-label={`Include ${item.product.name} in this order`}
-                            className="shrink-0"
-                          />
-                        }
+                        selected={isSelected}
+                        onSelectedChange={() => toggleItemSelected(item.cartItemId)}
                         muted={!isSelected}
                         quantity={item.quantity}
                       />
@@ -1091,7 +1087,7 @@ export default function CheckoutPage() {
 
                   {!appliedCoupon && !isCharm15Exhausted && (
                     <div className="pt-1">
-<button
+                      <button
                         type="button"
                         onClick={() => {
                           if (isAnonymous) {

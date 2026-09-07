@@ -39,7 +39,7 @@ export function AdminProductEditLink({
       aria-label="Edit product in admin dashboard"
       className={
         className ??
-        "w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-card/80 backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors shadow-sm"
+        "w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-card sm:bg-card/80 sm:backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors shadow-sm"
       }
     >
       <Pencil className="w-4 h-4 text-foreground/50" />

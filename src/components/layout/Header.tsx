@@ -94,7 +94,7 @@ export function Header({
       <AnnouncementBar config={announcementConfig.bar} />
       <MainPageNoticeBar />
       {/* Main header */}
-      <header className={`sticky top-0 z-50 bg-background/95 backdrop-blur-md border-b border-border/50 overflow-visible transition-transform duration-300 ease-in-out ${isHeaderVisible ? "translate-y-0" : "-translate-y-full"
+      <header className={`sticky top-0 z-50 bg-background backdrop-blur-none sm:bg-background/95 sm:backdrop-blur-md border-b border-border/50 overflow-visible transition-transform duration-300 ease-in-out ${isHeaderVisible ? "translate-y-0" : "-translate-y-full"
         }`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="relative flex items-center justify-between h-16 lg:h-20">
@@ -504,7 +504,7 @@ export function Header({
       {/* Mobile bottom nav — takes over Wishlist/Cart/Account from the header
           on small screens, plus a Home shortcut, as a fixed app-style strip. */}
       <nav
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur-md border-t border-border/50"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-background backdrop-blur-none sm:bg-background/95 sm:backdrop-blur-md border-t border-border/50"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="grid grid-cols-4 h-16">

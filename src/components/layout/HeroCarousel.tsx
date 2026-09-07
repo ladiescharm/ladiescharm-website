@@ -173,7 +173,7 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
                           window.dispatchEvent(new CustomEvent("charm:open-referral"));
                         }
                       }}
-                      className="inline-flex items-center justify-center px-10 py-4 border border-foreground text-foreground text-xs font-medium tracking-[0.2em] uppercase hover:bg-charcoal hover:text-ivory transition-colors duration-300 bg-background/80 backdrop-blur-xs lg:bg-transparent"
+                      className="inline-flex items-center justify-center px-10 py-4 border border-foreground text-foreground text-xs font-medium tracking-[0.2em] uppercase hover:bg-charcoal hover:text-ivory transition-colors duration-300 bg-background sm:bg-background/80 sm:backdrop-blur-xs lg:bg-transparent"
                     >
                       {isSignedUp && slide.ctaHref === "/register" ? "Get 15% Off" : slide.ctaLabel}
                     </Link>

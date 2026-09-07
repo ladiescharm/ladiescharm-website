@@ -42,7 +42,7 @@ export function CartDrawer() {
           </div>
         ) : (
           <>
-            <div className="flex-1 overflow-y-auto py-4 space-y-4 px-6">
+            <div className="flex-1 min-w-0 overflow-y-auto py-4 space-y-4 px-6">
               {items.map((item) => (
                 <ProductRow
                   key={item.cartItemId}

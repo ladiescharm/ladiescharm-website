@@ -8,7 +8,6 @@ import { getItemPricing } from "@/lib/item-pricing";
 import { useCart } from "@/components/cart/CartProvider";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Separator } from "@/components/ui/separator";
-import { Checkbox } from "@/components/ui/checkbox";
 import { ShoppingBag, ArrowLeft } from "lucide-react";
 
 export default function CartPage() {
@@ -125,7 +124,7 @@ export default function CartPage() {
 
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Cart Items */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className="lg:col-span-2 space-y-4 min-w-0">
             {items.map((item) => {
               const maxStock =
                 item.variantId !== null
@@ -137,16 +136,10 @@ export default function CartPage() {
                 <ProductRow
                   key={item.cartItemId}
                   item={item}
+                  showSavings
                   muted={!selectedItemIds.has(item.cartItemId)}
-                  leading={
-                    <div className="flex items-center shrink-0">
-                      <Checkbox
-                        checked={selectedItemIds.has(item.cartItemId)}
-                        onCheckedChange={() => toggleItemSelected(item.cartItemId)}
-                        aria-label={`Include ${item.product.name} in order`}
-                      />
-                    </div>
-                  }
+                  selected={selectedItemIds.has(item.cartItemId)}
+                  onSelectedChange={() => toggleItemSelected(item.cartItemId)}
                   quantity={item.quantity}
                   maxQuantity={maxStock}
                   onQuantityChange={(q) => updateQuantity(item.cartItemId, q)}

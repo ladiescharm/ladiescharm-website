@@ -38,7 +38,7 @@ export function CategoryCard({ category }: CategoryCardProps) {
 
       {/* Content overlay */}
       <div className="absolute inset-0 flex flex-col justify-end p-6">
-        <div className="bg-card/80 backdrop-blur-sm rounded-xl p-4 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300 group-hover:bg-card/90 group-hover:shadow-lg">
+        <div className="bg-card sm:bg-card/80 sm:backdrop-blur-sm rounded-xl p-4 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300 group-hover:bg-card/90 group-hover:shadow-lg">
           <h3 className="font-heading text-sm text-foreground font-semibold sm:text-lg">
             {category.name}
           </h3>

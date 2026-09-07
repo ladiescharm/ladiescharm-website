@@ -147,13 +147,13 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
               <span
                 aria-label="View product"
                 title="View product"
-                className="flex-1 h-7 sm:h-9 flex items-center justify-center min-w-7 sm:min-w-9 gap-1 text-[11px] sm:text-xs font-medium text-foreground bg-card/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full"
+                className="flex-1 h-7 sm:h-9 flex items-center justify-center min-w-7 sm:min-w-9 gap-1 text-[11px] sm:text-xs font-medium text-foreground bg-card sm:bg-card/90 sm:backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full"
               >
                 <span className="hidden md:inline">More</span>
                 <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>
             ) : (
-              <span className="flex-1 h-7 sm:h-9 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-medium text-foreground bg-card/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full">
+              <span className="flex-1 h-7 sm:h-9 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-medium text-foreground bg-card sm:bg-card/90 sm:backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full">
                 View product
                 <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>

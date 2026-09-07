@@ -3,7 +3,7 @@
 import Link from "next/link";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { Minus, Plus, Trash2 } from "lucide-react";
+import { Check, Minus, Plus, Trash2 } from "lucide-react";
 import { formatPrice } from "@/lib/utils";
 import { getItemPricing } from "@/lib/item-pricing";
 import type { CartItem } from "@/lib/types";
@@ -20,6 +20,11 @@ interface ProductRowProps {
   item?: CartItem;
   /** Left-most slot (e.g. selection checkbox). */
   leading?: ReactNode;
+  /** When provided, renders a selection checkbox on the image; clicking the image toggles it. */
+  selected?: boolean;
+  onSelectedChange?: () => void;
+  /** Whether to show the "Save Rs. X" text when the item has a discount. */
+  showSavings?: boolean;
   /** Right-most slot (e.g. line total). */
   actions?: ReactNode;
   /** Extra props for the name link (target, onClick, rel…). */
@@ -58,6 +63,9 @@ export function ProductRow({
   maxQuantity,
   onQuantityChange,
   onRemove,
+  selected,
+  onSelectedChange,
+  showSavings = false,
 }: ProductRowProps) {
   const productName = item ? item.product.name : (name ?? "");
   const productSlug = slug ?? (item ? item.product.slug : undefined);
@@ -67,6 +75,8 @@ export function ProductRow({
       ? (item.product.variants.find((v) => v.id === item.variantId)?.images[0] ??
         item.product.images[0])
       : undefined);
+
+  const selectable = selected !== undefined && !!onSelectedChange;
 
   // Measure the info column's actual rendered height and size the (square)
   // image to match it. A pure-CSS aspect-ratio + flex-stretch combo can't
@@ -91,19 +101,19 @@ export function ProductRow({
     const observer = new ResizeObserver(updateSize);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [item, quantity, children]);
+  }, [item, quantity, children, variant]);
 
   const nameElement = productSlug ? (
     <Link
       href={`/product/${productSlug}`}
-      className={`font-heading font-semibold leading-snug text-foreground truncate min-w-0 transition-colors hover:text-primary ${variant === "compact" ? "text-[13px]" : "text-[15px]"
+      className={`block max-w-full font-heading font-semibold leading-snug text-foreground truncate min-w-0 transition-colors hover:text-primary ${variant === "compact" ? "text-[13px]" : "text-[15px]"
         }`}
       {...linkProps}
     >
       {productName}
     </Link>
   ) : (
-    <span className={`font-heading font-semibold leading-snug text-foreground truncate min-w-0 ${variant === "compact" ? "text-[13px]" : "text-[15px]"
+    <span className={`block max-w-full font-heading font-semibold leading-snug text-foreground truncate min-w-0 ${variant === "compact" ? "text-[13px]" : "text-[15px]"
       }`}>
       {productName}
     </span>
@@ -133,7 +143,7 @@ export function ProductRow({
               {formatPrice(originalPrice)}
             </p>
           )}
-          {savings > 0 && (
+          {showSavings && savings > 0 && (
             <p className="text-[11px] font-medium text-success">
               Save {formatPrice(savings)}
             </p>
@@ -193,32 +203,69 @@ export function ProductRow({
 
   return (
     <div
-      className={`flex gap-4 min-w-0 items-center ${variant === "compact" ? "px-4 py-2" : "p-4 rounded-2xl border border-border/60"} ${muted ? "opacity-50" : ""
-        } ${className}`}
+      className={`flex gap-4 min-w-0 items-center ${variant === "compact" ? "px-4 py-2" : "p-2 rounded-2xl border border-border/60"} ${className}`}
     >
       {leading}
       <div
-        style={{ width: imageSize, height: imageSize }}
-        className={`relative overflow-hidden shrink-0 ring-1 ring-inset ring-border/50 max-w-24 max-h-24 sm:max-w-none sm:max-h-none ${variant === "compact" ? "rounded-lg bg-secondary" : "rounded-xl bg-secondary"
-          }`}
+        className={`relative shrink-0 ${selectable ? "cursor-pointer select-none touch-manipulation" : ""}`}
+        onClick={selectable ? onSelectedChange : undefined}
+        role={selectable ? "checkbox" : undefined}
+        aria-checked={selectable ? selected : undefined}
+        aria-label={selectable ? `Select ${productName}` : undefined}
+        tabIndex={selectable ? 0 : undefined}
+        onKeyDown={
+          selectable
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectedChange?.();
+                }
+              }
+            : undefined
+        }
       >
-        {productImage ? (
-          <ProductImage
-            src={productImage}
-            alt={productName}
-            fill
-            sizes="96px"
-            className="object-cover"
-          />
-        ) : (
-          <div className="absolute inset-0 flex items-center justify-center">
-            <span className="font-heading text-2xl font-semibold text-muted-foreground/40">
-              {productName.charAt(0)}
-            </span>
+        <div
+          style={{ width: imageSize, height: imageSize }}
+          className={`relative overflow-hidden ring-1 ring-inset ring-border/50 pointer-events-none select-none ${variant === "compact" ? "rounded-lg bg-secondary" : "rounded-xl bg-secondary"
+            } ${muted ? "opacity-50" : ""}`}
+        >
+          {productImage ? (
+            <ProductImage
+              src={productImage}
+              alt={productName}
+              fill
+              sizes="96px"
+              className="object-cover pointer-events-none select-none"
+              draggable={false}
+            />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
+              <span className="font-heading text-2xl font-semibold text-muted-foreground/40">
+                {productName.charAt(0)}
+              </span>
+            </div>
+          )}
+        </div>
+        {selectable && (
+          <div
+            className={`absolute z-10 pointer-events-none rounded-full flex items-center justify-center transition-colors ${
+              variant === "compact" ? "top-1 left-1 size-4" : "top-1.5 left-1.5 size-5"
+            } ${
+              selected
+                ? "bg-primary text-primary-foreground border-2 border-primary"
+                : "bg-background/60 border-2 border-primary/50 text-transparent"
+            }`}
+            aria-hidden="true"
+          >
+            {selected && (
+              <Check
+                className={variant === "compact" ? "size-2.5 stroke-[3]" : "size-3 stroke-[3]"}
+              />
+            )}
           </div>
         )}
       </div>
-      <div ref={infoRef} className="flex-1 min-w-0 flex flex-col gap-1.5">
+      <div ref={infoRef} className={`flex-1 min-w-0 flex flex-col gap-1.5 ${muted ? "opacity-50" : ""}`}>
         <div className="flex items-start justify-between gap-2 min-w-0">
           {nameElement}
           {onRemove && (
@@ -233,7 +280,7 @@ export function ProductRow({
         </div>
         {body}
       </div>
-      {actions && <div className="shrink-0">{actions}</div>}
+      {actions && <div className={`shrink-0 ${muted ? "opacity-50" : ""}`}>{actions}</div>}
     </div>
   );
 }

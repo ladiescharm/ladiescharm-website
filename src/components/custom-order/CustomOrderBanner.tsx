@@ -20,7 +20,7 @@ export function CustomOrderBanner() {
 
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20 backdrop-blur-xs">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-primary/10 text-primary border border-primary/20 sm:backdrop-blur-xs">
               <Sparkles className="w-3.5 h-3.5 text-primary animate-pulse" />
               Handmade & Custom Name Collection
             </div>
