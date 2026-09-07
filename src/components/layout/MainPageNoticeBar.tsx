@@ -43,7 +43,7 @@ export function MainPageNoticeBar() {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold rounded-full bg-[#25D366] hover:bg-[#20ba5a] text-white transition-colors shadow-xs"
+            className="inline-flex items-center gap-1.5 px-3 py-1 text-[11px] font-semibold rounded-full bg-[#22b761] text-secondary transition-colors shadow-xs"
           >
             <WhatsAppIcon className="w-3.5 h-3.5 fill-current" /> Order via WhatsApp
           </a>

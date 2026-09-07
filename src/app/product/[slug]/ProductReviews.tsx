@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
-import { Star, BadgeCheck } from "lucide-react";
+import { Star, BadgeCheck, CircleCheck } from "lucide-react";
 import { WriteReviewButton } from "@/app/profile/orders/WriteReviewButton";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import type { ProductReview, ReviewSummary } from "@/lib/data/reviews";
@@ -227,12 +227,13 @@ export function ProductReviews({
                 type="button"
                 onClick={() => { setWithImages((v) => !v); setPage(0); }}
                 className={
-                  "rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
+                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
                   (withImages
                     ? "border-primary bg-primary text-white"
                     : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground")
                 }
               >
+                {withImages && <CircleCheck className="w-3.5 h-3.5" />}
                 With Photos
               </button>
             )}

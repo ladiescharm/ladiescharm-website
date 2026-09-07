@@ -31,7 +31,7 @@ export function FloatingWhatsAppButton() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Contact us on WhatsApp"
-        className="flex items-center justify-center w-13 h-13 rounded-full bg-[#25D366] hover:bg-[#20ba5a] text-white shadow-lg transition-colors duration-200"
+        className="flex items-center justify-center w-13 h-13 rounded-full bg-[#22b761] text-secondary shadow-lg transition-colors duration-200"
       >
         <WhatsAppIcon className="w-6 h-6 fill-current" />
       </a>
