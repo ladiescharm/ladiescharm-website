@@ -6,11 +6,11 @@ import { formatPrice } from "@/lib/utils";
 import { DarkModeToggle } from "@/components/layout/DarkModeToggle";
 
 const statusConfig: Record<string, { label: string; className: string }> = {
-  confirmed: { label: "Confirmed", className: "text-blue-700 bg-blue-50 border border-blue-200" },
-  processing: { label: "Processing", className: "text-purple-700 bg-purple-50 border border-purple-200" },
-  shipped: { label: "Shipped", className: "text-indigo-700 bg-indigo-50 border border-indigo-200" },
-  delivered: { label: "Delivered", className: "text-green-700 bg-green-50 border border-green-200" },
-  cancelled: { label: "Cancelled", className: "text-red-700 bg-red-50 border border-red-200" },
+  confirmed: { label: "Confirmed", className: "text-blue-700 bg-blue-50 border border-blue-200 dark:text-blue-300 dark:bg-blue-500/15 dark:border-blue-500/30" },
+  processing: { label: "Processing", className: "text-purple-700 bg-purple-50 border border-purple-200 dark:text-purple-300 dark:bg-purple-500/15 dark:border-purple-500/30" },
+  shipped: { label: "Shipped", className: "text-indigo-700 bg-indigo-50 border border-indigo-200 dark:text-indigo-300 dark:bg-indigo-500/15 dark:border-indigo-500/30" },
+  delivered: { label: "Delivered", className: "text-green-700 bg-green-50 border border-green-200 dark:text-green-300 dark:bg-green-500/15 dark:border-green-500/30" },
+  cancelled: { label: "Cancelled", className: "text-red-700 bg-red-50 border border-red-200 dark:text-red-300 dark:bg-red-500/15 dark:border-red-500/30" },
 };
 
 export default async function ProfileOverviewPage() {

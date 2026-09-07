@@ -57,7 +57,7 @@ export function ProductRow({
   const nameElement = productSlug ? (
     <Link
       href={`/product/${productSlug}`}
-      className="text-sm font-medium text-foreground truncate min-w-0 hover:text-rose-petal transition-colors"
+      className="text-sm font-medium text-foreground truncate min-w-0 hover:text-primary transition-colors"
       {...linkProps}
     >
       {productName}
@@ -83,7 +83,7 @@ export function ProductRow({
     body = (
       <>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-          <p className="text-sm text-rose-petal font-semibold">
+          <p className="text-sm text-primary font-semibold">
             {formatPrice(effectivePrice)}
           </p>
           {originalPrice && (
@@ -92,7 +92,7 @@ export function ProductRow({
             </p>
           )}
           {savings > 0 && (
-            <span className="inline-flex items-center text-[11px] font-medium text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5">
+            <span className="inline-flex items-center text-[11px] font-medium text-green-700 bg-green-50 border border-green-200 rounded-full px-2 py-0.5 dark:text-green-300 dark:bg-green-500/15 dark:border-green-500/30">
               You save {formatPrice(savings)}
             </span>
           )}
@@ -103,7 +103,7 @@ export function ProductRow({
             {customizations.map(([key, value]) => (
               <span
                 key={key}
-                className="text-xs px-2 py-1 bg-blush/70 rounded-md text-velvet capitalize"
+                className="text-xs px-2 py-1 bg-muted/70 rounded-md text-accent-foreground capitalize"
               >
                 {key}: {value}
               </span>
@@ -122,7 +122,7 @@ export function ProductRow({
             <button
               onClick={() => onQuantityChange?.(quantity - 1)}
               disabled={!onQuantityChange || quantity <= minQuantity}
-              className="w-8 h-8 flex items-center justify-center hover:bg-blush transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-8 h-8 flex items-center justify-center hover:bg-muted transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed"
               aria-label="Decrease quantity"
             >
               <Minus className="w-3 h-3" />
@@ -138,7 +138,7 @@ export function ProductRow({
                 !onQuantityChange ||
                 (maxQuantity !== undefined && quantity >= maxQuantity)
               }
-              className="w-8 h-8 flex items-center justify-center hover:bg-blush transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed"
+              className="w-8 h-8 flex items-center justify-center hover:bg-muted transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed"
               aria-label="Increase quantity"
             >
               <Plus className="w-3 h-3" />
@@ -153,12 +153,12 @@ export function ProductRow({
 
   return (
     <div
-      className={`flex gap-3 min-w-0 items-center p-4 bg-white rounded-2xl border border-border/50 transition-opacity ${
+      className={`flex gap-3 min-w-0 items-center p-4 bg-card rounded-2xl border border-border/50 transition-opacity ${
         muted ? "opacity-50" : ""
       } ${className}`}
     >
       {leading}
-      <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-linear-to-br from-blush to-champagne shrink-0">
+      <div className="relative w-20 h-20 rounded-xl overflow-hidden bg-linear-to-br from-muted to-secondary shrink-0">
         {productImage ? (
           <ProductImage
             src={productImage}
@@ -169,7 +169,7 @@ export function ProductRow({
           />
         ) : (
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="font-heading text-3xl text-rose-petal/20">
+            <span className="font-heading text-3xl text-primary/20">
               {productName.charAt(0)}
             </span>
           </div>

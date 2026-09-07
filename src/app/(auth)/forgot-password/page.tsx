@@ -47,7 +47,7 @@ export default function ForgotPasswordPage() {
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h1 className="text-2xl font-bold tracking-tight text-charcoal">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Forgot password
         </h1>
         <p className="text-sm text-muted-foreground mt-2">
@@ -56,7 +56,7 @@ export default function ForgotPasswordPage() {
       </div>
 
       {sent && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-50 p-4 text-sm text-charcoal">
+        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-foreground">
           <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-600" />
           <p>
             If an account exists for that email, a password reset link has
@@ -66,7 +66,7 @@ export default function ForgotPasswordPage() {
       )}
 
       {error && (
-        <div className="rounded-xl border border-rose-petal/20 bg-blush/20 p-3 text-sm text-charcoal">
+        <div className="rounded-xl border border-primary/20 bg-muted/20 p-3 text-sm text-foreground">
           {error}
         </div>
       )}
@@ -99,7 +99,7 @@ export default function ForgotPasswordPage() {
         Remembered it?{" "}
         <Link
           href={`/login${redirectTo !== "/" ? `?redirect=${redirectTo}` : ""}`}
-          className="underline hover:text-rose-petal"
+          className="underline hover:text-primary"
         >
           Back to sign in
         </Link>

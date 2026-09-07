@@ -192,7 +192,7 @@ export function DataGridCellWrapper<TData>({
             isSearchMatch && !isActiveSearchMatch,
           "bg-orange-200 dark:bg-orange-900/50": isActiveSearchMatch,
         "bg-primary/10": isSelected && !isEditing,
-        "bg-rose-petal/10 dark:bg-rose-petal/20": isAiHighlighted && !isEditing,
+        "bg-primary/10 dark:bg-primary/20": isAiHighlighted && !isEditing,
         "cursor-default": !isEditing,
           "**:data-[slot=grid-cell-content]:line-clamp-1":
             !isEditing && rowHeight === "short",

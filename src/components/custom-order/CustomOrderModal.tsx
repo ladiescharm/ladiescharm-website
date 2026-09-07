@@ -141,19 +141,19 @@ export function CustomOrderModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto p-0 gap-0 rounded-2xl bg-white border border-border">
+      <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto p-0 gap-0">
         {/* Header styling */}
-        <div className="relative overflow-hidden bg-linear-to-r from-blush via-champagne to-blush p-6 border-b border-rose-petal/20">
-          <div className="absolute -top-10 -right-10 w-40 h-40 bg-rose-petal/15 rounded-full blur-2xl pointer-events-none" />
+        <div className="relative overflow-hidden bg-linear-to-r from-muted via-secondary to-muted p-6 border-b border-primary/20">
+          <div className="absolute -top-10 -right-10 w-40 h-40 bg-primary/15 rounded-full blur-2xl pointer-events-none" />
           <div className="relative z-10">
-            <div className="flex items-center gap-2 text-rose-petal text-xs font-semibold uppercase tracking-wider mb-1">
-              <Sparkles className="w-4 h-4 text-rose-petal animate-pulse" />
+            <div className="flex items-center gap-2 text-primary text-xs font-semibold uppercase tracking-wider mb-1">
+              <Sparkles className="w-4 h-4 text-primary animate-pulse" />
               Handmade & Custom Collection
             </div>
-            <DialogTitle className="text-xl sm:text-2xl font-heading font-bold text-charcoal">
+            <DialogTitle className="text-xl sm:text-2xl font-heading font-bold text-foreground">
               Place a Custom Order
             </DialogTitle>
-            <DialogDescription className="text-sm text-charcoal/75 mt-1">
+            <DialogDescription className="text-sm text-foreground/75 mt-1">
               Describe your custom item details. Your specifications and contact info will be formatted and sent via WhatsApp!
             </DialogDescription>
           </div>
@@ -167,11 +167,11 @@ export function CustomOrderModal({
           ) : !user ? (
             /* Unauthenticated state prompt */
             <div className="py-8 text-center space-y-4">
-              <div className="w-14 h-14 bg-rose-50 text-rose-500 rounded-full flex items-center justify-center mx-auto">
+              <div className="w-14 h-14 bg-rose-500/10 text-rose-500 rounded-full flex items-center justify-center mx-auto">
                 <LogIn className="w-7 h-7" />
               </div>
               <div>
-                <h3 className="font-semibold text-lg text-charcoal">Sign In Required</h3>
+                <h3 className="font-semibold text-lg text-foreground">Sign In Required</h3>
                 <p className="text-sm text-muted-foreground max-w-md mx-auto mt-1">
                   Please log in to your account before placing a custom order so we can attach your contact info and order history.
                 </p>
@@ -181,7 +181,7 @@ export function CustomOrderModal({
                   Cancel
                 </Button>
 
-                <Button asChild size="sm" className="bg-rose-petal hover:bg-velvet text-white">
+                <Button asChild size="sm" className="bg-primary hover:bg-velvet text-white">
                   <Link href={`/login?returnUrl=${encodeURIComponent(typeof window !== "undefined" ? window.location.href : "/")}`}>
                     Sign In to Continue →
                   </Link>
@@ -193,13 +193,13 @@ export function CustomOrderModal({
             <form onSubmit={handleSubmit} className="space-y-6">
               {/* Custom Item Details */}
               <div className="space-y-4">
-                <h4 className="text-xs font-semibold uppercase tracking-wider text-charcoal/80 flex items-center gap-2">
-                  <Sparkles className="w-3.5 h-3.5 text-rose-petal" />
+                <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground/80 flex items-center gap-2">
+                  <Sparkles className="w-3.5 h-3.5 text-primary" />
                   1. Custom Item Specifications
                 </h4>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="productDetails" className="text-xs font-medium text-charcoal">
+                  <Label htmlFor="productDetails" className="text-xs font-medium text-foreground">
                     Product Details & Specifications <span className="text-rose-500">*</span>
                   </Label>
                   <Textarea
@@ -221,18 +221,18 @@ export function CustomOrderModal({
               {/* Contact & Shipping Details */}
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
-                  <h4 className="text-xs font-semibold uppercase tracking-wider text-charcoal/80 flex items-center gap-2">
-                    <MapPin className="w-3.5 h-3.5 text-rose-petal" />
+                  <h4 className="text-xs font-semibold uppercase tracking-wider text-foreground/80 flex items-center gap-2">
+                    <MapPin className="w-3.5 h-3.5 text-primary" />
                     2. Contact & Shipping Details
                   </h4>
-                  <span className="text-[11px] text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
+                  <span className="text-[11px] text-emerald-600 bg-emerald-500/10 px-2 py-0.5 rounded-full font-medium flex items-center gap-1">
                     <CheckCircle2 className="w-3 h-3" /> Logged In
                   </span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-1.5">
-                    <Label htmlFor="name" className="text-xs font-medium text-charcoal">
+                    <Label htmlFor="name" className="text-xs font-medium text-foreground">
                       Full Name <span className="text-rose-500">*</span>
                     </Label>
                     <Input
@@ -245,7 +245,7 @@ export function CustomOrderModal({
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="phone" className="text-xs font-medium text-charcoal">
+                    <Label htmlFor="phone" className="text-xs font-medium text-foreground">
                       Phone / WhatsApp Number <span className="text-rose-500">*</span>
                     </Label>
                     <Input
@@ -259,7 +259,7 @@ export function CustomOrderModal({
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label htmlFor="email" className="text-xs font-medium text-charcoal">
+                  <Label htmlFor="email" className="text-xs font-medium text-foreground">
                     Email Address
                   </Label>
                   <Input id="email" value={email} disabled className="bg-muted/40 text-muted-foreground text-sm" />
@@ -267,7 +267,7 @@ export function CustomOrderModal({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="sm:col-span-2 space-y-1.5">
-                    <Label htmlFor="address" className="text-xs font-medium text-charcoal">
+                    <Label htmlFor="address" className="text-xs font-medium text-foreground">
                       Shipping Address <span className="text-rose-500">*</span>
                     </Label>
                     <Input
@@ -280,7 +280,7 @@ export function CustomOrderModal({
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label htmlFor="city" className="text-xs font-medium text-charcoal">
+                    <Label htmlFor="city" className="text-xs font-medium text-foreground">
                       City <span className="text-rose-500">*</span>
                     </Label>
                     <Input

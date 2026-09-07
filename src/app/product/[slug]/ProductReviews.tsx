@@ -53,14 +53,14 @@ function ReviewImageLightbox({ images, index, alt, onClose, onPrev, onNext }: Re
   return (
     <div
       ref={ref}
-      className="fixed inset-0 z-50 bg-charcoal/80 backdrop-blur-sm flex items-center justify-center p-4 sm:p-8 cursor-zoom-out"
+      className="fixed inset-0 z-50 bg-charcoal/80 flex items-center justify-center p-4 sm:p-8 cursor-zoom-out"
       onClick={onClose}
       onKeyDown={handleKey}
       tabIndex={-1}
     >
       <button
         onClick={(e) => { e.stopPropagation(); onClose(); }}
-        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white text-charcoal hover:bg-white/90 shadow-lg flex items-center justify-center transition-colors z-10"
+        className="absolute top-4 right-4 w-10 h-10 rounded-full bg-card text-foreground hover:bg-card/90 shadow-lg flex items-center justify-center transition-colors z-10"
         aria-label="Close"
       >
         <X className="w-5 h-5" />
@@ -69,14 +69,14 @@ function ReviewImageLightbox({ images, index, alt, onClose, onPrev, onNext }: Re
         <>
           <button
             onClick={(e) => { e.stopPropagation(); onPrev(); }}
-            className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+            className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-card/10 hover:bg-card/20 flex items-center justify-center transition-colors z-10"
             aria-label="Previous image"
           >
             <ChevronLeft className="w-5 h-5 text-white" />
           </button>
           <button
             onClick={(e) => { e.stopPropagation(); onNext(); }}
-            className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+            className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-card/10 hover:bg-card/20 flex items-center justify-center transition-colors z-10"
             aria-label="Next image"
           >
             <ChevronRight className="w-5 h-5 text-white" />
@@ -181,7 +181,7 @@ export function ProductReviews({
   const reviewAction = !isLoggedIn ? (
     <Link
       href="/login"
-      className="text-xs font-medium text-rose-petal hover:text-velvet underline underline-offset-2"
+      className="text-xs font-medium text-primary hover:text-accent-foreground underline underline-offset-2"
     >
       Log in to write a review
     </Link>
@@ -202,7 +202,7 @@ export function ProductReviews({
 
   return (
     <div className="mt-16">
-      <h2 className="font-heading text-2xl font-bold text-charcoal mb-8">
+      <h2 className="font-heading text-2xl font-bold text-foreground mb-8">
         Customer Reviews
       </h2>
 
@@ -210,9 +210,9 @@ export function ProductReviews({
         {/* ── Summary + write-a-review entry point ── */}
         {summary.count > 0 && (
           <div className="lg:sticky lg:top-5 lg:self-start">
-            <div className="rounded-xl border border-border/60 bg-champagne/20 p-5">
+            <div className="rounded-xl border border-border/60 bg-secondary/20 p-5">
               <div className="flex items-baseline gap-2">
-                <span className="text-3xl font-bold text-charcoal">
+                <span className="text-3xl font-bold text-foreground">
                   {summary.average.toFixed(1)}
                 </span>
                 <span className="text-sm text-muted-foreground">/ 5</span>
@@ -236,7 +236,7 @@ export function ProductReviews({
                       className={
                         "flex items-center gap-2 text-[11px] w-full rounded px-1 py-0.5 transition-colors " +
                         (isActive
-                          ? "bg-rose-petal/10 text-rose-petal"
+                          ? "bg-primary/10 text-primary"
                           : "text-muted-foreground hover:bg-muted/50")
                       }
                     >
@@ -257,7 +257,7 @@ export function ProductReviews({
                 <button
                   type="button"
                   onClick={() => { setFilterRating(null); setPage(0); }}
-                  className="mt-2 text-[11px] text-rose-petal hover:text-velvet underline underline-offset-2"
+                  className="mt-2 text-[11px] text-primary hover:text-accent-foreground underline underline-offset-2"
                 >
                   Clear filter ({filterRating}★)
                 </button>
@@ -281,8 +281,8 @@ export function ProductReviews({
                 className={
                   "rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
                   (sort === opt.key
-                    ? "border-rose-petal bg-rose-petal text-white"
-                    : "border-border text-muted-foreground hover:border-rose-petal/50 hover:text-charcoal")
+                    ? "border-primary bg-primary text-white"
+                    : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground")
                 }
               >
                 {opt.label}
@@ -295,8 +295,8 @@ export function ProductReviews({
                 className={
                   "rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
                   (withImages
-                    ? "border-rose-petal bg-rose-petal text-white"
-                    : "border-border text-muted-foreground hover:border-rose-petal/50 hover:text-charcoal")
+                    ? "border-primary bg-primary text-white"
+                    : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground")
                 }
               >
                 With Photos
@@ -307,7 +307,7 @@ export function ProductReviews({
           <div className="space-y-6">
           {shownReviews.length === 0 ? (
             <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 px-4 text-center">
-              <p className="text-sm font-medium text-charcoal">
+              <p className="text-sm font-medium text-foreground">
                 {filterRating ? `No ${filterRating}-star reviews` : withImages ? "No photo reviews" : "No reviews yet"}
               </p>
               {!filterRating && reviewAction}
@@ -317,11 +317,11 @@ export function ProductReviews({
               <div key={review.id} className="border-b border-border/60 pb-6 last:border-b-0">
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-petal/10 text-sm font-semibold text-rose-petal shrink-0">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary shrink-0">
                       {review.reviewer_name.charAt(0).toUpperCase()}
                     </span>
                     <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-charcoal">{review.reviewer_name}</span>
+                      <span className="text-sm font-semibold text-foreground">{review.reviewer_name}</span>
                       <Stars rating={review.rating} size="w-3.5 h-3.5" />
                     </div>
                   </div>
@@ -329,7 +329,7 @@ export function ProductReviews({
                     <span className="text-[11px] text-muted-foreground">
                       {timeAgo(review.created_at)}
                     </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-medium text-green-700 border border-green-200 w-fit">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-green-50 px-2 py-0.5 text-[10px] font-medium text-green-700 border border-green-200 w-fit dark:bg-green-500/15 dark:text-green-300 dark:border-green-500/30">
                       <BadgeCheck className="h-3 w-3" />
                       Verified Purchase
                     </span>
@@ -337,7 +337,7 @@ export function ProductReviews({
                 </div>
 
                 {review.comment && (
-                  <p className="mt-3 text-sm text-charcoal/80 leading-relaxed break-words">
+                  <p className="mt-3 text-sm text-foreground/80 leading-relaxed break-words">
                     {review.comment}
                   </p>
                 )}
@@ -370,7 +370,7 @@ export function ProductReviews({
                 type="button"
                 disabled={page === 0}
                 onClick={() => setPage((p) => p - 1)}
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-charcoal transition-colors hover:border-rose-petal hover:text-rose-petal disabled:pointer-events-none disabled:opacity-40"
+                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary hover:text-primary disabled:pointer-events-none disabled:opacity-40"
               >
                 Previous
               </button>
@@ -381,7 +381,7 @@ export function ProductReviews({
                 type="button"
                 disabled={page >= totalPages - 1}
                 onClick={() => setPage((p) => p + 1)}
-                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-charcoal transition-colors hover:border-rose-petal hover:text-rose-petal disabled:pointer-events-none disabled:opacity-40"
+                className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-foreground transition-colors hover:border-primary hover:text-primary disabled:pointer-events-none disabled:opacity-40"
               >
                 Next
               </button>

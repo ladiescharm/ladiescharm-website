@@ -111,8 +111,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
     <Dialog open={open} onOpenChange={handleDismiss}>
       <DialogContent
         showCloseButton
-        closeButtonClassName="bg-white/90 text-charcoal hover:bg-white shadow-md rounded-full"
-        overlayClassName="supports-backdrop-filter:backdrop-blur-none"
+        closeButtonClassName="text-background/90 text-foreground hover:bg-background shadow-md rounded-full"
         className={
           isReferral
             ? "max-w-sm sm:max-w-md p-0 overflow-hidden bg-transparent border-0 ring-0"
@@ -124,40 +123,40 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
         </DialogTitle>
 
         {isReferral && !isSignedUp ? (
-          <div className="relative overflow-hidden bg-linear-to-b from-[#FFFDF9] via-[#FAF6F0] to-[#FFFDF9] p-6 sm:p-8 text-center rounded-2xl border border-[#E8D5C4] shadow-2xl text-charcoal">
+          <div className="relative overflow-hidden bg-linear-to-b from-background via-muted/50 to-background p-6 sm:p-8 text-center rounded-2xl border border-border shadow-2xl text-foreground">
             {/* Top Metallic Glow Accent */}
-            <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-rose-petal/10 blur-2xl pointer-events-none" />
-            <div className="absolute -bottom-12 -left-12 w-32 h-32 rounded-full bg-champagne/40 blur-2xl pointer-events-none" />
+            <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-primary/10 blur-2xl pointer-events-none" />
+            <div className="absolute -bottom-12 -left-12 w-32 h-32 rounded-full bg-secondary/40 blur-2xl pointer-events-none" />
 
             <div className="relative z-10 space-y-6">
               {/* Category Badge */}
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-rose-petal/10 border border-rose-petal/20 text-rose-petal text-[10px] font-semibold uppercase tracking-[0.2em] mx-auto">
-                <Sparkles className="w-3 h-3 text-rose-petal" />
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] font-semibold uppercase tracking-[0.2em] mx-auto">
+                <Sparkles className="w-3 h-3 text-primary" />
                 <span>Exclusive Welcome Gift</span>
               </div>
 
               {/* Title & Description */}
               <div className="space-y-2">
-                <h2 className="font-heading text-2xl sm:text-3xl font-bold text-charcoal tracking-tight">
+                <h2 className="font-heading text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
                   Get 15% Off
                 </h2>
-                <p className="text-xs sm:text-sm text-charcoal/70 leading-relaxed max-w-sm mx-auto">
+                <p className="text-xs sm:text-sm text-foreground/70 leading-relaxed max-w-sm mx-auto">
                   Sign up for a free account and unlock an extra{" "}
-                  <strong className="text-charcoal font-semibold">15% OFF</strong> on your first 3 orders across our entire collection.
+                  <strong className="text-foreground font-semibold">15% OFF</strong> on your first 3 orders across our entire collection.
                 </p>
               </div>
 
               {/* Coupon Ticket Pass */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white/95 backdrop-blur-xs border border-dashed border-rose-petal/30 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
+              <div className="p-4 sm:p-5 rounded-2xl bg-card/95 backdrop-blur-xs border border-dashed border-primary/30 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-blush/50 flex items-center justify-center text-rose-petal shrink-0 border border-rose-petal/10">
+                  <div className="w-10 h-10 rounded-xl bg-muted/50 flex items-center justify-center text-primary shrink-0 border border-primary/10">
                     <Tag className="w-5 h-5" />
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-widest block">
                       PROMO CODE
                     </span>
-                    <span className="font-mono text-xl font-extrabold text-charcoal tracking-[0.15em]">
+                    <span className="font-mono text-xl font-extrabold text-foreground tracking-[0.15em]">
                       CHARM15
                     </span>
                   </div>
@@ -179,46 +178,46 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
               <button
                 type="button"
                 onClick={handleDismiss}
-                className="inline-block text-xs font-medium text-muted-foreground hover:text-charcoal underline underline-offset-4 transition-colors cursor-pointer"
+                className="inline-block text-xs font-medium text-muted-foreground hover:text-foreground underline underline-offset-4 transition-colors cursor-pointer"
               >
                 Continue to Store
               </button>
             </div>
           </div>
         ) : isReferral && isSignedUp ? (
-          <div className="relative overflow-hidden bg-linear-to-b from-[#FFFDF9] via-[#FAF6F0] to-[#FFFDF9] p-6 sm:p-8 text-center rounded-2xl border border-[#E8D5C4] shadow-2xl text-charcoal">
+          <div className="relative overflow-hidden bg-linear-to-b from-background via-muted/50 to-background p-6 sm:p-8 text-center rounded-2xl border border-border shadow-2xl text-foreground">
             {/* Top Metallic Glow Accent */}
-            <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-rose-petal/10 blur-2xl pointer-events-none" />
-            <div className="absolute -bottom-12 -left-12 w-32 h-32 rounded-full bg-champagne/40 blur-2xl pointer-events-none" />
+            <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-primary/10 blur-2xl pointer-events-none" />
+            <div className="absolute -bottom-12 -left-12 w-32 h-32 rounded-full bg-secondary/40 blur-2xl pointer-events-none" />
 
             <div className="relative z-10 space-y-6">
               {/* Category Badge */}
-              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-rose-petal/10 border border-rose-petal/20 text-rose-petal text-[10px] font-semibold uppercase tracking-[0.2em] mx-auto">
-                <Sparkles className="w-3 h-3 text-rose-petal" />
+              <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-primary text-[10px] font-semibold uppercase tracking-[0.2em] mx-auto">
+                <Sparkles className="w-3 h-3 text-primary" />
                 <span>Exclusive Welcome Gift</span>
               </div>
 
               {/* Title & Description */}
               <div className="space-y-2">
-                <h2 className="font-heading text-2xl sm:text-3xl font-bold text-charcoal tracking-tight">
+                <h2 className="font-heading text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
                   Thank You For Visiting Us
                 </h2>
-                <p className="text-xs sm:text-sm text-charcoal/70 leading-relaxed max-w-sm mx-auto">
-                  As our valued customer, enjoy an extra <strong className="text-charcoal font-semibold">15% OFF</strong> on your first 3 orders across our entire collection.
+                <p className="text-xs sm:text-sm text-foreground/70 leading-relaxed max-w-sm mx-auto">
+                  As our valued customer, enjoy an extra <strong className="text-foreground font-semibold">15% OFF</strong> on your first 3 orders across our entire collection.
                 </p>
               </div>
 
               {/* Coupon Ticket Pass */}
-              <div className="p-4 sm:p-5 rounded-2xl bg-white/95 backdrop-blur-xs border border-dashed border-rose-petal/30 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
+              <div className="p-4 sm:p-5 rounded-2xl bg-card/95 backdrop-blur-xs border border-dashed border-primary/30 shadow-xs flex flex-col sm:flex-row items-center justify-between gap-4 text-left">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-blush/50 flex items-center justify-center text-rose-petal shrink-0 border border-rose-petal/10">
+                  <div className="w-10 h-10 rounded-xl bg-muted/50 flex items-center justify-center text-primary shrink-0 border border-primary/10">
                     <Tag className="w-5 h-5" />
                   </div>
                   <div>
                     <span className="text-[10px] uppercase font-semibold text-muted-foreground tracking-widest block">
                       PROMO CODE
                     </span>
-                    <span className="font-mono text-xl font-extrabold text-charcoal tracking-[0.15em]">
+                    <span className="font-mono text-xl font-extrabold text-foreground tracking-[0.15em]">
                       CHARM15
                     </span>
                   </div>
@@ -248,7 +247,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
               <button
                 type="button"
                 onClick={handleDismiss}
-                className="inline-block text-xs font-medium text-muted-foreground hover:text-charcoal underline underline-offset-4 transition-colors cursor-pointer"
+                className="inline-block text-xs font-medium text-muted-foreground hover:text-foreground underline underline-offset-4 transition-colors cursor-pointer"
               >
                 Continue to Store
               </button>

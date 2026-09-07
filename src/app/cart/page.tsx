@@ -42,49 +42,49 @@ export default function CartPage() {
 
   if (cartLoading) {
     return (
-      <div className="min-h-[60vh] bg-ivory px-4">
+      <div className="min-h-[60vh] bg-background px-4">
         <div className="max-w-7xl mx-auto py-8 lg:py-12">
-          <div className="h-8 w-32 bg-blush/60 rounded-lg animate-pulse mb-8" />
+          <div className="h-8 w-32 bg-muted/60 rounded-lg animate-pulse mb-8" />
           <div className="grid lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-4">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="flex gap-3 sm:gap-4 p-4 bg-white rounded-2xl border border-border/50">
-                  <div className="w-5 h-5 rounded bg-blush/40 animate-pulse shrink-0" />
-                  <div className="w-20 h-20 sm:w-28 sm:h-28 rounded-xl bg-blush/40 animate-pulse shrink-0" />
+                <div key={i} className="flex gap-3 sm:gap-4 p-4 bg-card rounded-2xl border border-border/50">
+                  <div className="w-5 h-5 rounded bg-muted/40 animate-pulse shrink-0" />
+                  <div className="w-20 h-20 sm:w-28 sm:h-28 rounded-xl bg-muted/40 animate-pulse shrink-0" />
                   <div className="flex-1 space-y-3">
-                    <div className="h-4 w-3/4 bg-blush/40 rounded animate-pulse" />
-                    <div className="h-3 w-1/3 bg-blush/40 rounded animate-pulse" />
-                    <div className="h-3 w-1/2 bg-blush/40 rounded animate-pulse" />
+                    <div className="h-4 w-3/4 bg-muted/40 rounded animate-pulse" />
+                    <div className="h-3 w-1/3 bg-muted/40 rounded animate-pulse" />
+                    <div className="h-3 w-1/2 bg-muted/40 rounded animate-pulse" />
                     <div className="flex items-center justify-between pt-2">
                       <div className="flex items-center border border-border rounded-lg">
-                        <div className="w-8 h-8 bg-blush/30 rounded-l-lg animate-pulse" />
-                        <div className="w-10 h-8 bg-blush/20 animate-pulse" />
-                        <div className="w-8 h-8 bg-blush/30 rounded-r-lg animate-pulse" />
+                        <div className="w-8 h-8 bg-muted/30 rounded-l-lg animate-pulse" />
+                        <div className="w-10 h-8 bg-muted/20 animate-pulse" />
+                        <div className="w-8 h-8 bg-muted/30 rounded-r-lg animate-pulse" />
                       </div>
-                      <div className="h-4 w-16 bg-blush/40 rounded animate-pulse" />
+                      <div className="h-4 w-16 bg-muted/40 rounded animate-pulse" />
                     </div>
                   </div>
                 </div>
               ))}
             </div>
             <div>
-              <div className="sticky top-24 bg-white rounded-2xl border border-border/50 p-6 space-y-4">
-                <div className="h-5 w-32 bg-blush/60 rounded animate-pulse" />
+              <div className="sticky top-24 bg-card rounded-2xl border border-border/50 p-6 space-y-4">
+                <div className="h-5 w-32 bg-muted/60 rounded animate-pulse" />
                 <div className="flex justify-between">
-                  <div className="h-4 w-20 bg-blush/40 rounded animate-pulse" />
-                  <div className="h-4 w-16 bg-blush/40 rounded animate-pulse" />
+                  <div className="h-4 w-20 bg-muted/40 rounded animate-pulse" />
+                  <div className="h-4 w-16 bg-muted/40 rounded animate-pulse" />
                 </div>
                 <div className="flex justify-between">
-                  <div className="h-4 w-16 bg-blush/40 rounded animate-pulse" />
-                  <div className="h-4 w-24 bg-blush/40 rounded animate-pulse" />
+                  <div className="h-4 w-16 bg-muted/40 rounded animate-pulse" />
+                  <div className="h-4 w-24 bg-muted/40 rounded animate-pulse" />
                 </div>
                 <div className="border-t border-border/50 pt-3">
                   <div className="flex justify-between">
-                    <div className="h-5 w-16 bg-blush/60 rounded animate-pulse" />
-                    <div className="h-5 w-20 bg-blush/60 rounded animate-pulse" />
+                    <div className="h-5 w-16 bg-muted/60 rounded animate-pulse" />
+                    <div className="h-5 w-20 bg-muted/60 rounded animate-pulse" />
                   </div>
                 </div>
-                <div className="h-12 w-full bg-blush/40 rounded-xl animate-pulse" />
+                <div className="h-12 w-full bg-muted/40 rounded-xl animate-pulse" />
               </div>
             </div>
           </div>
@@ -95,11 +95,11 @@ export default function CartPage() {
 
   if (items.length === 0) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-ivory">
-        <div className="w-24 h-24 rounded-full bg-blush flex items-center justify-center">
-          <ShoppingBag className="w-10 h-10 text-rose-petal" />
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-background">
+        <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center">
+          <ShoppingBag className="w-10 h-10 text-primary" />
         </div>
-        <h1 className="font-heading text-2xl font-bold text-charcoal">
+        <h1 className="font-heading text-2xl font-bold text-foreground">
           Your cart is empty
         </h1>
         <p className="text-muted-foreground text-center max-w-sm">
@@ -117,9 +117,9 @@ export default function CartPage() {
   }
 
   return (
-    <div className="min-h-screen bg-ivory">
+    <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
-        <h1 className="font-heading text-3xl font-bold text-charcoal mb-8">
+        <h1 className="font-heading text-3xl font-bold text-foreground mb-8">
           Cart
         </h1>
 
@@ -158,8 +158,8 @@ export default function CartPage() {
 
           {/* Order Summary */}
           <div>
-            <div className="sticky top-24 bg-white rounded-2xl border border-border/50 p-6">
-              <h2 className="font-heading text-lg font-bold text-charcoal mb-4 flex items-center justify-between">
+            <div className="sticky top-24 bg-card rounded-2xl border border-border/50 p-6">
+              <h2 className="font-heading text-lg font-bold text-foreground mb-4 flex items-center justify-between">
                 Order Summary
                 {items.length > 1 && (
                   <button
@@ -199,7 +199,7 @@ export default function CartPage() {
                 <Separator />
                 <div className="flex justify-between text-base font-bold">
                   <span>Sub Total</span>
-                  <span className="text-rose-petal">{formatPrice(selectedSubtotal)}</span>
+                  <span className="text-primary">{formatPrice(selectedSubtotal)}</span>
                 </div>
               </div>
               {selectedItems.length === 0 && (
@@ -217,7 +217,7 @@ export default function CartPage() {
               </Link>
               <Link
                 href="/shop"
-                className="block mt-3 text-center text-sm text-muted-foreground hover:text-rose-petal transition-colors"
+                className="block mt-3 text-center text-sm text-muted-foreground hover:text-primary transition-colors"
               >
                 ← Continue Shopping
               </Link>

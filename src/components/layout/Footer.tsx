@@ -83,21 +83,21 @@ const shippingPartners = ["PostEx"];
 
 export function Footer() {
   return (
-    <footer className="bg-charcoal text-white/80 pb-16 lg:pb-0">
+    <footer className="bg-charcoal dark:bg-card text-white/80 pb-16 lg:pb-0">
       {/* Trust badges section */}
-      <div className="bg-champagne border-t border-border">
+      <div className="bg-secondary border-t border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {trustBadges.map((badge) => (
               <div
                 key={badge.title}
-                className="flex items-start gap-3 p-3 rounded-xl hover:bg-blush/50 transition-colors"
+                className="flex items-start gap-3 p-3 rounded-xl hover:bg-muted/50 transition-colors"
               >
-                <div className="shrink-0 w-10 h-10 rounded-full bg-rose-petal/10 flex items-center justify-center">
-                  <badge.icon className="w-5 h-5 text-rose-petal" />
+                <div className="shrink-0 w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center">
+                  <badge.icon className="w-5 h-5 text-primary" />
                 </div>
                 <div>
-                  <h4 className="text-sm font-semibold text-charcoal">
+                  <h4 className="text-sm font-semibold text-foreground">
                     {badge.title}
                   </h4>
                   <p className="text-xs text-muted-foreground mt-0.5">
@@ -114,16 +114,16 @@ export function Footer() {
       <div className="relative overflow-hidden">
         <LadiesCharmLogo
           aria-hidden="true"
-          className="pointer-events-none absolute -top-12 -right-14 h-100 w-100 text-rose-petal/50 [&_path]:fill-none [&_path]:stroke-current [&_path]:stroke-[0.5] lg:right-0"
+          className="pointer-events-none absolute -top-12 -right-14 h-100 w-100 text-primary/50 [&_path]:fill-none [&_path]:stroke-current [&_path]:stroke-[0.5] lg:right-0"
         />
         <div className="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-8">
           {/* About */}
           <div className="lg:col-span-2">
             <div className="flex items-center gap-2 mb-4">
-              {/* <LadiesCharmLogo className="w-8 h-8 text-rose-petal" /> */}
+              {/* <LadiesCharmLogo className="w-8 h-8 text-primary" /> */}
               <h3 className="font-logo text-3xl font-semibold text-white">
-                Ladies<span className="text-rose-petal"> Charm</span>
+                Ladies<span className="text-primary"> Charm</span>
               </h3>
             </div>
             <p className="text-sm leading-relaxed text-white/60">
@@ -138,7 +138,7 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-petal flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-primary flex items-center justify-center transition-colors"
               >
                 <FaInstagram className="w-4 h-4 text-white" />
               </a>
@@ -147,7 +147,7 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-petal flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-primary flex items-center justify-center transition-colors"
               >
                 <FaFacebook className="w-4 h-4 text-white" />
               </a> */}
@@ -156,7 +156,7 @@ export function Footer() {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Daraz"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-rose-petal flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-full bg-white/10 hover:bg-primary flex items-center justify-center transition-colors"
               >
                 <DarazIcon className="w-4 h-4 text-white" />
               </a>
@@ -180,7 +180,7 @@ export function Footer() {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-sm text-white/60 hover:text-rose-petal transition-colors"
+                    className="text-sm text-white/60 hover:text-primary transition-colors"
                   >
                     {link.label}
                   </Link>
@@ -200,7 +200,7 @@ export function Footer() {
                   key={method}
                   className="flex items-center gap-2 text-sm text-white/60"
                 >
-                  <CreditCard className="w-4 h-4 text-rose-petal/70" />
+                  <CreditCard className="w-4 h-4 text-primary/70" />
                   {method}
                 </div>
               ))}
@@ -216,7 +216,7 @@ export function Footer() {
                     key={partner}
                     className="flex items-center gap-2 text-sm text-white/60"
                   >
-                    <Truck className="w-4 h-4 text-rose-petal/70" />
+                    <Truck className="w-4 h-4 text-primary/70" />
                     {partner}
                   </div>
                 ))}
@@ -232,20 +232,20 @@ export function Footer() {
             <div className="space-y-4">
               <a
                 href="https://wa.me/c/923218865127"
-                className="flex items-start gap-3 text-sm text-white/60 hover:text-rose-petal transition-colors"
+                className="flex items-start gap-3 text-sm text-white/60 hover:text-primary transition-colors"
               >
-                <Phone className="w-4 h-4 text-rose-petal/70 shrink-0 mt-0.5 transition-colors" />
+                <Phone className="w-4 h-4 text-primary/70 shrink-0 mt-0.5 transition-colors" />
                 <span>+92 321 8865127</span>
               </a>
               <a
                 href="mailto:contact@ladiescharm.com"
-                className="flex items-start gap-3 text-sm text-white/60 hover:text-rose-petal transition-colors"
+                className="flex items-start gap-3 text-sm text-white/60 hover:text-primary transition-colors"
               >
-                <Mail className="w-4 h-4 text-rose-petal/70 shrink-0 mt-0.5 transition-colors" />
+                <Mail className="w-4 h-4 text-primary/70 shrink-0 mt-0.5 transition-colors" />
                 <span>contact@ladiescharm.com</span>
               </a>
               <div className="flex items-start gap-3 text-sm text-white/60">
-                <MapPin className="w-4 h-4 text-rose-petal/70 shrink-0 mt-0.5" />
+                <MapPin className="w-4 h-4 text-primary/70 shrink-0 mt-0.5" />
                 <span>Lahore, Pakistan</span>
               </div>
             </div>
@@ -264,20 +264,20 @@ export function Footer() {
           <p>© 2026. All Rights reserved by Ladies Charm.</p>
           <div className="flex flex-col items-center gap-4 sm:gap-6 lg:flex-row">
             <div className="flex items-center gap-4">
-              <Link href="/policies/privacy" className="hover:text-rose-petal transition-colors">
+              <Link href="/policies/privacy" className="hover:text-primary transition-colors">
                 Privacy
               </Link>
-              <Link href="/policies/terms" className="hover:text-rose-petal transition-colors">
+              <Link href="/policies/terms" className="hover:text-primary transition-colors">
                 Terms
               </Link>
-              <Link href="/policies/shipping" className="hover:text-rose-petal transition-colors">
+              <Link href="/policies/shipping" className="hover:text-primary transition-colors">
                 Shipping
               </Link>
             </div>
             <div className="flex items-center gap-4">
-              <a href="https://www.instagram.com/ladies_charm__" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Instagram</a>
-              {/* <a href="https://www.facebook.com/ladiescharmofficial" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Facebook</a> */}
-              <a href="https://www.daraz.pk/shop/6ribznjt" target="_blank" rel="noopener noreferrer" className="hover:text-rose-petal transition-colors">Daraz</a>
+              <a href="https://www.instagram.com/ladies_charm__" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Instagram</a>
+              {/* <a href="https://www.facebook.com/ladiescharmofficial" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Facebook</a> */}
+              <a href="https://www.daraz.pk/shop/6ribznjt" target="_blank" rel="noopener noreferrer" className="hover:text-primary transition-colors">Daraz</a>
             </div>
           </div>
         </div>

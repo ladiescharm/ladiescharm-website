@@ -68,11 +68,11 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
     >
       <Link
         href={`/product/${product.slug}`}
-        className="block outline-none focus-visible:ring-2 focus-visible:ring-rose-petal focus-visible:ring-offset-2 rounded-xl"
+        className="block outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-xl"
         id={`product-card-${product.slug}`}
       >
       {/* Image block — portrait, editorial focal point */}
-      <div className="relative overflow-hidden rounded-xl sm:rounded-2xl bg-champagne ring-1 ring-charcoal/5 aspect-[4/5]">
+      <div className="relative overflow-hidden rounded-xl sm:rounded-2xl bg-secondary ring-1 ring-charcoal/5 aspect-[4/5]">
         {shownImage ? (
           <ProductImage
             src={shownImage}
@@ -82,8 +82,8 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
             className="object-cover transition-transform duration-[400ms] md:group-hover:scale-105"
           />
         ) : (
-          <div className="absolute inset-0 bg-linear-to-br from-blush via-champagne to-blush/60 flex items-center justify-center transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] md:group-hover:scale-105">
-            <span className="text-6xl font-heading text-rose-petal/30 select-none">
+          <div className="absolute inset-0 bg-linear-to-br from-muted via-secondary to-muted/60 flex items-center justify-center transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] md:group-hover:scale-105">
+            <span className="text-6xl font-heading text-primary/30 select-none">
               {product.name.charAt(0)}
             </span>
           </div>
@@ -100,7 +100,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
             </Badge>
           )}
           {hasDiscount && (
-            <Badge className="h-3.5 sm:h-5 bg-rose-petal text-white text-[8px] sm:text-[10px] font-semibold tracking-wide uppercase px-1 sm:px-2 py-0 sm:py-0.5 rounded-full border-0">
+            <Badge className="h-3.5 sm:h-5 bg-primary text-white text-[8px] sm:text-[10px] font-semibold tracking-wide uppercase px-1 sm:px-2 py-0 sm:py-0.5 rounded-full border-0">
               -{discountPercent}%
             </Badge>
           )}
@@ -123,7 +123,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
                       onMouseEnter={() => setPreviewImage(cv.image)}
                       onClick={(e) => handleSwatch(e, cv.image)}
                       className={cn(
-                        "h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-full border border-charcoal/15 ring-1 ring-inset ring-white shadow-sm cursor-pointer",
+                        "h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-full border border-foreground/15 ring-1 ring-inset ring-white shadow-sm cursor-pointer",
                         // Only 3 swatches fit comfortably on narrow phones; the 4th
                         // appears once there's room, from the sm breakpoint up.
                         index === 3 && "hidden sm:block"
@@ -147,13 +147,13 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
               <span
                 aria-label="View product"
                 title="View product"
-                className="flex-1 h-7 sm:h-9 flex items-center justify-center min-w-7 sm:min-w-9 gap-1 text-[11px] sm:text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full"
+                className="flex-1 h-7 sm:h-9 flex items-center justify-center min-w-7 sm:min-w-9 gap-1 text-[11px] sm:text-xs font-medium text-foreground bg-card/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full"
               >
                 <span className="hidden md:inline">More</span>
                 <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>
             ) : (
-              <span className="flex-1 h-7 sm:h-9 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-medium text-charcoal bg-white/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full">
+              <span className="flex-1 h-7 sm:h-9 flex items-center justify-center gap-1 text-[11px] sm:text-xs font-medium text-foreground bg-card/90 backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full">
                 View product
                 <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>
@@ -161,7 +161,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
             {!needsVariant && (
               <AddToCartButton
                 product={product}
-                className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-rose-petal hover:text-white rounded-full"
+                className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 bg-card shadow-sm ring-1 ring-charcoal/5 hover:bg-primary hover:text-white rounded-full"
               />
             )}
           </div>
@@ -175,12 +175,12 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
             {product.categoryName}
           </p>
         )}
-        <h3 className="text-sm font-medium text-charcoal line-clamp-2 md:group-hover:text-rose-petal transition-colors">
+        <h3 className="text-sm font-medium text-foreground line-clamp-2 md:group-hover:text-primary transition-colors">
           {product.name}
         </h3>
 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5">
-          <span className="text-sm font-medium text-rose-petal">
+          <span className="text-sm font-medium text-primary">
             {formatPrice(product.price)}
           </span>
           {hasDiscount && (
@@ -217,15 +217,15 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
     <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 z-10 flex flex-col items-end gap-1.5 sm:gap-2">
       <WishlistButton
         product={product}
-        className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush"
+        className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-card shadow-sm ring-1 ring-charcoal/5 hover:bg-muted"
       />
       <AdminProductEditLink
         productId={product.id}
-        className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush transition-colors"
+        className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-card shadow-sm ring-1 ring-charcoal/5 hover:bg-muted transition-colors"
       />
       <AdminInstagramCardLink
         productId={product.id}
-        className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-white shadow-sm ring-1 ring-charcoal/5 hover:bg-blush transition-colors"
+        className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-card shadow-sm ring-1 ring-charcoal/5 hover:bg-muted transition-colors"
       />
     </div>
     </div>

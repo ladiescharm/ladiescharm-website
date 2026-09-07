@@ -30,10 +30,10 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 /* ── Status config ──────────────────────────────────────────── */
 
 const statusConfig: Record<string, { label: string; className: string; icon: any }> = {
-  confirmed: { label: "Confirmed", className: "text-blue-700 bg-blue-50 border border-blue-200", icon: CheckCircle2 },
-  processing: { label: "Processing", className: "text-purple-700 bg-purple-50 border border-purple-200", icon: Package },
-  shipped: { label: "Shipped", className: "text-indigo-700 bg-indigo-50 border border-indigo-200", icon: Truck },
-  delivered: { label: "Delivered", className: "text-green-700 bg-green-50 border border-green-200", icon: MapPin },
+  confirmed: { label: "Confirmed", className: "text-blue-700 bg-blue-50 border border-blue-200 dark:text-blue-300 dark:bg-blue-500/15 dark:border-blue-500/30", icon: CheckCircle2 },
+  processing: { label: "Processing", className: "text-purple-700 bg-purple-50 border border-purple-200 dark:text-purple-300 dark:bg-purple-500/15 dark:border-purple-500/30", icon: Package },
+  shipped: { label: "Shipped", className: "text-indigo-700 bg-indigo-50 border border-indigo-200 dark:text-indigo-300 dark:bg-indigo-500/15 dark:border-indigo-500/30", icon: Truck },
+  delivered: { label: "Delivered", className: "text-green-700 bg-green-50 border border-green-200 dark:text-green-300 dark:bg-green-500/15 dark:border-green-500/30", icon: MapPin },
   return_requested: { label: "Return Requested", className: "text-orange-700 bg-orange-50 border border-orange-200", icon: RefreshCcw },
   returned: { label: "Returned", className: "text-muted-foreground bg-muted border border-border", icon: RefreshCcw },
   cancelled_by_admin: { label: "Cancelled by Store", className: "text-destructive bg-destructive/10 border border-destructive/20", icon: XCircle },
@@ -425,7 +425,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                               <div
                                 className={`z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors ${isCompleted
                                     ? "border-green-500 bg-green-500 text-white"
-                                    : "border-border bg-white text-muted-foreground/50"
+                                    : "border-border bg-card text-muted-foreground/50"
                                   } ${isCurrent ? "ring-4 ring-green-500/20" : ""}`}
                               >
                                 <StepIcon className="h-3 w-3" />

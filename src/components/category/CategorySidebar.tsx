@@ -203,15 +203,15 @@ export function CategorySidebar({
       depth === 0
         ? `flex-1 py-1.5 px-2.5 text-sm rounded-lg transition-all ${
             isCurrent
-              ? "bg-rose-petal/10 text-rose-petal font-semibold"
+              ? "bg-primary/10 text-primary font-semibold"
               : isParentOfCurrent
-              ? "text-charcoal font-medium bg-champagne/40"
-              : "text-charcoal hover:bg-blush/40 hover:text-rose-petal"
+              ? "text-foreground font-medium bg-secondary/40"
+              : "text-foreground hover:bg-muted/40 hover:text-primary"
           }`
         : `flex-1 py-1 px-2.5 text-xs rounded-md transition-all ${
             isCurrent
-              ? "bg-rose-petal/10 text-rose-petal font-semibold"
-              : "text-muted-foreground hover:text-charcoal hover:bg-blush/30"
+              ? "bg-primary/10 text-primary font-semibold"
+              : "text-muted-foreground hover:text-foreground hover:bg-muted/30"
           }`;
 
     return (
@@ -225,12 +225,12 @@ export function CategorySidebar({
             <button
               type="button"
               onClick={(e) => toggleExpand(node.id, e)}
-              className="p-1 text-muted-foreground hover:text-rose-petal hover:bg-blush/40 rounded-md transition-colors ml-1"
+              className="p-1 text-muted-foreground hover:text-primary hover:bg-muted/40 rounded-md transition-colors ml-1"
               aria-label={isExpanded ? `Collapse ${node.name}` : `Expand ${node.name}`}
             >
               <ChevronRight
                 className={`w-3.5 h-3.5 transition-transform duration-200 ${
-                  isExpanded ? "rotate-90 text-rose-petal" : ""
+                  isExpanded ? "rotate-90 text-primary" : ""
                 }`}
               />
             </button>
@@ -250,16 +250,16 @@ export function CategorySidebar({
     <aside className="space-y-6 max-h-[calc(100vh-2rem)] overflow-y-auto scrollbar-thin pr-1 pb-6 select-none">
       {/* Active Filters Summary Header (if filters applied) */}
       {hasActiveFilters && (
-        <div className="bg-blush/30 rounded-2xl p-4 border border-rose-petal/20">
+        <div className="bg-muted/30 rounded-2xl p-4 border border-primary/20">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-charcoal flex items-center gap-1.5">
-              <Filter className="w-3.5 h-3.5 text-rose-petal" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+              <Filter className="w-3.5 h-3.5 text-primary" />
               Active Filters
             </span>
             <button
               type="button"
               onClick={handleClearAllFilters}
-              className="text-xs text-rose-petal hover:text-velvet font-medium flex items-center gap-1 transition-colors"
+              className="text-xs text-primary hover:text-accent-foreground font-medium flex items-center gap-1 transition-colors"
             >
               <RotateCcw className="w-3 h-3" />
               Reset
@@ -267,27 +267,27 @@ export function CategorySidebar({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {queryMinPrice && (
-              <span className="text-[11px] bg-white border border-border/60 text-charcoal px-2 py-0.5 rounded-md shadow-2xs">
+              <span className="text-[11px] bg-card border border-border/60 text-foreground px-2 py-0.5 rounded-md shadow-2xs">
                 Min: Rs. {queryMinPrice}
               </span>
             )}
             {queryMaxPrice && (
-              <span className="text-[11px] bg-white border border-border/60 text-charcoal px-2 py-0.5 rounded-md shadow-2xs">
+              <span className="text-[11px] bg-card border border-border/60 text-foreground px-2 py-0.5 rounded-md shadow-2xs">
                 Max: Rs. {queryMaxPrice}
               </span>
             )}
             {currentStock === "in_stock" && (
-              <span className="text-[11px] bg-white border border-border/60 text-emerald-700 px-2 py-0.5 rounded-md shadow-2xs font-medium">
+              <span className="text-[11px] bg-card border border-border/60 text-emerald-700 dark:text-emerald-300 px-2 py-0.5 rounded-md shadow-2xs font-medium">
                 In Stock Only
               </span>
             )}
             {currentStock === "out_of_stock" && (
-              <span className="text-[11px] bg-white border border-border/60 text-rose-700 px-2 py-0.5 rounded-md shadow-2xs font-medium">
+              <span className="text-[11px] bg-card border border-border/60 text-rose-700 dark:text-rose-300 px-2 py-0.5 rounded-md shadow-2xs font-medium">
                 Out of Stock
               </span>
             )}
             {searchParams.get("q") && (
-              <span className="text-[11px] bg-white border border-border/60 text-charcoal px-2 py-0.5 rounded-md shadow-2xs italic">
+              <span className="text-[11px] bg-card border border-border/60 text-foreground px-2 py-0.5 rounded-md shadow-2xs italic">
                 &ldquo;{searchParams.get("q")}&rdquo;
               </span>
             )}
@@ -298,16 +298,16 @@ export function CategorySidebar({
       {/* ── 1. Categories Section (Seamless & Expandable) ───────────────────── */}
       <div className="pb-6 border-b border-border/40 space-y-3">
         <div className="flex items-center justify-between pb-2 border-b border-border/30">
-          <h3 className="text-xs font-semibold uppercase tracking-wider text-charcoal flex items-center gap-1.5">
-            <Grid className="w-3.5 h-3.5 text-rose-petal" />
+          <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5">
+            <Grid className="w-3.5 h-3.5 text-primary" />
             Categories
           </h3>
           <Link
             href="/shop"
             className={`text-xs px-2.5 py-1 rounded-lg transition-colors ${
               isAllProducts
-                ? "bg-rose-petal/10 text-rose-petal font-semibold"
-                : "text-muted-foreground hover:text-charcoal hover:bg-champagne/50"
+                ? "bg-primary/10 text-primary font-semibold"
+                : "text-muted-foreground hover:text-foreground hover:bg-secondary/50"
             }`}
           >
             View All
@@ -324,8 +324,8 @@ export function CategorySidebar({
       {/* ── 2. Price Range Filter Section ───────────────────────────────────── */}
       {productCount !== 1 && (
       <div className="pb-6 border-b border-border/40 space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-charcoal flex items-center gap-1.5 pb-2 border-b border-border/30">
-          <SlidersHorizontal className="w-3.5 h-3.5 text-rose-petal" />
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5 pb-2 border-b border-border/30">
+          <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
           Price Range (PKR)
         </h3>
 
@@ -378,7 +378,7 @@ export function CategorySidebar({
                       setSliderValue([parsed, sliderValue[1]]);
                     }
                   }}
-                  className="w-full h-8 pl-9 pr-2 text-xs rounded-lg border border-border/60 bg-white text-charcoal focus:outline-none focus:border-rose-petal focus:ring-1 focus:ring-rose-petal/20"
+                  className="w-full h-8 pl-9 pr-2 text-xs rounded-lg border border-border/60 bg-card text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
               </div>
             </div>
@@ -403,7 +403,7 @@ export function CategorySidebar({
                       setSliderValue([sliderValue[0], parsed]);
                     }
                   }}
-                  className="w-full h-8 pl-9 pr-2 text-xs rounded-lg border border-border/60 bg-white text-charcoal focus:outline-none focus:border-rose-petal focus:ring-1 focus:ring-rose-petal/20"
+                  className="w-full h-8 pl-9 pr-2 text-xs rounded-lg border border-border/60 bg-card text-foreground focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary/20"
                 />
               </div>
             </div>
@@ -412,7 +412,7 @@ export function CategorySidebar({
           <div className="flex items-center gap-2">
             <button
               type="submit"
-              className="flex-1 py-1.5 text-xs font-semibold text-white bg-rose-petal hover:bg-velvet rounded-lg shadow-2xs transition-colors"
+              className="flex-1 py-1.5 text-xs font-semibold text-white bg-primary hover:bg-velvet rounded-lg shadow-2xs transition-colors"
             >
               Apply Filter
             </button>
@@ -425,7 +425,7 @@ export function CategorySidebar({
                   setSliderValue([minCategoryPrice, effectiveMaxPrice]);
                   updateParams({ minPrice: null, maxPrice: null });
                 }}
-                className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-charcoal bg-champagne/40 rounded-lg transition-colors"
+                className="px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground bg-secondary/40 rounded-lg transition-colors"
               >
                 Clear
               </button>
@@ -461,8 +461,8 @@ export function CategorySidebar({
                     }}
                     className={`text-[11px] px-2 py-0.5 rounded-md transition-colors ${
                       isSelected
-                        ? "bg-rose-petal text-white font-medium"
-                        : "bg-champagne/40 text-charcoal/80 hover:bg-blush/40 hover:text-rose-petal"
+                        ? "bg-primary text-white font-medium"
+                        : "bg-secondary/40 text-foreground/80 hover:bg-muted/40 hover:text-primary"
                     }`}
                   >
                     {preset.label}
@@ -477,8 +477,8 @@ export function CategorySidebar({
 
       {/* ── 3. Stock Availability Filter Section ────────────────────────────── */}
       <div className="space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-charcoal flex items-center gap-1.5 pb-2 border-b border-border/30">
-          <PackageCheck className="w-3.5 h-3.5 text-rose-petal" />
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5 pb-2 border-b border-border/30">
+          <PackageCheck className="w-3.5 h-3.5 text-primary" />
           Availability
         </h3>
 
@@ -496,8 +496,8 @@ export function CategorySidebar({
                 onClick={() => handleStockChange(option.id)}
                 className={`w-full flex items-center justify-between py-2 px-3 text-xs rounded-xl transition-all border ${
                   isSelected
-                    ? "bg-rose-petal/10 border-rose-petal/40 text-rose-petal font-semibold shadow-2xs"
-                    : "bg-white border-border/40 text-charcoal hover:bg-blush/20 hover:border-border/70"
+                    ? "bg-primary/10 border-primary/40 text-primary font-semibold shadow-2xs"
+                    : "bg-card border-border/40 text-foreground hover:bg-muted/20 hover:border-border/70"
                 }`}
               >
                 <div className="text-left">
@@ -506,7 +506,7 @@ export function CategorySidebar({
                     {option.hint}
                   </span>
                 </div>
-                {isSelected && <Check className="w-3.5 h-3.5 shrink-0 text-rose-petal" />}
+                {isSelected && <Check className="w-3.5 h-3.5 shrink-0 text-primary" />}
               </button>
             );
           })}

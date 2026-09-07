@@ -97,7 +97,7 @@ export function DarazSalesImportTab() {
               href="https://sellercenter.daraz.pk"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-rose-petal hover:underline inline-flex items-center gap-1"
+              className="text-primary hover:underline inline-flex items-center gap-1"
             >
               Daraz Seller Center
               <ExternalLink className="w-3 h-3" />

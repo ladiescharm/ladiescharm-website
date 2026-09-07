@@ -26,7 +26,7 @@ export function ReorderButton({ orderId }: { orderId: number }) {
     <button
       onClick={handleReorder}
       disabled={isPending}
-      className="text-xs font-medium text-charcoal border border-border bg-white hover:bg-gray-50 px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
+      className="text-xs font-medium text-foreground border border-border bg-card hover:bg-muted px-3 py-1.5 rounded-md transition-colors flex items-center gap-1.5 disabled:opacity-50"
     >
       <RefreshCw className={`w-3.5 h-3.5 ${isPending ? 'animate-spin' : ''}`} />
       {isPending ? "Reordering..." : "Reorder Items"}

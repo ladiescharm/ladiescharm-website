@@ -43,7 +43,7 @@ export function HomeNewsletterForm() {
         placeholder="Enter your email"
         required
         disabled={isPending}
-        className="flex-1 px-5 py-3 rounded-full border border-border bg-white/80 text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal disabled:opacity-60"
+        className="flex-1 px-5 py-3 rounded-full border border-border bg-card/80 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary disabled:opacity-60"
       />
       <ShimmerButton type="submit" disabled={isPending}>
         {isPending ? "Subscribing…" : "Subscribe"}

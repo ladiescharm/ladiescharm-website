@@ -579,43 +579,43 @@ export default function CheckoutPage() {
 
   if (cartLoading) {
     return (
-      <div className="min-h-screen bg-ivory">
+      <div className="min-h-screen bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
-          <div className="h-4 w-28 bg-blush/40 rounded animate-pulse mb-6" />
-          <div className="h-8 w-40 bg-blush/60 rounded-lg animate-pulse mb-8" />
+          <div className="h-4 w-28 bg-muted/40 rounded animate-pulse mb-6" />
+          <div className="h-8 w-40 bg-muted/60 rounded-lg animate-pulse mb-8" />
           <div className="grid lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-6">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="bg-white rounded-2xl border border-border/50 p-6 space-y-4">
-                  <div className="h-5 w-44 bg-blush/60 rounded animate-pulse" />
+                <div key={i} className="bg-card rounded-2xl border border-border/50 p-6 space-y-4">
+                  <div className="h-5 w-44 bg-muted/60 rounded animate-pulse" />
                   <div className="space-y-3">
                     <div className="grid sm:grid-cols-2 gap-4">
-                      <div className="h-10 bg-blush/40 rounded-lg animate-pulse" />
-                      <div className="h-10 bg-blush/40 rounded-lg animate-pulse" />
+                      <div className="h-10 bg-muted/40 rounded-lg animate-pulse" />
+                      <div className="h-10 bg-muted/40 rounded-lg animate-pulse" />
                     </div>
-                    <div className="h-10 bg-blush/40 rounded-lg animate-pulse" />
+                    <div className="h-10 bg-muted/40 rounded-lg animate-pulse" />
                   </div>
                 </div>
               ))}
             </div>
             <div>
-              <div className="bg-white rounded-2xl border border-border/50 p-6 space-y-4 sticky top-36">
-                <div className="h-5 w-32 bg-blush/60 rounded animate-pulse" />
+              <div className="bg-card rounded-2xl border border-border/50 p-6 space-y-4 sticky top-36">
+                <div className="h-5 w-32 bg-muted/60 rounded animate-pulse" />
                 {[1, 2, 3].map((i) => (
                   <div key={i} className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-lg bg-blush/40 animate-pulse shrink-0" />
+                    <div className="w-12 h-12 rounded-lg bg-muted/40 animate-pulse shrink-0" />
                     <div className="flex-1 space-y-2">
-                      <div className="h-4 w-full bg-blush/40 rounded animate-pulse" />
-                      <div className="h-3 w-16 bg-blush/40 rounded animate-pulse" />
+                      <div className="h-4 w-full bg-muted/40 rounded animate-pulse" />
+                      <div className="h-3 w-16 bg-muted/40 rounded animate-pulse" />
                     </div>
                   </div>
                 ))}
                 <div className="border-t border-border/50 pt-4 space-y-2">
-                  <div className="h-4 w-full bg-blush/40 rounded animate-pulse" />
-                  <div className="h-4 w-3/4 bg-blush/40 rounded animate-pulse" />
-                  <div className="h-5 w-1/2 bg-blush/60 rounded animate-pulse mt-3" />
+                  <div className="h-4 w-full bg-muted/40 rounded animate-pulse" />
+                  <div className="h-4 w-3/4 bg-muted/40 rounded animate-pulse" />
+                  <div className="h-5 w-1/2 bg-muted/60 rounded animate-pulse mt-3" />
                 </div>
-                <div className="h-12 w-full bg-blush/40 rounded-xl animate-pulse" />
+                <div className="h-12 w-full bg-muted/40 rounded-xl animate-pulse" />
               </div>
             </div>
           </div>
@@ -626,11 +626,11 @@ export default function CheckoutPage() {
 
   if (items.length === 0) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-ivory">
-        <div className="w-24 h-24 rounded-full bg-blush flex items-center justify-center">
-          <ShoppingBag className="w-10 h-10 text-rose-petal" />
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-background">
+        <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center">
+          <ShoppingBag className="w-10 h-10 text-primary" />
         </div>
-        <h1 className="font-heading text-2xl font-bold text-charcoal">
+        <h1 className="font-heading text-2xl font-bold text-foreground">
           Nothing to check out
         </h1>
         <p className="text-muted-foreground">
@@ -647,24 +647,24 @@ export default function CheckoutPage() {
   }
 
   return (
-    <div className="min-h-screen bg-ivory">
+    <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
         <Link
           href="/cart"
-          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-rose-petal transition-colors mb-6"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary transition-colors mb-6"
         >
           <ArrowLeft className="w-4 h-4" />
           Back to Cart
         </Link>
 
-        <h1 className="font-heading text-3xl font-bold text-charcoal mb-8">
+        <h1 className="font-heading text-3xl font-bold text-foreground mb-8">
           Checkout
         </h1>
 
         {!user && (
-          <div className="bg-blush/20 border border-rose-petal/20 rounded-xl p-4 mb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+          <div className="bg-muted/20 border border-primary/20 rounded-xl p-4 mb-8 flex flex-col sm:flex-row items-center justify-between gap-4">
             <div>
-              <h3 className="font-bold text-charcoal font-heading">Have an account?</h3>
+              <h3 className="font-bold text-foreground font-heading">Have an account?</h3>
               <p className="text-sm text-muted-foreground">Log in for a faster checkout experience and to track your order.</p>
             </div>
             <Link href="/login?redirect=/checkout" className="shrink-0">
@@ -680,16 +680,16 @@ export default function CheckoutPage() {
             {/* Left: Form */}
             <div className="lg:col-span-2 space-y-8 min-w-0">
               {/* Contact & Shipping */}
-              <div className="bg-white rounded-2xl border border-border/50 p-6">
+              <div className="bg-card rounded-2xl border border-border/50 p-6">
                 <div className="flex items-center justify-between mb-4">
-                  <h2 className="font-heading text-lg font-bold text-charcoal">
+                  <h2 className="font-heading text-lg font-bold text-foreground">
                     Contact & Shipping Information
                   </h2>
                   {user && addresses.length > 0 && selectedAddressId !== "new" && (
                     <button
                       type="button"
                       onClick={startNewAddress}
-                      className="inline-flex items-center gap-1 text-xs font-medium text-rose-petal hover:underline"
+                      className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       Add new address
@@ -711,8 +711,8 @@ export default function CheckoutPage() {
                           <div
                             key={addr.id}
                             className={`relative p-4 rounded-xl border transition-all ${selectedAddressId === addr.id
-                              ? "border-rose-petal bg-rose-petal/5 ring-1 ring-rose-petal/20"
-                              : "border-border hover:border-rose-petal/30"
+                              ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                              : "border-border hover:border-primary/30"
                               }`}
                           >
                             <button
@@ -729,19 +729,19 @@ export default function CheckoutPage() {
                               className="w-full text-left"
                             >
                               <div className="flex items-center gap-1.5 mb-1 pr-6">
-                                <MapPin className="w-3.5 h-3.5 text-rose-petal shrink-0" />
-                                <span className="text-sm font-medium text-charcoal">
+                                <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                                <span className="text-sm font-medium text-foreground">
                                   {addr.title}
                                 </span>
                                 {addr.is_default && (
-                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-rose-petal bg-rose-petal/10 rounded-full px-1.5 py-0.5">
+                                  <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-primary bg-primary/10 rounded-full px-1.5 py-0.5">
                                     <Star className="w-2.5 h-2.5 fill-current" />
                                     Default
                                   </span>
                                 )}
                               </div>
                               {addr.full_name && (
-                                <p className="text-xs font-medium text-charcoal">{addr.full_name}</p>
+                                <p className="text-xs font-medium text-foreground">{addr.full_name}</p>
                               )}
                               <p className="text-xs text-muted-foreground leading-relaxed">
                                 {addr.address_line_1}, {addr.city}, {addr.state}
@@ -751,7 +751,7 @@ export default function CheckoutPage() {
                             <button
                               type="button"
                               onClick={() => startEditAddress(addr)}
-                              className="absolute top-3 right-3 text-muted-foreground hover:text-rose-petal transition-colors"
+                              className="absolute top-3 right-3 text-muted-foreground hover:text-primary transition-colors"
                               aria-label="Edit address"
                             >
                               <Pencil className="w-3.5 h-3.5" />
@@ -766,7 +766,7 @@ export default function CheckoutPage() {
                               setAddressForm(emptyAddressForm);
                               setSelectedAddressId(addresses.find((a) => a.is_default)?.id ?? addresses[0]?.id ?? "new");
                             }}
-                            className="p-4 rounded-xl border border-dashed border-border text-sm text-muted-foreground hover:border-rose-petal/30 hover:text-rose-petal transition-colors"
+                            className="p-4 rounded-xl border border-dashed border-border text-sm text-muted-foreground hover:border-primary/30 hover:text-primary transition-colors"
                           >
                             Cancel and use a saved address
                           </button>
@@ -780,7 +780,7 @@ export default function CheckoutPage() {
                         {user && addresses.length > 0 && <Separator className="mb-6" />}
                         <div className="space-y-4">
                           {editingAddressId && (
-                            <p className="text-xs font-medium text-rose-petal">Editing saved address</p>
+                            <p className="text-xs font-medium text-primary">Editing saved address</p>
                           )}
 
                           <div className="grid sm:grid-cols-2 gap-4">
@@ -793,7 +793,7 @@ export default function CheckoutPage() {
                                 value={formData.name}
                                 onChange={handleInputChange}
                                 placeholder="Your full name"
-                                className="mt-1.5 bg-white"
+                                className="mt-1.5 bg-card"
                               />
                             </div>
                             <div>
@@ -806,7 +806,7 @@ export default function CheckoutPage() {
                                 value={formData.phone}
                                 onChange={handleInputChange}
                                 placeholder="03XX-XXXXXXX"
-                                className="mt-1.5 bg-white"
+                                className="mt-1.5 bg-card"
                               />
                             </div>
                           </div>
@@ -820,7 +820,7 @@ export default function CheckoutPage() {
                               value={formData.email}
                               onChange={handleInputChange}
                               placeholder="your@email.com"
-                              className="mt-1.5 bg-white"
+                              className="mt-1.5 bg-card"
                             />
                           </div>
 
@@ -833,7 +833,7 @@ export default function CheckoutPage() {
                                 value={addressForm.title}
                                 onChange={handleAddressFormChange}
                                 placeholder="Home, Office, etc."
-                                className="mt-1.5 bg-white"
+                                className="mt-1.5 bg-card"
                               />
                             </div>
                             <div>
@@ -844,7 +844,7 @@ export default function CheckoutPage() {
                                 value={addressForm.postal_code}
                                 onChange={handleAddressFormChange}
                                 placeholder="54000"
-                                className="mt-1.5 bg-white"
+                                className="mt-1.5 bg-card"
                               />
                             </div>
                           </div>
@@ -857,7 +857,7 @@ export default function CheckoutPage() {
                               value={addressForm.address_line_1}
                               onChange={handleAddressFormChange}
                               placeholder="House/Flat no., Street, Area"
-                              className="mt-1.5 bg-white resize-none"
+                              className="mt-1.5 bg-card resize-none"
                               rows={2}
                             />
                           </div>
@@ -897,7 +897,7 @@ export default function CheckoutPage() {
                           {user && (
                             <div className="space-y-2 pt-1">
                               {!editingAddressId && (
-                                <label className="flex items-center gap-2 text-sm text-charcoal cursor-pointer">
+                                <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
                                   <Checkbox
                                     checked={saveAddress}
                                     onCheckedChange={(v) => setSaveAddress(v === true)}
@@ -906,7 +906,7 @@ export default function CheckoutPage() {
                                 </label>
                               )}
                               {(editingAddressId || saveAddress) && (
-                                <label className="flex items-center gap-2 text-sm text-charcoal cursor-pointer">
+                                <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
                                   <Checkbox
                                     checked={setAsDefault}
                                     onCheckedChange={(v) => setSetAsDefault(v === true)}
@@ -924,8 +924,8 @@ export default function CheckoutPage() {
               </div>
 
               {/* Order Notes */}
-              <div className="bg-white rounded-2xl border border-border/50 p-6">
-                <h2 className="font-heading text-lg font-bold text-charcoal mb-4">
+              <div className="bg-card rounded-2xl border border-border/50 p-6">
+                <h2 className="font-heading text-lg font-bold text-foreground mb-4">
                   Order Notes
                 </h2>
                 <Label htmlFor="notes">Special instructions (optional)</Label>
@@ -935,14 +935,14 @@ export default function CheckoutPage() {
                   value={formData.notes}
                   onChange={handleInputChange}
                   placeholder="Any special instructions for delivery..."
-                  className="mt-1.5 bg-white resize-none"
+                  className="mt-1.5 bg-card resize-none"
                   rows={2}
                 />
               </div>
 
               {/* Payment Method */}
-              <div className="bg-white rounded-2xl border border-border/50 p-6">
-                <h2 className="font-heading text-lg font-bold text-charcoal mb-4">
+              <div className="bg-card rounded-2xl border border-border/50 p-6">
+                <h2 className="font-heading text-lg font-bold text-foreground mb-4">
                   Payment Method
                 </h2>
                 <div className="grid sm:grid-cols-2 gap-3">
@@ -954,26 +954,26 @@ export default function CheckoutPage() {
                         setPaymentMethod(method.id);
                       }}
                       className={`flex items-center gap-3 p-4 rounded-xl border text-left transition-all ${paymentMethod === method.id
-                        ? "border-rose-petal bg-rose-petal/5 ring-1 ring-rose-petal/20"
-                        : "border-border hover:border-rose-petal/30"
+                        ? "border-primary bg-primary/5 ring-1 ring-primary/20"
+                        : "border-border hover:border-primary/30"
                         }`}
                     >
                       <div
                         className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${paymentMethod === method.id
-                          ? "bg-rose-petal/10"
-                          : "bg-blush/50"
+                          ? "bg-primary/10"
+                          : "bg-muted/50"
                           }`}
                       >
                         <method.icon
                           className={`w-5 h-5 ${paymentMethod === method.id
-                            ? "text-rose-petal"
+                            ? "text-primary"
                             : "text-muted-foreground"
                             }`}
                         />
                       </div>
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2">
-                          <p className="text-sm font-medium text-charcoal">
+                          <p className="text-sm font-medium text-foreground">
                             {method.label}
                           </p>
 
@@ -990,8 +990,8 @@ export default function CheckoutPage() {
 
             {/* Right: Order Summary */}
             <div className="min-w-0">
-              <div className="sticky top-36 bg-white rounded-2xl border border-border/50 p-6">
-                <h2 className="font-heading text-lg font-bold text-charcoal mb-4 flex items-center justify-between">
+              <div className="sticky top-36 bg-card rounded-2xl border border-border/50 p-6">
+                <h2 className="font-heading text-lg font-bold text-foreground mb-4 flex items-center justify-between">
                   Order Summary
                   {items.length > 1 && (
                     <button
@@ -1043,17 +1043,17 @@ export default function CheckoutPage() {
 
                 {/* Coupon Code Section */}
                 <div className="mb-4 space-y-2">
-                  <label className="text-xs font-semibold text-charcoal flex items-center gap-1.5">
-                    <Tag className="w-3.5 h-3.5 text-rose-petal" /> Coupon Code
+                  <label className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <Tag className="w-3.5 h-3.5 text-primary" /> Coupon Code
                   </label>
 
                   {appliedCoupon?.valid ? (
-                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs">
+                    <div className="flex items-center justify-between p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-200 text-xs">
                       <div className="flex items-center gap-2">
                         <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                         <div>
-                          <span className="font-mono font-bold text-emerald-800 uppercase">{appliedCoupon.code}</span>
-                          <span className="text-emerald-700 ml-1.5 font-medium">
+                          <span className="font-mono font-bold text-emerald-800 dark:text-emerald-300 uppercase">{appliedCoupon.code}</span>
+                          <span className="text-emerald-700 dark:text-emerald-300 ml-1.5 font-medium">
                             (-{formatPrice(discountAmount)})
                           </span>
                         </div>
@@ -1074,13 +1074,13 @@ export default function CheckoutPage() {
                         onChange={(e) => setCouponInput(e.target.value.toUpperCase())}
                         placeholder="e.g. ABCXYZ"
                         disabled={subtotal <= 0}
-                        className="h-9 text-xs uppercase font-mono bg-white disabled:opacity-50"
+                        className="h-9 text-xs uppercase font-mono bg-card disabled:opacity-50"
                       />
                       <button
                         type="button"
                         onClick={() => handleApplyCoupon()}
                         disabled={isValidatingCoupon || !couponInput.trim() || subtotal <= 0}
-                        className="px-3.5 py-1.5 text-xs font-medium bg-rose-petal text-white hover:bg-velvet rounded-lg disabled:opacity-50 transition-colors shrink-0 flex items-center gap-1"
+                        className="px-3.5 py-1.5 text-xs font-medium bg-primary text-white hover:bg-velvet rounded-lg disabled:opacity-50 transition-colors shrink-0 flex items-center gap-1"
                       >
                         {isValidatingCoupon ? <Loader2 className="w-3 h-3 animate-spin" /> : "Apply"}
                       </button>
@@ -1100,13 +1100,13 @@ export default function CheckoutPage() {
                           handleCollectAndApply("CHARM15");
                         }}
                         disabled={subtotal <= 0}
-                        className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-rose-petal/10 hover:bg-rose-petal/15 text-rose-petal text-xs font-medium transition-colors border border-rose-petal/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-primary/10 hover:bg-primary/15 text-primary text-xs font-medium transition-colors border border-primary/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
-                        <span className="text-[10px] font-semibold text-rose-petal/80">
+                        <span className="text-[10px] font-semibold text-primary/80">
                           {isAnonymous ? "Sign up to get" : hasCollectedCharm15 ? "Apply" : "Collect & Apply"}
                         </span>
                         <span className="font-mono font-bold uppercase tracking-wider">CHARM15</span>
-                        <span className="text-[10px] font-semibold text-rose-petal/80">for 15% OFF?</span>
+                        <span className="text-[10px] font-semibold text-primary/80">for 15% OFF?</span>
                       </button>
                     </div>
                   )}
@@ -1145,7 +1145,7 @@ export default function CheckoutPage() {
                   <Separator />
                   <div className="flex justify-between text-base font-bold pt-1">
                     <span>Total</span>
-                    <span className="text-rose-petal">
+                    <span className="text-primary">
                       {formatPrice(total)}
                     </span>
                   </div>
@@ -1177,7 +1177,7 @@ export default function CheckoutPage() {
                   By placing your order, you agree to our{" "}
                   <Link
                     href="/policies/terms"
-                    className="text-rose-petal hover:underline"
+                    className="text-primary hover:underline"
                   >
                     Terms & Conditions
                   </Link>

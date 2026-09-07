@@ -57,13 +57,13 @@ export function FeedbackBox() {
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Feedback for the developer…"
           disabled={isPending}
-          className="h-9 flex-1 min-w-0 bg-white/10 border-white/15 text-white placeholder:text-white/40 focus-visible:ring-rose-petal"
+          className="h-9 flex-1 min-w-0 bg-card/10 border-white/15 text-white placeholder:text-white/40 focus-visible:ring-primary"
         />
         <button
           type="submit"
           disabled={isPending || !message.trim()}
           aria-label="Send feedback"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-petal text-white hover:bg-velvet transition-colors disabled:opacity-50 disabled:pointer-events-none"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white hover:bg-velvet transition-colors disabled:opacity-50 disabled:pointer-events-none"
         >
           {isPending ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -74,9 +74,9 @@ export function FeedbackBox() {
       </form>
 
       <Dialog open={open} onOpenChange={(next) => !next && setOpen(false)}>
-        <DialogContent className="sm:max-w-sm bg-white p-6 gap-5">
+        <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle className="text-charcoal">Send feedback</DialogTitle>
+            <DialogTitle className="text-foreground">Send feedback</DialogTitle>
             <DialogDescription>
               Your message is ready to go. Add your name and email to hear back (optional).
             </DialogDescription>
@@ -88,7 +88,7 @@ export function FeedbackBox() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="feedback-name" className="text-xs font-medium text-charcoal">
+              <Label htmlFor="feedback-name" className="text-xs font-medium text-foreground">
                 Name <span className="text-muted-foreground font-normal">(optional)</span>
               </Label>
               <Input
@@ -101,7 +101,7 @@ export function FeedbackBox() {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="feedback-email" className="text-xs font-medium text-charcoal">
+              <Label htmlFor="feedback-email" className="text-xs font-medium text-foreground">
                 Email <span className="text-muted-foreground font-normal">(optional)</span>
               </Label>
               <Input
@@ -118,7 +118,7 @@ export function FeedbackBox() {
               <Button
                 type="submit"
                 disabled={isPending}
-                className="bg-rose-petal hover:bg-velvet text-white gap-2 font-medium px-5"
+                className="bg-primary hover:bg-velvet text-white gap-2 font-medium px-5"
               >
                 {isPending && <Loader2 className="w-4 h-4 animate-spin" />}
                 {isPending ? "Sending…" : "Send message"}

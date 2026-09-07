@@ -93,12 +93,12 @@ export function CarouselIndicator({
 
       <div className="relative" style={{ width: indicatorW, height: 16 }}>
         <span
-          className="absolute top-1/2 -translate-y-1/2 h-px bg-charcoal/15 overflow-hidden"
+          className="absolute top-1/2 -translate-y-1/2 h-px bg-foreground/15 overflow-hidden"
           style={{ left: DASH_X, width: DASH_W }}
         >
           <span
             key={active}
-            className="absolute inset-0 origin-left bg-charcoal/60"
+            className="absolute inset-0 origin-left bg-foreground/60"
             style={{ animation: `hero-progress-fill ${autoplayMs}ms linear forwards` }}
           />
         </span>
@@ -119,7 +119,7 @@ export function CarouselIndicator({
                 onClick={() => onSelect(i)}
                 aria-label={`Show slide ${i + 1}`}
                 aria-current={i === active}
-                className="absolute top-1/2 left-0 text-center text-charcoal/25 hover:text-charcoal/50 animate-[hero-number-wrap_640ms_linear_forwards]"
+                className="absolute top-1/2 left-0 text-center text-foreground/25 hover:text-foreground/50 animate-[hero-number-wrap_640ms_linear_forwards]"
                 style={{ width: NUMBER_W }}
               >
                 {String(i + 1).padStart(2, "0")}
@@ -137,8 +137,8 @@ export function CarouselIndicator({
               className={
                 "absolute top-1/2 left-0 text-center " +
                 (normalPos === 0
-                  ? "text-charcoal font-medium"
-                  : "text-charcoal/25 hover:text-charcoal/50")
+                  ? "text-foreground font-medium"
+                  : "text-foreground/25 hover:text-foreground/50")
               }
               style={{
                 opacity: 1,

@@ -198,20 +198,20 @@ export default function AddressesClient({
           {addresses.map((addr) => (
             <div
               key={addr.id}
-              className="relative p-4 rounded-xl border border-border/70 bg-white"
+              className="relative p-4 rounded-xl border border-border/70 bg-card"
             >
               <div className="flex items-center gap-1.5 mb-1">
-                <MapPin className="w-3.5 h-3.5 text-rose-petal shrink-0" />
-                <span className="text-sm font-medium text-charcoal">{addr.title}</span>
+                <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span className="text-sm font-medium text-foreground">{addr.title}</span>
                 {addr.is_default && (
-                  <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-rose-petal bg-rose-petal/10 rounded-full px-1.5 py-0.5">
+                  <span className="inline-flex items-center gap-0.5 text-[10px] font-medium text-primary bg-primary/10 rounded-full px-1.5 py-0.5">
                     <Star className="w-2.5 h-2.5 fill-current" />
                     Default
                   </span>
                 )}
               </div>
               {addr.full_name && (
-                <p className="text-xs font-medium text-charcoal">{addr.full_name}</p>
+                <p className="text-xs font-medium text-foreground">{addr.full_name}</p>
               )}
               <p className="text-xs text-muted-foreground leading-relaxed">
                 {addr.address_line_1}, {addr.city}, {addr.state}
@@ -223,7 +223,7 @@ export default function AddressesClient({
                 <button
                   type="button"
                   onClick={() => openEditDialog(addr)}
-                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-rose-petal transition-colors"
+                  className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors"
                 >
                   <Pencil className="w-3 h-3" />
                   Edit
@@ -241,7 +241,7 @@ export default function AddressesClient({
                     type="button"
                     onClick={() => handleSetDefault(addr.id)}
                     disabled={settingDefaultId === addr.id}
-                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-rose-petal transition-colors ml-auto"
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-primary transition-colors ml-auto"
                   >
                     {settingDefaultId === addr.id && <Loader2 className="w-3 h-3 animate-spin" />}
                     Set as default
@@ -287,14 +287,14 @@ export default function AddressesClient({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <Label htmlFor="city">City *</Label>
-                <select id="city" name="city" required value={form.city} onChange={handleChange} disabled={citiesLoading} className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal disabled:opacity-50">
+                <select id="city" name="city" required value={form.city} onChange={handleChange} disabled={citiesLoading} className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary disabled:opacity-50">
                   <option value="">{citiesLoading ? "Loading cities from PostEx API…" : "Select a city"}</option>
                   {cities.map((c) => <option key={c} value={c}>{toTitleCase(c)}</option>)}
                 </select>
               </div>
               <div>
                 <Label htmlFor="state">Province *</Label>
-                <select id="state" name="state" required value={form.state} onChange={handleChange} className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-white text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal">
+                <select id="state" name="state" required value={form.state} onChange={handleChange} className="mt-1.5 w-full px-3 py-2 rounded-lg border border-border bg-card text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary">
                   <option value="">Select</option>
                   {provinces.map((p) => <option key={p} value={p}>{p}</option>)}
                 </select>
@@ -304,7 +304,7 @@ export default function AddressesClient({
               <Label htmlFor="postal_code">Postal Code</Label>
               <Input id="postal_code" name="postal_code" value={form.postal_code} onChange={handleChange} className="mt-1.5" />
             </div>
-            <label className="flex items-center gap-2 text-sm text-charcoal cursor-pointer">
+            <label className="flex items-center gap-2 text-sm text-foreground cursor-pointer">
               <Checkbox
                 checked={!!form.is_default}
                 onCheckedChange={(v) => setForm((prev) => ({ ...prev, is_default: v === true }))}

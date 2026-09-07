@@ -94,7 +94,7 @@ export function Header({
       <AnnouncementBar config={announcementConfig.bar} />
       <MainPageNoticeBar />
       {/* Main header */}
-      <header className={`sticky top-0 z-50 bg-white/95 backdrop-blur-md border-b border-border/50 overflow-visible transition-transform duration-300 ease-in-out ${isHeaderVisible ? "translate-y-0" : "-translate-y-full"
+      <header className={`sticky top-0 z-50 bg-background/95 backdrop-blur-md border-b border-border/50 overflow-visible transition-transform duration-300 ease-in-out ${isHeaderVisible ? "translate-y-0" : "-translate-y-full"
         }`}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="relative flex items-center justify-between h-16 lg:h-20">
@@ -102,7 +102,7 @@ export function Header({
             <div className="flex items-center gap-3 z-10">
               <button
                 onClick={() => setMobileOpen(true)}
-                className="lg:hidden p-2 -ml-2 text-charcoal hover:text-rose-petal transition-colors"
+                className="lg:hidden p-2 -ml-2 text-foreground hover:text-primary transition-colors"
                 aria-label="Open menu"
               >
                 <Menu className="w-5 h-5" />
@@ -110,7 +110,7 @@ export function Header({
               {!isCategoryPage && (
                 <button
                   onClick={() => setSearchOpen(!searchOpen)}
-                  className="hidden lg:block p-2 text-charcoal hover:text-rose-petal transition-colors"
+                  className="hidden lg:block p-2 text-foreground hover:text-primary transition-colors"
                   aria-label="Search"
                 >
                   <Search className="w-5 h-5" />
@@ -120,9 +120,9 @@ export function Header({
             {/* Center: Logo */}
             <div className="absolute inset-x-0 flex justify-center pointer-events-none">
               <Link href="/" className="pointer-events-auto flex items-center gap-2">
-                {/* <LadiesCharmLogo className="w-8 h-8 lg:w-10 lg:h-10 text-rose-petal" /> */}
-                <span className="font-logo text-xl sm:text-2xl lg:text-4xl font-semibold text-charcoal">
-                  Ladies<span className="text-rose-petal"> Charm</span>
+                {/* <LadiesCharmLogo className="w-8 h-8 lg:w-10 lg:h-10 text-primary" /> */}
+                <span className="font-logo text-xl sm:text-2xl lg:text-4xl font-semibold text-foreground">
+                  Ladies<span className="text-primary"> Charm</span>
                 </span>
               </Link>
             </div>
@@ -133,7 +133,7 @@ export function Header({
               {!isCategoryPage && (
                 <button
                   onClick={() => setSearchOpen(!searchOpen)}
-                  className="lg:hidden p-2 text-charcoal hover:text-rose-petal transition-colors"
+                  className="lg:hidden p-2 text-foreground hover:text-primary transition-colors"
                   aria-label="Search"
                 >
                   <Search className="w-5 h-5" />
@@ -142,25 +142,25 @@ export function Header({
               <div className="hidden lg:flex items-center gap-2">
                 <Link
                   href="/wishlist"
-                  className="p-2 text-charcoal hover:text-rose-petal transition-colors relative"
+                  className="p-2 text-foreground hover:text-primary transition-colors relative"
                   aria-label="Wishlist"
                 >
                   <Heart className="w-5 h-5" />
                   {wishlistTotal > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-rose-petal text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                    <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-primary text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                       {wishlistTotal}
                     </span>
                   )}
                 </Link>
                 <button
                   onClick={openCart}
-                  className="p-2 text-charcoal hover:text-rose-petal transition-colors relative"
+                  className="p-2 text-foreground hover:text-primary transition-colors relative"
                   aria-label="Open cart"
                   id="cart-button"
                 >
                   <ShoppingBag className="w-5 h-5" />
                   {totalItems > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-rose-petal text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                    <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-primary text-white text-[10px] font-bold rounded-full flex items-center justify-center">
                       {totalItems}
                     </span>
                   )}
@@ -169,10 +169,10 @@ export function Header({
                 {user ? (
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
-                      <button className="p-1 rounded-full text-charcoal hover:text-rose-petal transition-colors outline-none focus:ring-2 focus:ring-rose-petal/30">
+                      <button className="p-1 rounded-full text-foreground hover:text-primary transition-colors outline-none focus:ring-2 focus:ring-primary/30">
                         <Avatar className="h-7 w-7 border border-border">
                           <AvatarImage src={user.user_metadata?.avatar_url} />
-                          <AvatarFallback className="bg-blush text-rose-petal text-xs">
+                          <AvatarFallback className="bg-muted text-primary text-xs">
                             {user.user_metadata?.full_name?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || "U"}
                           </AvatarFallback>
                         </Avatar>
@@ -228,7 +228,7 @@ export function Header({
                 ) : (
                   <Link
                     href={loginHref}
-                    className="p-2 text-charcoal hover:text-rose-petal transition-colors"
+                    className="p-2 text-foreground hover:text-primary transition-colors"
                     aria-label="Login"
                   >
                     <UserIcon className="w-5 h-5" />
@@ -246,7 +246,7 @@ export function Header({
                   {/* Category name — its own link, navigates straight to the page */}
                   <Link
                     href={`/category/${cat.slug}`}
-                    className="text-sm font-medium text-charcoal hover:text-rose-petal transition-colors py-2 whitespace-nowrap"
+                    className="text-sm font-medium text-foreground hover:text-primary transition-colors py-2 whitespace-nowrap"
                   >
                     {cat.name}
                   </Link>
@@ -255,14 +255,14 @@ export function Header({
                       {/* Arrow — the ONLY trigger for the dropdown, decoupled from the label */}
                       <button
                         type="button"
-                        className="p-1.5 -mr-1 rounded-full text-muted-foreground/70 hover:text-rose-petal hover:bg-blush/50 cursor-pointer transition-colors"
+                        className="p-1.5 -mr-1 rounded-full text-muted-foreground/70 hover:text-primary hover:bg-muted/50 cursor-pointer transition-colors"
                         aria-label={`Show ${cat.name} subcategories`}
                       >
-                        <ChevronDown className="w-3 h-3 transition-transform duration-200 group-hover/l1:rotate-180 group-hover/l1:text-rose-petal" />
+                        <ChevronDown className="w-3 h-3 transition-transform duration-200 group-hover/l1:rotate-180 group-hover/l1:text-primary" />
                       </button>
                       {/* Level 1 dropdown */}
                       <div className="absolute top-full right-1/2 translate-x-1/2 pt-3 opacity-0 invisible group-hover/l1:opacity-100 group-hover/l1:visible transition-all duration-200 z-100">
-                        <div className="bg-white rounded-xl shadow-xl border border-border/60 py-3 px-2 min-w-52">
+                        <div className="bg-card rounded-xl shadow-xl border border-border/60 py-3 px-2 min-w-52">
                           {subs.map((sub) => {
                             const grandkids = sub.subs || [];
                             return (
@@ -270,7 +270,7 @@ export function Header({
                                 {/* Sub-category name — its own link */}
                                 <Link
                                   href={`/category/${sub.slug}`}
-                                  className="flex-1 px-4 py-2 text-sm font-medium text-charcoal hover:text-rose-petal hover:bg-blush/50 rounded-lg transition-colors whitespace-nowrap"
+                                  className="flex-1 px-4 py-2 text-sm font-medium text-foreground hover:text-primary hover:bg-muted/50 rounded-lg transition-colors whitespace-nowrap"
                                 >
                                   {sub.name}
                                 </Link>
@@ -279,19 +279,19 @@ export function Header({
                                     {/* Arrow — the ONLY trigger for the flyout */}
                                     <button
                                       type="button"
-                                      className="p-1.5 mr-1 rounded-full text-muted-foreground/70 hover:text-rose-petal hover:bg-blush/50 cursor-pointer transition-colors"
+                                      className="p-1.5 mr-1 rounded-full text-muted-foreground/70 hover:text-primary hover:bg-muted/50 cursor-pointer transition-colors"
                                       aria-label={`Show ${sub.name} subcategories`}
                                     >
-                                      <ChevronRight className="w-3 h-3 transition-transform duration-200 group-hover/l2:translate-x-0.5 group-hover/l2:text-rose-petal" />
+                                      <ChevronRight className="w-3 h-3 transition-transform duration-200 group-hover/l2:translate-x-0.5 group-hover/l2:text-primary" />
                                     </button>
                                     {/* Level 2 flyout — opens to the side */}
                                     <div className="absolute left-full top-0 pl-2 opacity-0 invisible group-hover/l2:opacity-100 group-hover/l2:visible transition-all duration-200 z-110">
-                                      <div className="bg-white rounded-xl shadow-xl border border-border/60 py-2 px-2 min-w-44 max-h-[60vh] overflow-y-auto">
+                                      <div className="bg-card rounded-xl shadow-xl border border-border/60 py-2 px-2 min-w-44 max-h-[60vh] overflow-y-auto">
                                         {grandkids.map((child) => (
                                           <Link
                                             key={child.id}
                                             href={`/category/${child.slug}`}
-                                            className="block px-3 py-1.5 text-sm text-muted-foreground hover:text-rose-petal hover:bg-blush/50 rounded-lg transition-colors whitespace-nowrap"
+                                            className="block px-3 py-1.5 text-sm text-muted-foreground hover:text-primary hover:bg-muted/50 rounded-lg transition-colors whitespace-nowrap"
                                           >
                                             {child.name}
                                           </Link>
@@ -314,7 +314,7 @@ export function Header({
         </div>
         {/* Search bar (expandable) */}
         {searchOpen && (
-          <div className="border-t border-border/50 bg-white">
+          <div className="border-t border-border/50 bg-card">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
               <form onSubmit={handleSearchSubmit} className="relative">
                 <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
@@ -323,7 +323,7 @@ export function Header({
                   placeholder="Search for beads, jewelry, accessories..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-10 py-2.5 rounded-full border border-border bg-champagne/30 text-sm focus:outline-none focus:ring-2 focus:ring-rose-petal/30 focus:border-rose-petal"
+                  className="w-full pl-10 pr-10 py-2.5 rounded-full border border-border bg-secondary/30 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
                   autoFocus
                 />
                 <button
@@ -332,7 +332,7 @@ export function Header({
                     setSearchOpen(false);
                     setSearchQuery("");
                   }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-charcoal"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
                 >
                   <X className="w-4 h-4" />
                 </button>
@@ -343,18 +343,18 @@ export function Header({
       </header>
       {/* Mobile navigation drawer */}
       <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="top" className="max-h-[85dvh] gap-0 overflow-y-auto bg-ivory p-0">
+        <SheetContent side="top" className="max-h-[85dvh] gap-0 overflow-y-auto bg-background p-0">
           {/* Header: wordmark + tagline */}
-          <SheetHeader className="gap-0 border-b border-border/60 bg-linear-to-b from-blush/40 to-transparent p-5 pb-4">
+          <SheetHeader className="gap-0 border-b border-border/60 bg-linear-to-b from-muted/40 to-transparent p-5 pb-4">
             <SheetTitle asChild>
               <Link
                 href="/"
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-2"
               >
-                {/* <LadiesCharmLogo className="h-7 w-7 shrink-0 text-rose-petal" /> */}
-                <span className="font-logo text-2xl font-semibold leading-none text-charcoal">
-                  Ladies<span className="text-rose-petal"> Charm</span>
+                {/* <LadiesCharmLogo className="h-7 w-7 shrink-0 text-primary" /> */}
+                <span className="font-logo text-2xl font-semibold leading-none text-foreground">
+                  Ladies<span className="text-primary"> Charm</span>
                 </span>
               </Link>
             </SheetTitle>
@@ -368,16 +368,16 @@ export function Header({
               <Link
                 href="/profile"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 rounded-2xl border border-rose-petal/15 bg-blush/25 px-3.5 py-3 transition-colors hover:bg-blush/45"
+                className="flex items-center gap-3 rounded-2xl border border-primary/15 bg-muted/25 px-3.5 py-3 transition-colors hover:bg-muted/45"
               >
                 <Avatar className="h-9 w-9 shrink-0 border border-white">
                   <AvatarImage src={user.user_metadata?.avatar_url} />
-                  <AvatarFallback className="bg-white text-xs font-medium text-rose-petal">
+                  <AvatarFallback className="bg-card text-xs font-medium text-primary">
                     {user.user_metadata?.full_name?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || "U"}
                   </AvatarFallback>
                 </Avatar>
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm font-medium text-charcoal">
+                  <p className="truncate text-sm font-medium text-foreground">
                     {user.user_metadata?.full_name ?? "My Account"}
                   </p>
                   <p className="truncate text-xs text-muted-foreground">{user.email}</p>
@@ -388,7 +388,7 @@ export function Header({
               <Link
                 href={loginHref}
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center gap-2 rounded-2xl bg-charcoal px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-rose-petal"
+                className="flex items-center justify-center gap-2 rounded-2xl bg-charcoal px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-primary"
               >
                 <UserIcon className="h-4 w-4" />
                 Sign in / Create account
@@ -402,7 +402,7 @@ export function Header({
                 <Link
                   href="/admin"
                   onClick={() => setMobileOpen(false)}
-                  className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-blush/50 hover:text-rose-petal"
+                  className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 hover:text-primary"
                 >
                   <Shield className="h-4 w-4 text-muted-foreground" />
                   Admin Dashboard
@@ -411,7 +411,7 @@ export function Header({
               <Link
                 href="/"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-blush/50 hover:text-rose-petal"
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 hover:text-primary"
               >
                 <Home className="h-4 w-4 text-muted-foreground" />
                 Home
@@ -421,7 +421,7 @@ export function Header({
                   const subs = cat.subs || [];
                   return (
                     <AccordionItem key={cat.id} value={cat.id.toString()} className="border-b-0!">
-                      <AccordionTrigger className="rounded-xl px-3 py-3 text-sm font-medium text-charcoal hover:bg-blush/50 hover:text-rose-petal hover:no-underline data-[state=open]:text-rose-petal">
+                      <AccordionTrigger className="rounded-xl px-3 py-3 text-sm font-medium text-foreground hover:bg-muted/50 hover:text-primary hover:no-underline data-[state=open]:text-primary">
                         <span className="flex items-center gap-3">
                           <Tag className="h-4 w-4 text-muted-foreground" />
                           {cat.name}
@@ -431,7 +431,7 @@ export function Header({
                         <Link
                           href={`/category/${cat.slug}`}
                           onClick={() => setMobileOpen(false)}
-                          className="block rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-blush/40 hover:text-rose-petal"
+                          className="block rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-primary"
                         >
                           All {cat.name}
                         </Link>
@@ -440,7 +440,7 @@ export function Header({
                             <Link
                               href={`/category/${sub.slug}`}
                               onClick={() => setMobileOpen(false)}
-                              className="block rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-blush/40 hover:text-rose-petal"
+                              className="block rounded-lg px-2.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted/40 hover:text-primary"
                             >
                               {sub.name}
                             </Link>
@@ -451,7 +451,7 @@ export function Header({
                                     key={child.id}
                                     href={`/category/${child.slug}`}
                                     onClick={() => setMobileOpen(false)}
-                                    className="block rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-blush/40 hover:text-rose-petal"
+                                    className="block rounded-lg px-2.5 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted/40 hover:text-primary"
                                   >
                                     {child.name}
                                   </Link>
@@ -469,7 +469,7 @@ export function Header({
               <Link
                 href="/about"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-blush/50 hover:text-rose-petal"
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 hover:text-primary"
               >
                 <Info className="h-4 w-4 text-muted-foreground" />
                 About Us
@@ -477,7 +477,7 @@ export function Header({
               <Link
                 href="/contact"
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-charcoal transition-colors hover:bg-blush/50 hover:text-rose-petal"
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 hover:text-primary"
               >
                 <Mail className="h-4 w-4 text-muted-foreground" />
                 Contact Us
@@ -504,13 +504,13 @@ export function Header({
       {/* Mobile bottom nav — takes over Wishlist/Cart/Account from the header
           on small screens, plus a Home shortcut, as a fixed app-style strip. */}
       <nav
-        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-border/50"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-background/95 backdrop-blur-md border-t border-border/50"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="grid grid-cols-4 h-16">
           <Link
             href="/"
-            className="flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+            className="flex flex-col items-center justify-center gap-0.5 text-foreground hover:text-primary transition-colors"
             aria-label="Home"
           >
             <Home className="w-5 h-5" />
@@ -518,12 +518,12 @@ export function Header({
           </Link>
           <Link
             href="/wishlist"
-            className="relative flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+            className="relative flex flex-col items-center justify-center gap-0.5 text-foreground hover:text-primary transition-colors"
             aria-label="Wishlist"
           >
             <Heart className="w-5 h-5" />
             {wishlistTotal > 0 && (
-              <span className="absolute top-1 right-[calc(50%-16px)] w-4 h-4 bg-rose-petal text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+              <span className="absolute top-1 right-[calc(50%-16px)] w-4 h-4 bg-primary text-white text-[9px] font-bold rounded-full flex items-center justify-center">
                 {wishlistTotal}
               </span>
             )}
@@ -531,12 +531,12 @@ export function Header({
           </Link>
           <button
             onClick={openCart}
-            className="relative flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+            className="relative flex flex-col items-center justify-center gap-0.5 text-foreground hover:text-primary transition-colors"
             aria-label="Open cart"
           >
             <ShoppingBag className="w-5 h-5" />
             {totalItems > 0 && (
-              <span className="absolute top-1 right-[calc(50%-16px)] w-4 h-4 bg-rose-petal text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+              <span className="absolute top-1 right-[calc(50%-16px)] w-4 h-4 bg-primary text-white text-[9px] font-bold rounded-full flex items-center justify-center">
                 {totalItems}
               </span>
             )}
@@ -545,12 +545,12 @@ export function Header({
           {user ? (
             <Link
               href={user ? "/profile" : "/login"}
-              className="flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+              className="flex flex-col items-center justify-center gap-0.5 text-foreground hover:text-primary transition-colors"
               aria-label="Profile"
             >
               <Avatar className="h-5 w-5 rounded-full border border-border/60">
                 <AvatarImage src={user.user_metadata?.avatar_url} />
-                <AvatarFallback className="bg-blush text-rose-petal text-[9px]">
+                <AvatarFallback className="bg-muted text-primary text-[9px]">
                   {user.user_metadata?.full_name?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || "U"}
                 </AvatarFallback>
               </Avatar>
@@ -560,7 +560,7 @@ export function Header({
           ) : (
             <Link
               href={user ? "/profile" : "/login"}
-              className="flex flex-col items-center justify-center gap-0.5 text-charcoal hover:text-rose-petal transition-colors"
+              className="flex flex-col items-center justify-center gap-0.5 text-foreground hover:text-primary transition-colors"
               aria-label="Login"
             >
               <UserIcon className="w-5 h-5" />

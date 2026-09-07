@@ -103,7 +103,7 @@ export function DarazImportTab() {
               href="https://sellercenter.daraz.pk/apps/review/management"
               target="_blank"
               rel="noopener noreferrer"
-              className="text-rose-petal hover:underline inline-flex items-center gap-1"
+              className="text-primary hover:underline inline-flex items-center gap-1"
             >
               Daraz Seller Center — Review Management
               <ExternalLink className="w-3 h-3" />

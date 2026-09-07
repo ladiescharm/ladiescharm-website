@@ -277,7 +277,7 @@ export function CreateCustomOrderModal({
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-3xl max-h-[92vh] overflow-y-auto p-6 gap-6 rounded-2xl bg-white border border-border">
+      <DialogContent className="sm:max-w-3xl max-h-[92vh] overflow-y-auto">
         {/* Header */}
         <DialogHeader className="border-b border-border pb-4">
           <DialogTitle className="text-xl font-semibold text-foreground flex items-center gap-2">
@@ -324,9 +324,9 @@ export function CreateCustomOrderModal({
               <div
                 className={`text-xs p-2.5 rounded-lg flex items-center gap-2 ${
                   lookupMessage.type === "success"
-                    ? "bg-emerald-50 text-emerald-800 border border-emerald-200"
+                    ? "bg-emerald-500/10 text-emerald-800 border border-emerald-200"
                     : lookupMessage.type === "error"
-                    ? "bg-rose-50 text-rose-800 border border-rose-200"
+                    ? "bg-rose-500/10 text-rose-800 border border-rose-200"
                     : "bg-blue-50 text-blue-800 border border-blue-200"
                 }`}
               >

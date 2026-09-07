@@ -46,13 +46,13 @@ export function CategorySearchBar({ categoryName, initialQuery = "" }: CategoryS
         value={query}
         onChange={(e) => setQuery(e.target.value)}
         placeholder={`Search in ${categoryName}…`}
-        className="w-full h-9 pl-9 pr-8 text-sm bg-transparent text-charcoal placeholder:text-muted-foreground focus:outline-none"
+        className="w-full h-9 pl-9 pr-8 text-sm bg-transparent text-foreground placeholder:text-muted-foreground focus:outline-none"
       />
       {query && (
         <button
           type="button"
           onClick={handleClear}
-          className="absolute right-1 p-1 text-muted-foreground hover:text-charcoal transition-colors"
+          className="absolute right-1 p-1 text-muted-foreground hover:text-foreground transition-colors"
           aria-label="Clear search"
         >
           <X className="w-3.5 h-3.5" />

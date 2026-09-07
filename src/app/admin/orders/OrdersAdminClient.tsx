@@ -64,7 +64,7 @@ const STATUS_STYLES: Record<string, string> = {
   confirmed: "bg-sky-50 text-sky-800 border-sky-200",
   processing: "bg-amber-50 text-amber-800 border-amber-200",
   shipped: "bg-indigo-50 text-indigo-800 border-indigo-200",
-  delivered: "bg-emerald-50 text-emerald-800 border-emerald-200",
+  delivered: "bg-emerald-500/10 text-emerald-800 border-emerald-200",
   return_requested: "bg-orange-50 text-orange-800 border-orange-200",
   returned: "bg-orange-50 text-orange-800 border-orange-200",
   cancelled_by_admin: "bg-red-50 text-red-800 border-red-200",
@@ -79,7 +79,7 @@ function StatusPill({ order }: { order: any }) {
         {toTitleCase(order.status.replace(/_/g, " "))}
       </span>
       {order.payment_status === "refund_pending" && (
-        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-rose-50 text-rose-800 border-rose-200 whitespace-nowrap">
+        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full border bg-rose-500/10 text-rose-800 border-rose-200 whitespace-nowrap">
           Refund Pending
         </span>
       )}
@@ -332,7 +332,7 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
 
       {/* ── Bulk Airway Bill Bar — only appears once something is selected ── */}
       {activeTab !== "sales" && selectedForAwb.size > 0 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-blush/20 px-4 py-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-muted/20 px-4 py-2.5">
           <p className="text-xs font-medium text-foreground">
             {selectedForAwb.size} order{selectedForAwb.size > 1 ? "s" : ""} selected
             {selectedForAwb.size > POSTEX_MAX_AWB_TRACKING_NUMBERS && (
@@ -442,7 +442,7 @@ function OrderRow({
               className="shrink-0"
             />
           </span>
-          <div className="w-10 h-10 rounded-full bg-blush/60 flex items-center justify-center shrink-0">
+          <div className="w-10 h-10 rounded-full bg-muted/60 flex items-center justify-center shrink-0">
             <Package className="w-5 h-5 text-primary" />
           </div>
           <div className="min-w-0">
@@ -625,7 +625,7 @@ function OrderRow({
               )}
 
               {order.payment_status === "refund_pending" && (
-                <p className="text-[11px] text-foreground/80 bg-blush/30 border border-primary/30 rounded-lg p-2 mt-1">
+                <p className="text-[11px] text-foreground/80 bg-muted/30 border border-primary/30 rounded-lg p-2 mt-1">
                   Contact <span className="font-medium">{order.contact_phone}</span> to issue a manual refund via JazzCash / Easypaisa / Bank.
                 </p>
               )}

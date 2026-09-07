@@ -88,7 +88,7 @@ export default function LoginPage() {
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h1 className="text-2xl font-bold tracking-tight text-charcoal">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Welcome back
         </h1>
         <p className="text-sm text-muted-foreground mt-2">
@@ -97,8 +97,8 @@ export default function LoginPage() {
       </div>
 
       {confirmEmailNotice && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-rose-petal/20 bg-blush/20 p-4 text-sm text-charcoal">
-          <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-rose-petal" />
+        <div className="flex items-start gap-2.5 rounded-xl border border-primary/20 bg-muted/20 p-4 text-sm text-foreground">
+          <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-primary" />
           <p>
             Account created! Please check your email to confirm your account, then sign in below.
           </p>
@@ -106,7 +106,7 @@ export default function LoginPage() {
       )}
 
       {emailConfirmedNotice && (
-        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-50 p-4 text-sm text-charcoal">
+        <div className="flex items-start gap-2.5 rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-sm text-foreground">
           <MailCheck className="w-4 h-4 mt-0.5 shrink-0 text-emerald-600" />
           <p>
             <strong>Email confirmed!</strong> You can now sign in below.
@@ -115,7 +115,7 @@ export default function LoginPage() {
       )}
 
       {error && (
-        <div className="rounded-xl border border-rose-petal/20 bg-blush/20 p-3 text-sm text-charcoal">
+        <div className="rounded-xl border border-primary/20 bg-muted/20 p-3 text-sm text-foreground">
           {error}
         </div>
       )}
@@ -137,7 +137,7 @@ export default function LoginPage() {
             <Label htmlFor="password">Password</Label>
             <Link
               href={`/forgot-password?redirect=${encodeURIComponent(redirectTo)}`}
-              className="text-xs text-muted-foreground underline hover:text-rose-petal"
+              className="text-xs text-muted-foreground underline hover:text-primary"
             >
               Forgot password?
             </Link>
@@ -169,7 +169,7 @@ export default function LoginPage() {
           <span className="w-full border-t border-border/50" />
         </div>
         <div className="relative flex justify-center text-xs uppercase">
-          <span className="bg-white px-2 text-muted-foreground">
+          <span className="bg-card px-2 text-muted-foreground">
             Or continue with
           </span>
         </div>
@@ -177,7 +177,7 @@ export default function LoginPage() {
 
       <Button
         variant="outline"
-        className="w-full bg-white hover:bg-gray-50"
+        className="w-full bg-card hover:bg-muted"
         onClick={() => {
           startTransition(async () => {
             await signInWithGoogle(redirectTo);
@@ -197,7 +197,7 @@ export default function LoginPage() {
         Don&apos;t have an account?{" "}
         <Link
           href={`/register${redirectTo !== "/" ? `?redirect=${redirectTo}` : ""}`}
-          className="underline hover:text-rose-petal"
+          className="underline hover:text-primary"
         >
           Sign up
         </Link>

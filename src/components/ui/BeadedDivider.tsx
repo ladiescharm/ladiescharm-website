@@ -26,9 +26,9 @@ export function BeadedDivider({
         <span
           key={i}
           className={cn(
-            "rounded-full bg-rose-petal/30",
+            "rounded-full bg-primary/30",
             sizes[dotSize],
-            i === Math.floor(count / 2) && "bg-rose-petal/60"
+            i === Math.floor(count / 2) && "bg-primary/60"
           )}
         />
       ))}

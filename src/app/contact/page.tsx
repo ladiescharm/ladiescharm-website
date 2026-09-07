@@ -44,14 +44,14 @@ const contactInfo = [
 
 export default function ContactPage() {
   return (
-    <div className="min-h-screen bg-ivory">
+    <div className="min-h-screen bg-background">
       {/* Header */}
-      <section className="bg-linear-to-br from-blush via-champagne to-blush py-16 lg:py-24">
+      <section className="bg-linear-to-br from-muted via-secondary to-muted py-16 lg:py-24">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h1 className="font-heading text-4xl lg:text-5xl font-bold text-charcoal">
+          <h1 className="font-heading text-4xl lg:text-5xl font-bold text-foreground">
             Get in Touch
           </h1>
-          <p className="mt-4 text-lg text-charcoal/70 max-w-lg mx-auto">
+          <p className="mt-4 text-lg text-foreground/70 max-w-lg mx-auto">
             Have a question, custom request, or just want to say hello? We&apos;d
             love to hear from you.
           </p>
@@ -62,21 +62,21 @@ export default function ContactPage() {
         <div className="grid lg:grid-cols-2 gap-12">
           {/* Contact Info */}
           <div>
-            <h2 className="font-heading text-2xl font-bold text-charcoal mb-6">
+            <h2 className="font-heading text-2xl font-bold text-foreground mb-6">
               Contact Details
             </h2>
             <div className="space-y-4">
               {contactInfo.map((info) => {
                 const inner = (
                   <>
-                    <div className="w-10 h-10 rounded-full bg-rose-petal/10 flex items-center justify-center shrink-0">
-                      <info.icon className="w-5 h-5 text-rose-petal" />
+                    <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
+                      <info.icon className="w-5 h-5 text-primary" />
                     </div>
                     <div>
-                      <h3 className="text-sm font-semibold text-charcoal">
+                      <h3 className="text-sm font-semibold text-foreground">
                         {info.title}
                       </h3>
-                      <p className="text-sm text-charcoal/80">{info.detail}</p>
+                      <p className="text-sm text-foreground/80">{info.detail}</p>
                       <p className="text-xs text-muted-foreground mt-0.5">
                         {info.desc}
                       </p>
@@ -84,7 +84,7 @@ export default function ContactPage() {
                   </>
                 );
 
-                const baseClass = "flex items-start gap-4 p-4 bg-white rounded-xl border border-border/50";
+                const baseClass = "flex items-start gap-4 p-4 bg-card rounded-xl border border-border/50";
 
                 return info.link ? (
                   <a
@@ -92,7 +92,7 @@ export default function ContactPage() {
                     href={info.link}
                     target={info.link.startsWith("http") ? "_blank" : undefined}
                     rel={info.link.startsWith("http") ? "noopener noreferrer" : undefined}
-                    className={`${baseClass} hover:border-rose-petal hover:shadow-sm transition-all group`}
+                    className={`${baseClass} hover:border-primary hover:shadow-sm transition-all group`}
                   >
                     {inner}
                   </a>
@@ -106,13 +106,13 @@ export default function ContactPage() {
 
             {/* Social links */}
             <div className="mt-6">
-              <h3 className="font-heading text-lg font-semibold text-charcoal mb-3">Find Us On</h3>
+              <h3 className="font-heading text-lg font-semibold text-foreground mb-3">Find Us On</h3>
               <div className="flex flex-wrap gap-3">
                 <a
                   href="https://www.instagram.com/ladies_charm__"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
+                  className="flex items-center gap-2 px-4 py-2.5 bg-card border border-border/50 rounded-xl text-sm font-medium text-foreground hover:border-primary hover:text-primary transition-colors"
                 >
                   <FaInstagram className="w-4 h-4" />
                   Instagram
@@ -121,7 +121,7 @@ export default function ContactPage() {
                   href="https://www.facebook.com/ladiescharmofficial"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
+                  className="flex items-center gap-2 px-4 py-2.5 bg-card border border-border/50 rounded-xl text-sm font-medium text-foreground hover:border-primary hover:text-primary transition-colors"
                 >
                   <FaFacebook className="w-4 h-4" />
                   Facebook
@@ -130,7 +130,7 @@ export default function ContactPage() {
                   href="https://www.daraz.pk/shop/6ribznjt"
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-2 px-4 py-2.5 bg-white border border-border/50 rounded-xl text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-colors"
+                  className="flex items-center gap-2 px-4 py-2.5 bg-card border border-border/50 rounded-xl text-sm font-medium text-foreground hover:border-primary hover:text-primary transition-colors"
                 >
                   <DarazIcon className="w-4 h-4" />
                   Daraz
@@ -141,10 +141,10 @@ export default function ContactPage() {
 
           {/* Contact Form */}
           <div>
-            <h2 className="font-heading text-2xl font-bold text-charcoal mb-6">
+            <h2 className="font-heading text-2xl font-bold text-foreground mb-6">
               Send a Message
             </h2>
-            <form className="bg-white rounded-2xl border border-border/50 p-6 lg:p-8 space-y-4">
+            <form className="bg-card rounded-2xl border border-border/50 p-6 lg:p-8 space-y-4">
               <div className="grid sm:grid-cols-2 gap-4">
                 <div>
                   <Label htmlFor="contact-name">Name *</Label>
@@ -152,7 +152,7 @@ export default function ContactPage() {
                     id="contact-name"
                     required
                     placeholder="Your name"
-                    className="mt-1.5 bg-white"
+                    className="mt-1.5 bg-card"
                   />
                 </div>
                 <div>
@@ -162,7 +162,7 @@ export default function ContactPage() {
                     type="email"
                     required
                     placeholder="your@email.com"
-                    className="mt-1.5 bg-white"
+                    className="mt-1.5 bg-card"
                   />
                 </div>
               </div>
@@ -171,7 +171,7 @@ export default function ContactPage() {
                 <Input
                   id="contact-subject"
                   placeholder="Order inquiry, product question, etc."
-                  className="mt-1.5 bg-white"
+                  className="mt-1.5 bg-card"
                 />
               </div>
               <div>
@@ -180,7 +180,7 @@ export default function ContactPage() {
                   id="contact-message"
                   required
                   placeholder="Tell us what you need..."
-                  className="mt-1.5 bg-white resize-none"
+                  className="mt-1.5 bg-card resize-none"
                   rows={5}
                 />
               </div>

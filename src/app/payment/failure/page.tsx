@@ -29,7 +29,7 @@ function FailureContent() {
   }, [orderId]);
 
   return (
-    <div className="min-h-screen bg-ivory">
+    <div className="min-h-screen bg-background">
       {/* Decorative top gradient bar */}
       <div className="h-1.5 bg-gradient-to-r from-red-300 via-rose-400 to-red-300" />
 
@@ -50,7 +50,7 @@ function FailureContent() {
             </div>
 
             <div className="space-y-2">
-              <h1 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+              <h1 className="font-heading text-3xl lg:text-4xl font-bold text-foreground">
                 Payment Unsuccessful
               </h1>
               <p className="text-muted-foreground text-sm leading-relaxed max-w-sm mx-auto">
@@ -61,18 +61,18 @@ function FailureContent() {
           </div>
 
           {/* Details card */}
-          <div className="bg-white rounded-2xl border border-border/50 shadow-sm overflow-hidden">
+          <div className="bg-card rounded-2xl border border-border/50 shadow-sm overflow-hidden">
             {/* Card header */}
             <div className="bg-gradient-to-r from-red-50 to-rose-50/50 px-6 py-4 border-b border-red-100/50">
               <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-white border border-red-200/50 flex items-center justify-center shadow-sm">
+                <div className="w-10 h-10 rounded-xl bg-card border border-red-200/50 flex items-center justify-center shadow-sm">
                   <ShieldAlert className="w-5 h-5 text-red-500" />
                 </div>
                 <div>
                   <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">
                     Transaction Details
                   </p>
-                  <p className="text-sm font-bold text-charcoal font-mono tracking-wide">
+                  <p className="text-sm font-bold text-foreground font-mono tracking-wide">
                     {orderId}
                   </p>
                 </div>
@@ -86,7 +86,7 @@ function FailureContent() {
                   <p className="text-[11px] text-muted-foreground uppercase tracking-wider">
                     Status
                   </p>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-red-50 text-red-600 border border-red-200 dark:bg-red-500/15 dark:text-red-300 dark:border-red-500/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-red-500 inline-block" />
                     Failed
                   </span>
@@ -108,7 +108,7 @@ function FailureContent() {
                     <p className="text-[11px] text-muted-foreground uppercase tracking-wider">
                       Reason
                     </p>
-                    <p className="text-sm text-charcoal">{reason}</p>
+                    <p className="text-sm text-foreground">{reason}</p>
                   </div>
                 </>
               )}
@@ -117,7 +117,7 @@ function FailureContent() {
 
               {/* Suggestions */}
               <div className="space-y-0">
-                <p className="text-xs font-semibold text-charcoal uppercase tracking-wider mb-3">
+                <p className="text-xs font-semibold text-foreground uppercase tracking-wider mb-3">
                   What you can try
                 </p>
                 <div className="space-y-3">
@@ -139,11 +139,11 @@ function FailureContent() {
                     },
                   ].map((tip, i) => (
                     <div key={i} className="flex items-start gap-3">
-                      <div className="w-8 h-8 rounded-lg bg-blush/50 border border-border/30 flex items-center justify-center shrink-0">
-                        <tip.icon className="w-4 h-4 text-rose-petal" />
+                      <div className="w-8 h-8 rounded-lg bg-muted/50 border border-border/30 flex items-center justify-center shrink-0">
+                        <tip.icon className="w-4 h-4 text-primary" />
                       </div>
                       <div className="pt-0.5">
-                        <p className="text-sm font-medium text-charcoal">
+                        <p className="text-sm font-medium text-foreground">
                           {tip.title}
                         </p>
                         <p className="text-xs text-muted-foreground">
@@ -157,9 +157,9 @@ function FailureContent() {
             </div>
 
             {/* Card footer */}
-            <div className="bg-blush/20 border-t border-border/30 px-6 py-4">
+            <div className="bg-muted/20 border-t border-border/30 px-6 py-4">
               <div className="flex items-start gap-2.5">
-                <ShieldAlert className="w-4 h-4 text-rose-petal shrink-0 mt-0.5" />
+                <ShieldAlert className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   No money has been deducted from your account. If you believe
                   this is an error, please contact our support team for
@@ -178,7 +178,7 @@ function FailureContent() {
               </ShimmerButton>
             </Link>
             <Link href="/cart" className="flex-1">
-              <button className="w-full h-11 flex items-center justify-center gap-2 rounded-xl border border-border bg-white text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-all hover:shadow-sm">
+              <button className="w-full h-11 flex items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-medium text-foreground hover:border-primary hover:text-primary transition-all hover:shadow-sm">
                 <ArrowLeft className="w-4 h-4" />
                 Back to Cart
               </button>
@@ -188,7 +188,7 @@ function FailureContent() {
           <div className="text-center">
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-rose-petal transition-colors"
+              className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-primary transition-colors"
             >
               <Home className="w-3.5 h-3.5" />
               Return to homepage
@@ -202,7 +202,7 @@ function FailureContent() {
 
 export default function PaymentFailurePage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-ivory" />}>
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
       <FailureContent />
     </Suspense>
   );

@@ -71,7 +71,7 @@ export function CategoryPagination({
       {currentPage > 1 ? (
         <Link
           href={createPageUrl(currentPage - 1)}
-          className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-charcoal hover:text-rose-petal bg-white border border-border/60 rounded-xl shadow-2xs hover:bg-blush/20 transition-colors"
+          className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-foreground hover:text-primary bg-card border border-border/60 rounded-xl shadow-2xs hover:bg-muted/20 transition-colors"
           aria-label="Previous Page"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -79,7 +79,7 @@ export function CategoryPagination({
         </Link>
       ) : (
         <span
-          className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-muted-foreground/40 bg-gray-50/50 border border-border/30 rounded-xl cursor-not-allowed"
+          className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-muted-foreground/40 bg-muted/50 border border-border/30 rounded-xl cursor-not-allowed"
           aria-disabled="true"
         >
           <ChevronLeft className="w-4 h-4" />
@@ -107,7 +107,7 @@ export function CategoryPagination({
             <span
               key={page}
               aria-current="page"
-              className="w-9 h-9 flex items-center justify-center text-xs font-semibold text-white bg-rose-petal rounded-xl shadow-xs"
+              className="w-9 h-9 flex items-center justify-center text-xs font-semibold text-white bg-primary rounded-xl shadow-xs"
             >
               {page}
             </span>
@@ -115,7 +115,7 @@ export function CategoryPagination({
             <Link
               key={page}
               href={createPageUrl(page)}
-              className="w-9 h-9 flex items-center justify-center text-xs font-medium text-charcoal hover:text-rose-petal bg-white border border-border/60 rounded-xl hover:bg-blush/20 transition-colors"
+              className="w-9 h-9 flex items-center justify-center text-xs font-medium text-foreground hover:text-primary bg-card border border-border/60 rounded-xl hover:bg-muted/20 transition-colors"
               aria-label={`Page ${page}`}
             >
               {page}
@@ -128,7 +128,7 @@ export function CategoryPagination({
       {currentPage < totalPages ? (
         <Link
           href={createPageUrl(currentPage + 1)}
-          className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-charcoal hover:text-rose-petal bg-white border border-border/60 rounded-xl shadow-2xs hover:bg-blush/20 transition-colors"
+          className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-foreground hover:text-primary bg-card border border-border/60 rounded-xl shadow-2xs hover:bg-muted/20 transition-colors"
           aria-label="Next Page"
         >
           <span className="hidden sm:inline">Next</span>
@@ -136,7 +136,7 @@ export function CategoryPagination({
         </Link>
       ) : (
         <span
-          className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-muted-foreground/40 bg-gray-50/50 border border-border/30 rounded-xl cursor-not-allowed"
+          className="inline-flex items-center gap-1 px-3 py-2 text-xs font-medium text-muted-foreground/40 bg-muted/50 border border-border/30 rounded-xl cursor-not-allowed"
           aria-disabled="true"
         >
           <span className="hidden sm:inline">Next</span>

@@ -35,7 +35,7 @@ export function ShippingBreakdownInfo({ breakdown }: ShippingBreakdownInfoProps)
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
-        className="text-muted-foreground hover:text-rose-petal transition-colors"
+        className="text-muted-foreground hover:text-primary transition-colors"
         aria-label="View shipping cost breakdown"
         aria-expanded={open}
       >
@@ -51,8 +51,8 @@ export function ShippingBreakdownInfo({ breakdown }: ShippingBreakdownInfoProps)
             onClick={() => setOpen(false)}
             aria-hidden="true"
           />
-          <div className="absolute z-50 right-0 top-full mt-2 w-60 rounded-xl border border-border/50 bg-white p-3.5 shadow-lg text-xs">
-            <p className="font-semibold text-charcoal mb-2.5">
+          <div className="absolute z-50 right-0 top-full mt-2 w-60 rounded-xl border border-border/50 bg-card p-3.5 shadow-lg text-xs">
+            <p className="font-semibold text-foreground mb-2.5">
               Shipping breakdown
             </p>
             <div className="space-y-1.5">
@@ -61,7 +61,7 @@ export function ShippingBreakdownInfo({ breakdown }: ShippingBreakdownInfoProps)
                   <span className="text-muted-foreground whitespace-nowrap">
                     {row.label}
                   </span>
-                  <span className="text-charcoal font-medium whitespace-nowrap">
+                  <span className="text-foreground font-medium whitespace-nowrap">
                     {row.value}
                   </span>
                 </div>

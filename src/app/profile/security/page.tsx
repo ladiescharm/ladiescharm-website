@@ -43,14 +43,14 @@ export default function SecurityPage() {
     return (
       <div className="space-y-6">
         <div>
-          <h1 className="text-2xl font-bold font-heading text-charcoal">Change Password</h1>
+          <h1 className="text-2xl font-bold font-heading text-foreground">Change Password</h1>
           <p className="text-sm text-muted-foreground mt-1">
             Manage your account security.
           </p>
         </div>
-        <div className="bg-blush/20 border border-rose-petal/20 rounded-xl p-6 flex flex-col items-center text-center">
-          <Lock className="w-10 h-10 text-rose-petal mb-3" />
-          <h2 className="text-lg font-bold text-charcoal">Google Sign-In Account</h2>
+        <div className="bg-muted/20 border border-primary/20 rounded-xl p-6 flex flex-col items-center text-center">
+          <Lock className="w-10 h-10 text-primary mb-3" />
+          <h2 className="text-lg font-bold text-foreground">Google Sign-In Account</h2>
           <p className="text-sm text-muted-foreground mt-2 max-w-sm">
             You are signed in with Google. You do not have a separate password for this account. To change your password, please do so through your Google Account settings.
           </p>
@@ -62,7 +62,7 @@ export default function SecurityPage() {
   return (
     <div className="space-y-6 max-w-xl">
       <div>
-        <h1 className="text-2xl font-bold font-heading text-charcoal">Change Password</h1>
+        <h1 className="text-2xl font-bold font-heading text-foreground">Change Password</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Ensure your account is using a long, random password to stay secure.
         </p>

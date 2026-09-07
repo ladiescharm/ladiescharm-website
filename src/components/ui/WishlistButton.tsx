@@ -34,14 +34,14 @@ export function WishlistButton({ product, className, iconClassName }: WishlistBu
       aria-pressed={active}
       className={
         className ??
-        "w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors shadow-sm"
+        "w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-card/80 backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors shadow-sm"
       }
     >
       <Heart
         className={
           iconClassName ??
           `w-3.5 h-3.5 sm:w-4 sm:h-4 transition-colors ${
-            active ? "fill-rose-petal text-rose-petal" : "text-charcoal/50"
+            active ? "fill-primary text-primary" : "text-foreground/50"
           }`
         }
       />

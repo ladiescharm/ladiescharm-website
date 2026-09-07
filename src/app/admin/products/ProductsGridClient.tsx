@@ -714,7 +714,7 @@ export function ProductsGridClient({
         </div>
         {previewUrl && (
           <div
-            className="fixed inset-0 z-50 bg-charcoal/80 backdrop-blur-sm flex items-center justify-center p-8 cursor-zoom-out"
+            className="fixed inset-0 z-50 bg-charcoal/80 flex items-center justify-center p-8 cursor-zoom-out"
             onClick={() => setPreviewUrl(null)}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}

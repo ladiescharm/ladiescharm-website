@@ -20,22 +20,22 @@ export function CartDrawer() {
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && closeCart()}>
-      <SheetContent className="flex flex-col w-full sm:max-w-md bg-white border-l border-border">
+      <SheetContent className="flex flex-col w-full sm:max-w-md bg-card border-l border-border">
         <SheetHeader className="border-b border-border pb-4">
-          <SheetTitle className="font-heading text-xl text-charcoal">
+          <SheetTitle className="font-heading text-xl text-foreground">
             Your Cart
           </SheetTitle>
         </SheetHeader>
 
         {items.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center px-6">
-            <div className="w-20 h-20 rounded-full bg-blush flex items-center justify-center">
-              <ShoppingBag className="w-8 h-8 text-rose-petal" />
+            <div className="w-20 h-20 rounded-full bg-muted flex items-center justify-center">
+              <ShoppingBag className="w-8 h-8 text-primary" />
             </div>
             <p className="text-muted-foreground">Your Cart is empty</p>
             <Button
               onClick={closeCart}
-              className="shimmer-btn bg-rose-petal hover:bg-velvet text-white"
+              className="shimmer-btn bg-primary hover:bg-velvet text-white"
             >
               Continue Shopping
             </Button>
@@ -64,21 +64,21 @@ export function CartDrawer() {
             <div className="border-t border-border pt-4 space-y-3 px-6 pb-6">
               <div className="flex items-center justify-between text-base font-semibold">
                 <span>Subtotal</span>
-                <span className="text-rose-petal">{formatPrice(subtotal)}</span>
+                <span className="text-primary">{formatPrice(subtotal)}</span>
               </div>
               <p className="text-xs text-muted-foreground">
                 Shipping calculated at checkout
               </p>
               <div className="flex flex-col gap-2">
                 <Link href="/checkout" onClick={closeCart}>
-                  <Button className="w-full shimmer-btn bg-rose-petal hover:bg-velvet text-white h-11">
+                  <Button className="w-full shimmer-btn bg-primary hover:bg-velvet text-white h-11">
                     Checkout
                   </Button>
                 </Link>
                 <Link href="/cart" onClick={closeCart}>
                   <Button
                     variant="outline"
-                    className="w-full h-11 border-rose-petal text-rose-petal hover:bg-blush"
+                    className="w-full h-11 border-primary text-primary hover:bg-muted"
                   >
                     View Full Cart
                   </Button>

@@ -83,7 +83,7 @@ function SuccessContent() {
   }, []);
 
   return (
-    <div className="min-h-screen bg-ivory">
+    <div className="min-h-screen bg-background">
       {/* Decorative top gradient bar */}
       <div className="h-1.5 bg-linear-to-r from-green-400 via-emerald-500 to-green-400" />
 
@@ -104,12 +104,12 @@ function SuccessContent() {
             </div>
 
             <div className="space-y-2">
-              <h1 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+              <h1 className="font-heading text-3xl lg:text-4xl font-bold text-foreground">
                 Order Placed Successfully!
               </h1>
               <p className="text-muted-foreground text-sm leading-relaxed max-w-sm mx-auto">
                 Thank you for shopping with{" "}
-                <span className="font-semibold text-rose-petal">
+                <span className="font-semibold text-primary">
                   Ladies Charm
                 </span>
                 . Your order is confirmed and being prepared.
@@ -118,19 +118,19 @@ function SuccessContent() {
           </div>
 
           {/* Order details card */}
-          <div className="bg-white rounded-2xl border border-border/50 shadow-sm overflow-hidden">
+          <div className="bg-card rounded-2xl border border-border/50 shadow-sm overflow-hidden">
             {/* Card header */}
             <div className="bg-linear-to-r from-green-50 to-emerald-50/50 px-6 py-4 border-b border-green-100/50">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-white border border-green-200/50 flex items-center justify-center shadow-sm">
+                  <div className="w-10 h-10 rounded-xl bg-card border border-green-200/50 flex items-center justify-center shadow-sm">
                     <ShoppingBag className="w-5 h-5 text-green-600" />
                   </div>
                   <div>
                     <p className="text-[11px] text-muted-foreground uppercase tracking-wider font-medium">
                       Order Reference
                     </p>
-                    <p className="text-sm font-bold text-charcoal font-mono tracking-wide">
+                    <p className="text-sm font-bold text-foreground font-mono tracking-wide">
                       {orderId}
                     </p>
                   </div>
@@ -144,7 +144,7 @@ function SuccessContent() {
                       href={getPostExTrackingUrl(trackingNumber)}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-xs font-bold text-rose-petal hover:underline font-mono"
+                      className="text-xs font-bold text-primary hover:underline font-mono"
                     >
                       {trackingNumber}
                     </a>
@@ -160,7 +160,7 @@ function SuccessContent() {
                   <p className="text-[11px] text-muted-foreground uppercase tracking-wider">
                     Status
                   </p>
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200">
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-green-50 text-green-700 border border-green-200 dark:bg-green-500/15 dark:text-green-300 dark:border-green-500/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-green-500 inline-block animate-pulse" />
                     {orderStatus}
                   </span>
@@ -169,17 +169,17 @@ function SuccessContent() {
                   <p className="text-[11px] text-muted-foreground uppercase tracking-wider">
                     Payment Method
                   </p>
-                  <p className="text-sm font-medium text-charcoal flex items-center gap-1.5">
+                  <p className="text-sm font-medium text-foreground flex items-center gap-1.5">
                     <span>{paymentMethod}</span>
                   </p>
                 </div>
               </div>
 
               {trackingNumber && (
-                <div className="p-3 bg-rose-50/50 rounded-xl border border-rose-100 flex items-center justify-between">
+                <div className="p-3 bg-rose-500/50 rounded-xl border border-rose-100 flex items-center justify-between">
                   <div className="flex items-center gap-2">
-                    <Truck className="w-4 h-4 text-rose-petal" />
-                    <span className="text-xs font-medium text-charcoal">
+                    <Truck className="w-4 h-4 text-primary" />
+                    <span className="text-xs font-medium text-foreground">
                       Courier: <strong className="font-semibold">PostEx</strong>
                       {postexStatus && <span className="ml-1.5 text-[11px] font-normal text-muted-foreground">({postexStatus})</span>}
                     </span>
@@ -188,7 +188,7 @@ function SuccessContent() {
                     href={getPostExTrackingUrl(trackingNumber)}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-xs font-mono font-semibold text-rose-700 bg-white px-2 py-0.5 rounded border border-rose-200 hover:underline"
+                    className="text-xs font-mono font-semibold text-rose-700 dark:text-rose-300 bg-card px-2 py-0.5 rounded border border-rose-200 hover:underline"
                   >
                     {trackingNumber}
                   </a>
@@ -199,7 +199,7 @@ function SuccessContent() {
 
               {/* Order timeline */}
               <div className="space-y-0">
-                <p className="text-xs font-semibold text-charcoal uppercase tracking-wider mb-3">
+                <p className="text-xs font-semibold text-foreground uppercase tracking-wider mb-3">
                   What happens next
                 </p>
                 <div className="space-y-3">
@@ -234,7 +234,7 @@ function SuccessContent() {
                         className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 ${
                           step.active
                             ? "bg-green-100 border border-green-200"
-                            : "bg-gray-50 border border-border/50"
+                            : "bg-muted border border-border/50"
                         }`}
                       >
                         <step.icon
@@ -249,7 +249,7 @@ function SuccessContent() {
                         <p
                           className={`text-sm font-medium ${
                             step.active
-                              ? "text-charcoal"
+                              ? "text-foreground"
                               : "text-muted-foreground/70"
                           }`}
                         >
@@ -266,9 +266,9 @@ function SuccessContent() {
             </div>
 
             {/* Card footer */}
-            <div className="bg-blush/20 border-t border-border/30 px-6 py-4">
+            <div className="bg-muted/20 border-t border-border/30 px-6 py-4">
               <div className="flex items-start gap-2.5">
-                <Shield className="w-4 h-4 text-rose-petal shrink-0 mt-0.5" />
+                <Shield className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                 <p className="text-xs text-muted-foreground leading-relaxed">
                   You&apos;ll receive order updates via your provided contact
                   details. For any queries, reach out to our support team.
@@ -286,7 +286,7 @@ function SuccessContent() {
               </ShimmerButton>
             </Link>
             <Link href="/profile/orders" className="flex-1">
-              <button className="w-full h-11 flex items-center justify-center gap-2 rounded-xl border border-border bg-white text-sm font-medium text-charcoal hover:border-rose-petal hover:text-rose-petal transition-all hover:shadow-sm">
+              <button className="w-full h-11 flex items-center justify-center gap-2 rounded-xl border border-border bg-card text-sm font-medium text-foreground hover:border-primary hover:text-primary transition-all hover:shadow-sm">
                 <Package className="w-4 h-4" />
                 Track Order
               </button>
@@ -300,7 +300,7 @@ function SuccessContent() {
 
 export default function PaymentSuccessPage() {
   return (
-    <Suspense fallback={<div className="min-h-screen bg-ivory" />}>
+    <Suspense fallback={<div className="min-h-screen bg-background" />}>
       <SuccessContent />
     </Suspense>
   );

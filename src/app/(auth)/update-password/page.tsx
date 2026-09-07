@@ -60,7 +60,7 @@ export default function UpdatePasswordPage() {
   if (noSession) {
     return (
       <div className="space-y-3 text-center">
-        <h1 className="text-2xl font-bold tracking-tight text-charcoal">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Reset link invalid
         </h1>
         <p className="text-sm text-muted-foreground">
@@ -68,7 +68,7 @@ export default function UpdatePasswordPage() {
         </p>
         <Link
           href="/forgot-password"
-          className="block text-sm underline hover:text-rose-petal"
+          className="block text-sm underline hover:text-primary"
         >
           Request a new reset link
         </Link>
@@ -79,7 +79,7 @@ export default function UpdatePasswordPage() {
   return (
     <div className="space-y-6">
       <div className="text-center">
-        <h1 className="text-2xl font-bold tracking-tight text-charcoal">
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">
           Set a new password
         </h1>
         <p className="text-sm text-muted-foreground mt-2">
@@ -88,7 +88,7 @@ export default function UpdatePasswordPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl border border-rose-petal/20 bg-blush/20 p-3 text-sm text-charcoal">
+        <div className="rounded-xl border border-primary/20 bg-muted/20 p-3 text-sm text-foreground">
           {error}
         </div>
       )}

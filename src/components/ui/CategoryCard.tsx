@@ -10,7 +10,7 @@ export function CategoryCard({ category }: CategoryCardProps) {
   return (
     <Link
       href={`/category/${category.slug}`}
-      className="group block relative overflow-hidden rounded-2xl aspect-3/4 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-rose-petal focus-visible:ring-offset-2"
+      className="group block relative overflow-hidden rounded-2xl aspect-3/4 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       id={`category-card-${category.slug}`}
     >
       {/* Background Image or Gradient */}
@@ -25,7 +25,7 @@ export function CategoryCard({ category }: CategoryCardProps) {
       ) : (
         <>
           {/* Gradient background */}
-          <div className="absolute inset-0 bg-linear-to-b from-champagne via-blush to-rose-petal/40 transition-all duration-500 group-hover:scale-105" />
+          <div className="absolute inset-0 bg-linear-to-b from-secondary via-muted to-rose-petal/40 transition-all duration-500 group-hover:scale-105" />
           
           {/* Decorative pattern */}
           <div className="absolute inset-0 opacity-10">
@@ -38,14 +38,14 @@ export function CategoryCard({ category }: CategoryCardProps) {
 
       {/* Content overlay */}
       <div className="absolute inset-0 flex flex-col justify-end p-6">
-        <div className="bg-white/80 backdrop-blur-sm rounded-xl p-4 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300 group-hover:bg-white/90 group-hover:shadow-lg">
-          <h3 className="font-heading text-sm text-charcoal font-semibold sm:text-lg">
+        <div className="bg-card/80 backdrop-blur-sm rounded-xl p-4 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300 group-hover:bg-card/90 group-hover:shadow-lg">
+          <h3 className="font-heading text-sm text-foreground font-semibold sm:text-lg">
             {category.name}
           </h3>
           <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
             {category.description}
           </p>
-          <span className="inline-block mt-2 text-xs font-medium text-rose-petal group-hover:text-velvet transition-colors">
+          <span className="inline-block mt-2 text-xs font-medium text-primary group-hover:text-accent-foreground transition-colors">
             Explore →
           </span>
         </div>

@@ -4,13 +4,13 @@ import { Search, Home } from "lucide-react";
 
 export default function NotFound() {
   return (
-    <div className="min-h-[70vh] bg-ivory flex flex-col items-center justify-center px-4 py-16 text-center">
+    <div className="min-h-[70vh] bg-background flex flex-col items-center justify-center px-4 py-16 text-center">
       {/* Decorative 404 */}
-      <p className="text-[10rem] font-bold font-heading text-rose-petal/10 leading-none select-none -mb-6">
+      <p className="text-[10rem] font-bold font-heading text-primary/10 leading-none select-none -mb-6">
         404
       </p>
 
-      <h1 className="text-3xl sm:text-4xl font-bold font-heading text-charcoal mb-4">
+      <h1 className="text-3xl sm:text-4xl font-bold font-heading text-foreground mb-4">
         Page Not Found
       </h1>
 
@@ -27,8 +27,8 @@ export default function NotFound() {
           </ShimmerButton>
         </Link>
         <Link href="/shop">
-          <ShimmerButton className="!bg-white !text-charcoal border border-border/50 hover:bg-blush/30 hover:border-rose-petal/30 group">
-            <Search className="w-4 h-4 mr-2 text-muted-foreground group-hover:text-rose-petal transition-colors" />
+          <ShimmerButton className="!bg-card !text-foreground border border-border/50 hover:bg-muted/30 hover:border-primary/30 group">
+            <Search className="w-4 h-4 mr-2 text-muted-foreground group-hover:text-primary transition-colors" />
             Browse Products
           </ShimmerButton>
         </Link>

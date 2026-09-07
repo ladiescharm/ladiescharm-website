@@ -100,7 +100,7 @@ export function AdminOrderCourierControls({
           label="Book PostEx"
           loadingLabel="Booking..."
           loading={pending === "book"}
-          className="text-rose-800 bg-rose-50 border-rose-200 hover:bg-rose-100"
+          className="text-rose-800 bg-rose-500/10 border-rose-200 hover:bg-rose-100"
           onClick={() =>
             run(
               "book",
@@ -348,7 +348,7 @@ export function AdminPaymentControls({
       label="Process Refund"
       loadingLabel="Processing..."
       loading={pending}
-      className="text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100"
+      className="text-emerald-800 bg-emerald-500/10 border-emerald-200 hover:bg-emerald-100"
       onClick={handleClick}
     />
   );
@@ -399,7 +399,7 @@ export function AdminOrderNotes({
         onChange={(e) => setValue(e.target.value)}
         placeholder="Notes for yourself or other admins about this order..."
         rows={2}
-        className="w-full text-xs rounded-lg border border-border bg-white p-2 resize-none focus:outline-none focus:ring-1 focus:ring-primary"
+        className="w-full text-xs rounded-lg border border-border bg-card p-2 resize-none focus:outline-none focus:ring-1 focus:ring-primary"
       />
       {dirty && (
         <ActionButton

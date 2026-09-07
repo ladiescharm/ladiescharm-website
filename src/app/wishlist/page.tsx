@@ -13,11 +13,11 @@ export default async function WishlistPage() {
 
   if (items.length === 0) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-ivory">
-        <div className="w-24 h-24 rounded-full bg-blush flex items-center justify-center">
-          <Heart className="w-10 h-10 text-rose-petal" />
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-background">
+        <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center">
+          <Heart className="w-10 h-10 text-primary" />
         </div>
-        <h1 className="font-heading text-2xl font-bold text-charcoal">
+        <h1 className="font-heading text-2xl font-bold text-foreground">
           Your wishlist is empty
         </h1>
         <p className="text-muted-foreground text-center max-w-sm">
@@ -35,9 +35,9 @@ export default async function WishlistPage() {
   }
 
   return (
-    <div className="min-h-screen bg-ivory">
+    <div className="min-h-screen bg-background">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 lg:py-12">
-        <h1 className="font-heading text-3xl font-bold text-charcoal mb-8">
+        <h1 className="font-heading text-3xl font-bold text-foreground mb-8">
           My Wishlist
         </h1>
 

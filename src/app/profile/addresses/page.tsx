@@ -6,7 +6,7 @@ export default async function AddressesPage() {
 
   return (
     <div>
-      <h1 className="font-heading text-2xl font-bold text-charcoal mb-1">
+      <h1 className="font-heading text-2xl font-bold text-foreground mb-1">
         My Addresses
       </h1>
       <p className="text-sm text-muted-foreground mb-6">

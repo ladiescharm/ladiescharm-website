@@ -61,7 +61,7 @@ export default function NotificationsPage() {
   return (
     <div className="space-y-6 max-w-xl">
       <div>
-        <h1 className="text-2xl font-bold font-heading text-charcoal">Notification Preferences</h1>
+        <h1 className="text-2xl font-bold font-heading text-foreground">Notification Preferences</h1>
         <p className="text-sm text-muted-foreground mt-1">
           Manage how we communicate with you.
         </p>
@@ -72,7 +72,7 @@ export default function NotificationsPage() {
           <div className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-border/50 p-4">
             <Checkbox id="email" name="email" defaultChecked={prefs.email} />
             <div className="space-y-1 leading-none">
-              <Label htmlFor="email" className="font-semibold text-charcoal cursor-pointer">
+              <Label htmlFor="email" className="font-semibold text-foreground cursor-pointer">
                 Email Notifications
               </Label>
               <p className="text-sm text-muted-foreground">
@@ -84,7 +84,7 @@ export default function NotificationsPage() {
           {/* <div className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-border/50 p-4">
             <Checkbox id="sms" name="sms" defaultChecked={prefs.sms} />
             <div className="space-y-1 leading-none">
-              <Label htmlFor="sms" className="font-semibold text-charcoal cursor-pointer">
+              <Label htmlFor="sms" className="font-semibold text-foreground cursor-pointer">
                 SMS Notifications
               </Label>
               <p className="text-sm text-muted-foreground">
@@ -96,7 +96,7 @@ export default function NotificationsPage() {
           <div className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-border/50 p-4">
             <Checkbox id="marketing" name="marketing" defaultChecked={prefs.marketing} />
             <div className="space-y-1 leading-none">
-              <Label htmlFor="marketing" className="font-semibold text-charcoal cursor-pointer">
+              <Label htmlFor="marketing" className="font-semibold text-foreground cursor-pointer">
                 Marketing Emails
               </Label>
               <p className="text-sm text-muted-foreground">

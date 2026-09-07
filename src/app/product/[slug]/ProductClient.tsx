@@ -536,12 +536,12 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   };
 
   return (
-    <div className="min-h-screen bg-ivory pb-6 lg:pb-0">
+    <div className="min-h-screen bg-background pb-6 lg:pb-0">
       {/* Breadcrumb */}
-      <div className="bg-champagne/50 border-b border-border/50">
+      <div className="bg-secondary/50 border-b border-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
           <nav className="flex items-center gap-1.5 text-xs text-muted-foreground overflow-x-auto whitespace-nowrap scrollbar-none">
-            <Link href="/" className="hover:text-rose-petal transition-colors">
+            <Link href="/" className="hover:text-primary transition-colors">
               Home
             </Link>
             <ChevronRight className="w-3 h-3 shrink-0" />
@@ -549,7 +549,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               <>
                 <Link
                   href={`/category/${parentCategory.slug}`}
-                  className="hover:text-rose-petal transition-colors"
+                  className="hover:text-primary transition-colors"
                 >
                   {parentCategory.name}
                 </Link>
@@ -560,14 +560,14 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               <>
                 <Link
                   href={`/category/${category.slug}`}
-                  className="hover:text-rose-petal transition-colors"
+                  className="hover:text-primary transition-colors"
                 >
                   {category.name}
                 </Link>
                 <ChevronRight className="w-3 h-3 shrink-0" />
               </>
             )}
-            <span className="text-charcoal font-medium truncate max-w-50">
+            <span className="text-foreground font-medium truncate max-w-50">
               {product.name}
             </span>
           </nav>
@@ -579,7 +579,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           {/* Left: Product Image Gallery — product images first, variant images appended */}
           <div className="min-w-0">
             <div
-              className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-blush via-champagne to-blush/60 hero-gallery"
+              className="group relative rounded-2xl overflow-hidden bg-linear-to-br from-muted via-secondary to-muted/60 hero-gallery"
               style={{ aspectRatio: heroAspect }}
               onClick={() => {
                 if (!heroImage) return;
@@ -623,7 +623,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 </Carousel>
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center">
-                  <span className="font-heading text-8xl text-rose-petal/20 select-none">
+                  <span className="font-heading text-8xl text-primary/20 select-none">
                     {product.name.charAt(0)}
                   </span>
                 </div>
@@ -639,7 +639,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 <div className="absolute bottom-2 right-2 max-w-[70%] bg-charcoal/30 backdrop-blur-sm rounded-xl px-2.5 py-1.5 sm:px-3 sm:py-2 text-right">
                   <p className="text-white text-xs sm:text-sm font-medium truncate">{activeBlock.label}</p>
                   {isActiveBlockOutOfStock ? (
-                    <p className="text-rose-petal text-[10px] sm:text-xs font-semibold">Out of Stock</p>
+                    <p className="text-primary text-[10px] sm:text-xs font-semibold">Out of Stock</p>
                   ) : (
                     <p className="text-white/80 text-[10px] sm:text-xs">{formatPrice(currentPrice)}</p>
                   )}
@@ -657,20 +657,20 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                       e.stopPropagation();
                       handleHeroPrev();
                     }}
-                    className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/80 hover:bg-white flex items-center justify-center transition-colors shadow-sm z-10"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-card/80 hover:bg-card flex items-center justify-center transition-colors shadow-sm z-10"
                     aria-label="Previous image"
                   >
-                    <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-charcoal" />
+                    <ChevronLeft className="w-4 h-4 sm:w-5 sm:h-5 text-foreground" />
                   </button>
                   <button
                     onClick={(e) => {
                       e.stopPropagation();
                       handleHeroNext();
                     }}
-                    className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-white/80 hover:bg-white flex items-center justify-center transition-colors shadow-sm z-10"
+                    className="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 sm:w-9 sm:h-9 rounded-full bg-card/80 hover:bg-card flex items-center justify-center transition-colors shadow-sm z-10"
                     aria-label="Next image"
                   >
-                    <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-charcoal" />
+                    <ChevronRight className="w-4 h-4 sm:w-5 sm:h-5 text-foreground" />
                   </button>
                 </>
               )}
@@ -683,7 +683,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   </Badge>
                 )}
                 {hasDiscount && (
-                  <Badge className="bg-rose-petal text-white border-0 text-[10px] sm:text-xs">
+                  <Badge className="bg-primary text-white border-0 text-[10px] sm:text-xs">
                     -{discountPercent}% Off
                   </Badge>
                 )}
@@ -693,36 +693,36 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               <div className="absolute top-2 right-2 flex items-center gap-2">
                 <AdminProductEditLink
                   productId={product.id}
-                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card/80 backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
                 />
                 <AdminInstagramCardLink
                   productId={product.id}
-                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card/80 backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
                 />
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     setShareOpen(true);
                   }}
-                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card/80 backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
                   aria-label="Share this product"
                 >
-                  <Share2 className="w-4 h-4 sm:w-5 sm:h-5 text-charcoal/50" />
+                  <Share2 className="w-4 h-4 sm:w-5 sm:h-5 text-foreground/50" />
                 </button>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
                     toggleWishlist(product);
                   }}
-                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-white/80 backdrop-blur-sm flex items-center justify-center hover:bg-white transition-colors"
+                  className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card/80 backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
                   aria-label={isWishlisted ? "Remove from wishlist" : "Add to wishlist"}
                   aria-pressed={isWishlisted}
                 >
                   <Heart
                     className={`w-4 h-4 sm:w-5 sm:h-5 ${
                       isWishlisted
-                        ? "fill-rose-petal text-rose-petal"
-                        : "text-charcoal/50"
+                        ? "fill-primary text-primary"
+                        : "text-foreground/50"
                     }`}
                   />
                 </button>
@@ -738,8 +738,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                     onClick={() => handleThumbnailClick(idx)}
                     className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg mt-1.5 overflow-hidden border-2 transition-colors ${
                       heroIndex === idx
-                        ? "border-rose-petal"
-                        : "border-border/50 hover:border-rose-petal/50"
+                        ? "border-primary"
+                        : "border-border/50 hover:border-primary/50"
                     }`}
                     aria-label={`Product image ${idx + 1}`}
                     aria-current={heroIndex === idx}
@@ -776,7 +776,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                           key={blockItem.key}
                           className={`flex flex-col gap-1 shrink-0 rounded-lg border pt-1.5 px-1.5 pb-1.5 transition-colors ${
                             isSelectedBlock
-                              ? "bg-rose-petal/5 border-rose-petal/30"
+                              ? "bg-primary/5 border-primary/30"
                               : "border-transparent"
                           }`}
                         >
@@ -792,12 +792,12 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                   onClick={() => handleThumbnailClick(galleryIdx)}
                                   className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden border-2 transition-colors ${
                                     heroIndex === galleryIdx
-                                      ? "border-rose-petal"
+                                      ? "border-primary"
                                       : isSelectedBlock
-                                        ? "border-rose-petal/50 hover:border-rose-petal"
+                                        ? "border-primary/50 hover:border-primary"
                                         : isCurrentlyViewedBlock
-                                          ? "border-rose-petal/30 hover:border-rose-petal/60"
-                                          : "border-border/50 hover:border-rose-petal/50"
+                                          ? "border-primary/30 hover:border-primary/60"
+                                          : "border-border/50 hover:border-primary/50"
                                   }`}
                                   aria-label={`${blockItem.label} image ${imgIdx + 1}`}
                                   aria-current={heroIndex === galleryIdx}
@@ -812,7 +812,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                               variant the user actually has selected. */}
                           <span
                             className={`text-[10px] font-medium px-0.5 truncate max-w-full flex items-center gap-1 ${
-                              isSelectedBlock ? "text-rose-petal" : "text-rose-petal/80"
+                              isSelectedBlock ? "text-primary" : "text-primary/80"
                             }`}
                           >
                             {isSelectedBlock && <Check className="w-2.5 h-2.5 shrink-0" />}
@@ -834,13 +834,13 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               {category && (
                 <Link
                   href={`/category/${category.slug}`}
-                  className="text-xs font-medium text-rose-petal hover:text-velvet transition-colors uppercase tracking-wider"
+                  className="text-xs font-medium text-primary hover:text-accent-foreground transition-colors uppercase tracking-wider"
                 >
                   {category.name}
                 </Link>
               )}
 
-              <h1 className="font-heading text-2xl lg:text-3xl font-bold text-charcoal mt-2">
+              <h1 className="font-heading text-2xl lg:text-3xl font-bold text-foreground mt-2">
                 {product.name}
               </h1>
 
@@ -850,7 +850,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   href={`https://www.daraz.pk/products/i${product.daraz_id}.html`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-rose-petal transition-colors mt-1.5"
+                  className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-primary transition-colors mt-1.5"
                 >
                   Open in Daraz
                   <ExternalLink className="w-3 h-3" />
@@ -859,7 +859,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
               {/* Price */}
               <div className="flex items-center gap-3 mt-4">
-                <span className="text-2xl font-bold text-rose-petal">
+                <span className="text-2xl font-bold text-primary">
                   {formatPrice(currentPrice)}
                 </span>
                 {hasDiscount && currentComparePrice && (
@@ -870,7 +870,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 {hasDiscount && currentComparePrice && (
                   <Badge
                     variant="secondary"
-                    className="bg-rose-petal/10 text-rose-petal border-0"
+                    className="bg-primary/10 text-primary border-0"
                   >
                     Save {formatPrice(currentComparePrice - currentPrice)}
                   </Badge>
@@ -886,7 +886,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               {product.product_description && (
                 <div className="mt-4">
                   <p
-                    className={`text-sm text-charcoal/70 leading-relaxed whitespace-pre-line ${
+                    className={`text-sm text-foreground/70 leading-relaxed whitespace-pre-line ${
                       isDescriptionExpanded ? "" : "line-clamp-4"
                     }`}
                   >
@@ -896,7 +896,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                     <button
                       type="button"
                       onClick={() => setIsDescriptionExpanded((v) => !v)}
-                      className="mt-1.5 text-xs font-medium text-rose-petal hover:text-velvet transition-colors"
+                      className="mt-1.5 text-xs font-medium text-primary hover:text-accent-foreground transition-colors"
                     >
                       {isDescriptionExpanded ? "Show less" : "Read more"}
                     </button>
@@ -912,8 +912,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                     .map((line) => line.trim())
                     .filter(Boolean)
                     .map((line, idx) => (
-                      <li key={idx} className="flex items-start gap-2 text-sm text-charcoal/80">
-                        <span className="mt-2 w-1 h-1 rounded-full bg-rose-petal shrink-0" />
+                      <li key={idx} className="flex items-start gap-2 text-sm text-foreground/80">
+                        <span className="mt-2 w-1 h-1 rounded-full bg-primary shrink-0" />
                         {line}
                       </li>
                     ))}
@@ -926,16 +926,16 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
             {/* ─── Customization Options ─── */}
             {product.customizations.length > 0 && (
               <div className="space-y-5">
-                <h3 className="text-sm font-semibold text-charcoal uppercase tracking-wider">
+                <h3 className="text-sm font-semibold text-foreground uppercase tracking-wider">
                   Customise Your Order
                 </h3>
 
                 {orderedCustomizations.map((custom) => (
                   <div key={custom.type}>
-                    <label className="text-sm font-medium text-charcoal flex items-center gap-1">
+                    <label className="text-sm font-medium text-foreground flex items-center gap-1">
                       {custom.label}
                       {custom.isRequired && (
-                        <span className="text-rose-petal">*</span>
+                        <span className="text-primary">*</span>
                       )}
                     </label>
 
@@ -972,12 +972,12 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                 isDisabled
                                   ? "cursor-not-allowed"
                                   : isSelected
-                                    ? "ring-2 ring-rose-petal ring-offset-2 cursor-pointer"
-                                    : "hover:ring-2 hover:ring-rose-petal/40 hover:ring-offset-2 cursor-pointer"
+                                    ? "ring-2 ring-primary ring-offset-2 cursor-pointer"
+                                    : "hover:ring-2 hover:ring-primary/40 hover:ring-offset-2 cursor-pointer"
                               }`}
                             >
                               <span
-                                className={`w-8 h-8 rounded-full border border-charcoal/15 ring-1 ring-inset ring-white shadow-sm shrink-0 bg-cover bg-center ${
+                                className={`w-8 h-8 rounded-full border border-foreground/15 ring-1 ring-inset ring-white shadow-sm shrink-0 bg-cover bg-center ${
                                   isOutOfStock ? "opacity-40 grayscale" : ""
                                 }`}
                                 style={
@@ -996,7 +996,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                 </span>
                               )}
                               {isSelected && isOutOfStock && (
-                                <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-[9px] font-semibold whitespace-nowrap text-charcoal/50">
+                                <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-[9px] font-semibold whitespace-nowrap text-foreground/50">
                                   Out of stock
                                 </span>
                               )}
@@ -1026,18 +1026,18 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                               onClick={() => handleSelectCustomization(custom.type, opt.value)}
                               className={`px-4 py-2 rounded-lg border text-sm transition-all ${
                                 isDisabled
-                                  ? "border-border/50 text-charcoal/30 cursor-not-allowed opacity-50"
+                                  ? "border-border/50 text-foreground/30 cursor-not-allowed opacity-50"
                                   : isSelected
-                                    ? "border-rose-petal bg-rose-petal/5 text-charcoal font-medium"
+                                    ? "border-primary bg-primary/5 text-foreground font-medium"
                                     : isOutOfStock
-                                      ? "border-border/50 text-charcoal/40 cursor-pointer hover:border-rose-petal/40"
-                                      : "border-border hover:border-rose-petal/50 text-charcoal/70"
+                                      ? "border-border/50 text-foreground/40 cursor-pointer hover:border-primary/40"
+                                      : "border-border hover:border-primary/50 text-foreground/70"
                               }`}
                               title={isOutOfStock ? "Out of stock" : undefined}
                             >
                               {opt.label}
                               {isOutOfStock && (
-                                <span className="ml-1 text-[10px] text-charcoal/40">(Out of stock)</span>
+                                <span className="ml-1 text-[10px] text-foreground/40">(Out of stock)</span>
                               )}
                             </button>
                           );
@@ -1049,14 +1049,14 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
                 {/* Special Note */}
                 <div>
-                  <label className="text-sm font-medium text-charcoal">
+                  <label className="text-sm font-medium text-foreground">
                     Special Requests / Notes
                   </label>
                   <Textarea
                     placeholder="Any special preferences? Custom colour combinations, engraving text, packaging requests..."
                     value={specialNote}
                     onChange={(e) => setSpecialNote(e.target.value)}
-                    className="mt-2 bg-white border-border resize-none focus:ring-rose-petal/30 focus:border-rose-petal"
+                    className="mt-2 bg-card border-border resize-none focus:ring-primary/30 focus:border-primary"
                     rows={3}
                   />
                 </div>
@@ -1072,7 +1072,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 <button
                   onClick={() => setQuantity(Math.max(1, quantity - 1))}
                   disabled={quantity <= 1}
-                  className="w-10 h-10 flex items-center justify-center hover:bg-blush transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                  className="w-10 h-10 flex items-center justify-center hover:bg-muted transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                   aria-label="Decrease quantity"
                 >
                   <Minus className="w-4 h-4" />
@@ -1083,7 +1083,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 <button
                   onClick={() => setQuantity((q) => Math.min(currentStock, q + 1))}
                   disabled={quantity >= currentStock}
-                  className="w-10 h-10 flex items-center justify-center hover:bg-blush transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+                  className="w-10 h-10 flex items-center justify-center hover:bg-muted transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                   aria-label="Increase quantity"
                 >
                   <Plus className="w-4 h-4" />
@@ -1108,28 +1108,28 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 and SKU are never surfaced to the customer. Mobile gets its own
                 copy inside the fixed bottom strip instead. */}
             {isLowStock && (
-              <p className="hidden lg:block mt-2 text-xs font-medium text-rose-petal">
+              <p className="hidden lg:block mt-2 text-xs font-medium text-primary">
                 Only {currentStock} left in stock — order soon.
               </p>
             )}
 
             {/* Trust signals */}
             <div className="grid grid-cols-3 gap-3 mt-8">
-              <div className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-champagne/50 text-center">
-                <Truck className="w-5 h-5 text-rose-petal" />
-                <span className="text-[11px] text-charcoal/70">
+              <div className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-secondary/50 text-center">
+                <Truck className="w-5 h-5 text-primary" />
+                <span className="text-[11px] text-foreground/70">
                   Nationwide Delivery
                 </span>
               </div>
-              <div className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-champagne/50 text-center">
-                <Shield className="w-5 h-5 text-rose-petal" />
-                <span className="text-[11px] text-charcoal/70">
+              <div className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-secondary/50 text-center">
+                <Shield className="w-5 h-5 text-primary" />
+                <span className="text-[11px] text-foreground/70">
                   100% Authentic
                 </span>
               </div>
-              <div className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-champagne/50 text-center">
-                <RotateCcw className="w-5 h-5 text-rose-petal" />
-                <span className="text-[11px] text-charcoal/70">
+              <div className="flex flex-col items-center gap-1.5 p-3 rounded-xl bg-secondary/50 text-center">
+                <RotateCcw className="w-5 h-5 text-primary" />
+                <span className="text-[11px] text-foreground/70">
                   Easy Returns
                 </span>
               </div>
@@ -1137,8 +1137,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
             {/* Package Dimensions & Weight */}
             {hasSpecs && (
-              <div className="mt-6 p-4 rounded-xl bg-champagne/30 border border-border/50">
-                <h3 className="text-xs font-semibold text-charcoal uppercase tracking-wider mb-3">
+              <div className="mt-6 p-4 rounded-xl bg-secondary/30 border border-border/50">
+                <h3 className="text-xs font-semibold text-foreground uppercase tracking-wider mb-3">
                   Package Dimensions &amp; Weight
                   {product.dimensions_at_variant_level && activeVariant && (
                     <span className="ml-2 text-[10px] font-normal text-muted-foreground normal-case">
@@ -1148,8 +1148,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 </h3>
                 <div className="flex flex-wrap gap-4">
                   {hasFullDimensions && (
-                    <div className="flex items-center gap-2 text-sm text-charcoal/80">
-                      <Ruler className="w-4 h-4 text-rose-petal" />
+                    <div className="flex items-center gap-2 text-sm text-foreground/80">
+                      <Ruler className="w-4 h-4 text-primary" />
                       <span>
                         {displayLength} × {displayWidth} × {displayHeight} {displayDimensionUnit}
                         <span className="text-muted-foreground"> (L × W × H)</span>
@@ -1157,8 +1157,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                     </div>
                   )}
                   {hasWeight && (
-                    <div className="flex items-center gap-2 text-sm text-charcoal/80">
-                      <Weight className="w-4 h-4 text-rose-petal" />
+                    <div className="flex items-center gap-2 text-sm text-foreground/80">
+                      <Weight className="w-4 h-4 text-primary" />
                       <span>
                         {displayWeight} {displayWeightUnit}
                       </span>
@@ -1175,7 +1175,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 {product.tags.map((tag) => (
                   <span
                     key={tag}
-                    className="px-2 py-0.5 bg-blush/50 rounded-full text-charcoal/60"
+                    className="px-2 py-0.5 bg-muted/50 rounded-full text-foreground/60"
                   >
                     {tag}
                   </span>
@@ -1202,7 +1202,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
         {relatedProducts.length > 0 && (
           <div style={{ contentVisibility: "auto", containIntrinsicSize: "0 500px" }}>
           <div className="mt-16">
-            <h2 className="font-heading text-2xl font-bold text-charcoal mb-8">
+            <h2 className="font-heading text-2xl font-bold text-foreground mb-8">
               You May Also Like
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
@@ -1219,7 +1219,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           to Cart row on small screens. Sits just above the site's fixed
           bottom nav (h-16), so bottom-16 aligns it right on top of that. */}
       <div
-        className="lg:hidden fixed bottom-16 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-border/50 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
+        className="lg:hidden fixed bottom-16 inset-x-0 z-30 bg-background/95 backdrop-blur-md border-t border-border/50 px-4 py-2.5 shadow-[0_-4px_12px_rgba(0,0,0,0.06)]"
         style={{ paddingBottom: "calc(0.625rem + env(safe-area-inset-bottom))" }}
       >
         <div className="flex items-center gap-3">
@@ -1227,7 +1227,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
             <button
               onClick={() => setQuantity(Math.max(1, quantity - 1))}
               disabled={quantity <= 1}
-              className="w-9 h-9 flex items-center justify-center hover:bg-blush transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              className="w-9 h-9 flex items-center justify-center hover:bg-muted transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               aria-label="Decrease quantity"
             >
               <Minus className="w-3.5 h-3.5" />
@@ -1238,7 +1238,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
             <button
               onClick={() => setQuantity((q) => Math.min(currentStock, q + 1))}
               disabled={quantity >= currentStock}
-              className="w-9 h-9 flex items-center justify-center hover:bg-blush transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
+              className="w-9 h-9 flex items-center justify-center hover:bg-muted transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
               aria-label="Increase quantity"
             >
               <Plus className="w-3.5 h-3.5" />
@@ -1259,7 +1259,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
         </div>
 
         {isLowStock && (
-          <p className="mt-1.5 text-[11px] font-medium text-rose-petal text-center">
+          <p className="mt-1.5 text-[11px] font-medium text-primary text-center">
             Only {currentStock} left in stock — order soon.
           </p>
         )}
@@ -1268,7 +1268,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       {/* Zoomable image lightbox */}
       {lightboxOpen && lightboxImages[lightboxIndex] && (
         <div
-          className="fixed inset-0 z-50 bg-charcoal/80 backdrop-blur-sm flex items-center justify-center p-8 cursor-zoom-out"
+          className="fixed inset-0 z-50 bg-charcoal/80 flex items-center justify-center p-8 cursor-zoom-out"
           onClick={closeLightbox}
           onKeyDown={(e) => {
             if (e.key === "Escape") closeLightbox();
@@ -1283,7 +1283,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               e.stopPropagation();
               closeLightbox();
             }}
-            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-white text-charcoal hover:bg-white/90 shadow-lg flex items-center justify-center transition-colors z-10"
+            className="absolute top-4 right-4 w-10 h-10 rounded-full bg-card text-foreground hover:bg-card/90 shadow-lg flex items-center justify-center transition-colors z-10"
             aria-label="Close"
           >
             <X className="w-5 h-5" />
@@ -1295,7 +1295,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   e.stopPropagation();
                   goToPrevImage();
                 }}
-                className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+                className="absolute left-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-card/10 hover:bg-card/20 flex items-center justify-center transition-colors z-10"
                 aria-label="Previous image"
               >
                 <ChevronRight className="w-5 h-5 text-white rotate-180" />
@@ -1305,7 +1305,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   e.stopPropagation();
                   goToNextImage();
                 }}
-                className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition-colors z-10"
+                className="absolute right-4 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-card/10 hover:bg-card/20 flex items-center justify-center transition-colors z-10"
                 aria-label="Next image"
               >
                 <ChevronRight className="w-5 h-5 text-white" />
@@ -1327,10 +1327,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           committing. "Go back & change" closes it so the shopper can adjust
           the selection; only the confirm button actually adds to the cart. */}
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <DialogContent className="sm:max-w-sm rounded-2xl bg-white border border-border">
+        <DialogContent className="sm:max-w-sm">
           <DialogHeader className="text-left">
-            <DialogTitle className="font-heading text-lg text-charcoal">Confirm your selection</DialogTitle>
-            <DialogDescription className="text-xs text-charcoal/60">
+            <DialogTitle className="font-heading text-lg text-foreground">Confirm your selection</DialogTitle>
+            <DialogDescription className="text-xs text-foreground/60">
               Review the variant before adding it to your cart.
             </DialogDescription>
           </DialogHeader>
@@ -1338,29 +1338,29 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           <div className="space-y-2 pt-1">
             {selectedCustomizationsForDisplay.map((c) => (
               <div key={c.type} className="flex items-center justify-between text-sm">
-                <span className="text-charcoal/60">{c.label}</span>
-                <span className="font-medium text-charcoal">
+                <span className="text-foreground/60">{c.label}</span>
+                <span className="font-medium text-foreground">
                   {customizations[c.type as keyof SelectedCustomizations]}
                 </span>
               </div>
             ))}
             <div className="flex items-center justify-between text-sm">
-              <span className="text-charcoal/60">Quantity</span>
-              <span className="font-medium text-charcoal">{quantity}</span>
+              <span className="text-foreground/60">Quantity</span>
+              <span className="font-medium text-foreground">{quantity}</span>
             </div>
             <div className="flex items-center justify-between text-sm border-t border-border/60 pt-2">
-              <span className="text-charcoal/60">Total</span>
-              <span className="font-semibold text-charcoal">{formatPrice(currentPrice * quantity)}</span>
+              <span className="text-foreground/60">Total</span>
+              <span className="font-semibold text-foreground">{formatPrice(currentPrice * quantity)}</span>
             </div>
           </div>
 
           <div
             className={`rounded-lg px-3 py-2 text-xs font-medium ${
               isOutOfStock
-                ? "bg-rose-petal/10 text-rose-petal"
+                ? "bg-primary/10 text-primary"
                 : isLowStock
                   ? "bg-amber-500/10 text-amber-700"
-                  : "bg-emerald-500/10 text-emerald-700"
+                  : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
             }`}
           >
             {isOutOfStock
@@ -1375,7 +1375,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               type="button"
               variant="outline"
               onClick={() => setConfirmOpen(false)}
-              className="flex-1 py-2 border-charcoal/20 text-charcoal/70 hover:text-charcoal"
+              className="flex-1 py-2 border-foreground/20 text-foreground/70 hover:text-foreground"
             >
               Go back & change
             </Button>
@@ -1394,10 +1394,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
       {/* Share modal */}
       <Dialog open={shareOpen} onOpenChange={setShareOpen}>
-        <DialogContent className="sm:max-w-sm rounded-2xl bg-white border border-border">
+        <DialogContent className="sm:max-w-sm">
           <DialogHeader className="text-left">
-            <DialogTitle className="font-heading text-lg text-charcoal">Share this product</DialogTitle>
-            <p className="text-xs text-charcoal/60 mt-0.5">Choose a platform to share</p>
+            <DialogTitle className="font-heading text-lg text-foreground">Share this product</DialogTitle>
+            <p className="text-xs text-foreground/60 mt-0.5">Choose a platform to share</p>
           </DialogHeader>
           <div className="grid grid-cols-3 gap-3 pt-1">
             {[
@@ -1428,7 +1428,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               {
                 label: "Email",
                 href: `mailto:?subject=${encodeURIComponent(product.name)}&body=${encodeURIComponent(`${getShareText()}\n\n${getShareUrl()}`)}`,
-                bg: "bg-rose-petal",
+                bg: "bg-primary",
                 icon: <svg className="w-5 h-5 fill-white" viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>,
               },
               {
@@ -1449,12 +1449,12 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 }}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex flex-col items-center gap-2 p-3 rounded-xl border border-border/60 hover:border-rose-petal/40 hover:bg-blush/30 transition-colors cursor-pointer group"
+                className="flex flex-col items-center gap-2 p-3 rounded-xl border border-border/60 hover:border-primary/40 hover:bg-muted/30 transition-colors cursor-pointer group"
               >
                 <span className={`w-10 h-10 rounded-full ${bg} flex items-center justify-center group-hover:scale-105 transition-transform`}>
                   {icon}
                 </span>
-                <span className="text-[11px] font-medium text-charcoal/70 group-hover:text-charcoal transition-colors">{label}</span>
+                <span className="text-[11px] font-medium text-foreground/70 group-hover:text-foreground transition-colors">{label}</span>
               </a>
             ))}
           </div>

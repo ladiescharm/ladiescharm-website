@@ -3,8 +3,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 // Minimal fallback for /product/[slug]: breadcrumb bar + gallery/details split.
 export default function ProductLoading() {
   return (
-    <div className="min-h-screen bg-ivory" aria-busy="true">
-      <div className="bg-champagne/50 border-b border-border/50">
+    <div className="min-h-screen bg-background" aria-busy="true">
+      <div className="bg-secondary/50 border-b border-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
           <Skeleton className="h-3 w-48" />
         </div>

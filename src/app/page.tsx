@@ -113,16 +113,16 @@ export default async function Home() {
       {/* ───── Hero Section ───── */}
       <HeroCarousel isSignedUp={isSignedUp} />
 
-      <BeadedDivider className="py-8 bg-ivory" />
+      <BeadedDivider className="py-8 bg-background" />
 
       {/* ───── Shop by Category ───── */}
-      <section className="py-16 lg:py-24 bg-ivory">
+      <section className="py-16 lg:py-24 bg-background">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
-            <p className="text-xs font-medium tracking-[0.2em] uppercase text-rose-petal mb-2">
+            <p className="text-xs font-medium tracking-[0.2em] uppercase text-primary mb-2">
               Browse
             </p>
-            <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal" id="categories">
+            <h2 className="font-heading text-3xl lg:text-4xl font-bold text-foreground" id="categories">
               Shop by Category
             </h2>
             <p className="mt-3 text-muted-foreground max-w-md mx-auto">
@@ -140,20 +140,20 @@ export default async function Home() {
       </section>
 
       {/* ───── Featured Products ───── */}
-      <section className="py-16 lg:py-24 bg-white" style={{ contentVisibility: "auto", containIntrinsicSize: "0 400px" }}>
+      <section className="py-16 lg:py-24 bg-card" style={{ contentVisibility: "auto", containIntrinsicSize: "0 400px" }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-end justify-between mb-10">
             <div>
-              <p className="text-xs font-medium tracking-[0.2em] uppercase text-rose-petal mb-2">
+              <p className="text-xs font-medium tracking-[0.2em] uppercase text-primary mb-2">
                 Handpicked
               </p>
-              <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+              <h2 className="font-heading text-3xl lg:text-4xl font-bold text-foreground">
                 Featured Products
               </h2>
             </div>
             <Link
               href="/shop"
-              className="hidden sm:flex items-center gap-1 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
+              className="hidden sm:flex items-center gap-1 text-sm font-medium text-primary hover:text-accent-foreground transition-colors"
             >
               View all
               <ArrowRight className="w-4 h-4" />
@@ -169,7 +169,7 @@ export default async function Home() {
           <div className="sm:hidden mt-8 text-center">
             <Link
               href="/shop"
-              className="inline-flex items-center gap-1 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
+              className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:text-accent-foreground transition-colors"
             >
               View all products
               <ArrowRight className="w-4 h-4" />
@@ -178,13 +178,13 @@ export default async function Home() {
         </div>
       </section>
 
-      <BeadedDivider className="py-8 bg-white" count={5} dotSize="sm" />
+      <BeadedDivider className="py-8 bg-card" count={5} dotSize="sm" />
 
       {/* ───── Banner / CTA ───── */}
-      <section className="py-16 lg:py-24 bg-linear-to-r from-velvet via-rose-petal to-velvet relative overflow-hidden">
+      <section className="py-16 lg:py-24 bg-linear-to-r from-velvet via-rose-petal to-velvet dark:from-accent dark:via-primary/40 dark:to-accent relative overflow-hidden">
         <div className="absolute inset-0 opacity-10">
-          <div className="absolute top-0 left-1/4 w-64 h-64 bg-white rounded-full blur-3xl" />
-          <div className="absolute bottom-0 right-1/4 w-48 h-48 bg-white rounded-full blur-3xl" />
+          <div className="absolute top-0 left-1/4 w-64 h-64 bg-card rounded-full blur-3xl" />
+          <div className="absolute bottom-0 right-1/4 w-48 h-48 bg-card rounded-full blur-3xl" />
         </div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative">
           <h2 className="font-heading text-3xl lg:text-4xl font-bold text-white">
@@ -198,7 +198,7 @@ export default async function Home() {
             <Link href="/category/jewelry-making-findings">
               <ShimmerButton
                 size="lg"
-                className="bg-white text-velvet hover:bg-blush hover:text-charcoal"
+                className="bg-card text-accent-foreground hover:bg-muted hover:text-foreground"
               >
                 Shop Findings & Supplies
               </ShimmerButton>
@@ -208,20 +208,20 @@ export default async function Home() {
       </section>
 
       {/* ───── New Arrivals ───── */}
-      <section className="py-16 lg:py-24 bg-ivory" style={{ contentVisibility: "auto", containIntrinsicSize: "0 500px" }}>
+      <section className="py-16 lg:py-24 bg-background" style={{ contentVisibility: "auto", containIntrinsicSize: "0 500px" }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-end justify-between mb-10">
             <div>
-              <p className="text-xs font-medium tracking-[0.2em] uppercase text-rose-petal mb-2">
+              <p className="text-xs font-medium tracking-[0.2em] uppercase text-primary mb-2">
                 Just In
               </p>
-              <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+              <h2 className="font-heading text-3xl lg:text-4xl font-bold text-foreground">
                 New Arrivals
               </h2>
             </div>
             <Link
               href="/shop"
-              className="hidden sm:flex items-center gap-1 text-sm font-medium text-rose-petal hover:text-velvet transition-colors"
+              className="hidden sm:flex items-center gap-1 text-sm font-medium text-primary hover:text-accent-foreground transition-colors"
             >
               View all
               <ArrowRight className="w-4 h-4" />
@@ -236,16 +236,16 @@ export default async function Home() {
         </div>
       </section>
 
-      <BeadedDivider className="py-8 bg-ivory" count={5} dotSize="sm" />
+      <BeadedDivider className="py-8 bg-background" count={5} dotSize="sm" />
 
       {/* ───── Testimonials ───── */}
-      <section className="py-16 lg:py-24 bg-white" style={{ contentVisibility: "auto", containIntrinsicSize: "0 400px" }}>
+      <section className="py-16 lg:py-24 bg-card" style={{ contentVisibility: "auto", containIntrinsicSize: "0 400px" }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="text-center mb-12">
-            <p className="text-xs font-medium tracking-[0.2em] uppercase text-rose-petal mb-2">
+            <p className="text-xs font-medium tracking-[0.2em] uppercase text-primary mb-2">
               Loved by thousands
             </p>
-            <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+            <h2 className="font-heading text-3xl lg:text-4xl font-bold text-foreground">
               What Our Customers Say
             </h2>
           </div>
@@ -260,7 +260,7 @@ export default async function Home() {
               {[...testimonials, ...testimonials].map((t, idx) => (
                 <div
                   key={`${t.id}-${idx}`}
-                  className="relative p-6 rounded-2xl bg-champagne/40 border border-border/50 hover:border-rose-petal/30 hover:shadow-lg hover:shadow-rose-petal/5 transition-all duration-300 flex flex-col w-72 shrink-0"
+                  className="relative p-6 rounded-2xl bg-secondary/40 border border-border/50 hover:border-primary/30 hover:shadow-lg hover:shadow-rose-petal/5 transition-all duration-300 flex flex-col w-72 shrink-0"
                 >
                   {/* Top row: stars + link */}
                   <div className="flex items-center justify-between gap-2 mb-3">
@@ -269,7 +269,7 @@ export default async function Home() {
                         <Star
                           key={i}
                           className={`w-4 h-4 ${i < t.rating
-                              ? "text-rose-petal fill-rose-petal"
+                              ? "text-primary fill-primary"
                               : "text-border"
                             }`}
                         />
@@ -281,19 +281,19 @@ export default async function Home() {
                         target="_blank"
                         rel="noopener noreferrer"
                         title="View original review"
-                        className="w-6 h-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-rose-petal hover:bg-rose-petal/10 transition-colors"
+                        className="w-6 h-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
                       </a>
                     )}
                   </div>
-                  <p className="text-sm text-charcoal/80 leading-relaxed mb-4 flex-1">
+                  <p className="text-sm text-foreground/80 leading-relaxed mb-4 flex-1">
                     &ldquo;{t.comment}&rdquo;
                   </p>
                   {/* Bottom row: author info + Daraz icon */}
                   <div className="flex items-end justify-between">
                     <div>
-                      <p className="text-sm font-semibold text-charcoal">
+                      <p className="text-sm font-semibold text-foreground">
                         {t.name}
                       </p>
                       <p className="text-xs text-muted-foreground">{t.location}</p>
@@ -309,18 +309,18 @@ export default async function Home() {
       </section>
 
       {/* ───── Newsletter ───── */}
-      <section className="py-16 lg:py-24 bg-linear-to-br from-blush via-champagne to-blush" style={{ contentVisibility: "auto", containIntrinsicSize: "0 300px" }}>
+      <section className="py-16 lg:py-24 bg-linear-to-br from-muted via-secondary to-muted" style={{ contentVisibility: "auto", containIntrinsicSize: "0 300px" }}>
         <div className="max-w-2xl mx-auto px-4 sm:px-6 lg:px-8 text-center">
-          <h2 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+          <h2 className="font-heading text-3xl lg:text-4xl font-bold text-foreground">
             Stay in the Loop
           </h2>
-          <p className="mt-3 text-charcoal/70">
+          <p className="mt-3 text-foreground/70">
             {/* Be the first to know about new arrivals, exclusive offers, and
             styling tips. */}
             A huge collection is coming very soon. Stay tuned!
           </p>
           <HomeNewsletterForm />
-          <p className="mt-3 text-xs text-charcoal/50">
+          <p className="mt-3 text-xs text-foreground/50">
             No spam, unsubscribe anytime.
           </p>
         </div>

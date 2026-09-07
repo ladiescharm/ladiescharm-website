@@ -294,14 +294,14 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const mobileFilterSheet = (
     <Sheet>
       <SheetTrigger asChild>
-        <button className="flex items-center justify-center w-9 h-9 text-charcoal hover:bg-blush/30 transition-colors" aria-label="Filter products and categories">
-          <Filter className="w-4 h-4 text-rose-petal" />
+        <button className="flex items-center justify-center w-9 h-9 text-foreground hover:bg-muted/30 transition-colors" aria-label="Filter products and categories">
+          <Filter className="w-4 h-4 text-primary" />
         </button>
       </SheetTrigger>
       <SheetContent side="bottom" className="max-h-[85dvh] overflow-y-auto p-6">
         <SheetHeader className="p-0 pb-4 mb-4 border-b border-border/40">
-          <SheetTitle className="text-sm font-semibold uppercase tracking-wider text-charcoal flex items-center gap-2 p-0 m-0">
-            <Filter className="w-4 h-4 text-rose-petal" />
+          <SheetTitle className="text-sm font-semibold uppercase tracking-wider text-foreground flex items-center gap-2 p-0 m-0">
+            <Filter className="w-4 h-4 text-primary" />
             Filters & Categories
           </SheetTitle>
         </SheetHeader>
@@ -318,12 +318,12 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   );
 
   return (
-    <div className="min-h-screen bg-ivory">
+    <div className="min-h-screen bg-background">
       {/* Breadcrumb */}
-      <div className="bg-champagne/50 border-b border-border/50">
+      <div className="bg-secondary/50 border-b border-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
           <nav className="flex items-center gap-1.5 text-xs text-muted-foreground overflow-x-auto whitespace-nowrap scrollbar-none">
-            <Link href="/" className="hover:text-rose-petal transition-colors">
+            <Link href="/" className="hover:text-primary transition-colors">
               Home
             </Link>
             <ChevronRight className="w-3 h-3 shrink-0" />
@@ -331,18 +331,18 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
               <>
                 <Link
                   href={`/category/${parentCategory.slug}`}
-                  className="hover:text-rose-petal transition-colors"
+                  className="hover:text-primary transition-colors"
                 >
                   {parentCategory.name}
                 </Link>
                 <ChevronRight className="w-3 h-3 shrink-0" />
               </>
             )}
-            <span className="text-charcoal font-medium">{category.name}</span>
+            <span className="text-foreground font-medium">{category.name}</span>
             {query && (
               <>
                 <ChevronRight className="w-3 h-3 shrink-0" />
-                <span className="text-charcoal/60 italic">&ldquo;{query}&rdquo;</span>
+                <span className="text-foreground/60 italic">&ldquo;{query}&rdquo;</span>
               </>
             )}
           </nav>
@@ -350,17 +350,17 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
       </div>
 
       {/* Category Header */}
-      <div className="bg-linear-to-r from-blush via-champagne to-blush">
+      <div className="bg-linear-to-r from-muted via-secondary to-muted">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16 text-center">
-          <h1 className="font-heading text-3xl lg:text-4xl font-bold text-charcoal">
+          <h1 className="font-heading text-3xl lg:text-4xl font-bold text-foreground">
             {query ? `Search results in ${category.name}` : category.name}
           </h1>
           {query ? (
-            <p className="mt-3 text-charcoal/70 max-w-lg mx-auto">
-              Showing results for <span className="font-medium text-charcoal">&ldquo;{query}&rdquo;</span>
+            <p className="mt-3 text-foreground/70 max-w-lg mx-auto">
+              Showing results for <span className="font-medium text-foreground">&ldquo;{query}&rdquo;</span>
             </p>
           ) : (
-            <p className="mt-3 text-charcoal/70 max-w-lg mx-auto">
+            <p className="mt-3 text-foreground/70 max-w-lg mx-auto">
               {category.description}
             </p>
           )}
@@ -389,8 +389,8 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             {isHandmade && <CustomOrderBanner />}
 
             {/* Controls toolbar */}
-            <div className="sticky top-0 lg:top-0 z-30 bg-ivory py-3 -mt-3">
-              <div className="flex items-center h-10 rounded-lg border border-border/60 bg-white shadow-none overflow-hidden divide-x divide-border/60">
+            <div className="sticky top-0 lg:top-0 z-30 bg-background py-3 -mt-3">
+              <div className="flex items-center h-10 rounded-lg border border-border/60 bg-card shadow-none overflow-hidden divide-x divide-border/60">
                 {/* Mobile filter icon + sort stay together in the toolbar row */}
                 <div className="lg:hidden shrink-0">{mobileFilterSheet}</div>
                 {/* Product count */}
@@ -415,7 +415,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                     <Link
                       key={sub.id}
                       href={`/category/${sub.slug}`}
-                      className="inline-flex items-center rounded-full border border-border/60 bg-white px-3 py-1 text-xs font-medium text-charcoal/70 hover:border-rose-petal/40 hover:text-rose-petal transition-colors"
+                      className="inline-flex items-center rounded-full border border-border/60 bg-card px-3 py-1 text-xs font-medium text-foreground/70 hover:border-primary/40 hover:text-primary transition-colors"
                     >
                       {sub.name}
                     </Link>
@@ -427,7 +427,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             {sortedProducts.length === 0 ? (
               <div className="text-center py-20 flex flex-col items-center">
                 <SearchX className="w-12 h-12 text-muted-foreground/40 mb-4" />
-                <p className="text-charcoal font-medium text-lg">
+                <p className="text-foreground font-medium text-lg">
                   {query ? `No results for "${query}"` : "No products found"}
                 </p>
                 <p className="text-muted-foreground text-sm mt-1 mb-6">
@@ -439,14 +439,14 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                   {query && (
                     <Link
                       href={listingPath}
-                      className="inline-block text-sm font-medium text-rose-petal hover:text-velvet transition-colors border border-rose-petal/30 px-4 py-2 rounded-full"
+                      className="inline-block text-sm font-medium text-primary hover:text-accent-foreground transition-colors border border-primary/30 px-4 py-2 rounded-full"
                     >
                       Clear Search
                     </Link>
                   )}
                   <Link
                     href="/"
-                    className="inline-block text-sm font-medium text-charcoal hover:text-rose-petal transition-colors px-4 py-2 rounded-full border border-border"
+                    className="inline-block text-sm font-medium text-foreground hover:text-primary transition-colors px-4 py-2 rounded-full border border-border"
                   >
                     ← Back to Home
                   </Link>

@@ -140,7 +140,7 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
   const renderedIndexes = [previousIndex, active, preloadIndex];
 
   return (
-    <section className="relative overflow-hidden bg-ivory">
+    <section className="relative overflow-hidden bg-background">
       <div className="mx-auto px-3 sm:px-5 lg:px-12">
         {/* Fixed desktop grid row height and explicit 12-column grid */}
         <div className="flex flex-col lg:grid lg:grid-cols-12 lg:row-span-1 min-[112rem]:h-240 2xl:h-200 xl:h-180 lg:h-140 gap-4 items-center relative pb-8 lg:pb-0">
@@ -157,10 +157,10 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
                       : "absolute inset-0 opacity-0 pointer-events-none transition-opacity duration-700 ease-in-out"
                   }
                 >
-                  <p className="mb-5 text-xs font-medium tracking-[0.3em] uppercase text-charcoal/50">
+                  <p className="mb-5 text-xs font-medium tracking-[0.3em] uppercase text-foreground/50">
                     {slide.eyebrow}
                   </p>
-                  <h1 className="font-heading text-5xl sm:text-6xl lg:text-[4.25rem] font-normal text-charcoal leading-[1.05] tracking-tight italic">
+                  <h1 className="font-heading text-5xl sm:text-6xl lg:text-[4.25rem] font-normal text-foreground leading-[1.05] tracking-tight italic">
                     {slide.headingLine1}
                     <br />
                     {slide.headingLine2}
@@ -173,7 +173,7 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
                           window.dispatchEvent(new CustomEvent("charm:open-referral"));
                         }
                       }}
-                      className="inline-flex items-center justify-center px-10 py-4 border border-charcoal text-charcoal text-xs font-medium tracking-[0.2em] uppercase hover:bg-charcoal hover:text-ivory transition-colors duration-300 bg-ivory/80 backdrop-blur-xs lg:bg-transparent"
+                      className="inline-flex items-center justify-center px-10 py-4 border border-foreground text-foreground text-xs font-medium tracking-[0.2em] uppercase hover:bg-charcoal hover:text-ivory transition-colors duration-300 bg-background/80 backdrop-blur-xs lg:bg-transparent"
                     >
                       {isSignedUp && slide.ctaHref === "/register" ? "Get 15% Off" : slide.ctaLabel}
                     </Link>
