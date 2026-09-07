@@ -1,6 +1,7 @@
 "use client";
 import { formatPrice } from "@/lib/utils";
 import { resolveColorName, toPastel } from "@/lib/colors";
+import { getProxiedImageUrl } from "@/lib/image-loader";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
@@ -986,7 +987,9 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                     : resolvedCss
                                       ? { backgroundColor: toPastel(resolvedCss) }
                                       : swatchImage
-                                        ? { backgroundImage: `url(${swatchImage})` }
+                                        // Swatch circles are 32 px — serve a 72 px WebP (≈3 KB)
+                                        // instead of the full-res source image.
+                                        ? { backgroundImage: `url(${getProxiedImageUrl(swatchImage, 72, 70)})` }
                                         : undefined
                                 }
                               />

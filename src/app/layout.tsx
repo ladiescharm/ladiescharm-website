@@ -95,6 +95,20 @@ export default async function RootLayout({
       suppressHydrationWarning
       className={`${playfairDisplay.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased [scrollbar-gutter:stable_both-edges]`}
     >
+      <head>
+        {/* Preconnect to image proxy and storage origins so the browser
+            establishes TLS before the first image fires, saving ~200 ms of
+            cold-connection latency per origin. */}
+        {/* wsrv.nl — primary Cloudflare-backed image proxy (WebP/resize/compress) */}
+        <link rel="preconnect" href="https://wsrv.nl" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://wsrv.nl" />
+        {/* Supabase storage — self-hosted product/category images */}
+        <link rel="preconnect" href="https://kwiktggzomprfhkzcllx.supabase.co" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://kwiktggzomprfhkzcllx.supabase.co" />
+        {/* Daraz CDN — external product images scraped from Daraz listings */}
+        <link rel="preconnect" href="https://static-01.daraz.pk" crossOrigin="anonymous" />
+        <link rel="dns-prefetch" href="https://static-01.daraz.pk" />
+      </head>
       <body className="min-h-full flex flex-col">
         <ThemeProvider>
           <CartProvider>

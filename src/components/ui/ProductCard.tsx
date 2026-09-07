@@ -13,6 +13,7 @@ import { AdminInstagramCardLink } from "@/components/ui/AdminInstagramCardLink";
 import { RatingStars } from "@/components/ui/RatingStars";
 import { Shapes, ArrowUpRight } from "lucide-react";
 import { resolveColorName, toPastel } from "@/lib/colors";
+import { getProxiedImageUrl } from "@/lib/image-loader";
 
 interface ProductCardProps {
   product: Product;
@@ -132,7 +133,9 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
                         css
                           ? { backgroundColor: toPastel(css) }
                           : {
-                              backgroundImage: `url(${cv.image})`,
+                              // Swatch dots are 28–36 px — load a 72 px WebP
+                              // thumbnail (≈3 KB) instead of the raw source.
+                              backgroundImage: `url(${getProxiedImageUrl(cv.image, 72, 70)})`,
                               backgroundSize: "cover",
                               backgroundPosition: "center",
                             }
