@@ -4,7 +4,8 @@ import { formatPrice, toTitleCase } from "@/lib/utils";
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
-import { ProductImage } from "@/components/ui/ProductImage";
+import { ProductRow } from "@/components/ui/ProductRow";
+import { getItemPricing } from "@/lib/item-pricing";
 import { useCart } from "@/components/cart/CartProvider";
 import { createClient } from "@/utils/supabase/client";
 import { User } from "@supabase/supabase-js";
@@ -154,7 +155,7 @@ export default function CheckoutPage() {
 
   const selectedItems = items.filter((i) => selectedItemIds.has(i.cartItemId));
   const subtotal = selectedItems.reduce(
-    (sum, item) => sum + item.product.price * item.quantity,
+    (sum, item) => sum + getItemPricing(item).effectivePrice * item.quantity,
     0
   );
   const [cities, setCities] = useState<string[]>([]);
@@ -1011,39 +1012,25 @@ export default function CheckoutPage() {
 
                 {/* Items */}
                 <div className="space-y-3 max-h-60 overflow-y-auto mb-4">
-                  {items.map((item) => (
-                    <div
-                      key={item.cartItemId}
-                      className="flex items-center gap-3"
-                    >
-                      <Checkbox
-                        checked={selectedItemIds.has(item.cartItemId)}
-                        onCheckedChange={() => toggleItemSelected(item.cartItemId)}
-                        aria-label={`Include ${item.product.name} in this order`}
-                        className="shrink-0"
+                  {items.map((item) => {
+                    const isSelected = selectedItemIds.has(item.cartItemId);
+                    return (
+                      <ProductRow
+                        key={item.cartItemId}
+                        item={item}
+                        leading={
+                          <Checkbox
+                            checked={isSelected}
+                            onCheckedChange={() => toggleItemSelected(item.cartItemId)}
+                            aria-label={`Include ${item.product.name} in this order`}
+                            className="shrink-0"
+                          />
+                        }
+                        muted={!isSelected}
+                        quantity={item.quantity}
                       />
-                      <div className="relative w-12 h-12 rounded-lg overflow-hidden bg-linear-to-br from-blush to-champagne shrink-0">
-                        <ProductImage
-                          src={item.product.images[0]}
-                          alt={item.product.name}
-                          fill
-                          className={`object-cover ${selectedItemIds.has(item.cartItemId) ? "" : "opacity-40"}`}
-                          sizes="48px"
-                        />
-                      </div>
-                      <div className={`flex-1 min-w-0 ${selectedItemIds.has(item.cartItemId) ? "" : "opacity-40"}`}>
-                        <p className="text-sm text-charcoal truncate">
-                          {item.product.name}
-                        </p>
-                        <p className="text-xs text-muted-foreground">
-                          Qty: {item.quantity}
-                        </p>
-                      </div>
-                      <span className={`text-sm font-medium shrink-0 whitespace-nowrap ${selectedItemIds.has(item.cartItemId) ? "" : "opacity-40"}`}>
-                        {formatPrice(item.product.price * item.quantity)}
-                      </span>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {selectedItems.length === 0 && (

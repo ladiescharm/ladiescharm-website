@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { ProductImage } from "@/components/ui/ProductImage";
+import { ProductRow } from "@/components/ui/ProductRow";
 import { CancelOrderButton } from "./CancelOrderButton";
 import { ReturnOrderButton } from "./ReturnOrderButton";
 import { WriteReviewButton } from "./WriteReviewButton";
@@ -327,61 +327,48 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                             const slug = item.products?.slug;
 
                             return (
-                              <div key={item.id} className="flex items-start justify-between gap-3 text-sm">
-                                <div className="flex min-w-0 flex-1 items-start gap-3">
-                                  {imageUrl ? (
-                                    <div className="relative w-14 h-14 rounded-md border border-border bg-muted overflow-hidden shrink-0">
-                                      <ProductImage src={imageUrl} alt={item.product_name} fill sizes="56px" className="object-cover" />
-                                    </div>
-                                  ) : (
-                                    <div className="w-14 h-14 rounded-md border border-border bg-muted flex items-center justify-center shrink-0">
-                                      <Package className="w-6 h-6 text-muted-foreground/50" />
-                                    </div>
-                                  )}
-                                  <div className="min-w-0 flex-1">
-                                    {slug ? (
-                                      <Link href={`/product/${slug}`} className="block wrap-break-word text-xs font-medium text-foreground hover:underline">
-                                        {item.product_name}
-                                      </Link>
-                                    ) : (
-                                      <p className="wrap-break-word text-xs font-medium text-foreground">{item.product_name}</p>
-                                    )}
-                                    {options && (
-                                      <p className="mt-0.5 text-[11px] text-muted-foreground">{options}</p>
-                                    )}
-                                    <p className="mt-0.5 text-[11px] text-muted-foreground">Qty: {item.quantity}</p>
-                                    {(() => {
-                                      const existingStatus = reviewsByProductId[item.product_id];
-                                      const writeReviewButton = getWriteReviewButton(
-                                        order,
-                                        existingStatus ? { status: existingStatus as any } : null
-                                      );
-                                      if (writeReviewButton.visible) {
-                                        return (
-                                          <div className="mt-1.5">
-                                            <WriteReviewButton
-                                              productId={item.product_id}
-                                              orderItemId={item.id}
-                                              productName={item.product_name}
-                                            />
-                                          </div>
-                                        );
-                                      }
-                                      if (existingStatus) {
-                                        return (
-                                          <p className="mt-1.5 text-[11px] font-medium text-muted-foreground">
-                                            Review {existingStatus === "pending" ? "submitted (awaiting approval)" : existingStatus}
-                                          </p>
-                                        );
-                                      }
-                                      return null;
-                                    })()}
-                                  </div>
-                                </div>
-                                <p className="shrink-0 text-xs font-medium tabular-nums text-foreground">
-                                  {formatPrice(item.total_price)}
-                                </p>
-                              </div>
+                              <ProductRow
+                                key={item.id}
+                                image={imageUrl}
+                                name={item.product_name}
+                                slug={slug}
+                                actions={
+                                  <p className="shrink-0 text-xs font-medium tabular-nums text-foreground">
+                                    {formatPrice(item.total_price)}
+                                  </p>
+                                }
+                              >
+                                {options && (
+                                  <p className="text-[11px] text-muted-foreground">{options}</p>
+                                )}
+                                <p className="text-[11px] text-muted-foreground">Qty: {item.quantity}</p>
+                                {(() => {
+                                  const existingStatus = reviewsByProductId[item.product_id];
+                                  const writeReviewButton = getWriteReviewButton(
+                                    order,
+                                    existingStatus ? { status: existingStatus as any } : null
+                                  );
+                                  if (writeReviewButton.visible) {
+                                    return (
+                                      <div>
+                                        <WriteReviewButton
+                                          productId={item.product_id}
+                                          orderItemId={item.id}
+                                          productName={item.product_name}
+                                        />
+                                      </div>
+                                    );
+                                  }
+                                  if (existingStatus) {
+                                    return (
+                                      <p className="mt-1.5 text-[11px] font-medium text-muted-foreground">
+                                        Review {existingStatus === "pending" ? "submitted (awaiting approval)" : existingStatus}
+                                      </p>
+                                    );
+                                  }
+                                  return null;
+                                })()}
+                              </ProductRow>
                             );
                           })}
                         </div>

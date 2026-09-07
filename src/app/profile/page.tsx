@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
+import { DarkModeToggle } from "@/components/layout/DarkModeToggle";
 
 const statusConfig: Record<string, { label: string; className: string }> = {
   confirmed: { label: "Confirmed", className: "text-blue-700 bg-blue-50 border border-blue-200" },
@@ -58,6 +59,14 @@ export default async function ProfileOverviewPage() {
         <Link href="/profile/edit" className="inline-block text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors mt-1">
           Edit profile →
         </Link>
+      </div>
+
+      {/* Appearance */}
+      <div className="space-y-4">
+        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Appearance</h2>
+        <div className="rounded-md border border-border/50 p-4">
+          <DarkModeToggle />
+        </div>
       </div>
 
       {/* Collected discount codes */}

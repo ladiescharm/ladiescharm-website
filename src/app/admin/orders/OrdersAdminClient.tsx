@@ -23,7 +23,7 @@ import {
   Download,
   AlertTriangle,
 } from "lucide-react";
-import { ProductImage } from "@/components/ui/ProductImage";
+import { ProductRow } from "@/components/ui/ProductRow";
 import Link from "next/link";
 import { formatPrice, toTitleCase } from "@/lib/utils";
 import { calculateShippingCost, DEFAULT_SHIPPING_CONFIG } from "@/lib/shipping";
@@ -654,45 +654,31 @@ function OrderRow({
                   ?.map((vi: any) => vi.image_url);
                 const imgUrl = (variantImages && variantImages[0]) || item.products?.product_images?.[0]?.image_url;
                 return (
-                  <div key={item.id} className="p-3.5 flex items-center justify-between gap-4 text-xs">
-                    <div className="flex items-center gap-3 min-w-0">
-                      {imgUrl ? (
-                        <div className="relative w-10 h-10 rounded-lg overflow-hidden border border-border shrink-0">
-                          <ProductImage src={imgUrl} alt={item.product_name} fill className="object-cover" />
-                        </div>
-                      ) : (
-                        <div className="w-10 h-10 rounded-lg bg-muted flex items-center justify-center shrink-0">
-                          <Package className="w-4 h-4 text-muted-foreground" />
-                        </div>
-                      )}
-                      <div className="min-w-0">
-                        {item.products?.slug ? (
-                          <Link
-                            href={`/product/${item.products.slug}`}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            className="font-medium text-foreground hover:text-primary hover:underline truncate block"
-                          >
-                            {item.product_name}
-                          </Link>
-                        ) : (
-                          <p className="font-medium text-foreground truncate">{item.product_name}</p>
-                        )}
-                        {item.product_options && (
-                          <p className="text-[11px] text-muted-foreground">
-                            {Object.entries(item.product_options).map(([k, v]) => `${k}: ${v}`).join(", ")}
-                          </p>
-                        )}
+                  <ProductRow
+                    key={item.id}
+                    image={imgUrl}
+                    name={item.product_name}
+                    slug={item.products?.slug}
+                    linkProps={{
+                      target: "_blank",
+                      rel: "noopener noreferrer",
+                      onClick: (e) => e.stopPropagation(),
+                    }}
+                    actions={
+                      <div className="text-right shrink-0">
+                        <p className="font-medium text-foreground">
+                          {formatPrice(item.unit_price)} × {item.quantity}
+                        </p>
+                        <p className="text-muted-foreground font-mono">{formatPrice(item.total_price)}</p>
                       </div>
-                    </div>
-                    <div className="text-right shrink-0">
-                      <p className="font-medium text-foreground">
-                        {formatPrice(item.unit_price)} × {item.quantity}
+                    }
+                  >
+                    {item.product_options && (
+                      <p className="text-[11px] text-muted-foreground">
+                        {Object.entries(item.product_options).map(([k, v]) => `${k}: ${v}`).join(", ")}
                       </p>
-                      <p className="text-muted-foreground font-mono">{formatPrice(item.total_price)}</p>
-                    </div>
-                  </div>
+                    )}
+                  </ProductRow>
                 );
               })}
             </div>

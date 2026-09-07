@@ -10,9 +10,9 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Button } from "@/components/ui/button";
-import { Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
+import { ShoppingBag } from "lucide-react";
 import Link from "next/link";
-import { ProductImage } from "@/components/ui/ProductImage";
+import { ProductRow } from "@/components/ui/ProductRow";
 
 export function CartDrawer() {
   const { items, isOpen, closeCart, removeItem, updateQuantity, subtotal } =
@@ -44,101 +44,20 @@ export function CartDrawer() {
           <>
             <div className="flex-1 overflow-y-auto py-4 space-y-4 px-6">
               {items.map((item) => (
-                <div
+                <ProductRow
                   key={item.cartItemId}
-                  className="flex gap-3 p-3 rounded-lg bg-champagne/50"
-                >
-                  <div className="relative w-20 h-20 rounded-md overflow-hidden bg-blush shrink-0">
-                    <ProductImage
-                      src={item.product.images[0]}
-                      alt={item.product.name}
-                      fill
-                      className="object-cover"
-                      sizes="80px"
-                    />
-                  </div>
-                  <div className="flex-1 min-w-0">
-                    <h4 className="text-sm font-medium text-charcoal truncate">
-                      {item.product.name}
-                    </h4>
-                    <p className="text-sm text-rose-petal font-semibold mt-0.5">
-                      {formatPrice(item.product.price)}
-                    </p>
-
-                    {/* Customization details */}
-                    {Object.entries(item.customizations).length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {Object.entries(item.customizations)
-                          .sort(([a], [b]) => a.localeCompare(b))
-                          .map(
-                          ([key, value]) =>
-                            value && (
-                              <span
-                                key={key}
-                                className="text-xs px-1.5 py-0.5 bg-blush rounded text-velvet"
-                              >
-                                {key}: {value}
-                              </span>
-                            )
-                        )}
-                      </div>
-                    )}
-
-                    {item.specialNote && (
-                      <p className="text-xs text-muted-foreground mt-1 italic truncate">
-                        Note: {item.specialNote}
-                      </p>
-                    )}
-
-                    <div className="flex items-center justify-between mt-2">
-                      <div className="flex items-center gap-1">
-                        <button
-                          onClick={() =>
-                            updateQuantity(
-                              item.cartItemId,
-                              item.quantity - 1
-                            )
-                          }
-                          disabled={item.quantity <= 1}
-                          className="w-6 h-6 rounded-full border border-border flex items-center justify-center hover:bg-blush transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                          aria-label="Decrease quantity"
-                        >
-                          <Minus className="w-3 h-3" />
-                        </button>
-                        <span className="text-sm w-8 text-center font-medium">
-                          {item.quantity}
-                        </span>
-                        <button
-                          onClick={() =>
-                            updateQuantity(
-                              item.cartItemId,
-                              item.quantity + 1
-                            )
-                          }
-                          disabled={
-                            item.quantity >=
-                            (item.variantId !== null
-                              ? item.product.variants.find(
-                                  (v) => v.id === item.variantId
-                                )?.stock ?? 0
-                              : item.product.stockQuantity)
-                          }
-                          className="w-6 h-6 rounded-full border border-border flex items-center justify-center hover:bg-blush transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
-                          aria-label="Increase quantity"
-                        >
-                          <Plus className="w-3 h-3" />
-                        </button>
-                      </div>
-                      <button
-                        onClick={() => removeItem(item.cartItemId)}
-                        className="text-muted-foreground hover:text-destructive transition-colors"
-                        aria-label="Remove item"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                </div>
+                  item={item}
+                  quantity={item.quantity}
+                  maxQuantity={
+                    item.variantId !== null
+                      ? item.product.variants.find(
+                          (v) => v.id === item.variantId
+                        )?.stock ?? 0
+                      : item.product.stockQuantity
+                  }
+                  onQuantityChange={(q) => updateQuantity(item.cartItemId, q)}
+                  onRemove={() => removeItem(item.cartItemId)}
+                />
               ))}
             </div>
 
