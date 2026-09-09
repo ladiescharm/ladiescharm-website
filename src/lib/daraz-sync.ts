@@ -378,7 +378,6 @@ export function buildWebsiteDraft(detail: DarazProductSummary): Record<string, u
     weight_unit: "kg",
     dimension_unit: "cm",
     dimensions_at_variant_level: hasVariants && !samePackage,
-    is_featured: false,
     hidden: false,
     product_images: detail.images.map((image_url, i) => ({ image_url, sort_order: i })),
     ...(hasVariants
@@ -577,8 +576,6 @@ export function buildDraftProduct(
     categorySlug: category?.slug,
     categoryName: category?.name,
     images: Array.from(new Set(images)),
-    is_featured: false,
-    is_new: false,
     hidden: false,
     inStock: totalStock > 0,
     stockQuantity: totalStock,
@@ -1125,7 +1122,6 @@ export async function listProductOnSite(
     dimensions_at_variant_level: draft.dimensions_at_variant_level === true,
     tags: Array.isArray(draft.tags) ? (draft.tags as string[]) : null,
     category_id: num(draft.category_id),
-    is_new: true,
     hidden: false,
   };
   const { data: existing } = await admin

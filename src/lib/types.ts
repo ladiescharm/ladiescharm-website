@@ -89,8 +89,6 @@ export interface Product {
   // see ProductVariant. The gallery groups variants by their combination of
   // has_images=true option values (skipping non-image groups like Size) and
   // appends each unique image set after `images`, in the order encountered.
-  is_featured: boolean;
-  is_new: boolean;
   hidden: boolean;
   inStock: boolean; // Based on variants stock > 0
   stockQuantity: number; // Sum of variants stock

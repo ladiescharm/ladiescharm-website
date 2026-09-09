@@ -116,8 +116,6 @@ export function normalizeDraftForEdit(
     productDescription: str(draft.product_description),
     highlights: str(draft.highlights),
     tags: Array.isArray(draft.tags) ? draft.tags.join(", ") : "",
-    isFeatured: draft.is_featured === true,
-    isNew: draft.is_new === true,
     isHidden: draft.hidden === true,
     daraz_id: darazId,
     productImages,

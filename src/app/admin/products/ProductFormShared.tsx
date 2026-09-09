@@ -192,8 +192,6 @@ export interface ExistingProductData {
   productDescription: string;
   highlights: string;
   tags: string;
-  isFeatured: boolean;
-  isNew: boolean;
   isHidden: boolean;
   daraz_id?: number | null;
   productImages: string[];
@@ -218,8 +216,6 @@ function buildSnapshot(state: {
   productDescription: string;
   highlights: string;
   tags: string;
-  isFeatured: boolean;
-  isNew: boolean;
   isHidden: boolean;
   darazId: string;
   options: OptionInput[];
@@ -257,8 +253,6 @@ export function ProductFormShared({
   const [productDescription, setProductDescription] = useState<string>(existingProduct?.productDescription ?? "");
   const [highlights, setHighlights] = useState<string>(existingProduct?.highlights ?? "");
   const [tags, setTags] = useState<string>(existingProduct?.tags ?? "");
-  const [isFeatured, setIsFeatured] = useState<boolean>(existingProduct?.isFeatured ?? false);
-  const [isNew, setIsNew] = useState<boolean>(existingProduct?.isNew ?? false);
   const [isHidden, setIsHidden] = useState<boolean>(existingProduct?.isHidden ?? false);
   const [options, setOptions] = useState<OptionInput[]>(existingProduct?.options ?? []);
   const [productImages, setProductImages] = useState<string[]>(existingProduct?.productImages ?? []);
@@ -552,8 +546,6 @@ export function ProductFormShared({
     productDescription?: string;
     highlights?: string[] | string;
     tags?: string[];
-    isFeatured?: boolean;
-    isNew?: boolean;
     productImages?: string[];
     productDefaults?: VariantRowData;
     weightUnit?: WeightUnit;
@@ -580,8 +572,6 @@ export function ProductFormShared({
     setProductDescription(payload.productDescription ?? "");
     setHighlights(Array.isArray(payload.highlights) ? payload.highlights.join("\n") : (payload.highlights ?? ""));
     setTags((payload.tags ?? []).join(", "));
-    setIsFeatured(Boolean(payload.isFeatured));
-    setIsNew(Boolean(payload.isNew));
     setProductImages(payload.productImages ?? []);
     setProductDefaults(payload.productDefaults ?? {});
     if (payload.weightUnit) setWeightUnit(payload.weightUnit);
@@ -726,8 +716,6 @@ export function ProductFormShared({
       productDescription: existingProduct?.productDescription ?? "",
       highlights: existingProduct?.highlights ?? "",
       tags: existingProduct?.tags ?? "",
-      isFeatured: existingProduct?.isFeatured ?? false,
-      isNew: existingProduct?.isNew ?? false,
       isHidden: existingProduct?.isHidden ?? false,
       darazId: existingProduct?.daraz_id ? String(existingProduct.daraz_id) : "",
       options: existingProduct?.options ?? [],
@@ -743,7 +731,7 @@ export function ProductFormShared({
 
   const currentSnapshot = buildSnapshot({
     name, slug, categoryId, productDescription, highlights, tags,
-    isFeatured, isNew, isHidden, darazId, options, productImages, productDefaults,
+    isHidden, darazId, options, productImages, productDefaults,
     variantDataMap, variantImagesMap, weightUnit, dimensionUnit, dimensionsAtVariantLevel,
   });
 
@@ -826,8 +814,6 @@ export function ProductFormShared({
           weight_unit: weightUnit,
           dimension_unit: dimensionUnit,
           dimensions_at_variant_level: dimensionsOnVariantTable,
-          is_featured: isFeatured,
-          is_new: isNew,
           hidden: isHidden,
           product_images: productImages.filter(Boolean).map((image_url, i) => ({ image_url, sort_order: i })),
           product_options: options
@@ -868,7 +854,7 @@ export function ProductFormShared({
           categoryId: categoryId ? Number(categoryId) : null,
           productDescription, highlights,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean),
-          isFeatured, isNew, isHidden, options, variants,
+          isHidden, options, variants,
           productImages: productImages.filter(Boolean),
           keptProductImageUrls: originalImageUrlsRef.current.filter(url => productImages.includes(url)),
           price: productDefaultsValues.price,
@@ -896,7 +882,7 @@ export function ProductFormShared({
           categoryId: categoryId ? Number(categoryId) : null,
           productDescription, highlights,
           tags: tags.split(",").map(t => t.trim()).filter(Boolean),
-          isFeatured, isNew, isHidden, options, variants,
+          isHidden, options, variants,
           productImages: productImages.filter(Boolean),
           price: productDefaultsValues.price,
           specialPrice: productDefaultsValues.specialPrice,
@@ -1087,14 +1073,6 @@ export function ProductFormShared({
             </Field>
             <Field label="Flags">
               <div className="flex gap-8">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <Switch checked={isFeatured} onCheckedChange={setIsFeatured} />
-                  <span className="text-sm text-foreground">Featured</span>
-                </label>
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <Switch checked={isNew} onCheckedChange={setIsNew} />
-                  <span className="text-sm text-foreground">New Arrival</span>
-                </label>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <Switch checked={isHidden} onCheckedChange={setIsHidden} />
                   <span className="text-sm text-foreground">Hidden</span>

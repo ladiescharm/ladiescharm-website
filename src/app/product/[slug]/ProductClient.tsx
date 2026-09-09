@@ -1,5 +1,5 @@
 "use client";
-import { formatPrice } from "@/lib/utils";
+import { formatPrice, isNewArrival } from "@/lib/utils";
 import { resolveColorName, toPastel } from "@/lib/colors";
 import { getProxiedImageUrl } from "@/lib/image-loader";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -673,7 +673,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
               {/* Badges */}
               <div className="absolute top-3 left-3 sm:top-4 sm:left-4 flex flex-col gap-1.5 sm:gap-2">
-                {product.is_new && (
+                {isNewArrival(product.created_at) && (
                   <Badge className="bg-velvet text-white border-0 text-[10px] sm:text-xs">
                     New
                   </Badge>

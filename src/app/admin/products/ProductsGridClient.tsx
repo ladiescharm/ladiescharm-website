@@ -48,8 +48,6 @@ export interface ProductRow {
   description: string;
   highlights: string;
   tagsString: string;
-  is_featured: boolean;
-  is_new: boolean;
   hidden: boolean;
   status_label: string;
   status_tone: string;
@@ -289,8 +287,6 @@ export function ProductsGridClient({
         if (row.description !== before.description) patch.product_description = row.description;
         if (row.highlights !== before.highlights) patch.highlights = row.highlights;
         if (row.tagsString !== before.tagsString) patch.tags = row.tagsString;
-        if (row.is_featured !== before.is_featured) patch.is_featured = row.is_featured;
-        if (row.is_new !== before.is_new) patch.is_new = row.is_new;
         if (row.hidden !== before.hidden) patch.hidden = row.hidden;
 
         if (Object.keys(patch).length === 0) continue;
@@ -407,20 +403,6 @@ export function ProductsGridClient({
         meta: { label: "Tags", cell: { variant: "short-text" } },
         filterFn,
         size: 180,
-      },
-      {
-        accessorKey: "is_featured",
-        header: "Featured",
-        meta: { label: "Featured", cell: { variant: "checkbox" } },
-        filterFn,
-        size: 95,
-      },
-      {
-        accessorKey: "is_new",
-        header: "New",
-        meta: { label: "New", cell: { variant: "checkbox" } },
-        filterFn,
-        size: 80,
       },
       {
         accessorKey: "hidden",

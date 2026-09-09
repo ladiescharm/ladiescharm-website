@@ -180,9 +180,6 @@ export async function renderProductPreviewImage(opts: {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
           <div style={{ fontFamily: "serif", fontStyle: "italic", fontSize: 28, color: "#8B3A62" }}>Ladies Charm</div>
           <div style={{ display: "flex", gap: 8 }}>
-            {d.is_new === true && (
-              <div style={{ backgroundColor: "#e7f4ea", color: "#1c7c36", borderRadius: 999, padding: "6px 14px", fontSize: 13, fontWeight: 700 }}>NEW</div>
-            )}
             <div
               style={{
                 backgroundColor: "#D4728C",

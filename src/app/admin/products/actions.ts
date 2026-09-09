@@ -46,8 +46,6 @@ export interface ProductFieldsInput {
   productDescription: Product["product_description"];
   highlights: string;
   tags: string[];
-  isFeatured: boolean;
-  isNew: boolean;
   isHidden: boolean;
   darazId?: number | null;
   options: OptionInput[];
@@ -108,8 +106,6 @@ export async function createProduct(input: CreateProductInput) {
       product_description: input.productDescription || null,
       highlights: input.highlights || null,
       tags: input.tags.length ? input.tags : null,
-      is_featured: input.isFeatured,
-      is_new: input.isNew,
       hidden: input.isHidden,
       daraz_id: input.darazId ?? null,
       price: input.price ?? 0,
@@ -250,8 +246,6 @@ export async function updateProduct(input: UpdateProductInput) {
       product_description: input.productDescription || null,
       highlights: input.highlights || null,
       tags: input.tags.length ? input.tags : null,
-      is_featured: input.isFeatured,
-      is_new: input.isNew,
       hidden: input.isHidden,
       daraz_id: input.darazId ?? null,
       price: input.price ?? 0,
@@ -552,7 +546,7 @@ export async function getAdminProductForEdit(productId: number) {
     .from("products")
     .select(`
       id, name, slug, category_id, product_description, highlights, tags,
-      is_featured, is_new, hidden, daraz_id, price, special_price, weight, length, width, height,
+      hidden, daraz_id, price, special_price, weight, length, width, height,
       stock, sku, weight_unit, dimension_unit, dimensions_at_variant_level,
       product_images(image_url, sort_order),
       product_options(
@@ -608,8 +602,6 @@ export interface ProductCellPatch {
   product_description?: string;
   highlights?: string;
   tags?: string;
-  is_featured?: boolean;
-  is_new?: boolean;
   hidden?: boolean;
 }
 
@@ -681,8 +673,6 @@ export async function updateProductCells(productId: number, patch: ProductCellPa
     updates.stock = stock;
   }
 
-  if (patch.is_featured !== undefined) updates.is_featured = patch.is_featured;
-  if (patch.is_new !== undefined) updates.is_new = patch.is_new;
   if (patch.hidden !== undefined) updates.hidden = patch.hidden;
 
   if (Object.keys(updates).length === 0) return { success: true };

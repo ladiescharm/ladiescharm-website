@@ -152,16 +152,14 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-// /shop ("all" slug) default order: featured first, then new arrivals
-// (minus any that already appeared as featured), then everything else in
-// random order. Each product appears exactly once.
+// /shop ("all" slug) default order: best sellers (products.sales_count) first,
+// then everything else in random order. Each product appears exactly once.
 function curatedOrder(products: Product[]): Product[] {
-  const featured = products.filter(p => p.is_featured);
-  const used = new Set(featured.map(p => p.id));
-  const newcomer = products.filter(p => p.is_new && !used.has(p.id));
-  newcomer.forEach(p => used.add(p.id));
-  const rest = shuffle(products.filter(p => !used.has(p.id)));
-  return [...featured, ...newcomer, ...rest];
+  const sorted = [...products].sort((a, b) => b.salesCount - a.salesCount);
+  const cut = sorted.findIndex((p) => p.salesCount <= 0);
+  const top = cut < 0 ? sorted : sorted.slice(0, cut);
+  const rest = shuffle(cut < 0 ? [] : sorted.slice(cut));
+  return [...top, ...rest];
 }
 
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
@@ -245,9 +243,9 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     products = products.filter((p) => p.price <= parsedMaxPrice);
   }
 
-  // /shop ("all" slug) default order: featured first, then new arrivals,
-  // then everything else in random order. An explicit sort later overrides
-  // this; search keeps the relative order of the matched set.
+  // /shop ("all" slug) default order: best sellers first, then everything
+  // else in random order. An explicit sort later overrides this; search keeps
+  // the relative order of the matched set.
   if (isAllProducts) {
     products = curatedOrder(products);
   }

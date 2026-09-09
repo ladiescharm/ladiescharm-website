@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatPrice, cn } from "@/lib/utils";
+import { formatPrice, cn, isNewArrival } from "@/lib/utils";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
 import type { Product } from "@/lib/types";
@@ -103,7 +103,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview }: P
 
         {/* Badges */}
         <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-col gap-0.5 sm:gap-1.5 z-10">
-          {product.is_new && (
+          {isNewArrival(product.created_at) && (
             <Badge className="h-3.5 sm:h-5 bg-velvet text-white text-[8px] sm:text-[10px] font-semibold tracking-wide uppercase px-1 sm:px-2 py-0 sm:py-0.5 rounded-full border-0">
               New
             </Badge>

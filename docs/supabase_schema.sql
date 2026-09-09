@@ -75,8 +75,6 @@ create table public.products (
   weight_unit public.weight_unit not null default 'kg',
   dimension_unit public.dimension_unit not null default 'cm',
   dimensions_at_variant_level boolean not null default false,
-  is_featured boolean not null default false,
-  is_new boolean not null default false,
   hidden boolean not null default false,
   sales_count integer not null default 0,
   tags text[] null,

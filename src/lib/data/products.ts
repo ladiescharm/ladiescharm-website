@@ -2,6 +2,7 @@ import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { cookies } from "next/headers";
 import { Product, ProductVariant, CustomizationOption } from "@/lib/types";
+import { NEW_ARRIVAL_WINDOW_MS } from "../utils";
 
 // ─── Exact DB row shapes (mirrors supabase_schema.sql) ──────────────────────
 
@@ -78,8 +79,6 @@ export interface DbProduct {
   dimensions_at_variant_level: boolean;
   stock: number | null;
   sku: string | null;
-  is_featured: boolean;
-  is_new: boolean;
   hidden: boolean;
   sales_count: number | null;
   tags: string[] | null;
@@ -111,8 +110,6 @@ export const PRODUCT_SELECT = [
   "dimensions_at_variant_level",
   "stock",
   "sku",
-  "is_featured",
-  "is_new",
   "hidden",
   "sales_count",
   "tags",
@@ -242,8 +239,6 @@ export function mapProduct(row: DbProduct): Product {
     categorySlug: row.categories?.slug,
     categoryName: row.categories?.name,
     images: Array.from(new Set(images)),
-    is_featured: row.is_featured,
-    is_new: row.is_new,
     hidden: row.hidden,
     inStock,
     stockQuantity: totalStock,
@@ -289,25 +284,27 @@ export async function getProductsByIds(ids: number[]): Promise<Product[]> {
 }
 
 
-export async function getFeaturedProducts(): Promise<Product[]> {
+export async function getFeaturedProducts(limit = 8): Promise<Product[]> {
   const supabase = await getClient();
   const { data, error } = await supabase
     .from("products")
     .select(PRODUCT_SELECT)
     .eq("hidden", false)
-    .eq("is_featured", true);
+    .order("sales_count", { ascending: false })
+    .limit(limit);
 
   if (error) { console.error("getFeaturedProducts:", error.message); return []; }
   return (data as unknown as DbProduct[]).map(mapProduct);
 }
 
-export async function getNewArrivals(limit = 10): Promise<Product[]> {
+export async function getNewArrivals(limit = 20): Promise<Product[]> {
+  const newCutoff = new Date(Date.now() - NEW_ARRIVAL_WINDOW_MS).toISOString();
   const supabase = await getClient();
   const { data, error } = await supabase
     .from("products")
     .select(PRODUCT_SELECT)
     .eq("hidden", false)
-    .eq("is_new", true)
+    .gte("created_at", newCutoff)
     .order("created_at", { ascending: false })
     .limit(limit);
 

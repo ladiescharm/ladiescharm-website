@@ -19,8 +19,6 @@ const RESPONSE_SCHEMA = {
       description: "Short plain-text bullet points, no HTML tags",
     },
     tags: { type: "array", items: { type: "string" } },
-    isFeatured: { type: "boolean" },
-    isNew: { type: "boolean" },
     options: {
       type: "array",
       description: "Variant option groups such as Color or Size. Empty if the product has no variants.",
@@ -155,8 +153,6 @@ function normalizeGeneratedProduct(parsed: any) {
     productDescription: String(parsed?.productDescription ?? ""),
     highlights: Array.isArray(parsed?.highlights) ? parsed.highlights.map(String) : [],
     tags: Array.isArray(parsed?.tags) ? parsed.tags.map(String) : [],
-    isFeatured: Boolean(parsed?.isFeatured),
-    isNew: Boolean(parsed?.isNew),
     productImages: [] as string[], // AI never invents URLs — left for manual upload
     productDefaults: {
       price: parsed?.productDefaults?.price != null ? Number(parsed.productDefaults.price) : undefined,

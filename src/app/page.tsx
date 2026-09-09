@@ -228,7 +228,7 @@ export default async function Home() {
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
-            {newArrivals.slice(0, 8).map((product) => (
+            {newArrivals.map((product) => (
               <ProductCard key={product.id} product={product} reviewSummary={reviewSummaries.get(product.id)} />
             ))}
           </div>
