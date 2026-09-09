@@ -155,6 +155,8 @@ function DataGridRowImpl<TData>({
   measureElement,
   rowMapRef,
   rowHeight,
+  columnVisibility: _columnVisibility,
+  columnPinning: _columnPinning,
   focusedCell,
   editingCell,
   cellSelectionKeys,

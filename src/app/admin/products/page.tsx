@@ -1,16 +1,19 @@
 import { getAdminProducts } from "./actions";
 import { getAdminCategoriesDetailed } from "../categories/actions";
+import { getDarazAskChannelSetting } from "../actions";
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DarazSyncAllButton } from "./DarazSyncAllButton";
+import { DarazSyncModalButton } from "./DarazSyncModal";
 import { ProductsGridClient, type ProductRow } from "./ProductsGridClient";
 import { deriveStatus } from "@/lib/product-status";
 
 export default async function AdminProductsPage() {
-  const [{ products, error }, categoriesResult] = await Promise.all([
+  const [{ products, error }, categoriesResult, darazChannel] = await Promise.all([
     getAdminProducts(),
     getAdminCategoriesDetailed(),
+    getDarazAskChannelSetting(),
   ]);
   const categories = categoriesResult.categories ?? [];
 
@@ -70,7 +73,7 @@ export default async function AdminProductsPage() {
                 Add Product
               </Link>
             </Button>
-            <DarazSyncAllButton />
+            {darazChannel === "web" ? <DarazSyncModalButton /> : <DarazSyncAllButton />}
           </>
         }
       />

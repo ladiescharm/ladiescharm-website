@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { adjustStockForOrderItems } from "@/lib/stock";
+import type { DarazChannel } from "@/lib/types";
 import { sendOrderDeliveredEmail, sendOrderShippedEmail } from "@/lib/email/send";
 import {
   DEFAULT_SHIPPING_CONFIG,
@@ -343,6 +344,52 @@ export async function setAnnouncementConfig(config: AnnouncementConfig) {
   revalidatePath("/admin/settings");
   revalidatePath("/");
   return { success: true, config: merged };
+}
+
+export type DarazAskChannel = DarazChannel;
+
+const DARAZ_ASK_CHANNEL_KEY = "daraz_ask_channel";
+
+/**
+ * Where newly discovered Daraz products get their "ask": the WhatsApp
+ * quote-reply flow, or the in-app sync modal (web). Default whatsapp.
+ */
+export async function getDarazAskChannelSetting(): Promise<DarazAskChannel> {
+  const admin = createAdminClient();
+  try {
+    const { data, error } = await admin
+      .from("store_settings")
+      .select("value")
+      .eq("key", DARAZ_ASK_CHANNEL_KEY)
+      .single();
+    if (error || !data) return "whatsapp";
+    return data.value === "web" ? "web" : "whatsapp";
+  } catch {
+    return "whatsapp";
+  }
+}
+
+/** Admin-only write — see GeneralSettingsClient in /admin/settings. */
+export async function setDarazAskChannelSetting(channel: DarazAskChannel) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { error } = await admin
+    .from("store_settings")
+    .upsert({
+      key: DARAZ_ASK_CHANNEL_KEY,
+      value: channel,
+      updated_at: new Date().toISOString(),
+    });
+
+  if (error) {
+    console.error("Failed to update daraz_ask_channel setting:", error);
+    return { error: error.message };
+  }
+
+  revalidatePath("/admin/settings");
+  revalidatePath("/admin/products");
+  return { success: true, channel };
 }
 
 // ── Orders ────────────────────────────────────────────────────────────────────

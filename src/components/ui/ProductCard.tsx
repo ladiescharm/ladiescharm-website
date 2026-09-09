@@ -18,9 +18,15 @@ import { getProxiedImageUrl } from "@/lib/image-loader";
 interface ProductCardProps {
   product: Product;
   reviewSummary?: { average: number; count: number };
+  /** Override the card's link target (e.g. an admin draft preview). */
+  href?: string;
+  /** Open the card link in a new tab. */
+  target?: string;
+  /** Hide storefront-only overlays (wishlist / add-to-cart / admin links) — for not-yet-listed drafts. */
+  preview?: boolean;
 }
 
-export function ProductCard({ product, reviewSummary }: ProductCardProps) {
+export function ProductCard({ product, reviewSummary, href, target, preview }: ProductCardProps) {
   const hasDiscount =
     product.compareAtPrice && product.compareAtPrice > product.price;
   const discountPercent = hasDiscount
@@ -68,7 +74,9 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
       onMouseLeave={() => setPreviewImage(undefined)}
     >
       <Link
-        href={`/product/${product.slug}`}
+        href={href ?? `/product/${product.slug}`}
+        target={target}
+        {...(target ? { rel: "noopener noreferrer" } : {})}
         className="block outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-xl"
         id={`product-card-${product.slug}`}
       >
@@ -161,7 +169,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
                 <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>
             )}
-            {!needsVariant && (
+            {!needsVariant && !preview && (
               <AddToCartButton
                 product={product}
                 className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 bg-card shadow-sm ring-1 ring-charcoal/5 hover:bg-primary hover:text-white rounded-full"
@@ -217,6 +225,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
     </Link>
 
     {/* Overlay controls — siblings of the card link so no nested <a> */}
+    {!preview && (
     <div className="absolute top-1.5 right-1.5 sm:top-2 sm:right-2 z-10 flex flex-col items-end gap-1.5 sm:gap-2">
       <WishlistButton
         product={product}
@@ -231,6 +240,7 @@ export function ProductCard({ product, reviewSummary }: ProductCardProps) {
         className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-card shadow-sm ring-1 ring-charcoal/5 hover:bg-muted transition-colors"
       />
     </div>
+    )}
     </div>
   );
 }

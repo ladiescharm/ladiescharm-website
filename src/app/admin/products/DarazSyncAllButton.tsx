@@ -6,14 +6,22 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Loader2, RefreshCw } from "lucide-react";
 
-type SseEvent = {
-  type: "step_start" | "step_progress" | "step_complete" | "done" | "error";
+export type SseEvent = {
+  type: "step_start" | "step_progress" | "step_complete" | "done" | "error" | "product" | "stock_change" | "removal";
   step?: number;
   message?: string;
   progress?: number;
+  darazId?: string;
+  status?: string;
+  previewPng?: string | null;
+  name?: string | null;
+  from?: number;
+  to?: number;
+  listed?: boolean;
+  product?: Record<string, unknown> | null;
 };
 
-async function streamSse(url: string, onEvent: (e: SseEvent) => void) {
+export async function streamSse(url: string, onEvent: (e: SseEvent) => void) {
   const res = await fetch(url, { method: "POST" });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   const reader = res.body!.getReader();
@@ -32,9 +40,18 @@ async function streamSse(url: string, onEvent: (e: SseEvent) => void) {
       try {
         const e = JSON.parse(line.slice(6)) as SseEvent & { data?: Record<string, unknown> };
         if (e.type === "done") doneData = e.data ?? null;
+        else if (e.type === "error") throw new Error(e.message ?? "Daraz sync failed");
         else onEvent(e);
-      } catch {}
+      } catch (err) {
+        if (err instanceof SyntaxError) continue;
+        throw err;
+      }
     }
+  }
+  // No 'done' means the server died / timed out (Vercel limit) mid-stream —
+  // surface it so the client knows results are partial.
+  if (!doneData) {
+    throw new Error("Sync stopped before finishing — the server may have timed out. Results below are partial.");
   }
   return doneData;
 }

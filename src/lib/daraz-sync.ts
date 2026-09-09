@@ -6,6 +6,14 @@ import {
   type DarazSkuSummary,
 } from "@/lib/daraz";
 import { DESCRIPTION_RULES, HIGHLIGHTS_RULES, TAGS_RULES } from "@/lib/ai/listing-rules";
+import slugify from "slugify";
+import { generateSkuFromTitle } from "@/lib/sku";
+import type { CustomizationOption, DarazChannel, DimensionUnit, Product, ProductVariant } from "@/lib/types";
+import {
+  writeProductOptionsAndVariants,
+  type DraftOption,
+  type DraftVariant,
+} from "@/lib/product-variants";
 
 // Shared helpers for the Daraz → WhatsApp → AI listing pipeline.
 
@@ -111,6 +119,12 @@ export async function saveDarazDraft(darazId: string, product: Record<string, un
 
 export function whatsappConfigured(): boolean {
   return Boolean(WHATSAPP_API_URL && WHATSAPP_API_USER && WHATSAPP_API_PASS && WHATSAPP_DEVICE_ID);
+}
+
+/** Encode a preview screenshot buffer as a data: URL for JSON/SSE responses. */
+export function pngDataUrl(buf: Buffer | null | undefined): string | null {
+  if (!buf || buf.length === 0) return null;
+  return `data:image/png;base64,${buf.toString("base64")}`;
 }
 
 
@@ -263,8 +277,8 @@ async function getPendingDarazRows(): Promise<Map<string, Record<string, unknown
   return new Map((data ?? []).map((r) => [String(r.daraz_id), (r.draft as Record<string, unknown>) ?? null]));
 }
 
-/** Ask delivered to at least one admin number — stop retrying it on future syncs. */
-async function markDarazAsked(darazId: string) {
+/* Ask delivered (WhatsApp or web first ask) — stop retrying it on future syncs. */
+export async function markDarazAsked(darazId: string) {
   const admin = createAdminClient();
   const { error } = await admin
     .from("daraz_ids")
@@ -395,6 +409,187 @@ export function buildWebsiteDraft(detail: DarazProductSummary): Record<string, u
   };
 }
 
+/**
+ * Map a saved draft (+ Daraz detail) onto the storefront Product shape so a
+ * not-yet-listed product can be previewed as a real ProductCard / ProductClient.
+ * Anything the draft leaves blank is backfilled from the Daraz summary.
+ * Placeholder negative ids — the product is not on the site yet.
+ */
+export function buildDraftProduct(
+  draft: Record<string, unknown>,
+  detail: DarazProductSummary,
+  categories?: { id: number; name: string; slug: string }[]
+): Product {
+  const num = (x: unknown): number | null => {
+    const n = Number(x);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  const draftOptions = Array.isArray(draft.product_options)
+    ? (draft.product_options as DraftOption[])
+    : [];
+  const draftVariants = Array.isArray(draft.product_variants)
+    ? (draft.product_variants as DraftVariant[])
+    : [];
+
+  // A draft that was manually edited to have NO options/variants means the
+  // product is genuinely single-SKU — trust it and skip the SKU fallback.
+  const variantsExplicitlyCleared =
+    Array.isArray(draft.product_options) && Array.isArray(draft.product_variants);
+
+  // Options/variants missing from the draft come straight from the SKUs.
+  const fallbackOptions: DraftOption[] =
+    detail.skus.length > 1 && !variantsExplicitlyCleared
+      ? [
+          {
+            name: "Variant",
+            has_images: detail.skus.some((s) => s.images.length > 0),
+            product_option_values: Array.from(
+              new Set(detail.skus.map((s) => Object.values(s.options).filter(Boolean).join(",") || s.seller_sku || ""))
+            )
+              .filter(Boolean)
+              .map((value) => ({ value })),
+          },
+        ]
+      : [];
+  const fallbackVariants: DraftVariant[] = variantsExplicitlyCleared
+    ? []
+    : detail.skus.map((s) => ({
+        price: s.price,
+        special_price: s.special_price,
+        stock: s.stock,
+        sku: s.seller_sku,
+        variant_options: Object.entries(s.options)
+          .filter(([, v]) => v)
+          .map(([name, value]) => ({ name, value })),
+        variant_images: s.images.map((image_url, sort_order) => ({ image_url, sort_order })),
+      }));
+
+  const options = draftOptions.length > 0 ? draftOptions : fallbackOptions;
+  const variants = draftVariants.length > 0 ? draftVariants : fallbackVariants;
+
+  const images = Array.isArray(draft.product_images)
+    ? (draft.product_images as Array<{ image_url?: unknown }>)
+        .map((i) => String(i?.image_url ?? ""))
+        .filter(Boolean)
+    : detail.images;
+
+  let minPrice = Infinity;
+  let compareAtPrice: number | undefined;
+  let totalStock = 0;
+  let baseSku = "";
+  const webVariants: ProductVariant[] = variants.map((v, i) => {
+    const vPrice = num(v.price) ?? 0;
+    const vSpecial = num(v.special_price);
+    const effective = vSpecial ?? vPrice;
+    if (effective < minPrice) {
+      minPrice = effective;
+      if (vSpecial !== null && vSpecial !== undefined && vSpecial !== 0 && vSpecial < vPrice) {
+        compareAtPrice = vPrice;
+      } else {
+        compareAtPrice = undefined;
+      }
+    }
+    totalStock += num(v.stock) ?? 0;
+    const vSku = String(v.sku ?? "").trim() || (baseSku ? baseSku : "");
+    if (!baseSku) baseSku = vSku;
+    const vOpts = Array.isArray(v.variant_options)
+      ? (v.variant_options as Array<{ name?: unknown; value?: unknown }>)
+          .map((o) => [String(o.name ?? "").trim(), String(o.value ?? "").trim()] as const)
+          .filter(([n, val]) => n && val)
+      : [];
+    const optionsMap: Record<string, string> = {};
+    for (const [n, val] of vOpts) optionsMap[n] = val;
+    return {
+      id: -(Number(draft.daraz_id ?? detail.item_id) * 1000 + i + 1),
+      product_id: -Number(draft.daraz_id ?? detail.item_id),
+      price: vPrice,
+      special_price: vSpecial,
+      weight: num(v.weight),
+      weight_unit: (v.weight_unit as string) === "g" ? "g" : "kg",
+      length: num(v.length),
+      width: num(v.width),
+      height: num(v.height),
+      dimension_unit: (v.dimension_unit as DimensionUnit) ?? "cm",
+      stock: num(v.stock) ?? 0,
+      sku: vSku,
+      options: optionsMap,
+      images: Array.isArray(v.variant_images)
+        ? (v.variant_images as Array<{ image_url?: unknown }>)
+            .map((i) => String(i?.image_url ?? ""))
+            .filter(Boolean)
+        : [],
+    };
+  });
+
+  // No variants at all — mirror the single-SKU fallback used by mapProduct.
+  if (webVariants.length === 0) {
+    const price = num(draft.price) ?? detail.price ?? 0;
+    const special = num(draft.special_price);
+    minPrice = special !== null && special !== undefined && special > 0 && special < price ? special : price;
+    if (special !== null && special !== undefined && special > 0 && special < price) {
+      compareAtPrice = price;
+    }
+    totalStock = num(draft.stock) ?? detail.stock ?? 0;
+    baseSku = String(draft.sku ?? detail.sku ?? "").trim();
+  }
+  if (minPrice === Infinity) minPrice = 0;
+
+  const categoryId = num(draft.category_id) ?? (detail.category_id != null ? Number(detail.category_id) : null);
+  const category = (categories ?? []).find((c) => c.id === categoryId);
+
+  const customizations: CustomizationOption[] = options.map((opt) => ({
+    type: (String(opt.name ?? "Variant").trim().toLowerCase() || "variant") as CustomizationOption["type"],
+    label: String(opt.name ?? "Variant").trim() || "Variant",
+    isRequired: true,
+    hasImages: opt.has_images === true,
+    options: (Array.isArray(opt.product_option_values)
+      ? (opt.product_option_values as Array<{ value?: unknown }>)
+      : []
+    )
+      .map((v) => String(v.value ?? "").trim())
+      .filter(Boolean)
+      .map((value) => ({ value, label: value })),
+  }));
+
+  const dims = draft;
+  const weight = num(dims.weight);
+  const dimsSource = detail.skus[0] ?? null;
+
+  return {
+    id: -Number(draft.daraz_id ?? detail.item_id),
+    name: String(draft.name ?? detail.name_en ?? "Untitled draft"),
+    slug: `daraz-${draft.daraz_id ?? detail.item_id}`,
+    product_description: String(draft.product_description ?? detail.description_en ?? detail.short_description_en ?? "").trim() || null,
+    highlights: typeof draft.highlights === "string" && draft.highlights.trim() ? draft.highlights : null,
+    price: minPrice,
+    special_price: num(draft.special_price) ?? detail.special_price,
+    weight: weight != null ? weight : dimsSource?.weight ?? null,
+    weight_unit: (dims.weight_unit as string) === "g" ? "g" : "kg",
+    length: num(dims.length) ?? dimsSource?.length ?? null,
+    width: num(dims.width) ?? dimsSource?.width ?? null,
+    height: num(dims.height) ?? dimsSource?.height ?? null,
+    dimension_unit: (dims.dimension_unit as DimensionUnit) ?? "cm",
+    dimensions_at_variant_level: draft.dimensions_at_variant_level === true,
+    compareAtPrice,
+    daraz_id: Number(draft.daraz_id ?? detail.item_id),
+    category_id: category?.id ?? null,
+    categorySlug: category?.slug,
+    categoryName: category?.name,
+    images: Array.from(new Set(images)),
+    is_featured: false,
+    is_new: false,
+    hidden: false,
+    inStock: totalStock > 0,
+    stockQuantity: totalStock,
+    sku: baseSku || detail.sku || "",
+    salesCount: 0,
+    tags: Array.isArray(draft.tags) ? (draft.tags as unknown[]).map(String).filter(Boolean) : [],
+    customizations,
+    variants: webVariants,
+  };
+}
+
 /** Caption text shared by the real sync ask and the playground test ask. */
 export function newProductAskCaption(darazId: string, detail: DarazProductSummary): string {
   return [
@@ -487,6 +682,8 @@ export async function sendWhatsAppImage(
   }
 }
 
+export type MessageChannel = DarazChannel;
+
 export async function recordMessage(m: {
   direction: "in" | "out";
   phone: string;
@@ -494,6 +691,7 @@ export async function recordMessage(m: {
   waMessageId?: string | null;
   replyToWaMessageId?: string | null;
   darazId?: string | number | null;
+  channel?: MessageChannel;
 }) {
   const admin = createAdminClient();
   const { error } = await admin.from("daraz_messages").upsert(
@@ -504,6 +702,7 @@ export async function recordMessage(m: {
       body: m.body,
       reply_to_wa_message_id: m.replyToWaMessageId ?? null,
       daraz_id: m.darazId != null ? Number(m.darazId) : null,
+      channel: m.channel ?? "whatsapp",
     },
     { onConflict: "wa_message_id", ignoreDuplicates: true }
   );
@@ -521,6 +720,7 @@ export async function recordInboundMessage(m: {
   waMessageId?: string | null;
   replyToWaMessageId?: string | null;
   darazId?: string | number | null;
+  channel?: MessageChannel;
 }): Promise<boolean> {
   const admin = createAdminClient();
   const { error } = await admin.from("daraz_messages").insert({
@@ -530,6 +730,7 @@ export async function recordInboundMessage(m: {
     body: m.body,
     reply_to_wa_message_id: m.replyToWaMessageId ?? null,
     daraz_id: m.darazId != null ? Number(m.darazId) : null,
+    channel: m.channel ?? "whatsapp",
   });
   if (!error) return true;
   // 23505 = unique_violation → this exact message was already processed.
@@ -741,4 +942,368 @@ export async function syncListedProductStock(
     `[Daraz Stock] synced ${result.checked} linked product(s): ${result.updated.length} updated, ${result.not_in_catalog.length} not in catalog`
   );
   return result;
+}
+
+// ---------------------------------------------------------------------------
+// Web channel — shared assistant logic (also used by the WhatsApp webhook)
+// ---------------------------------------------------------------------------
+
+const GEMINI_MODEL = process.env.GEMINI_API_MODEL;
+const GEMINI_KEY = process.env.GEMINI_API_KEY;
+
+/** Raw Gemini generateContent call — same one the WhatsApp webhook used. */
+export async function generateGeminiText(systemPrompt: string): Promise<string> {
+  if (!GEMINI_MODEL || !GEMINI_KEY) throw new Error("Gemini env vars not configured");
+  const res = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent?key=${GEMINI_KEY}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        systemInstruction: { parts: [{ text: systemPrompt }] },
+        contents: [{ role: "user", parts: [{ text: "Continue the conversation per the rules." }] }],
+        generationConfig: { temperature: 0.4, responseMimeType: "application/json" },
+      }),
+      signal: AbortSignal.timeout(60_000),
+    }
+  );
+  if (!res.ok) throw new Error(`Gemini failed (${res.status}): ${(await res.text()).slice(0, 300)}`);
+  const json = await res.json();
+  return json.candidates?.[0]?.content?.parts?.map((p: { text?: string }) => p.text ?? "").join("") ?? "";
+}
+
+/** Web conversation history for one product — all channel='web' rows, oldest first. */
+export async function getWebReplyChain(
+  darazId: string
+): Promise<Array<{ direction: string; body: string; created_at: string }>> {
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("daraz_messages")
+    .select("direction, body, created_at")
+    .eq("daraz_id", Number(darazId))
+    .eq("channel", "web")
+    .order("created_at", { ascending: true })
+    .limit(50);
+  return (data ?? []).map(({ direction, body, created_at }) => ({ direction, body, created_at }));
+}
+
+/** The AI sometimes drops or empties images in its product JSON — never let a saved draft or listing lose them. */
+export function ensureImages(
+  product: Record<string, unknown>,
+  detail: DarazProductSummary
+): Record<string, unknown> {
+  const fromProductImages = Array.isArray(product.product_images)
+    ? (product.product_images as Array<{ image_url?: unknown }>)
+        .map((i) => String(i?.image_url ?? ""))
+        .filter((u) => /^https?:\/\//i.test(u))
+    : [];
+  const fromFlat = Array.isArray(product.images)
+    ? (product.images as unknown[]).map(String).filter((u) => /^https?:\/\//i.test(u))
+    : [];
+  const urls = fromProductImages.length > 0 ? fromProductImages : fromFlat.length > 0 ? fromFlat : detail.images;
+  const out = { ...product, product_images: urls.map((image_url, i) => ({ image_url, sort_order: i })) };
+  delete (out as Record<string, unknown>).images;
+  return out;
+}
+
+/**
+ * One AI verdict turn. Builds the same system prompt the WhatsApp webhook
+ * used and returns the parsed JSON verdict — channel-agnostic, so both the
+ * web and WhatsApp flows share one prompt/rules source of truth.
+ */
+export async function evaluateAssistantTurn(args: {
+  darazId: string;
+  detail: DarazProductSummary;
+  isFirstTurn: boolean;
+  currentDraft: Record<string, unknown>;
+  categoryList: string;
+  transcript: string;
+  adminText: string;
+}): Promise<{
+  message?: string;
+  product?: Record<string, unknown> | null;
+  ready_to_list?: boolean;
+  discard?: boolean;
+} | null> {
+  const { detail, isFirstTurn, currentDraft, categoryList, transcript, adminText } = args;
+  const systemPrompt = `You are the listing assistant for ladiescharm.com (a Pakistani jewelry/beads/crafts store).
+A new product was found on the seller's Daraz store. Your job: agree on a website version of it with the admin, then list it.
+
+DARAZ PRODUCT DATA (source of truth on the first turn):
+${JSON.stringify(detail)}
+
+CURRENT DRAFT — the complete website-shaped listing (on the first turn it is pre-filled straight from DARAZ PRODUCT DATA; copy fields are still null):
+${JSON.stringify(currentDraft)}
+
+WEBSITE CATEGORIES (category_id MUST be one of these ids — the Daraz category id is NOT valid on the website; pick the closest match or null):
+${categoryList}
+
+DRAFT SHAPE: name, product_description, highlights, tags[], category_id, price, special_price, stock, sku, weight/length/width/height, weight_unit, dimension_unit, dimensions_at_variant_level, product_images[{image_url,sort_order}], product_options[{name,has_images,product_option_values[{value}]}], product_variants[{price,special_price,weight,length,width,height,stock,sku,variant_options[{name,value}],variant_images[{image_url,sort_order}]}]
+
+TURN RULES:
+- FIRST TURN (${isFirstTurn ? "this IS the first turn" : "not the first turn"}): fill ONLY product_description, highlights, tags, category_id per COPY RULES below. Everything else (name, prices, stock, skus, images, variants with their weights/dimensions) is already correct — pass it through UNCHANGED.
+- LATER TURNS: the admin owns the draft. Apply EXACTLY every change they request to ANY field — title, price, stock, sku, variant prices/stock/skus, images, category, tags, highlights, description. Fields they did not mention keep their CURRENT DRAFT values. If they ask to add/remove/rename a variant, edit product_variants and product_options accordingly.
+- ALWAYS return the COMPLETE updated draft object in "product" — never a partial diff.
+
+COPY RULES — used ONLY on the first turn for description/highlights/tags/category:
+${DESCRIPTION_RULES}
+${HIGHLIGHTS_RULES}
+${TAGS_RULES}
+- category_id: MUST be a WEBSITE CATEGORIES id above, never the Daraz category id. Plain ASCII output everywhere.
+
+CONVERSATION SO FAR:
+${transcript || "(you just sent the first ask)"}
+NEWEST ADMIN MESSAGE: ${adminText}
+
+RULES:
+- Reply with STRICT JSON only: {"message": "<text to send>", "product": <object|null>, "ready_to_list": <bool>, "discard": <bool>}
+- The admin may say "discard"/"don't list": then set discard=true, ready_to_list=false, product=null, and confirm in "message".
+- MESSAGE LENGTH — NEVER paste the product listing (name/price/description/highlights) into "message"; the app attaches the full draft as a preview PNG automatically:
+  - Admin requested changes: apply them to the draft, set ready_to_list=false. "message" = 1-2 lines: what changed + "Anything else to change?".
+  - Admin asks to see the draft ("what did you write", "show me"): return the unchanged draft in "product" with ready_to_list=false; "message" like "Attached the current draft."
+  - Admin clearly approves ("yes list it", "looks good", "done"): set ready_to_list=true with the FINAL draft in "product". "message" is ONLY a short confirmation such as "Listed ✅" — no product details.`;
+
+  const aiRaw = await generateGeminiText(systemPrompt);
+  console.log(`[Daraz AI] raw response: ${aiRaw.slice(0, 300)}`);
+  try {
+    return JSON.parse(aiRaw.replace(/^```json?\n?|```$/g, "").trim());
+  } catch {
+    return { message: aiRaw.slice(0, 1000), product: null, ready_to_list: false, discard: false };
+  }
+}
+
+/**
+ * List a daraz draft on the website — shared by the WhatsApp webhook and the
+ * web sync modal. Creates (or updates) the product row, an href images,
+ * rebuilds options+variants, and marks the daraz_id 'listed'.
+ */
+export async function listProductOnSite(
+  darazId: string,
+  draft: Record<string, unknown>,
+  darazSku?: string | null
+): Promise<{ id: number; slug: string }> {
+  const admin = createAdminClient();
+  const name = String(draft.name ?? "").trim() || `Daraz item ${darazId}`;
+  const slug = `${slugify(name, { lower: true, strict: true }).slice(0, 80)}-${darazId}`;
+  const num = (v: unknown): number | null => {
+    const n = Number(v);
+    return Number.isFinite(n) ? n : null;
+  };
+  const sku = String(draft.sku ?? darazSku ?? "").trim() || generateSkuFromTitle(name);
+
+  const row = {
+    daraz_id: Number(darazId),
+    name,
+    slug,
+    product_description: (draft.product_description as string) ?? null,
+    highlights: (draft.highlights as string) ?? null,
+    price: num(draft.price),
+    special_price: num(draft.special_price),
+    weight: num(draft.weight),
+    length: num(draft.length),
+    width: num(draft.width),
+    height: num(draft.height),
+    stock: num(draft.stock) ?? 0,
+    sku,
+    weight_unit: (draft.weight_unit as string) ?? "kg",
+    dimension_unit: (draft.dimension_unit as string) ?? "cm",
+    dimensions_at_variant_level: draft.dimensions_at_variant_level === true,
+    tags: Array.isArray(draft.tags) ? (draft.tags as string[]) : null,
+    category_id: num(draft.category_id),
+    is_new: true,
+    hidden: false,
+  };
+  const { data: existing } = await admin
+    .from("products")
+    .select("id")
+    .eq("daraz_id", Number(darazId))
+    .maybeSingle<{ id: number }>();
+
+  let productId: number;
+  if (existing) {
+    const { error } = await admin.from("products").update(row).eq("id", existing.id);
+    if (error) throw new Error(`Product update failed: ${error.message}`);
+    productId = existing.id;
+  } else {
+    const { data: inserted, error } = await admin.from("products").insert(row).select("id").single<{ id: number }>();
+    if (error) throw new Error(`Product insert failed: ${error.message}`);
+    productId = inserted.id;
+  }
+
+  const images = Array.isArray(draft.product_images)
+    ? (draft.product_images as Array<{ image_url?: unknown }>)
+        .map((i) => String(i?.image_url ?? ""))
+        .filter(Boolean)
+    : Array.isArray(draft.images)
+      ? (draft.images as unknown[]).map(String).filter(Boolean)
+      : [];
+  await admin.from("product_images").delete().eq("product_id", productId);
+  if (images.length > 0) {
+    await admin
+      .from("product_images")
+      .insert(images.map((image_url, i) => ({ product_id: productId, image_url, sort_order: i })));
+  }
+
+  const options = Array.isArray(draft.product_options) ? (draft.product_options as DraftOption[]) : [];
+  const variants = Array.isArray(draft.product_variants) ? (draft.product_variants as DraftVariant[]) : [];
+  await writeProductOptionsAndVariants(admin, productId, options, variants, name);
+
+  await markDarazDecision(darazId, "listed", productId);
+  return { id: productId, slug };
+}
+
+async function renderPreview(
+  darazId: string,
+  detail: DarazProductSummary,
+  draft: Record<string, unknown>,
+  categories: { id: number; name: string }[]
+): Promise<Buffer> {
+  const { renderProductPreviewImage } = await import("@/lib/product-preview-image");
+  return renderProductPreviewImage({
+    darazId,
+    summary: detail,
+    draft,
+    categoryName:
+      (categories ?? []).find((c) => c.id === Number(draft.category_id))?.name ?? null,
+  });
+}
+
+/**
+ * Re-surface a previously-asked product in the web modal WITHOUT running a new
+ * AI turn — renders the saved draft's preview so the admin can review it again.
+ * Returns null when there is no usable saved draft.
+ */
+export async function getWebAskedCard(
+  darazId: string
+): Promise<{
+  darazId: string;
+  message?: string;
+  previewPng?: Buffer | null;
+  draft?: Record<string, unknown> | null;
+  product?: Product | null;
+} | null> {
+  const admin = createAdminClient();
+  const [detail, categories, draftRow] = await Promise.all([
+    getDarazProductDetail(darazId),
+    admin.from("categories").select("id, name, slug"),
+    admin
+      .from("daraz_ids")
+      .select("draft")
+      .eq("daraz_id", Number(darazId))
+      .maybeSingle<{ draft: Record<string, unknown> | null }>(),
+  ]);
+  const draft = draftRow.data?.draft;
+  if (!draft) return null;
+  const cats = (categories.data ?? []).map((c) => ({ id: Number(c.id), name: c.name, slug: c.slug }));
+  let previewPng: Buffer | null = null;
+  try {
+    previewPng = await renderPreview(darazId, detail, draft, cats);
+  } catch (err) {
+    console.error(`[Daraz Web] asked-card preview failed for ${darazId}:`, err);
+  }
+  return { darazId, previewPng, draft, product: buildDraftProduct(draft, detail, cats) };
+}
+
+/**
+ * One web-channel assistant turn: reads the daraz_id's web message history
+ * as context, runs the same AI verdict, applies it (save draft / list /
+ * discard), and records the AI's reply as a channel='web' message. Returns
+ * what the web modal needs to re-render the card.
+ */
+export async function runWebAssistantTurn(
+  darazId: string,
+  adminText: string
+): Promise<{
+  name?: string;
+  message?: string;
+  draft?: Record<string, unknown> | null;
+  previewPng?: Buffer | null;
+  product?: Product | null;
+  listed?: { id: number; slug: string } | null;
+  discarded?: boolean;
+  error?: string;
+}> {
+  const admin = createAdminClient();
+  const [detail, categories, draftRow, chain] = await Promise.all([
+    getDarazProductDetail(darazId),
+    admin.from("categories").select("id, name, slug"),
+    admin
+      .from("daraz_ids")
+      .select("draft")
+      .eq("daraz_id", Number(darazId))
+      .maybeSingle<{ draft: Record<string, unknown> | null }>(),
+    getWebReplyChain(darazId),
+  ]);
+
+  const rawDraft = draftRow.data?.draft;
+  // A stored row is a "real" draft only once it carries AI copy — raw Daraz
+  // summaries (description_en) still count as the first turn.
+  const isFirstTurn = !rawDraft || !("product_description" in rawDraft);
+  const currentDraft = isFirstTurn ? buildWebsiteDraft(detail) : rawDraft;
+  const categoryList = (categories.data ?? [])
+    .map((c) => `${c.id}: ${c.name} (${c.slug})`)
+    .join("\n");
+  const transcript = chain.map((m) => `${m.direction === "in" ? "ADMIN" : "YOU"}: ${m.body}`).join("\n");
+  const cats = (categories.data ?? []).map((c) => ({ id: Number(c.id), name: c.name, slug: c.slug }));
+
+  const out = async (text: string) => {
+    await recordMessage({ direction: "out", channel: "web", phone: "web", body: text, darazId, waMessageId: null });
+  };
+
+  let verdict;
+  try {
+    verdict = await evaluateAssistantTurn({
+      darazId,
+      detail,
+      isFirstTurn,
+      currentDraft,
+      categoryList,
+      transcript,
+      adminText,
+    });
+  } catch (err) {
+    const msg = `Something went wrong: ${err instanceof Error ? err.message : "unknown error"}`;
+    await out(msg);
+    return { message: msg, error: msg };
+  }
+  if (!verdict) {
+    await out("(no AI response)");
+    return { message: "(no AI response)", draft: currentDraft, error: "no response" };
+  }
+
+  if (verdict.discard) {
+    await markDarazDecision(darazId, "discarded");
+    const msg = verdict.message ?? "Discarded — won't be listed.";
+    await out(msg);
+    return { message: msg, draft: null, discarded: true };
+  }
+
+  const product = verdict.product && typeof verdict.product === "object"
+    ? ensureImages(verdict.product as Record<string, unknown>, detail)
+    : null;
+
+  if (product && !verdict.ready_to_list) {
+    await saveDarazDraft(darazId, product);
+    const msg = verdict.message ?? "(draft updated)";
+    await out(msg);
+    try {
+      const previewPng = await renderPreview(darazId, detail, product, cats);
+      return { message: msg, draft: product, previewPng, product: buildDraftProduct(product, detail, cats) };
+    } catch (err) {
+      console.error("[Daraz Web] preview render failed:", err);
+      return { message: msg, draft: product, previewPng: null, product: buildDraftProduct(product, detail, cats) };
+    }
+  }
+
+  if (verdict.ready_to_list && product) {
+    await saveDarazDraft(darazId, product);
+    const { id: productId, slug } = await listProductOnSite(darazId, product, detail.sku);
+    const msg = `${verdict.message ?? "Listed!"}\n\nLive at: https://ladiescharm.com/product/${slug}`;
+    await out(msg);
+    return { message: msg, draft: product, listed: { id: productId, slug } };
+  }
+
+  const msg = verdict.message ?? "(no response)";
+  await out(msg);
+  return { message: msg, draft: currentDraft, product: buildDraftProduct(currentDraft, detail, cats) };
 }

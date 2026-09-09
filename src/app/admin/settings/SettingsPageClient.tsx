@@ -8,17 +8,20 @@ import { AnnouncementSettingsClient } from "./AnnouncementSettingsClient";
 import type { ShippingConfig } from "@/lib/shipping";
 import type { AnnouncementConfig } from "@/lib/announcement";
 import type { EmailToggles } from "@/lib/email/categories";
+import type { DarazAskChannel } from "../actions";
 
 export function SettingsPageClient({
   initialAutoBook,
   initialEmailToggles,
   initialShippingConfig,
   initialAnnouncementConfig,
+  initialDarazAskChannel,
 }: {
   initialAutoBook: boolean;
   initialEmailToggles: EmailToggles;
   initialShippingConfig: ShippingConfig;
   initialAnnouncementConfig: AnnouncementConfig;
+  initialDarazAskChannel: DarazAskChannel;
 }) {
   return (
     <Tabs defaultValue="general">
@@ -38,7 +41,7 @@ export function SettingsPageClient({
       </TabsList>
 
       <TabsContent value="general">
-        <GeneralSettingsClient initialAutoBook={initialAutoBook} initialEmailToggles={initialEmailToggles} />
+        <GeneralSettingsClient initialAutoBook={initialAutoBook} initialEmailToggles={initialEmailToggles} initialDarazAskChannel={initialDarazAskChannel} />
       </TabsContent>
 
       <TabsContent value="shipping">

@@ -1,6 +1,9 @@
 export type WeightUnit = 'kg' | 'g';
 
 export type DimensionUnit = 'cm' | 'm' | 'mm' | 'in';
+
+/** Channel for Daraz product-sync "asks" and message records — WhatsApp quote-reply vs in-app web modal. */
+export type DarazChannel = 'whatsapp' | 'web';
 export interface Category {
   id: number;
   name: string;

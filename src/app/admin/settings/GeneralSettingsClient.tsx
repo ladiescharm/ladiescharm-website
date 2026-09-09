@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Zap, Trash2, Loader2, Mail } from "lucide-react";
+import { Zap, Trash2, Loader2, Mail, RefreshCw } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { setAutoBookPostExSetting, setEmailTogglesSetting, clearPendingOrdersOlderThanOneHour } from "../actions";
+import { setAutoBookPostExSetting, setEmailTogglesSetting, clearPendingOrdersOlderThanOneHour, setDarazAskChannelSetting, type DarazAskChannel } from "../actions";
 import { EMAIL_CATEGORIES, EMAIL_CATEGORY_INFO, type EmailToggles } from "@/lib/email/categories";
 
 // ── Local layout helpers (mirrors ShippingSettingsClient's pattern) ────────
@@ -36,9 +36,10 @@ function Field({ label, hint, children }: { label: string; hint?: string; childr
   );
 }
 
-export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles }: { initialAutoBook: boolean; initialEmailToggles: EmailToggles }) {
+export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles, initialDarazAskChannel }: { initialAutoBook: boolean; initialEmailToggles: EmailToggles; initialDarazAskChannel: DarazAskChannel }) {
   const [autoBook, setAutoBook] = useState(initialAutoBook);
   const [emailToggles, setEmailToggles] = useState(initialEmailToggles);
+  const [darazAskChannel, setDarazAskChannel] = useState<DarazAskChannel>(initialDarazAskChannel);
   const [isTogglingSetting, setIsTogglingSetting] = useState(false);
   const [togglingCategory, setTogglingCategory] = useState<string | null>(null);
   const [isClearingPending, setIsClearingPending] = useState(false);
@@ -105,6 +106,24 @@ export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles }: 
     }
   }
 
+  async function handleDarazChannelChange(channel: DarazAskChannel) {
+    setIsTogglingSetting(true);
+    try {
+      const res = await setDarazAskChannelSetting(channel);
+      if (res.error) {
+        toast.error("Failed to update Daraz ask channel.");
+      } else {
+        setDarazAskChannel(channel);
+        toast.success(`Daraz asks go to ${channel === "web" ? "the web (sync modal)" : "WhatsApp"}`);
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to update setting.");
+    } finally {
+      setIsTogglingSetting(false);
+    }
+  }
+
   return (
     <div className="space-y-2">
       <SectionHeading
@@ -146,6 +165,36 @@ export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles }: 
           )}
           <span>{isClearingPending ? "Clearing..." : "Clear Orders Older Than 1 Hour"}</span>
         </Button>
+      </Field>
+
+      <SectionHeading
+        title="Daraz Sync"
+        icon={RefreshCw}
+        hint="Where newly discovered Daraz products are reviewed and approved."
+      />
+      <Field
+        label="Ask channel"
+        hint="WhatsApp sends new-product asks as quote-reply messages to your admin numbers. Web opens the sync modal on /admin/products where you list, discard, and chat with the AI in the browser."
+      >
+        <div className="flex items-center gap-3">
+          <div className="flex rounded-md border border-border p-0.5">
+            {(["whatsapp", "web"] as const).map((ch) => (
+              <button
+                key={ch}
+                type="button"
+                disabled={isTogglingSetting}
+                onClick={() => handleDarazChannelChange(ch)}
+                className={`px-3 py-1.5 text-xs font-medium rounded transition-colors ${
+                  darazAskChannel === ch
+                    ? "bg-primary text-primary-foreground"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                {ch === "web" ? "Web" : "WhatsApp"}
+              </button>
+            ))}
+          </div>
+        </div>
       </Field>
 
       <SectionHeading

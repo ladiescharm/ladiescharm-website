@@ -8,7 +8,8 @@ create type public.payment_status as enum ('pending', 'paid', 'failed', 'refund_
 create type public.order_status as enum ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled_by_admin', 'cancelled_by_customer', 'return_requested', 'returned');
 create type public.return_status as enum ('pending', 'approved', 'rejected', 'completed');
 create type public.review_status as enum ('pending', 'approved', 'rejected');
-create type public.daraz_status as enum ('pending', 'listed', 'missing', 'asked');
+create type public.daraz_status as enum ('pending', 'listed', 'missing', 'asked', 'discarded');
+create type public.daraz_channel as enum ('whatsapp', 'web');
 create type public.review_source as enum ('website', 'daraz');
 create type public.discount_type as enum ('percentage', 'fixed_amount', 'free_shipping');
 create type public.discount_activation_mode as enum ('fixed_duration', 'event_based');
@@ -335,14 +336,6 @@ create index IF not exists wishlist_items_auth_user_id_idx on public.wishlist_it
 -- STORE SETTINGS
 -- --------------------------------------------------------
 
-create table public.store_settings (
-  key text not null,
-  value text not null,
-  created_at timestamp with time zone not null default now(),
-  updated_at timestamp with time zone not null default now(),
-  constraint store_settings_pkey primary key (key)
-) TABLESPACE pg_default;
-
 create table if not exists public.store_settings (
   key text not null,
   value text not null,
@@ -376,7 +369,8 @@ create table if not exists public.daraz_messages (
   body                  text not null,
   reply_to_wa_message_id text null,
   daraz_id              bigint null,
-  draft jsonb,  
+  draft jsonb,
+  channel               public.daraz_channel not null default 'whatsapp',
   created_at            timestamptz not null default now()
 );
 

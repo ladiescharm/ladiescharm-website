@@ -6,6 +6,7 @@ import slugify from "slugify";
 import { generateSkuFromTitle } from "@/lib/sku";
 import { requireAdmin } from "../actions";
 import { PRODUCT_SELECT, mapProduct, type DbProduct } from "@/lib/data/products";
+import { saveDarazDraft } from "@/lib/daraz-sync";
 import { charmRound } from "@/lib/utils";
 
 // ── Type helpers ──────────────────────────────────────────────────────────────
@@ -772,4 +773,14 @@ export async function bulkUpdatePrices(input: BulkPriceUpdateInput) {
   }
 
   return { updatedProducts, updatedVariants };
+}
+
+/** Persist an admin's manual form edits back into a Daraz draft. */
+export async function saveDarazDraftAction(darazId: string, product: Record<string, unknown>) {
+  await requireAdmin();
+  const id = Number(darazId);
+  if (!Number.isFinite(id) || id < 0) return { error: "Invalid Daraz ID" };
+  product = { ...product, daraz_id: id };
+  await saveDarazDraft(darazId, product);
+  return { ok: true };
 }

@@ -77,6 +77,7 @@ interface ProductClientProps {
   isLoggedIn: boolean;
   myReview: { id: number; status: string } | null;
   hasPurchased: boolean;
+  showReviews?: boolean;
 }
 
 type OptionAvailability = "available" | "out-of-stock" | "no-combo";
@@ -86,7 +87,7 @@ type OptionAvailability = "available" | "out-of-stock" | "no-combo";
 // instead of wrapping onto an ever-taller block of rows.
 const MANY_OPTIONS_THRESHOLD = 8;
 
-export function ProductClient({ product, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased }: ProductClientProps) {
+export function ProductClient({ product, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased, showReviews = true }: ProductClientProps) {
   const { addItem } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const [quantity, setQuantity] = useState(1);
@@ -1183,17 +1184,19 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
         </div>
 
         {/* Reviews */}
-        <div style={{ contentVisibility: "auto", containIntrinsicSize: "0 400px" }}>
-        <ProductReviews
-          productId={product.id}
-          productName={product.name}
-          reviews={reviews}
-          summary={reviewSummary}
-          isLoggedIn={isLoggedIn}
-          myReview={myReview}
-          hasPurchased={hasPurchased}
-        />
-        </div>
+        {showReviews && (
+          <div style={{ contentVisibility: "auto", containIntrinsicSize: "0 400px" }}>
+          <ProductReviews
+            productId={product.id}
+            productName={product.name}
+            reviews={reviews}
+            summary={reviewSummary}
+            isLoggedIn={isLoggedIn}
+            myReview={myReview}
+            hasPurchased={hasPurchased}
+          />
+          </div>
+        )}
 
         {/* Related Products */}
         {relatedProducts.length > 0 && (

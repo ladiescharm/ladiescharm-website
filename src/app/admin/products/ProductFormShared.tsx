@@ -40,6 +40,7 @@ import {
 import {
   createProduct,
   updateProduct,
+  saveDarazDraftAction,
   OptionInput,
   OptionValueInput,
   EditVariantInput,
@@ -239,9 +240,12 @@ function buildSnapshot(state: {
 export function ProductFormShared({
   categories,
   existingProduct,
+  draftDarazId,
 }: {
   categories: CategoryOption[];
   existingProduct?: ExistingProductData;
+  /** When set, the form saves edits back to the Daraz draft instead of the products table. */
+  draftDarazId?: string;
 }) {
   const router = useRouter();
   const isEditMode = Boolean(existingProduct);
@@ -801,6 +805,61 @@ export function ProductFormShared({
         })
         : [];
 
+      if (draftDarazId) {
+        // Manual edits go back into the Daraz draft (flat product shape, same
+        // one buildWebsiteDraft writes) so the preview re-renders from them.
+        const draftRecord: Record<string, unknown> = {
+          name,
+          slug: slug || undefined,
+          product_description: productDescription || null,
+          highlights: highlights || null,
+          tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
+          category_id: categoryId ? Number(categoryId) : null,
+          price: productDefaultsValues.price,
+          special_price: productDefaultsValues.specialPrice,
+          stock: hasRealVariantCombinations ? 0 : productDefaultsValues.stock,
+          sku: hasRealVariantCombinations ? null : productDefaultsValues.sku,
+          weight: dimensionsOnVariantTable ? null : productDefaultsValues.weight,
+          length: dimensionsOnVariantTable ? null : productDefaultsValues.length,
+          width: dimensionsOnVariantTable ? null : productDefaultsValues.width,
+          height: dimensionsOnVariantTable ? null : productDefaultsValues.height,
+          weight_unit: weightUnit,
+          dimension_unit: dimensionUnit,
+          dimensions_at_variant_level: dimensionsOnVariantTable,
+          is_featured: isFeatured,
+          is_new: isNew,
+          hidden: isHidden,
+          product_images: productImages.filter(Boolean).map((image_url, i) => ({ image_url, sort_order: i })),
+          product_options: options
+            .filter((o) => o.name)
+            .map((o) => ({
+              name: o.name,
+              has_images: o.hasImages,
+              product_option_values: (o.values ?? []).map((v) => ({ value: v.value })),
+            })),
+          product_variants: variants.map((v) => ({
+            price: v.price,
+            special_price: v.specialPrice,
+            weight: v.weight,
+            length: v.length,
+            width: v.width,
+            height: v.height,
+            stock: v.stock,
+            sku: v.sku,
+            variant_options: Object.entries(v.optionValues).map(([name, value]) => ({ name, value })),
+            variant_images: v.images.map((url, i) => ({ image_url: url, sort_order: i })),
+          })),
+        };
+        const result = await saveDarazDraftAction(draftDarazId, draftRecord);
+        if (result.error) throw new Error(result.error);
+        toast.success("Draft saved — previewing the updated listing.");
+        markSaved();
+        setClean();
+        router.push(`/admin/products/daraz/${draftDarazId}`);
+        router.refresh();
+        return;
+      }
+
       if (isEditMode && existingProduct) {
         const result = await updateProduct({
           productId: existingProduct.productId,
@@ -917,10 +976,12 @@ export function ProductFormShared({
         <div className="mb-8 flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-foreground mb-1">
-              {isEditMode ? "Edit Product" : "Add Product"}
+              {draftDarazId ? "Edit Draft" : isEditMode ? "Edit Product" : "Add Product"}
             </h1>
             <p className="text-muted-foreground text-sm">
-              {isEditMode ? "Update this product's details, options, and variants." : "Create a new product with options and variants."}
+              {draftDarazId
+                ? "Update the draft's details — saving returns to the storefront preview."
+                : isEditMode ? "Update this product's details, options, and variants." : "Create a new product with options and variants."}
             </p>
           </div>
           <div className="flex items-center gap-2">
