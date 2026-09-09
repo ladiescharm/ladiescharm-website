@@ -68,10 +68,10 @@ function buildUrl(src: string, tier: ProxyTier, width: number, quality: number):
  * ImageKit first just burns a 404 round-trip before falling through to wsrv.
  */
 function resolveInitialTier(): ProxyTier {
-  // if (!proxyDead.wsrv) return "wsrv";
-  // // ImageKit as fallback: only try if configured and not already marked dead
-  // const ikAvailable = !!process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT && !proxyDead.imagekit;
-  // if (ikAvailable) return "imagekit";
+  if (!proxyDead.wsrv) return "wsrv";
+  // ImageKit as fallback: only try if configured and not already marked dead
+  const ikAvailable = !!process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT && !proxyDead.imagekit;
+  if (ikAvailable) return "imagekit";
   return "raw";
 }
 
