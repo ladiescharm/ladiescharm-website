@@ -114,7 +114,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
         </DialogTitle>
 
         {isReferral && !isSignedUp ? (
-          <div className="relative overflow-hidden bg-linear-to-b from-background via-muted/50 to-background p-6 sm:p-8 text-center rounded-2xl border border-border shadow-2xl text-foreground">
+          <div className="relative overflow-hidden bg-background p-6 sm:p-8 text-center rounded-2xl border border-border shadow-2xl text-foreground">
             {/* Top Metallic Glow Accent */}
             <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-primary/10 blur-2xl pointer-events-none" />
             <div className="absolute -bottom-12 -left-12 w-32 h-32 rounded-full bg-secondary/40 blur-2xl pointer-events-none" />
@@ -176,7 +176,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
             </div>
           </div>
         ) : isReferral && isSignedUp ? (
-          <div className="relative overflow-hidden bg-linear-to-b from-background via-muted/50 to-background p-6 sm:p-8 text-center rounded-2xl border border-border shadow-2xl text-foreground">
+          <div className="relative overflow-hidden bg-background p-6 sm:p-8 text-center rounded-2xl border border-border shadow-2xl text-foreground">
             {/* Top Metallic Glow Accent */}
             <div className="absolute -top-12 -right-12 w-32 h-32 rounded-full bg-primary/10 blur-2xl pointer-events-none" />
             <div className="absolute -bottom-12 -left-12 w-32 h-32 rounded-full bg-secondary/40 blur-2xl pointer-events-none" />
