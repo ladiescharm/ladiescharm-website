@@ -3,17 +3,11 @@ export const maxDuration = 60;
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { getAllKnownDarazIds, getWebAskedCard, pngDataUrl } from "@/lib/daraz-sync";
-import type { Product } from "@/lib/types";
+import type { DarazReviewCard } from "@/lib/types";
 
-interface AskedCard {
-  darazId: string;
-  message?: string;
-  previewPng?: string | null;
-  status: string;
-  product?: Product | null;
-}
+type AskedCard = DarazReviewCard;
 
-/** Load every product still awaiting a decision so New Findings has context on popup open. */
+/** Load every product still awaiting a decision so Changes has context on popup open. */
 export async function GET() {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);

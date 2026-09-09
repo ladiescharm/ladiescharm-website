@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/utils/supabase/admin";
+import { mapWithConcurrency } from "@/lib/concurrency";
 
 // Daraz Open Platform (PK) client: signing, OAuth tokens, signed GET.
 // Signature = uppercase HMAC-SHA256 over apiPath + sorted "keyvalue" concat.
@@ -287,6 +288,13 @@ export async function fetchDarazProduct(itemId: string): Promise<DarazProductSum
 // Catalog walk via /products/get — used for full syncs. For a single item
 // prefer fetchDarazProduct (/product/item/get).
 export type FetchProgress = { page: number; total: number | null; fetched: number };
+
+// Offset-based pagination means every page is independently fetchable once we
+// know the total, so pages after the first run concurrently. Kept modest —
+// Daraz's API doesn't document a QPS limit, so this trades some speed for
+// not risking a throttle/ban on a bulk sync.
+const CATALOG_PAGE_CONCURRENCY = 4;
+
 export async function fetchAllDarazProducts(
   filter = "all",
   onProgress?: (p: FetchProgress) => void
@@ -295,38 +303,57 @@ export async function fetchAllDarazProducts(
   const ids = new Set<string>();
   const products: Record<string, DarazProductSummary> = {};
   const limit = 50;
-  let total: number | null = null;
-  let pages = 0;
 
-  while (pages < 400 && !(total != null && pages * limit >= total)) {
+  const fetchPage = async (offset: number, pageNum: number) => {
     const page = await darazGet<{ code?: string; message?: string; data?: { total_products?: number; products?: DarazRawProduct[] } }>(
       "/products/get",
-      { filter, limit: String(limit), offset: String(pages * limit), options: "1" },
+      { filter, limit: String(limit), offset: String(offset), options: "1" },
       accessToken,
-      `products/get page ${pages + 1} (offset=${pages * limit})`
+      `products/get page ${pageNum} (offset=${offset})`
     );
-    pages++;
     if (page.code && page.message) {
       throw new Error(`Daraz /products/get error ${page.code}: ${page.message}`);
     }
-    const raw = page.data?.products ?? [];
+    return page.data ?? {};
+  };
+
+  // Page 1 first and alone — it's the only way to learn total_products, and
+  // an empty/short page 1 means there's nothing else to fetch.
+  const first = await fetchPage(0, 1);
+  let pages = 1;
+  const applyPage = (raw: DarazRawProduct[]) => {
     for (const p of raw) {
       const s = summarizeProduct(p);
       ids.add(s.item_id);
       products[s.item_id] = s;
     }
+  };
+  applyPage(first.products ?? []);
+  const total = first.total_products != null ? Number(first.total_products) : null;
+  if (total != null) console.log(`[Daraz] total_products=${total} → ${Math.ceil(total / limit)} request(s) planned`);
+  onProgress?.({ page: pages, total, fetched: ids.size });
 
-    if (page.data?.total_products != null && total == null) {
-      total = Number(page.data.total_products);
-      console.log(`[Daraz] total_products=${total} → ${Math.ceil(total / limit)} request(s) planned`);
+  const remainingPages = total != null ? Math.max(0, Math.ceil(total / limit) - 1) : 0;
+  if (remainingPages > 0) {
+    const pageNumbers = Array.from({ length: remainingPages }, (_, i) => i + 2);
+    await mapWithConcurrency(pageNumbers, CATALOG_PAGE_CONCURRENCY, async (pageNum) => {
+      const data = await fetchPage((pageNum - 1) * limit, pageNum);
+      applyPage(data.products ?? []);
+      pages++;
+      onProgress?.({ page: pages, total, fetched: ids.size });
+    });
+  } else if (total == null) {
+    // No total on page 1 (rare) — fall back to sequential walking, same as before.
+    let raw = first.products ?? [];
+    while (raw.length === limit && pages < 400) {
+      const data = await fetchPage(pages * limit, pages + 1);
+      pages++;
+      raw = data.products ?? [];
+      applyPage(raw);
+      onProgress?.({ page: pages, total: null, fetched: ids.size });
     }
-    console.log(`[Daraz] Page ${pages}: got ${raw.length} product(s), ${ids.size} id(s)/${total ?? "?"}`);
-
-    onProgress?.({ page: pages, total, fetched: ids.size });
-
-    if (raw.length === 0) break;
-    if (total == null && raw.length < limit) break;
   }
+
   return { ids: Array.from(ids), pages, products };
 }
 

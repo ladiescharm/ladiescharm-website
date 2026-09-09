@@ -842,6 +842,24 @@ export async function syncListedProductStock(
   const result: StockSyncResult = { checked: 0, updated: [], not_in_catalog: [] };
   const linkedCount = linked?.length ?? 0;
 
+  // Variant stock lives per-product, but fetching it product-by-product inside
+  // the compare loop below meant one Supabase round trip per linked product
+  // with variants. One IN(...) query for all of them up front instead.
+  const linkedIds = (linked ?? []).map((p) => p.id);
+  const variantsByProduct = new Map<number, { id: number; sku: string | null; stock: number }[]>();
+  if (linkedIds.length > 0) {
+    const { data: allVariants, error: variantsError } = await admin
+      .from("product_variants")
+      .select("id, product_id, sku, stock")
+      .in("product_id", linkedIds);
+    if (variantsError) throw variantsError;
+    for (const v of allVariants ?? []) {
+      const list = variantsByProduct.get(v.product_id);
+      if (list) list.push(v);
+      else variantsByProduct.set(v.product_id, [v]);
+    }
+  }
+
   let fetched = catalog;
   if (!fetched) {
     onProgress?.({ phase: "catalog", done: 0, total: linkedCount });
@@ -886,12 +904,9 @@ export async function syncListedProductStock(
       const skuStock = new Map<string, number>();
       for (const s of summary.skus) if (s.seller_sku != null) skuStock.set(s.seller_sku, s.stock);
       if (skuStock.size > 0) {
-        const { data: variants } = await admin
-          .from("product_variants")
-          .select("id, sku, stock")
-          .eq("product_id", p.id);
+        const variants = variantsByProduct.get(p.id) ?? [];
         const variantPushes: Array<{ id: number; stock: number }> = [];
-        for (const v of variants ?? []) {
+        for (const v of variants) {
           if (!v.sku || !skuStock.has(v.sku)) continue;
           const vs = skuStock.get(v.sku)!;
           if (v.stock === vs) continue;

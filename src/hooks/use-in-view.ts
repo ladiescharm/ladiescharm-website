@@ -13,9 +13,7 @@ export function useInView<T extends HTMLElement = HTMLDivElement>({
   once = true,
 }: Options = {}) {
   const ref = useRef<T>(null);
-  const [inView, setInView] = useState(
-    () => typeof IntersectionObserver === "undefined",
-  );
+  const [inView, setInView] = useState(false);
 
   useEffect(() => {
     const el = ref.current;

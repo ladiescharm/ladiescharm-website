@@ -4,6 +4,18 @@ export type DimensionUnit = 'cm' | 'm' | 'mm' | 'in';
 
 /** Channel for Daraz product-sync "asks" and message records — WhatsApp quote-reply vs in-app web modal. */
 export type DarazChannel = 'whatsapp' | 'web';
+
+/** Where a Daraz finding sits in the admin review flow. */
+export type DarazCardStatus = 'asked' | 'listed' | 'discarded' | 'error';
+
+/** A single Daraz finding as sent over the sync SSE stream / review API — shared by the API routes and the sync popup. */
+export interface DarazReviewCard {
+  darazId: string;
+  message?: string;
+  previewPng?: string | null;
+  status: DarazCardStatus;
+  product?: Product | null;
+}
 export interface Category {
   id: number;
   name: string;

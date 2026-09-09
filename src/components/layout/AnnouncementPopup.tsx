@@ -105,8 +105,8 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
         closeButtonClassName="text-background/90 text-foreground hover:bg-background shadow-md rounded-full"
         className={
           isReferral
-            ? "max-w-sm sm:max-w-md p-0 overflow-hidden bg-transparent border-0 ring-0"
-            : "max-w-sm sm:max-w-md p-0 overflow-hidden bg-transparent ring-0"
+            ? "max-w-lg sm:max-w-xl p-0 overflow-hidden bg-transparent border-0 ring-0"
+            : "max-w-lg sm:max-w-xl p-0 overflow-hidden bg-transparent ring-0"
         }
       >
         <DialogTitle className="sr-only">
@@ -221,15 +221,24 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
                   className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-xl bg-charcoal hover:bg-charcoal/90 text-ivory transition-colors flex items-center justify-center gap-2 shadow-sm shrink-0 cursor-pointer disabled:opacity-70 disabled:cursor-wait"
                 >
                   {isCollecting ? (
-                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" /> 
+                    </>
                   ) : copied ? (
                     <>
-                      <Check className="w-4 h-4 text-success" /> Copied & Applied at Checkout!
+                      <Check className="w-4 h-4 text-success" />
                     </>
                   ) : (
                     <>
-                      <Sparkles className="w-4 h-4" /> Collect 15% Off
+                      <Sparkles className="w-4 h-4" />
                     </>
+                  )}
+                  {isCollecting ? (
+                    "Collect 15% Off"
+                  ) : copied ? (
+                    "Applied at Checkout!"
+                  ) : (
+                    "Collect 15% Off"
                   )}
                 </button>
               </div>

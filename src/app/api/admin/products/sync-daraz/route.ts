@@ -19,7 +19,8 @@ import {
   whatsappConfigured,
 } from "@/lib/daraz-sync";
 import { getDarazAskChannelSetting } from "@/app/admin/actions";
-import type { Product } from "@/lib/types";
+import { mapWithConcurrency } from "@/lib/concurrency";
+import type { DarazReviewCard } from "@/lib/types";
 
 function sseHeaders() {
   return new Headers({
@@ -31,7 +32,14 @@ function sseHeaders() {
 
 const FIRST_ASK = "First ask — rewrite the listing per the copy rules and say what you need confirmed.";
 
-type CardEvent = { darazId: string; message?: string; previewPng?: string | null; status: string; product?: Product | null };
+// Each "ask" is an AI call + a render, not just a fetch — kept modest to
+// avoid hammering the AI provider's rate limit on a catalog with many new
+// finds at once. Re-surfacing (no AI call, just a saved-draft render) can
+// run a bit hotter.
+const ASK_CONCURRENCY = 4;
+const RESURFACE_CONCURRENCY = 6;
+
+type CardEvent = DarazReviewCard;
 
 export async function POST() {
   const cookieStore = await cookies();
@@ -82,13 +90,18 @@ export async function POST() {
           send({ type: "step_start", step: 0, message: "Flushing pending asks..." });
           const allKnown = await getAllKnownDarazIds();
           const flushIds = [...allKnown.entries()].filter(([, status]) => status === "pending").map(([id]) => id);
-          const flushedCards: CardEvent[] = [];
-          for (const darazId of flushIds) {
-            send({ type: "step_progress", step: 0, message: `Asking about ${darazId}...` });
+          let flushDone = 0;
+          const flushedCards = await mapWithConcurrency(flushIds, ASK_CONCURRENCY, async (darazId) => {
             const card = await askFirst(darazId);
-            flushedCards.push(card);
+            flushDone++;
+            send({
+              type: "step_progress", step: 0,
+              progress: flushIds.length ? Math.round((flushDone / flushIds.length) * 10) : 10,
+              message: `Asked about ${darazId}`,
+            });
             send({ type: "product", status: card.status, darazId: card.darazId, message: card.message ?? "", previewPng: card.previewPng ?? null, product: card.product ?? null });
-          }
+            return card;
+          });
           send({
             type: "step_complete", step: 0,
             message: `Flushed ${flushIds.length} pending (${flushedCards.filter((c) => c.status === "asked").length} asked, ${flushedCards.filter((c) => c.status === "error").length} failed)`,
@@ -98,9 +111,10 @@ export async function POST() {
           send({ type: "step_start", step: 1, message: "Fetching Daraz catalog..." });
           const catalog = await fetchAllDarazProducts("all", (p) => {
             const total = p.total ? `/${p.total}` : "";
+            const pages = p.total ? Math.ceil(p.total / 50) : 0;
             send({
               type: "step_progress", step: 1,
-              progress: p.total ? Math.round((p.page / Math.ceil(p.total / 50)) * 100) : undefined,
+              progress: p.total ? 10 + Math.round((p.page / pages) * 10) : 10,
               message: `Page ${p.page}${total} — ${p.fetched} products fetched`,
             });
           });
@@ -114,7 +128,15 @@ export async function POST() {
               compare: `Comparing stock: ${done}/${total}`,
               update: `Updating products: ${done}/${total}`,
             };
-            send({ type: "step_progress", step: 2, message: messages[phase] });
+            const progress =
+              phase === "catalog"
+                ? Math.round(20 + (total ? (done / total) * 5 : 0))
+                : phase === "compare"
+                  ? Math.round(25 + (total ? (done / total) * 50 : 50))
+                  : total
+                    ? Math.round(75 + (done / total) * 5)
+                    : 80;
+            send({ type: "step_progress", step: 2, progress, message: messages[phase] });
           });
           for (const u of stockResult.updated) {
             // Keep an audit trail in the web channel history.
@@ -137,13 +159,18 @@ export async function POST() {
           const newIds = catalog.ids.filter((id) => !known.has(id));
           await recordPendingDarazIds(newIds, catalog.products);
           send({ type: "step_progress", step: 3, message: `New products: ${newIds.length} — asking...` });
-          const newCards: CardEvent[] = [];
-          for (const darazId of newIds) {
-            send({ type: "step_progress", step: 3, message: `Asking about ${darazId}...` });
+          let newDone = 0;
+          const newCards = await mapWithConcurrency(newIds, ASK_CONCURRENCY, async (darazId) => {
             const card = await askFirst(darazId);
-            newCards.push(card);
+            newDone++;
+            send({
+              type: "step_progress", step: 3,
+              progress: newIds.length ? Math.round(80 + (newDone / newIds.length) * 12) : 80,
+              message: `Asked about ${darazId}`,
+            });
             send({ type: "product", status: card.status, darazId: card.darazId, message: card.message ?? "", previewPng: card.previewPng ?? null, product: card.product ?? null });
-          }
+            return card;
+          });
           send({
             type: "step_complete", step: 3,
             message: `Found ${newIds.length} new products (${newCards.filter((c) => c.status === "asked").length} asked)`,
@@ -166,16 +193,22 @@ export async function POST() {
 
           // Stage 5 — re-surface previously asked products still awaiting a decision.
           const reAsked = [...allKnown.entries()].filter(([, status]) => status === "asked").map(([id]) => id);
-          const reAskedCards: CardEvent[] = [];
           send({ type: "step_start", step: 5, message: "Re-surfacing asked products..." });
-          for (const darazId of reAsked) {
-            send({ type: "step_progress", step: 5, message: `Re-surfacing ${darazId}...` });
+          let reAskedDone = 0;
+          const reAskedResults = await mapWithConcurrency(reAsked, RESURFACE_CONCURRENCY, async (darazId) => {
             const existing = await getWebAskedCard(darazId);
-            if (!existing) continue;
+            reAskedDone++;
+            send({
+              type: "step_progress", step: 5,
+              progress: reAsked.length ? Math.round(92 + (reAskedDone / reAsked.length) * 8) : 92,
+              message: `Re-surfacing ${darazId}...`,
+            });
+            if (!existing) return null;
             const card: CardEvent = { darazId, message: existing.message, previewPng: pngDataUrl(existing.previewPng), status: "asked", product: existing.product };
-            reAskedCards.push(card);
             send({ type: "product", status: card.status, darazId: card.darazId, message: card.message ?? "", previewPng: card.previewPng ?? null, product: card.product ?? null });
-          }
+            return card;
+          });
+          const reAskedCards = reAskedResults.filter((c): c is CardEvent => c != null);
           send({ type: "step_complete", step: 5, message: `Re-surfaced ${reAskedCards.length}/${reAsked.length} asked products` });
 
           send({
