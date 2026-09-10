@@ -11,7 +11,7 @@
  */
 import { createAdminClient } from "@/utils/supabase/admin";
 import { sendEmail, SENDERS, getOrderEmails } from "./client";
-import { SITE_URL } from "./components";
+import { SITE_URL } from "@/lib/utils";
 import { orderConfirmationTemplate, orderDeliveredTemplate, orderShippedTemplate, paymentFailedTemplate, type EmailOrderItem } from "./templates/orders";
 import { newOrderAdminAlertTemplate } from "./templates/admin";
 import { getPostExTrackingUrl } from "@/lib/postex";

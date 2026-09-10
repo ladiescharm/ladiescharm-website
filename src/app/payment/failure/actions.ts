@@ -5,7 +5,7 @@ import { revalidatePath } from "next/cache";
 import { adjustStockForOrderItems, type StockAdjustItem } from "@/lib/stock";
 import { guardFailOnlinePayment, InvalidTransitionError } from "@/lib/order-state-machine";
 import { sendPaymentFailedEmail } from "@/lib/email/send";
-import { SITE_URL } from "@/lib/email/components";
+import { SITE_URL } from "@/lib/utils";
 
 /**
  * Called from /payment/failure — RapidGateway's FAILURE_URL. The order row
