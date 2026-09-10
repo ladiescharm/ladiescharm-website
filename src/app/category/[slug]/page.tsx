@@ -47,19 +47,46 @@ export async function generateMetadata({
   const canonicalPath = slug === "all" ? "/shop" : `/category/${slug}`;
 
   if (slug === "all") {
+    const title = "Unveil the Collection";
+    const description = "From first sparkle to forever favorite. Shop the full Ladies Charm collection of beads, jewelry, and craft findings.";
     return {
-      title: "Unveil the Collection",
-      description: "From first sparkle to forever favorite.",
+      title,
+      description,
       alternates: { canonical: canonicalPath },
+      keywords: ["jewelry", "beads", "accessories", "jewelry making", "Pakistan", "online store", "Ladies Charm"],
+      openGraph: {
+        title,
+        description,
+        type: "website",
+        siteName: "Ladies Charm",
+      },
     };
   }
 
   const category = await getCategoryBySlug(slug);
   if (!category) return { title: "Category Not Found" };
+
+  const description =
+    category.description || `Shop ${category.name} at Ladies Charm — nationwide delivery across Pakistan.`;
+
   return {
     title: category.name,
-    description: category.description,
+    description,
     alternates: { canonical: canonicalPath },
+    keywords: [category.name, "jewelry", "beads", "Pakistan", "online store", "Ladies Charm"],
+    openGraph: {
+      title: category.name,
+      description,
+      type: "website",
+      siteName: "Ladies Charm",
+      images: category.image_url ? [{ url: category.image_url, alt: category.name }] : undefined,
+    },
+    twitter: {
+      card: category.image_url ? "summary_large_image" : "summary",
+      title: category.name,
+      description,
+      images: category.image_url ? [category.image_url] : undefined,
+    },
   };
 }
 

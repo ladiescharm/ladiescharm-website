@@ -287,6 +287,7 @@ export function ProductReviews({
                           review.review_images.map((ri) => ri.image_url),
                           i
                         )}
+                        aria-label={`Customer review photo ${i + 1}`}
                         className="relative block h-16 w-16 shrink-0 overflow-hidden rounded-md border border-border/60 cursor-zoom-in"
                       >
                         <ProductImage src={img.image_url} alt="" fill sizes="64px" className="object-cover" />
