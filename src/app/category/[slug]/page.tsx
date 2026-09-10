@@ -17,6 +17,7 @@ import { CustomOrderBanner } from "@/components/custom-order/CustomOrderBanner";
 import type { Metadata } from "next";
 import type { Product, Category, CategoryWithSubs } from "@/lib/types";
 import { ChevronRight, SearchX, Filter, ArrowLeft } from "lucide-react";
+import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import {
   Sheet,
   SheetContent,
@@ -43,10 +44,13 @@ export async function generateMetadata({
 }: CategoryPageProps): Promise<Metadata> {
   const { slug } = await params;
 
+  const canonicalPath = slug === "all" ? "/shop" : `/category/${slug}`;
+
   if (slug === "all") {
     return {
       title: "Unveil the Collection",
       description: "From first sparkle to forever favorite.",
+      alternates: { canonical: canonicalPath },
     };
   }
 
@@ -55,6 +59,7 @@ export async function generateMetadata({
   return {
     title: category.name,
     description: category.description,
+    alternates: { canonical: canonicalPath },
   };
 }
 
@@ -330,8 +335,17 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     </Sheet>
   );
 
+  const breadcrumbItems = [
+    { name: "Home", href: "/" },
+    ...(parentCategory
+      ? [{ name: parentCategory.name, href: `/category/${parentCategory.slug}` }]
+      : []),
+    { name: category.name, href: listingPath },
+  ];
+
   return (
     <div className="min-h-screen bg-background">
+      <BreadcrumbJsonLd items={breadcrumbItems} />
       {/* Breadcrumb */}
       <div className="bg-secondary/50 border-b border-border/50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">

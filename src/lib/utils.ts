@@ -64,3 +64,8 @@ export function isNewArrival(createdAt?: string): boolean {
   if (!createdAt) return false;
   return Date.now() - new Date(createdAt).getTime() <= NEW_ARRIVAL_WINDOW_MS;
 }
+
+export const SITE_URL =
+  process.env.NEXT_PUBLIC_APP_URL ||
+  process.env.NEXT_PUBLIC_SITE_URL ||
+  "https://ladiescharm.com";

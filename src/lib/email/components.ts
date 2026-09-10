@@ -7,7 +7,8 @@
  * actually send never drift apart.
  */
 
-export const SITE_URL = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://ladiescharm.com';
+import { SITE_URL } from "../utils";
+
 const LOGO_URL = `${SITE_URL}/logo-transparent-64.png`;
 const YEAR = String(new Date().getFullYear());
 

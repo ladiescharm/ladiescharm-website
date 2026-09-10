@@ -14,6 +14,8 @@ import { SupabaseAuthListener } from "@/components/auth/SupabaseAuthListener";
 import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { Analytics } from "@vercel/analytics/next";
+import { OrganizationJsonLd } from "@/components/seo/OrganizationJsonLd";
+import { SITE_URL } from "@/lib/utils";
 
 const playfairDisplay = Playfair_Display({
   variable: "--font-heading",
@@ -36,6 +38,7 @@ const windsong = WindSong({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Ladies Charm — Jewelry & Craft Store",
     template: "%s | Ladies Charm",
@@ -107,6 +110,7 @@ export default async function RootLayout({
         <link rel="dns-prefetch" href="https://static-01.daraz.pk" />
       </head>
       <body className="min-h-full flex flex-col">
+        <OrganizationJsonLd />
         <ThemeProvider>
           <CartProvider>
             <WishlistProvider>

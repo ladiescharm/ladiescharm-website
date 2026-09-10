@@ -5,6 +5,8 @@ import { getApprovedReviews, getMyReviewForProduct, summarizeReviews, hasDeliver
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { ProductClient } from "./ProductClient";
+import { ProductJsonLd } from "@/components/seo/ProductJsonLd";
+import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
 import type { Metadata } from "next";
 
 interface ProductPageProps {
@@ -32,6 +34,9 @@ export async function generateMetadata({
   return {
     title: product.name,
     description,
+    alternates: {
+      canonical: `/product/${slug}`,
+    },
     openGraph: {
       title: product.name,
       description,
@@ -82,17 +87,29 @@ export default async function ProductPage({
     })
   );
 
+  const breadcrumbItems = [
+    { name: "Home", href: "/" },
+    ...(product.categorySlug
+      ? [{ name: product.categoryName ?? "Category", href: `/category/${product.categorySlug}` }]
+      : []),
+    { name: product.name, href: `/product/${product.slug}` },
+  ];
+
   return (
-    <ProductClient
-      product={product}
-      relatedProducts={relatedProducts}
-      relatedReviewSummaries={relatedReviewSummaries}
-      categories={allCategories}
-      reviews={reviews}
-      reviewSummary={reviewSummary}
-      isLoggedIn={!!user}
-      myReview={myReview}
-      hasPurchased={hasPurchased}
-    />
+    <>
+      <ProductJsonLd product={product} reviewSummary={reviewSummary} />
+      <BreadcrumbJsonLd items={breadcrumbItems} />
+      <ProductClient
+        product={product}
+        relatedProducts={relatedProducts}
+        relatedReviewSummaries={relatedReviewSummaries}
+        categories={allCategories}
+        reviews={reviews}
+        reviewSummary={reviewSummary}
+        isLoggedIn={!!user}
+        myReview={myReview}
+        hasPurchased={hasPurchased}
+      />
+    </>
   );
 }
