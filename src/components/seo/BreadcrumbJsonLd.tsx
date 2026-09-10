@@ -1,3 +1,5 @@
+import { SITE_URL } from "@/lib/utils";
+
 interface BreadcrumbItem {
   name: string;
   href: string;
@@ -15,7 +17,7 @@ export function BreadcrumbJsonLd({ items }: BreadcrumbJsonLdProps) {
       "@type": "ListItem",
       position: index + 1,
       name: item.name,
-      item: `https://ladiescharm.com${item.href}`,
+      item: `${SITE_URL}${item.href}`,
     })),
   };
 
