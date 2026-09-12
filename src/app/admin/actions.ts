@@ -392,6 +392,39 @@ export async function setDarazAskChannelSetting(channel: DarazAskChannel) {
   return { success: true, channel };
 }
 
+/** Connection status for the Daraz + Instagram seller integrations, read by
+ * the Settings → Integrations tab. */
+export async function getIntegrationStatuses() {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  let daraz: { account_id: string | null; access_expires_at: string | null; refresh_expires_at: string | null } | null = null;
+  try {
+    const { data } = await admin
+      .from("daraz_tokens")
+      .select("account_id, access_expires_at, refresh_expires_at")
+      .limit(1)
+      .maybeSingle<{ account_id: string | null; access_expires_at: string | null; refresh_expires_at: string | null }>();
+    daraz = data ?? null;
+  } catch {
+    daraz = null;
+  }
+
+  const darazConnected = Boolean(
+    daraz?.access_expires_at &&
+      Date.now() < new Date(daraz.access_expires_at).getTime() &&
+      Date.now() < new Date(daraz.refresh_expires_at ?? daraz.access_expires_at).getTime()
+  );
+
+  const { getInstagramStatus } = await import("@/lib/instagram");
+  const instagram = await getInstagramStatus();
+
+  return {
+    daraz: { connected: darazConnected, account: daraz?.account_id ?? null },
+    instagram,
+  };
+}
+
 // ── Orders ────────────────────────────────────────────────────────────────────
 
 export async function getAllOrdersAdmin(): Promise<AdminOrderRow[]> {

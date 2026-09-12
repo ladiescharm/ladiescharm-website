@@ -1,10 +1,11 @@
 "use client";
 
-import { Settings2, Truck, Megaphone } from "lucide-react";
+import { Settings2, Truck, Megaphone, Plug } from "lucide-react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { GeneralSettingsClient } from "./GeneralSettingsClient";
 import { ShippingSettingsClient } from "./ShippingSettingsClient";
 import { AnnouncementSettingsClient } from "./AnnouncementSettingsClient";
+import { IntegrationsClient, type IntegrationStatuses } from "./IntegrationsClient";
 import type { ShippingConfig } from "@/lib/shipping";
 import type { AnnouncementConfig } from "@/lib/announcement";
 import type { EmailToggles } from "@/lib/email/categories";
@@ -16,12 +17,14 @@ export function SettingsPageClient({
   initialShippingConfig,
   initialAnnouncementConfig,
   initialDarazAskChannel,
+  initialIntegrations,
 }: {
   initialAutoBook: boolean;
   initialEmailToggles: EmailToggles;
   initialShippingConfig: ShippingConfig;
   initialAnnouncementConfig: AnnouncementConfig;
   initialDarazAskChannel: DarazAskChannel;
+  initialIntegrations: IntegrationStatuses;
 }) {
   return (
     <Tabs defaultValue="general">
@@ -38,6 +41,10 @@ export function SettingsPageClient({
           <Megaphone className="h-3.5 w-3.5" />
           Announcements
         </TabsTrigger>
+        <TabsTrigger value="integrations" className="gap-1.5">
+          <Plug className="h-3.5 w-3.5" />
+          Integrations
+        </TabsTrigger>
       </TabsList>
 
       <TabsContent value="general">
@@ -50,6 +57,10 @@ export function SettingsPageClient({
 
       <TabsContent value="announcements">
         <AnnouncementSettingsClient initialConfig={initialAnnouncementConfig} />
+      </TabsContent>
+
+      <TabsContent value="integrations">
+        <IntegrationsClient initialStatuses={initialIntegrations} />
       </TabsContent>
     </Tabs>
   );

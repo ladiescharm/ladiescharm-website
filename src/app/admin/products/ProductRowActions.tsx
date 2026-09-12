@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { Edit, Loader2, ScanQrCode, Trash2 } from "lucide-react";
+import { FaInstagram } from "react-icons/fa";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -15,12 +16,29 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { deleteProduct } from "./actions";
+import { deleteProduct, postToInstagram } from "./actions";
 
 export function ProductRowActions({ productId, productName }: { productId: number; productName: string }) {
   const router = useRouter();
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isPostOpen, setIsPostOpen] = useState(false);
+  const [isPosting, setIsPosting] = useState(false);
+
+  const handlePostToInstagram = async () => {
+    if (isPosting) return;
+    setIsPosting(true);
+    try {
+      const result = await postToInstagram(productId);
+      if (result?.error) throw new Error(result.error);
+      toast.success(`Posted "${productName}" to Instagram`);
+      setIsPostOpen(false);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to post to Instagram");
+    } finally {
+      setIsPosting(false);
+    }
+  };
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -41,6 +59,15 @@ export function ProductRowActions({ productId, productName }: { productId: numbe
   return (
     <>
       <div className="flex items-center justify-end gap-3">
+        <button
+          type="button"
+          onClick={() => setIsPostOpen(true)}
+          className="text-muted-foreground hover:text-primary transition-colors"
+          title={`Post ${productName} to Instagram`}
+          aria-label={`Post ${productName} to Instagram`}
+        >
+          <FaInstagram className="w-4 h-4" />
+        </button>
         <a
           href={`/api/admin/products/${productId}/instagram-card`}
           target="_blank"
@@ -86,6 +113,25 @@ export function ProductRowActions({ productId, productName }: { productId: numbe
             >
               {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
               Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={isPostOpen} onOpenChange={setIsPostOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Post &quot;{productName}&quot; to Instagram?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This publishes the product&apos;s Instagram card as a live post on @ladies_charm__. It can&apos;t be
+              unpublished from here.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={isPosting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={handlePostToInstagram} disabled={isPosting}>
+              {isPosting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              {isPosting ? "Posting..." : "Post"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

@@ -765,6 +765,59 @@ export async function bulkUpdatePrices(input: BulkPriceUpdateInput) {
   return { updatedProducts, updatedVariants };
 }
 
+/** Publish a product's Instagram card as a live Instagram post via the
+ * Content Publishing API. Flow: render card PNG → upload to public Supabase
+ * storage → create IG media container → publish it. */
+export async function postToInstagram(productId: number) {
+  await requireAdmin();
+
+  const { getInstagramAccessToken } = await import("@/lib/instagram");
+  let instagram: { accessToken: string; igUserId: string };
+  try {
+    instagram = await getInstagramAccessToken();
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Instagram not authorized." };
+  }
+
+  const { renderInstagramCardPng, buildInstagramCaption, INSTAGRAM_API } = await import("@/lib/instagram-card");
+
+  const { png, product } = await renderInstagramCardPng(productId);
+
+  const admin = createAdminClient();
+  const filePath = `instagram-posts/${productId}-${Date.now()}.png`;
+  const { error: uploadError } = await admin.storage
+    .from("images")
+    .upload(filePath, png, { contentType: "image/png", upsert: false });
+  if (uploadError) return { error: `Failed to upload card image: ${uploadError.message}` };
+  const { data: urlData } = admin.storage.from("images").getPublicUrl(filePath);
+
+  const createRes = await fetch(`${INSTAGRAM_API}/${instagram.igUserId}/media`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({
+      image_url: urlData.publicUrl,
+      caption: buildInstagramCaption(product),
+      access_token: instagram.accessToken,
+    }),
+  });
+  const created = (await createRes.json()) as { id?: string; error?: { message?: string } };
+  if (!createRes.ok || !created.id) {
+    return { error: `Instagram rejected the image: ${created?.error?.message ?? JSON.stringify(created)}` };
+  }
+
+  const publishRes = await fetch(`${INSTAGRAM_API}/${instagram.igUserId}/media_publish`, {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ creation_id: created.id, access_token: instagram.accessToken }),
+  });
+  const published = (await publishRes.json()) as { id?: string; error?: { message?: string } };
+  if (!publishRes.ok) {
+    return { error: `Instagram failed to publish: ${published?.error?.message ?? JSON.stringify(published)}` };
+  }
+
+  return { success: true, mediaId: published.id };
+}
+
 /** Persist an admin's manual form edits back into a Daraz draft. */
 export async function saveDarazDraftAction(darazId: string, product: Record<string, unknown>) {
   await requireAdmin();
