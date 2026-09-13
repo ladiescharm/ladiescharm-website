@@ -61,6 +61,7 @@ export async function createTokenFromCode(code: string) {
   const accounts = (await fetchGraph(
     `/me/accounts?fields=instagram_business_account${encodeURIComponent("{id,username}")}&access_token=${accessToken}`
   )) as GraphAccountsResponse;
+  if (accounts.error?.message) throw new Error(`failed to list Pages: ${accounts.error.message}`);
   const igAccounts = (accounts.data ?? [])
     .map((p) => p.instagram_business_account)
     .filter((a): a is { id: string; username?: string } => Boolean(a?.id));;

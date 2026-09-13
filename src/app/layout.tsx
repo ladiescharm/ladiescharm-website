@@ -93,7 +93,7 @@ export default async function RootLayout({
       lang="en"
       data-scroll-behavior="smooth"
       suppressHydrationWarning
-      className={`${playfairDisplay.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased [scrollbar-gutter:stable_both-edges]`}
+      className={`${playfairDisplay.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased scrollbar-gutter-both`}
     >
       <head>
         {/* Preconnect to image proxy and storage origins so the browser
@@ -119,7 +119,7 @@ export default async function RootLayout({
               </SiteLayoutWrapper>
             </WishlistProvider>
           </CartProvider>
-          <Toaster />
+          <Toaster position="top-center" />
           <Suspense fallback={null}>
             <AuthErrorHandler />
           </Suspense>
