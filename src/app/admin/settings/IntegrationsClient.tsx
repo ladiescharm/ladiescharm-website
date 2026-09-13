@@ -1,13 +1,16 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { toast } from "sonner";
 import { RefreshCw } from "lucide-react";
 import { FaInstagram } from "react-icons/fa";
 import { DarazIcon } from "@/components/svg/DarazIcon";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { saveInstagramManualCredentials } from "../actions";
 
 export interface IntegrationStatuses {
   daraz: { connected: boolean; account: string | null };
@@ -64,7 +67,13 @@ export function IntegrationRow({
 
 export function IntegrationsClient({ initialStatuses }: { initialStatuses: IntegrationStatuses }) {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const handled = useRef<string | null>(null);
+  const [showManual, setShowManual] = useState(false);
+  const [token, setToken] = useState("");
+  const [userId, setUserId] = useState("");
+  const [username, setUsername] = useState("");
+  const [pending, startTransition] = useTransition();
 
   useEffect(() => {
     const results: { key: string; ok: (v: string) => boolean; okLabel: (v: string) => string; errLabel: string }[] = [
@@ -110,6 +119,55 @@ export function IntegrationsClient({ initialStatuses }: { initialStatuses: Integ
         icon={<FaInstagram className="h-4 w-4" />}
         authorizeHref="/api/instagram/authorize"
       />
+      <div className="py-3">
+        <button
+          onClick={() => setShowManual((s) => !s)}
+          className="text-xs font-medium text-primary underline-offset-4 hover:underline inline-flex items-center gap-1"
+        >
+          {showManual ? "−" : "+"} Paste Graph API Explorer token instead (no OAuth)
+        </button>
+        {showManual && (
+          <div className="mt-3 space-y-3 max-w-md">
+            <div className="grid gap-1.5">
+              <Label htmlFor="ig-token">Access token</Label>
+              <Input id="ig-token" value={token} onChange={(e) => setToken(e.target.value)} placeholder="EAAxxx..." autoComplete="off" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="ig-user-id">Instagram user id (numeric)</Label>
+              <Input id="ig-user-id" value={userId} onChange={(e) => setUserId(e.target.value)} placeholder="178414..." autoComplete="off" />
+            </div>
+            <div className="grid gap-1.5">
+              <Label htmlFor="ig-username">Instagram username (optional)</Label>
+              <Input id="ig-username" value={username} onChange={(e) => setUsername(e.target.value)} placeholder="ladies_charm__" autoComplete="off" />
+            </div>
+            <Button
+              disabled={pending}
+              size="sm"
+              onClick={() =>
+                startTransition(async () => {
+                  const res = await saveInstagramManualCredentials({
+                    accessToken: token,
+                    igUserId: userId,
+                    igUsername: username,
+                  });
+                  if ("error" in res && res.error) {
+                    toast.error(res.error);
+                  } else {
+                    toast.success("Instagram token saved");
+                    setToken("");
+                    setUserId("");
+                    setUsername("");
+                    setShowManual(false);
+                    router.refresh();
+                  }
+                })
+              }
+            >
+              {pending ? "Saving…" : "Save token"}
+            </Button>
+          </div>
+        )}
+      </div>
       <IntegrationRow
         name="Daraz"
         description="Sync products, prices and stock with your Daraz seller account."

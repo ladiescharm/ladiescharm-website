@@ -392,6 +392,38 @@ export async function setDarazAskChannelSetting(channel: DarazAskChannel) {
   return { success: true, channel };
 }
 
+/** Admin-only — store a token + IG user id pasted from Graph API Explorer,
+ * bypassing OAuth when the Facebook consent flow can't complete. */
+export async function saveInstagramManualCredentials(input: {
+  accessToken: string;
+  igUserId: string;
+  igUsername?: string;
+}) {
+  await requireAdmin();
+  const token = input.accessToken.trim();
+  const userId = input.igUserId.trim();
+  if (!token || !userId) return { error: "Access token and IG user id are both required." };
+
+  const admin = createAdminClient();
+  const { error } = await admin.from("instagram_tokens").upsert(
+    {
+      access_token: token,
+      ig_user_id: userId,
+      ig_username: input.igUsername?.trim() || null,
+      access_expires_at: null,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: "id" }
+  );
+  if (error) {
+    console.error("Failed to save Instagram credentials:", error);
+    return { error: error.message };
+  }
+
+  revalidatePath("/admin/settings");
+  return { success: true };
+}
+
 /** Connection status for the Daraz + Instagram seller integrations, read by
  * the Settings → Integrations tab. */
 export async function getIntegrationStatuses() {
