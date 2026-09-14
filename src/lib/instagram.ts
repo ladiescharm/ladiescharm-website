@@ -1,10 +1,9 @@
 import { createAdminClient } from "@/utils/supabase/admin";
+import { SITE_URL } from "./utils";
 
 export const GRAPH_API = "https://graph.facebook.com/v26.0";
 
 /** Valid OAuth callback must be registered in the Meta app dashboard. */
-const baseUrl = () =>
-  process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://ladiescharm.com";
 
 export function isInstagramConfigured() {
   return Boolean(process.env.META_APP_ID && process.env.META_APP_SECRET);
@@ -33,7 +32,7 @@ interface TokenRow {
 export function buildAuthorizeUrl(): string {
   const params = new URLSearchParams({
     client_id: process.env.META_APP_ID!,
-    redirect_uri: `${baseUrl()}/api/instagram/callback`,
+    redirect_uri: `${SITE_URL}/api/instagram/callback`,
     scope: "instagram_basic,instagram_content_publish,pages_read_engagement",
     response_type: "code",
   });
@@ -44,7 +43,7 @@ export function buildAuthorizeUrl(): string {
  * linked Instagram business account → persist. */
 export async function createTokenFromCode(code: string) {
   const appSecret = process.env.META_APP_SECRET!;
-  const redirectUri = `${baseUrl()}/api/instagram/callback`;
+  const redirectUri = `${SITE_URL}/api/instagram/callback`;
 
   const short = (await fetchGraph(
     `/oauth/access_token?client_id=${process.env.META_APP_ID}&client_secret=${appSecret}&redirect_uri=${redirectUri}&code=${code}`

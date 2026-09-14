@@ -2,9 +2,7 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createClient } from "@/utils/supabase/server";
 import { isDarazConfigured } from "@/lib/daraz";
-
-const baseUrl =
-  process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://ladiescharm.com";
+import { SITE_URL } from "@/lib/utils";
 
 /**
  * Kicks off the Daraz seller-authorization flow (admin only). Redirects the
@@ -32,7 +30,7 @@ export async function GET() {
     response_type: "code",
     force_auth: "true",
     client_id: process.env.DARAZ_APP_KEY!,
-    redirect_uri: `${baseUrl}/api/daraz/callback`,
+    redirect_uri: `${SITE_URL}/api/daraz/callback`,
   });
   return NextResponse.redirect(`https://api.daraz.pk/oauth/authorize?${params.toString()}`);
 }

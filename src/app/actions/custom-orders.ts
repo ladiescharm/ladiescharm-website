@@ -100,7 +100,7 @@ export async function submitCustomOrderInquiry(input: CustomOrderInquiryInput) {
   }
 
   // Build formatted WhatsApp message
-  const storePhone = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "923218865127";
+  const storePhone = process.env.STORE_NUMBER || "923218865127";
   const messageLines = [
     `*CUSTOM ORDER INQUIRY*`,
     ``,

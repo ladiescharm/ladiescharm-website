@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createTokenFromCode, isInstagramConfigured } from "@/lib/instagram";
-
-const baseUrl = () =>
-  process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://ladiescharm.com";
+import { SITE_URL } from "@/lib/utils";
 
 /**
  * Meta OAuth callback — must exactly match the Valid OAuth Redirect URI
@@ -19,21 +17,21 @@ export async function GET(req: NextRequest) {
 
   if (error) {
     console.error("[Instagram Callback] Authorization failed:", error);
-    return NextResponse.redirect(`${baseUrl()}/admin/settings?instagram=denied`);
+    return NextResponse.redirect(`${SITE_URL}/admin/settings?instagram=denied`);
   }
   if (!code) {
-    return NextResponse.redirect(`${baseUrl()}/admin/settings?instagram=missing_code`);
+    return NextResponse.redirect(`${SITE_URL}/admin/settings?instagram=missing_code`);
   }
   if (!isInstagramConfigured()) {
-    return NextResponse.redirect(`${baseUrl()}/admin/settings?instagram=not_configured`);
+    return NextResponse.redirect(`${SITE_URL}/admin/settings?instagram=not_configured`);
   }
 
   try {
     await createTokenFromCode(code);
-    return NextResponse.redirect(`${baseUrl()}/admin/settings?instagram=connected`);
+    return NextResponse.redirect(`${SITE_URL}/admin/settings?instagram=connected`);
   } catch (err) {
     console.error("[Instagram Callback] Token exchange failed:", err);
     const reason = err instanceof Error ? encodeURIComponent(err.message) : "unknown";
-    return NextResponse.redirect(`${baseUrl()}/admin/settings?instagram=error&reason=${reason}`);
+    return NextResponse.redirect(`${SITE_URL}/admin/settings?instagram=error&reason=${reason}`);
   }
 }

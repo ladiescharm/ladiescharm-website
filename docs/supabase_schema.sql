@@ -70,7 +70,7 @@ create table public.products (
   length real null,
   width real null,
   height real null,
-  stock integer not null default 0,
+  stock integer null,
   sku text null,
   weight_unit public.weight_unit not null default 'kg',
   dimension_unit public.dimension_unit not null default 'cm',

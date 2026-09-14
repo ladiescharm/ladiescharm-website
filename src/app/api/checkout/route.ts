@@ -5,6 +5,7 @@ import { cookies } from 'next/headers';
 import { adjustStockForOrderItems } from '@/lib/stock';
 import { createPostExOrder } from '@/lib/postex';
 import { sendOrderConfirmationEmail, sendNewOrderAdminAlert } from '@/lib/email/send';
+import { SITE_URL } from '@/lib/utils';
 
 interface CartVariant {
   id: number;
@@ -294,8 +295,6 @@ export async function POST(req: NextRequest) {
     const { access_token } = await tokenRes.json();
 
     // ── Step 2: Submit transaction ─────────────────────────────────────────────
-    const baseUrl = process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || 'https://ladiescharm.com';
-
     const body = new URLSearchParams({
       MERCHANT_ID: process.env.RG_MERCHANT_ID!,
       MERCHANT_NAME: 'Ladies Charm',
@@ -304,9 +303,9 @@ export async function POST(req: NextRequest) {
       CUSTOMER_MOBILE_NO: phone,
       CUSTOMER_EMAIL_ADDRESS: email || 'noemail@example.com',
       BASKET_ID: orderId,
-      SUCCESS_URL: `${baseUrl}/order/success?order_id=${orderId}&payment_method=rapidpay`,
-      FAILURE_URL: `${baseUrl}/payment/failure?order_id=${orderId}`,
-      CHECKOUT_URL: `${baseUrl}/checkout`,
+      SUCCESS_URL: `${SITE_URL}/order/success?order_id=${orderId}&payment_method=rapidpay`,
+      FAILURE_URL: `${SITE_URL}/payment/failure?order_id=${orderId}`,
+      CHECKOUT_URL: `${SITE_URL}/checkout`,
       VERSION: '1.0.0',
       PROCCODE: '0',
     });

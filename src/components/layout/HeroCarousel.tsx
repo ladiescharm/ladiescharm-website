@@ -213,7 +213,7 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
                 />
               ))}
               {/* Soft gradient scrim where text overlays the image */}
-              <div className="hidden lg:block absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-ivory/80 via-ivory/30 to-transparent pointer-events-none" />
+              <div className="hidden lg:block absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-background/80 via-background/30 to-transparent pointer-events-none" />
             </div>
 
             {/* 3. DETAIL IMAGE (1/3 width on mobile, standard grid sizing on lg+) */}

@@ -67,5 +67,4 @@ export function isNewArrival(createdAt?: string): boolean {
 
 export const SITE_URL =
   process.env.NEXT_PUBLIC_APP_URL ||
-  process.env.NEXT_PUBLIC_SITE_URL ||
   "https://ladiescharm.com";

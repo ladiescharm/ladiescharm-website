@@ -1,8 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createTokenFromCode, isDarazConfigured } from "@/lib/daraz";
-
-const baseUrl =
-  process.env.NEXT_PUBLIC_APP_URL || process.env.NEXT_PUBLIC_SITE_URL || "https://ladiescharm.com";
+import { SITE_URL } from "@/lib/utils";
 
 /**
  * Daraz OAuth callback — must exactly match the Callback URL registered on
@@ -20,21 +18,21 @@ export async function GET(req: NextRequest) {
 
   if (error) {
     console.error("[Daraz Callback] Authorization failed:", error);
-    return NextResponse.redirect(`${baseUrl}/admin/settings?daraz=denied`);
+    return NextResponse.redirect(`${SITE_URL}/admin/settings?daraz=denied`);
   }
   if (!code) {
-    return NextResponse.redirect(`${baseUrl}/admin/settings?daraz=missing_code`);
+    return NextResponse.redirect(`${SITE_URL}/admin/settings?daraz=missing_code`);
   }
   if (!isDarazConfigured()) {
-    return NextResponse.redirect(`${baseUrl}/admin/settings?daraz=not_configured`);
+    return NextResponse.redirect(`${SITE_URL}/admin/settings?daraz=not_configured`);
   }
 
   try {
     await createTokenFromCode(code);
-    return NextResponse.redirect(`${baseUrl}/admin/settings?daraz=connected`);
+    return NextResponse.redirect(`${SITE_URL}/admin/settings?daraz=connected`);
   } catch (err) {
     console.error("[Daraz Callback] Token exchange failed:", err);
     const reason = err instanceof Error ? encodeURIComponent(err.message) : "unknown";
-    return NextResponse.redirect(`${baseUrl}/admin/settings?daraz=error&reason=${reason}`);
+    return NextResponse.redirect(`${SITE_URL}/admin/settings?daraz=error&reason=${reason}`);
   }
 }

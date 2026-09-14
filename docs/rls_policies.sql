@@ -178,6 +178,7 @@ alter table public.store_settings enable row level security;
 alter table public.daraz_tokens enable row level security;
 alter table public.daraz_ids enable row level security;
 alter table public.daraz_messages enable row level security;
+alter table public.instagram_tokens enable row level security;
 alter table public.discount_codes enable row level security;
 alter table public.discount_code_uses enable row level security;
 alter table public.review_images enable row level security;
