@@ -3,14 +3,7 @@ import QRCodeStyling from "qr-code-styling";
 import { JSDOM } from "jsdom";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { InstagramCard, IVORY, VELVET } from "@/app/api/admin/products/[id]/instagram-card/card";
-import { formatPrice } from "@/lib/utils";
-
-export const INSTAGRAM_API = "https://graph.facebook.com/v26.0";
-
-const BASE_URL =
-  process.env.NEXT_PUBLIC_APP_URL ||
-  process.env.NEXT_PUBLIC_SITE_URL ||
-  "https://ladiescharm.com";
+import { SITE_URL } from "./utils";
 
 /** Fetches the ttf file URL for a Google font family+weight using a curl
  * User-Agent so the css2 API returns TTF (not woff2). Falls back to null so
@@ -46,6 +39,7 @@ export interface InstagramCardProduct {
   price: number | null;
   special_price: number | null;
   product_description: string | null;
+  tags?: string[];
 }
 
 const PRODUCT_SELECT = `
@@ -73,7 +67,7 @@ export async function renderInstagramCardPng(
   if (error || !product) throw new Error("Product not found");
 
   const imageUrl = (product.product_images?.[0]?.image_url as string | undefined) ?? null;
-  const productUrl = `${BASE_URL}/product/id/${product.id}`;
+  const productUrl = `${SITE_URL}/product/id/${product.id}`;
 
   const variants = (product.product_variants ?? []) as { id: number }[];
   const optionGroups = (product.product_options ?? []) as {
@@ -149,15 +143,17 @@ export async function renderInstagramCardPng(
   };
 }
 
-/** Instagram caption for a product: title, short description, price, shop link. */
+/** Instagram caption for a product: title, short description, up to 5
+ * tags as hashtags, shop link. */
 export function buildInstagramCaption(product: InstagramCardProduct): string {
-  const price = product.special_price ?? product.price;
   const description = cleanText(product.product_description).slice(0, 160);
   const parts: (string | null)[] = [product.name.trim()];
   if (description) parts.push("", description);
-  if (price != null) {
-    parts.push("", `Price: ${formatPrice(price)}`);
-  }
-  parts.push("", `Shop online: ${BASE_URL}/product/${product.slug}`, "Ladies Charm · @ladies_charm__");
+  const tags = (product.tags ?? [])
+    .filter(Boolean)
+    .slice(0, 5)
+    .map((t) => `#${t.replace(/\s+/g, "")}`);
+  if (tags.length) parts.push("", tags.join(" "));
+  parts.push("", `Shop online: ${SITE_URL}/product/${product.slug}`, "Ladies Charm · @ladies_charm__");
   return parts.filter((p): p is string => Boolean(p)).join("\n");
 }

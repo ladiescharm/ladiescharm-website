@@ -105,23 +105,6 @@ export async function getInstagramAccessToken(): Promise<{ accessToken: string; 
   return { accessToken: row.access_token, igUserId: row.ig_user_id };
 }
 
-export async function getInstagramStatus(): Promise<{
-  connected: boolean;
-  igUsername: string | null;
-}> {
-  try {
-    const admin = createAdminClient();
-    const { data } = await admin
-      .from("instagram_tokens")
-      .select("ig_username")
-      .limit(1)
-      .maybeSingle<{ ig_username: string | null }>();
-    return { connected: Boolean(data?.ig_username ?? data), igUsername: data?.ig_username ?? null };
-  } catch {
-    return { connected: false, igUsername: null };
-  }
-}
-
 async function fetchGraph(path: string): Promise<Record<string, unknown>> {
   const res = await fetch(`${GRAPH_API}${path}`);
   return res.json();

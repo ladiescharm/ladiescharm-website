@@ -2,11 +2,23 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { AdminOrderCourierControls, AdminReturnControls, AdminPaymentControls, AdminOrderNotes } from "./OrderActionControls";
-import { syncPostExOrdersStatus, getAllOrdersAdmin, trackOrderWithPostex } from "../actions";
+import { syncPostExOrdersStatus, getAllOrdersAdmin, trackOrderWithPostex, deleteOrder } from "../actions";
 import { getPostExTrackingUrl, POSTEX_MAX_AWB_TRACKING_NUMBERS } from "@/lib/postex";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import {
   ShoppingBag,
   Search,
@@ -22,6 +34,8 @@ import {
   Plus,
   Download,
   AlertTriangle,
+  Loader2,
+  Trash2,
 } from "lucide-react";
 import { ProductRow } from "@/components/ui/ProductRow";
 import { formatPrice, toTitleCase } from "@/lib/utils";
@@ -194,6 +208,7 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
   const [orders, setOrders] = useState<AdminOrderRow[]>(initialOrders);
   const [isSyncingPostEx, setIsSyncingPostEx] = useState(false);
   const [activeTab, setActiveTab] = useState("confirmed");
+  const [activeSection, setActiveSection] = useState("orders");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedOrders, setExpandedOrders] = useState<Set<number>>(new Set());
   const [selectedForAwb, setSelectedForAwb] = useState<Set<number>>(new Set());
@@ -207,6 +222,20 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
     } catch (e) {
       console.error("Failed to refresh admin orders:", e);
     }
+  };
+
+  const handleDeleteOrder = async (orderId: number) => {
+    setOrders((prev) => prev.filter((o) => o.id !== orderId));
+    setExpandedOrders((prev) => {
+      const next = new Set(prev);
+      next.delete(orderId);
+      return next;
+    });
+    setSelectedForAwb((prev) => {
+      const next = new Set(prev);
+      next.delete(orderId);
+      return next;
+    });
   };
 
   const handleSyncPostEx = async (showToast = true) => {
@@ -330,76 +359,77 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
   return (
     <div className="px-6 py-8 md:px-10 md:py-10 max-w-7xl mx-auto space-y-8">
       {/* ── Header ───────────────────────────────────────────────────────── */}
-      <div className="flex flex-col gap-5 pb-6 border-b border-border sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h1 className="text-xl font-semibold text-foreground">Order Management</h1>
-          <p className="text-sm text-muted-foreground mt-1">Manage customer orders, track PostEx shipments, and handle manual refunds.</p>
-        </div>
+      <AdminPageHeader
+        title="Order Management"
+        subtitle="Manage customer orders, track PostEx shipments, and handle manual refunds."
+        actions={
+          <>
+            <button
+              onClick={() => setIsCreateCustomOpen(true)}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground px-3.5 py-2 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Create Custom Order</span>
+            </button>
 
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={() => setIsCreateCustomOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground px-3.5 py-2 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
-          >
-            <Plus className="w-4 h-4" />
-            <span>Create Custom Order</span>
-          </button>
-
-          <button
-            onClick={() => handleSyncPostEx(true)}
-            disabled={isSyncingPostEx}
-            className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50"
-            title="Sync latest delivery statuses from PostEx API"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 text-primary ${isSyncingPostEx ? "animate-spin" : ""}`} />
-            <span>{isSyncingPostEx ? "Syncing PostEx..." : "Sync PostEx"}</span>
-          </button>
-        </div>
-      </div>
+            <button
+              onClick={() => handleSyncPostEx(true)}
+              disabled={isSyncingPostEx}
+              className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50"
+              title="Sync latest delivery statuses from PostEx API"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 text-primary ${isSyncingPostEx ? "animate-spin" : ""}`} />
+              <span>{isSyncingPostEx ? "Syncing PostEx..." : "Sync PostEx"}</span>
+            </button>
+          </>
+        }
+      />
 
       <CreateCustomOrderModal isOpen={isCreateCustomOpen} onClose={() => setIsCreateCustomOpen(false)} onOrderCreated={handleRefreshOrders} />
 
       {/* ── Controls: Tabs & Search ──────────────────────────────────────── */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="flex items-center gap-1 overflow-x-auto pb-1 scrollbar-none">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors ${
-                activeTab === tab.id ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-          <button
-            onClick={() => setActiveTab("sales")}
-            className={`px-3.5 py-1.5 rounded-full text-xs font-medium whitespace-nowrap transition-colors inline-flex items-center gap-1.5 ${
-              activeTab === "sales" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-muted"
-            }`}
-          >
-            <Download className="w-3.5 h-3.5" />
-            Import Sales
-          </button>
-        </div>
+      <div className="space-y-4">
+        {/* Section tabs */}
+        <Tabs value={activeSection} onValueChange={setActiveSection} className="w-full">
+          <TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
+            <TabsTrigger value="orders" className="whitespace-nowrap">
+              Orders
+            </TabsTrigger>
+            <TabsTrigger value="sales" className="whitespace-nowrap gap-1.5">
+              <Download className="w-3.5 h-3.5" />
+              Import Sales
+            </TabsTrigger>
+          </TabsList>
+        </Tabs>
 
-        {activeTab !== "sales" && (
-          <div className="relative w-full sm:w-72 shrink-0">
-            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-            <Input
-              type="text"
-              placeholder="Search orders, phone, tracking..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="pl-8 h-9 text-xs"
-            />
+        {activeSection === "orders" && (
+          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full sm:w-auto">
+              <TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
+                {TABS.map((tab) => (
+                  <TabsTrigger key={tab.id} value={tab.id} className="whitespace-nowrap">
+                    {tab.label}
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+
+            <div className="relative w-full sm:w-72 shrink-0">
+              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+              <Input
+                type="text"
+                placeholder="Search orders, phone, tracking..."
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                className="pl-8 h-9 text-xs"
+              />
+            </div>
           </div>
         )}
       </div>
 
       {/* ── Bulk Airway Bill Bar — only appears once something is selected ── */}
-      {activeTab !== "sales" && selectedForAwb.size > 0 && (
+      {activeSection === "orders" && selectedForAwb.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-muted/20 px-4 py-2.5">
           <p className="text-xs font-medium text-foreground">
             {selectedForAwb.size} order{selectedForAwb.size > 1 ? "s" : ""} selected
@@ -431,7 +461,7 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
       )}
 
       {/* ── Orders List ──────────────────────────────────────────────────── */}
-      {activeTab === "sales" ? (
+      {activeSection === "sales" ? (
         <DarazSalesImportTab />
       ) : filteredOrders.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-14 text-center">
@@ -453,6 +483,7 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
               onPrintOne={() => handlePrintAirwayBills([order.tracking_number])}
               onCopy={copyToClipboard}
               onUpdate={(fields) => handleOrderUpdate(order.id, fields)}
+              onDelete={() => handleDeleteOrder(order.id)}
             />
           ))}
         </div>
@@ -477,6 +508,7 @@ function OrderRow({
   onPrintOne,
   onCopy,
   onUpdate,
+  onDelete,
 }: {
   order: AdminOrderRow;
   isExpanded: boolean;
@@ -487,6 +519,7 @@ function OrderRow({
   onPrintOne: () => void;
   onCopy: (text: string, label: string) => void;
   onUpdate: (fields: object) => void;
+  onDelete: () => void;
 }) {
   const items = order.order_items || [];
   const trackingUrl = order.tracking_number ? getPostExTrackingUrl(order.tracking_number) : null;
@@ -752,8 +785,76 @@ function OrderRow({
               })}
             </div>
           </section>
+
+          {/* Danger zone */}
+          <div className="flex justify-end">
+            <DeleteOrderButton orderId={order.id} onDeleted={onDelete} />
+          </div>
         </div>
       )}
     </div>
+  );
+}
+
+// ── Delete order ─────────────────────────────────────────────────────────
+// Permanently removes the order from the database (items, returns, etc.
+// cascade). Requires an explicit confirm. Stock is restored server-side if
+// it was deducted at checkout.
+
+function DeleteOrderButton({ orderId, onDeleted }: { orderId: number; onDeleted: () => void }) {
+  const [open, setOpen] = useState(false);
+  const [pending, setPending] = useState(false);
+
+  const run = async () => {
+    setPending(true);
+    try {
+      const res = await deleteOrder(orderId);
+      if (res.error) {
+        toast.error(res.error);
+      } else {
+        toast.success("Order deleted.");
+        onDeleted();
+      }
+    } catch {
+      toast.error("Something went wrong. Please try again.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        disabled={pending}
+        className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-md border border-destructive/20 text-destructive bg-destructive/10 hover:bg-destructive/20 transition-colors disabled:opacity-50"
+      >
+        <Trash2 className="w-3.5 h-3.5" />
+        Delete Order
+      </button>
+
+      <AlertDialog open={open} onOpenChange={setOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete this order permanently?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Removes the order and its items from the database. This can&apos;t be undone. Stock is restored if it was deducted.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>Keep Order</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              disabled={pending}
+              onClick={run}
+            >
+              {pending ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Delete Order
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }

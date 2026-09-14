@@ -237,6 +237,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview }: P
       />
       <AdminInstagramCardLink
         productId={product.id}
+        productName={product.name}
         className="flex items-center justify-center rounded-full w-7 h-7 sm:w-9 sm:h-9 bg-card shadow-sm ring-1 ring-charcoal/5 hover:bg-muted transition-colors"
       />
     </div>

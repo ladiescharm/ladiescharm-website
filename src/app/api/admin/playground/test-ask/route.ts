@@ -4,6 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { fetchDarazProduct } from "@/lib/daraz";
 import {
   buildWebsiteDraft,
+  buildDraftProduct,
   newProductAskCaption,
   rewriteDarazDescriptions,
   sendWhatsAppImage,
@@ -31,14 +32,16 @@ export async function POST(req: NextRequest) {
 
   const adminNumbers = (process.env.ADMIN_NUMBERS ?? "")
     .split(",").map((n) => n.trim().replace(/\D/g, "")).filter(Boolean);
-  if (!whatsappConfigured() || adminNumbers.length === 0) {
-    return NextResponse.json({ error: "WhatsApp bridge or ADMIN_NUMBERS not configured" }, { status: 500 });
-  }
 
   const body = await req.json().catch(() => ({}));
   const darazId = String(body?.darazId ?? "").replace(/\D/g, "");
+  const sendAsk = body?.sendAsk !== false;
   if (!darazId) {
     return NextResponse.json({ error: "darazId is required" }, { status: 400 });
+  }
+
+  if (sendAsk && (!whatsappConfigured() || adminNumbers.length === 0)) {
+    return NextResponse.json({ error: "WhatsApp bridge or ADMIN_NUMBERS not configured" }, { status: 500 });
   }
 
   try {
@@ -53,17 +56,25 @@ export async function POST(req: NextRequest) {
     const caption = newProductAskCaption(darazId, product);
 
     const results: Array<{ phone: string; ok: boolean; error?: string }> = [];
-    for (const number of adminNumbers) {
-      try {
-        await sendWhatsAppImage(number, png, caption);
-        results.push({ phone: number, ok: true });
-      } catch (err) {
-        const error = err instanceof Error ? err.message : String(err);
-        console.error(`[Playground Test Ask] send failed → ${number}:`, error);
-        results.push({ phone: number, ok: false, error });
+    if (sendAsk) {
+      for (const number of adminNumbers) {
+        try {
+          await sendWhatsAppImage(number, png, caption);
+          results.push({ phone: number, ok: true });
+        } catch (err) {
+          const error = err instanceof Error ? err.message : String(err);
+          console.error(`[Playground Test Ask] send failed → ${number}:`, error);
+          results.push({ phone: number, ok: false, error });
+        }
       }
     }
-    return NextResponse.json({ summary: product, draft, product, results });
+    return NextResponse.json({
+      summary: product,
+      draft,
+      product,
+      preview: buildDraftProduct(draft, product),
+      results,
+    });
   } catch (err) {
     console.error(`[Playground Test Ask] Failed for ${darazId}:`, err);
     return NextResponse.json(

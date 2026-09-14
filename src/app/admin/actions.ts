@@ -35,6 +35,7 @@ import {
 } from "@/lib/order-state-machine";
 import { notFound } from "next/navigation";
 import type { AdminOrderRow } from "./orders/OrdersAdminClient";
+import type { ServiceKey } from "@/lib/integrations-check";
 
 // ── Auth guard ────────────────────────────────────────────────────────────────
 
@@ -424,37 +425,50 @@ export async function saveInstagramManualCredentials(input: {
   return { success: true };
 }
 
-/** Connection status for the Daraz + Instagram seller integrations, read by
- * the Settings → Integrations tab. */
-export async function getIntegrationStatuses() {
+/** Admin-only — store an access/refresh token pasted from the Daraz Open
+ * Platform API console, bypassing OAuth. Fixed 30-day access window — pasted
+ * tokens usually have no reliable expiry, and getValidAccessToken() needs a
+ * concrete expiration to decide refresh vs. re-auth. */
+export async function saveDarazManualCredentials(input: {
+  accessToken: string;
+  refreshToken?: string;
+  accountId?: string;
+}) {
   await requireAdmin();
-  const admin = createAdminClient();
+  const token = input.accessToken.trim();
+  if (!token) return { error: "Access token is required." };
 
-  let daraz: { account_id: string | null; access_expires_at: string | null; refresh_expires_at: string | null } | null = null;
-  try {
-    const { data } = await admin
-      .from("daraz_tokens")
-      .select("account_id, access_expires_at, refresh_expires_at")
-      .limit(1)
-      .maybeSingle<{ account_id: string | null; access_expires_at: string | null; refresh_expires_at: string | null }>();
-    daraz = data ?? null;
-  } catch {
-    daraz = null;
+  const admin = createAdminClient();
+  const { error } = await admin.from("daraz_tokens").upsert({
+    account_id: input.accountId?.trim() || null,
+    access_token: token,
+    refresh_token: input.refreshToken?.trim() || null,
+    access_expires_at: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
+    refresh_expires_at: null,
+    updated_at: new Date().toISOString(),
+  });
+  if (error) {
+    console.error("Failed to save Daraz credentials:", error);
+    return { error: error.message };
   }
 
-  const darazConnected = Boolean(
-    daraz?.access_expires_at &&
-      Date.now() < new Date(daraz.access_expires_at).getTime() &&
-      Date.now() < new Date(daraz.refresh_expires_at ?? daraz.access_expires_at).getTime()
-  );
+  revalidatePath("/admin/settings");
+  return { success: true };
+}
 
-  const { getInstagramStatus } = await import("@/lib/instagram");
-  const instagram = await getInstagramStatus();
+/** Every external service + config flag the Settings → Integrations tab shows,
+ * probed live. Each item resolves independently so the client can green rows
+ * as they finish instead of waiting for the slowest ping. */
+export async function getEnvConfigStatuses() {
+  await requireAdmin();
+  const { checkEnvConfig } = await import("@/lib/integrations-check");
+  return checkEnvConfig();
+}
 
-  return {
-    daraz: { connected: darazConnected, account: daraz?.account_id ?? null },
-    instagram,
-  };
+export async function checkServiceStatus(service: ServiceKey) {
+  await requireAdmin();
+  const { SERVICE_CHECKS } = await import("@/lib/integrations-check");
+  return SERVICE_CHECKS[service]();
 }
 
 // ── Orders ────────────────────────────────────────────────────────────────────
@@ -821,6 +835,36 @@ export async function adminCancelOrder(orderId: number) {
   revalidatePath("/profile");
   revalidatePath("/profile/orders");
   return { success: true, patch };
+}
+
+/** Permanently deletes an order and everything attached to it (items, returns,
+ * cancellations) from the database. Stock is restored first if it was deducted
+ * at checkout, so inventory isn't left short. Admin-only. */
+export async function deleteOrder(orderId: number): Promise<{ error: string | null }> {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data: order, error: fetchError } = await admin
+    .from("orders")
+    .select("id, stock_deducted_at, order_items(product_id, variant_id, quantity)")
+    .eq("id", orderId)
+    .single();
+
+  if (fetchError || !order) return { error: fetchError?.message ?? "Order not found" };
+
+  if (order.stock_deducted_at) {
+    const items = order.order_items ?? [];
+    if (items.length > 0) {
+      await adjustStockForOrderItems(admin, items, 1);
+    }
+  }
+
+  const { error } = await admin.from("orders").delete().eq("id", orderId);
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin/orders");
+  revalidatePath("/admin");
+  return { error: null };
 }
 
 /** Re-sends the "delivered" email for an order (manual retry when the

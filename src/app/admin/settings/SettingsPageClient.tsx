@@ -5,7 +5,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { GeneralSettingsClient } from "./GeneralSettingsClient";
 import { ShippingSettingsClient } from "./ShippingSettingsClient";
 import { AnnouncementSettingsClient } from "./AnnouncementSettingsClient";
-import { IntegrationsClient, type IntegrationStatuses } from "./IntegrationsClient";
+import { IntegrationsClient } from "./IntegrationsClient";
 import type { ShippingConfig } from "@/lib/shipping";
 import type { AnnouncementConfig } from "@/lib/announcement";
 import type { EmailToggles } from "@/lib/email/categories";
@@ -17,14 +17,12 @@ export function SettingsPageClient({
   initialShippingConfig,
   initialAnnouncementConfig,
   initialDarazAskChannel,
-  initialIntegrations,
 }: {
   initialAutoBook: boolean;
   initialEmailToggles: EmailToggles;
   initialShippingConfig: ShippingConfig;
   initialAnnouncementConfig: AnnouncementConfig;
   initialDarazAskChannel: DarazAskChannel;
-  initialIntegrations: IntegrationStatuses;
 }) {
   return (
     <Tabs defaultValue="general">
@@ -60,7 +58,7 @@ export function SettingsPageClient({
       </TabsContent>
 
       <TabsContent value="integrations">
-        <IntegrationsClient initialStatuses={initialIntegrations} />
+        <IntegrationsClient />
       </TabsContent>
     </Tabs>
   );

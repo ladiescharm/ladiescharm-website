@@ -33,6 +33,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Field, SectionHeading } from "@/components/ui/admin-form";
 import type { DimensionUnit, ProductVariant, WeightUnit } from "@/lib/types";
 import {
   uploadImage,
@@ -60,32 +61,6 @@ function generateCombinations(options: OptionInput[]): Record<string, string>[] 
     }
   }
   return result;
-}
-
-// ── Reusable section heading ────────────────────────────────────────────────
-
-function SectionHeading({
-  title,
-  icon: Icon,
-  action,
-}: {
-  title: string;
-  icon?: React.ComponentType<{ className?: string }>;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-center justify-between py-4 border-b border-border mb-6">
-      <div className="flex items-center gap-2.5">
-        {Icon && (
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Icon className="h-3.5 w-3.5" />
-          </span>
-        )}
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-      </div>
-      {action}
-    </div>
-  );
 }
 
 // ── Reusable segmented toggle ────────────────────────────────────────────────
@@ -146,8 +121,6 @@ function EmptyState({
   );
 }
 
-// ── Field row ───────────────────────────────────────────────────────────────
-
 type VariantRowData = Partial<{
   price: ProductVariant["price"];
   specialPrice: ProductVariant["special_price"];
@@ -158,18 +131,6 @@ type VariantRowData = Partial<{
   stock: ProductVariant["stock"];
   sku: ProductVariant["sku"];
 }>;
-
-function Field({ label, hint, children, stacked = false }: { label: string; hint?: string; children: React.ReactNode; stacked?: boolean }) {
-  return (
-    <div className={stacked ? "flex flex-col gap-3 py-4 border-b border-border last:border-0" : "grid grid-cols-[200px_1fr] gap-6 items-start py-4 border-b border-border last:border-0"}>
-      <div className={stacked ? "w-full" : ""}>
-        <p className="text-sm font-medium text-foreground">{label}</p>
-        {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
-      </div>
-      <div className={stacked ? "w-full min-w-0" : ""}>{children}</div>
-    </div>
-  );
-}
 
 type CategoryOption = {
   id: number;

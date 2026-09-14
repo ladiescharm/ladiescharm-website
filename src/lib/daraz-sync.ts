@@ -369,7 +369,7 @@ export function buildWebsiteDraft(detail: DarazProductSummary): Record<string, u
     category_id: null,
     price: single ? single.price : hasVariants ? null : detail.price,
     special_price: single ? single.special_price : hasVariants ? null : detail.special_price,
-    stock: single ? single.stock : hasVariants ? 0 : detail.stock,
+    stock: single ? single.stock : hasVariants ? null : detail.stock,
     sku: single ? single.seller_sku : hasVariants ? null : detail.sku,
     weight: dimsSource?.weight ?? null,
     length: dimsSource?.length ?? null,
@@ -806,17 +806,18 @@ export type StockSyncResult = {
     productId: number;
     darazId: string;
     name: string | null;
-    from: number;
-    to: number;
+    from: number | null;
+    to: number | null;
   }>;
   not_in_catalog: string[];
 };
 
 /**
  * Pushes Daraz's live stock onto every website product linked via
- * products.daraz_id. Product-level `stock` is set to the TOTAL sellable
- * stock across all Daraz skus; per-variant stocks are matched by
- * seller_sku so each variant's stock lands on the correct one.
+ * products.daraz_id. Single-SKU products get `summary.stock` on the product
+ * row; variant-carrying products get NULL there (stock lives per-variant),
+ * and per-variant stocks are matched by seller_sku so each variant's stock
+ * lands on the correct one.
  *
  * `catalog` may be passed in when the caller already fetched the Daraz
  * catalog (e.g. the consolidated sync-daraz route) so the full catalog is
@@ -869,7 +870,7 @@ export async function syncListedProductStock(
   }
   const catalogProducts = fetched.products;
 
-  const changed: Array<{ id: number; stock: number }> = [];
+  const changed: Array<{ id: number; stock: number | null }> = [];
   for (const p of linked ?? []) {
     result.checked++;
     onProgress?.({ phase: "compare", done: result.checked, total: linkedCount });
@@ -880,8 +881,11 @@ export async function syncListedProductStock(
       result.not_in_catalog.push(darazId);
       continue;
     }
-    const from = p.stock ?? 0;
-    const to = summary.stock;
+    const from = p.stock;
+    // Variant-carrying products keep stock at variant level, not on the
+    // product row — product.stock goes NULL for them, the live total
+    // lands per-SKU below.
+    const to = (variantsByProduct.get(p.id) ?? []).length > 0 ? null : summary.stock;
     if (from !== to) {
       changed.push({ id: p.id, stock: to });
       result.updated.push({
@@ -937,7 +941,7 @@ export async function syncListedProductStock(
     await Promise.all(
       chunk.map(async ({ id, stock }) => {
         for (let attempt = 1; attempt <= 3; attempt++) {
-          const { error } = await admin.from("products").update({ stock: Math.max(0, stock) }).eq("id", id);
+          const { error } = await admin.from("products").update({ stock: stock === null ? null : Math.max(0, stock) }).eq("id", id);
           if (!error) return;
           console.error(`[Daraz Stock] product ${id} attempt ${attempt} failed:`, error.message);
           await new Promise((r) => setTimeout(r, 500 * attempt));
@@ -1102,6 +1106,8 @@ export async function listProductOnSite(
     return Number.isFinite(n) ? n : null;
   };
   const sku = String(draft.sku ?? darazSku ?? "").trim() || generateSkuFromTitle(name);
+  const options = Array.isArray(draft.product_options) ? (draft.product_options as DraftOption[]) : [];
+  const variants = Array.isArray(draft.product_variants) ? (draft.product_variants as DraftVariant[]) : [];
 
   const row = {
     daraz_id: Number(darazId),
@@ -1115,7 +1121,7 @@ export async function listProductOnSite(
     length: num(draft.length),
     width: num(draft.width),
     height: num(draft.height),
-    stock: num(draft.stock) ?? 0,
+    stock: variants.length > 0 ? null : (num(draft.stock) ?? 0),
     sku,
     weight_unit: (draft.weight_unit as string) ?? "kg",
     dimension_unit: (draft.dimension_unit as string) ?? "cm",
@@ -1155,8 +1161,6 @@ export async function listProductOnSite(
       .insert(images.map((image_url, i) => ({ product_id: productId, image_url, sort_order: i })));
   }
 
-  const options = Array.isArray(draft.product_options) ? (draft.product_options as DraftOption[]) : [];
-  const variants = Array.isArray(draft.product_variants) ? (draft.product_variants as DraftVariant[]) : [];
   await writeProductOptionsAndVariants(admin, productId, options, variants, name);
 
   await markDarazDecision(darazId, "listed", productId);

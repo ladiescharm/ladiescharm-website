@@ -126,6 +126,7 @@ export async function POST(req: NextRequest) {
         const summary = catalog[String(p.daraz_id)];
         if (!summary || summary.skus.length === 0) { skipped++; continue; }
         const draft = buildWebsiteDraft(summary);
+        const hasVariants = Array.isArray(draft.product_variants) && draft.product_variants.length > 0;
         try {
           await writeProductOptionsAndVariants(
             admin,
@@ -135,7 +136,7 @@ export async function POST(req: NextRequest) {
             summary.name_en ?? `Daraz item ${p.daraz_id}`
           );
           // Product-row mirrors follow the draft's rule: single SKU keeps
-          // its info on the row, multi-SKU rows stay null (stock forced 0).
+          // its info on the row, multi-SKU rows stay null (stock too).
           await admin.from("products").update({
             dimensions_at_variant_level: draft.dimensions_at_variant_level === true,
             weight_unit: (draft.weight_unit as string) ?? "kg",
@@ -147,7 +148,7 @@ export async function POST(req: NextRequest) {
             length: numOrNull(draft.length),
             width: numOrNull(draft.width),
             height: numOrNull(draft.height),
-            stock: numOrNull(draft.stock) ?? 0,
+            stock: hasVariants ? null : (numOrNull(draft.stock) ?? 0),
           }).eq("id", p.id);
         } catch (err) {
           throw new Error(

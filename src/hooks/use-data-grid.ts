@@ -1,6 +1,8 @@
 import {
   type ColumnDef,
   type ColumnFiltersState,
+  type ColumnSizingInfoState,
+  type ColumnSizingState,
   getCoreRowModel,
   getFilteredRowModel,
   getSortedRowModel,
@@ -78,6 +80,8 @@ const VALID_BOOLEANS = new Set([
 interface DataGridState {
   sorting: SortingState;
   columnFilters: ColumnFiltersState;
+  columnSizing: ColumnSizingState;
+  columnSizingInfo: ColumnSizingInfoState;
   rowHeight: RowHeightValue;
   rowSelection: RowSelectionState;
   selectionState: SelectionState;
@@ -180,6 +184,15 @@ function useDataGrid<TData>({
     return {
       sorting: initialState?.sorting ?? [],
       columnFilters: initialState?.columnFilters ?? [],
+      columnSizing: {},
+      columnSizingInfo: {
+        startOffset: null,
+        startSize: null,
+        deltaOffset: null,
+        deltaPercentage: null,
+        isResizingColumn: false,
+        columnSizingStart: [],
+      },
       rowHeight: rowHeightProp,
       rowSelection: initialState?.rowSelection ?? {},
       selectionState: {
@@ -271,6 +284,8 @@ function useDataGrid<TData>({
   const searchOpen = useStore(store, (state) => state.searchOpen);
   const sorting = useStore(store, (state) => state.sorting);
   const columnFilters = useStore(store, (state) => state.columnFilters);
+  const columnSizing = useStore(store, (state) => state.columnSizing);
+  const columnSizingInfo = useStore(store, (state) => state.columnSizingInfo);
   const rowSelection = useStore(store, (state) => state.rowSelection);
   const rowHeight = useStore(store, (state) => state.rowHeight);
   const contextMenu = useStore(store, (state) => state.contextMenu);
@@ -1966,6 +1981,30 @@ function useDataGrid<TData>({
     [store, propsRef],
   );
 
+  const onColumnSizingChange = React.useCallback(
+    (updater: Updater<ColumnSizingState>) => {
+      const currentState = store.getState();
+      const newColumnSizing =
+        typeof updater === "function"
+          ? updater(currentState.columnSizing)
+          : updater;
+      store.setState("columnSizing", newColumnSizing);
+    },
+    [store],
+  );
+
+  const onColumnSizingInfoChange = React.useCallback(
+    (updater: Updater<ColumnSizingInfoState>) => {
+      const currentState = store.getState();
+      const newColumnSizingInfo =
+        typeof updater === "function"
+          ? updater(currentState.columnSizingInfo)
+          : updater;
+      store.setState("columnSizingInfo", newColumnSizingInfo);
+    },
+    [store],
+  );
+
   const onRowSelectionChange = React.useCallback(
     (updater: Updater<RowSelectionState>) => {
       const currentState = store.getState();
@@ -2246,9 +2285,11 @@ function useDataGrid<TData>({
       ...propsRef.current.state,
       sorting,
       columnFilters,
+      columnSizing,
+      columnSizingInfo,
       rowSelection,
     }),
-    [propsRef, sorting, columnFilters, rowSelection],
+    [propsRef, sorting, columnFilters, columnSizing, columnSizingInfo, rowSelection],
   );
 
   const tableOptions = React.useMemo<TableOptions<TData>>(() => {
@@ -2262,6 +2303,8 @@ function useDataGrid<TData>({
       onRowSelectionChange,
       onSortingChange,
       onColumnFiltersChange,
+      onColumnSizingChange,
+      onColumnSizingInfoChange,
       columnResizeMode: "onChange",
       columnResizeDirection: dir,
       getCoreRowModel: getMemoizedCoreRowModel,
@@ -2279,6 +2322,8 @@ function useDataGrid<TData>({
     onRowSelectionChange,
     onSortingChange,
     onColumnFiltersChange,
+    onColumnSizingChange,
+    onColumnSizingInfoChange,
     getMemoizedCoreRowModel,
     getMemoizedFilteredRowModel,
     getMemoizedSortedRowModel,
@@ -2295,11 +2340,14 @@ function useDataGrid<TData>({
     const headers = table.getFlatHeaders();
     const colSizes: { [key: string]: number } = {};
     for (const header of headers) {
-      colSizes[`--header-${header.id}-size`] = header.getSize();
-      colSizes[`--col-${header.column.id}-size`] = header.column.getSize();
+      // `columnSizing` is read here and listed in deps so the CSS vars
+      // re-emit on resize; header.getSize() also accounts for the state.
+      const size = columnSizing[header.column.id] ?? header.getSize();
+      colSizes[`--header-${header.id}-size`] = size;
+      colSizes[`--col-${header.column.id}-size`] = size;
     }
     return colSizes;
-  }, [table]);
+  }, [table, columnSizing]);
 
   const isFirefox = React.useSyncExternalStore(
     React.useCallback(() => () => {}, []),

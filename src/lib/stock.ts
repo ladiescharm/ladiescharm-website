@@ -47,7 +47,7 @@ async function apply(
       .eq("id", item.product_id)
       .single();
     if (!data) return { ok: false };
-    const newStock = Math.max(data.stock + sign * item.quantity, 0);
+    const newStock = Math.max((data.stock ?? 0) + sign * item.quantity, 0);
 
     if (sign === -1) {
       const { error, data } = await admin

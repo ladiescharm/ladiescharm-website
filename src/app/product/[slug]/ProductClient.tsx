@@ -693,6 +693,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 />
                 <AdminInstagramCardLink
                   productId={product.id}
+                  productName={product.name}
                   className="w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-card sm:bg-card/80 sm:backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors"
                 />
                 <button
