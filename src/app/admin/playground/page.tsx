@@ -1,8 +1,9 @@
 import { TestNewProductAsk } from "./TestNewProductAsk";
 import { FetchDarazReviews } from "./FetchDarazReviews";
+import { CategoryAttributesExplorer } from "./CategoryAttributesExplorer";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { SectionHeading } from "@/components/ui/admin-form";
-import { MessageSquare, Star } from "lucide-react";
+import { MessageSquare, Star, Tags } from "lucide-react";
 
 export default function AdminPlaygroundPage() {
   return (
@@ -28,6 +29,15 @@ export default function AdminPlaygroundPage() {
           hint="Fetches all reviews (up to 90 days back) for a product from the Daraz seller review API. Paginates through 7-day windows automatically. Shows review content, ratings, images, and seller replies. No database writes."
         />
         <FetchDarazReviews />
+      </section>
+
+      <section>
+        <SectionHeading
+          title="Daraz — category attributes by keywords"
+          icon={Tags}
+          hint="Enter keywords from a product, or hit 'From product names' to auto-extract the most frequent keywords across all store product names. Matches every Daraz leaf category related to them, fetches each category's attribute schema, and writes docs/daraz-category-attributes.json so you can see which category expects which attributes before posting."
+        />
+        <CategoryAttributesExplorer />
       </section>
     </div>
   );

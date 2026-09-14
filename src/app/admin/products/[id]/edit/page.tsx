@@ -23,8 +23,6 @@ export default async function EditProductPage({
   const existingProduct = normalizeProductForEdit(result.product as unknown as RawProductRow);
 
   return (
-    <div className="p-8 max-w-5xl mx-auto">
-      <ProductFormShared categories={categories} existingProduct={existingProduct} />
-    </div>
+    <ProductFormShared categories={categories} existingProduct={existingProduct} />
   );
 }

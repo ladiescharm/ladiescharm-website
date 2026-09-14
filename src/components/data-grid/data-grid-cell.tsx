@@ -21,6 +21,9 @@ import {
   RowActionsCell,
   StatusBadgeCell,
   TreeNameCell,
+  VariantAwareNumberCell,
+  VariantAwarePriceCell,
+  VariantAwareTextCell,
 } from "@/components/admin/grid-cells";
 import type { DataGridCellProps } from "@/types/data-grid";
 
@@ -119,6 +122,15 @@ function DataGridCellImpl<TData>({
       break;
     case "ro-number":
       Comp = ReadOnlyNumberCell as React.ComponentType<DataGridCellProps<TData>>;
+      break;
+    case "variant-number":
+      Comp = VariantAwareNumberCell as React.ComponentType<DataGridCellProps<TData>>;
+      break;
+    case "variant-text":
+      Comp = VariantAwareTextCell as React.ComponentType<DataGridCellProps<TData>>;
+      break;
+    case "variant-price":
+      Comp = VariantAwarePriceCell as React.ComponentType<DataGridCellProps<TData>>;
       break;
     case "select-id":
       Comp = SelectIdCell as React.ComponentType<DataGridCellProps<TData>>;

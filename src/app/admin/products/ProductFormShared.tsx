@@ -8,18 +8,27 @@ import {
   Trash2,
   Upload,
   Image as ImageIcon,
-  Sparkles,
   Loader2,
   Info,
   Layers,
+  MessageCircle,
   Ruler,
   Boxes,
   Save,
   Settings2,
   ExternalLink,
   ScanQrCode,
+  CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import {
   Dialog,
   DialogContent,
@@ -31,13 +40,19 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Combobox,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+} from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Field, SectionHeading } from "@/components/ui/admin-form";
-import type { DimensionUnit, ProductVariant, WeightUnit } from "@/lib/types";
-import {
-  uploadImage,
-} from "../actions";
+import { useImageUpload } from "@/hooks/useImageUpload";
+import type { DimensionUnit, ProductVariant, WeightUnit, CustomizationOption, Category, Product as ProductType } from "@/lib/types";
 import {
   createProduct,
   updateProduct,
@@ -47,6 +62,8 @@ import {
   EditVariantInput,
 } from "./actions";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
+import { ProductFormChat, type Message as ChatMessage } from "./ProductFormChat";
+import { ProductClient } from "@/app/product/[slug]/ProductClient";
 
 
 function generateCombinations(options: OptionInput[]): Record<string, string>[] {
@@ -141,6 +158,15 @@ type CategoryOption = {
 const categoryOptionLabel = (c: CategoryOption) =>
   c.parent ? `${c.parent.name} › ${c.name}` : c.name;
 
+// Combobox is string-based; category labels map 1:1 to ids via a lookup.
+const categoryItems = (categories: CategoryOption[]) =>
+  categories
+    .slice()
+    .sort((a, b) => categoryOptionLabel(a).localeCompare(categoryOptionLabel(b)))
+    .map(c => categoryOptionLabel(c));
+const categoryLabelToId = (categories: CategoryOption[], label: string) =>
+  categories.find(c => categoryOptionLabel(c) === label)?.id ?? null;
+
 // Shape the edit page hands in, pre-normalized from the DB row. Deliberately
 // mirrors the internal form state as closely as possible so loading an
 // existing product is just "seed useState with this" rather than a separate
@@ -198,11 +224,17 @@ export function ProductFormShared({
   categories,
   existingProduct,
   draftDarazId,
+  initialView = "edit",
+  initialMessages = [],
 }: {
   categories: CategoryOption[];
   existingProduct?: ExistingProductData;
   /** When set, the form saves edits back to the Daraz draft instead of the products table. */
   draftDarazId?: string;
+  /** Which tab to land on first. The Daraz draft page opens on the storefront preview. */
+  initialView?: "edit" | "preview";
+  /** Prior AI/admin thread to seed the chat rail with (e.g. a restored Daraz thread). */
+  initialMessages?: ChatMessage[];
 }) {
   const router = useRouter();
   const isEditMode = Boolean(existingProduct);
@@ -224,11 +256,46 @@ export function ProductFormShared({
   const [variantImagesMap, setVariantImagesMap] = useState<Record<string, string[]>>(
     existingProduct?.variantImagesMap ?? {}
   );
+  const { pending, pendingCount, uploadImages } = useImageUpload();
+  const pendingMain = pending.filter(p => !p.group);
   const [hiddenComboKeys, setHiddenComboKeys] = useState<Record<string, boolean>>({});
   const [bulkVariantValues, setBulkVariantValues] = useState<VariantRowData>({});
-  const [aiPrompt, setAiPrompt] = useState<string>("");
-  const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
-  const [isAiGenerating, setIsAiGenerating] = useState(false);
+  const [view, setView] = useState<"edit" | "preview">(initialView);
+  const [chatOpen, setChatOpen] = useState(false);
+const [draftBusy, setDraftBusy] = useState<"list" | "discard" | null>(null);
+const [listedSlug, setListedSlug] = useState<string | null>(null);
+const [discarded, setDiscarded] = useState(false);
+
+// Draft-only review actions: list the product on the site, or discard the draft.
+const handleDraftReview = async (action: "list" | "discard") => {
+  if (!draftDarazId || draftBusy) return;
+  setDraftBusy(action);
+  const res = await fetch("/api/admin/daraz/review", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action, darazId: draftDarazId }),
+  }).catch(() => null);
+  const r = res?.ok
+    ? ((await res.json()) as {
+      ok?: boolean;
+      listed?: { id: number; slug: string } | null;
+      discarded?: boolean;
+      error?: string | null;
+    })
+    : null;
+  setDraftBusy(null);
+  if (!r?.ok) {
+    toast.error(r?.error ?? "Review action failed");
+    return;
+  }
+  if (action === "list" && r.listed?.slug) {
+    setListedSlug(r.listed.slug);
+    toast.success("Listed — the draft is now live on the site");
+  } else if (action === "discard" && r.discarded) {
+    setDiscarded(true);
+    toast.success("Discarded — removed from the pipeline");
+  }
+};
 
   // Original image URLs at load time, so the update action can tell which
   // ones were removed during this edit session (see keptProductImageUrls).
@@ -439,53 +506,26 @@ export function ProductFormShared({
     }));
   };
 
-  const handleVariantComboImageUpload = async (files: FileList | null, comboKey: string) => {
-    if (!files?.length) return;
-
-    try {
-      const uploadedUrls = await Promise.all(
-        Array.from(files).map(async file => {
-          const formData = new FormData();
-          formData.append("file", file);
-          const result = await uploadImage(formData);
-          if (result.error) throw new Error(result.error);
-          if (!result.url) throw new Error("Upload failed");
-          return result.url;
-        })
-      );
-
-      setVariantImagesMap(prev => ({
-        ...prev,
-        [comboKey]: [...(prev[comboKey] ?? []), ...uploadedUrls],
-      }));
-      toast.success("Images uploaded successfully");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to upload images";
-      toast.error(message);
-    }
+  const handleVariantComboImageUpload = (files: FileList | null, comboKey: string) => {
+    uploadImages({
+      files,
+      group: comboKey,
+      onResolved: url => {
+        setVariantImagesMap(prev => ({
+          ...prev,
+          [comboKey]: Array.from(new Set([...(prev[comboKey] ?? []), url])),
+        }));
+      },
+    });
   };
 
-  const handleProductImageUpload = async (files: FileList | null) => {
-    if (!files?.length) return;
-
-    try {
-      const uploadedUrls = await Promise.all(
-        Array.from(files).map(async file => {
-          const formData = new FormData();
-          formData.append("file", file);
-          const result = await uploadImage(formData);
-          if (result.error) throw new Error(result.error);
-          if (!result.url) throw new Error("Upload failed");
-          return result.url;
-        })
-      );
-
-      setProductImages(prev => Array.from(new Set([...prev, ...uploadedUrls])));
-      toast.success("Product images uploaded successfully");
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Failed to upload product images";
-      toast.error(message);
-    }
+  const handleProductImageUpload = (files: FileList | null) => {
+    uploadImages({
+      files,
+      onResolved: url => {
+        setProductImages(prev => Array.from(new Set([...prev, url])));
+      },
+    });
   };
 
   const handlePasteImage = async (e: ClipboardEvent<HTMLDivElement>) => {
@@ -575,9 +615,6 @@ export function ProductFormShared({
       }
       setHiddenComboKeys({});
       setBulkVariantValues({});
-      setAiPrompt("");
-      setIsAiDialogOpen(false);
-      toast.success("Product form filled from AI suggestion");
       return;
     }
 
@@ -606,31 +643,223 @@ export function ProductFormShared({
     setVariantDataMap(nextVariantDataMap);
     setHiddenComboKeys({});
     setBulkVariantValues({});
-    setAiPrompt("");
-    setIsAiDialogOpen(false);
-    toast.success("Product form filled from AI suggestion");
   };
 
-  const handleAiFill = async () => {
-    if (!aiPrompt.trim()) return;
-
-    setIsAiGenerating(true);
+  const handleChatSend = async (text: string, history: ChatMessage[]): Promise<string | null> => {
+    if (!text.trim()) return null;
     try {
+      const currentProduct = buildCurrentProductPayload();
       const response = await fetch("/api/admin/ai-product", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: aiPrompt, categories: categories.map(c => c.name) }),
+        body: JSON.stringify({
+          prompt: text,
+          categories: categories.map(c => c.name),
+          currentProduct,
+          messages: history.map(m => ({
+            role: m.role === "admin" ? "user" : "assistant",
+            content: m.text,
+          })),
+        }),
       });
 
       const data = await response.json();
       if (!response.ok) throw new Error(data.error || "Could not generate product details");
       applyGeneratedProductData(data);
+      return typeof data.message === "string" && data.message.trim() ? data.message : null;
     } catch (error) {
       const message = error instanceof Error ? error.message : "Failed to generate product details";
       toast.error(message);
-    } finally {
-      setIsAiGenerating(false);
+      return null;
     }
+  };
+
+  const buildCurrentProductPayload = () => {
+    const dimsAtProductLevel = !dimensionsOnVariantTable;
+
+    const productDefaultsValues = {
+      price: Number(productDefaults.price) || 0,
+      specialPrice: productDefaults.specialPrice ? Number(productDefaults.specialPrice) : null,
+      weight: dimsAtProductLevel ? (productDefaults.weight == null ? null : Number(productDefaults.weight)) : null,
+      length: dimsAtProductLevel ? (productDefaults.length == null ? null : Number(productDefaults.length)) : null,
+      width: dimsAtProductLevel ? (productDefaults.width == null ? null : Number(productDefaults.width)) : null,
+      height: dimsAtProductLevel ? (productDefaults.height == null ? null : Number(productDefaults.height)) : null,
+      stock: Number(productDefaults.stock) || 0,
+      sku: String(productDefaults.sku ?? ""),
+    };
+
+    const variants = hasRealVariantCombinations
+      ? visibleCombinations.map(combo => {
+        const key = getComboKey(combo);
+        const data = variantDataMap[key] || {};
+        return {
+          optionValues: combo,
+          price: data.price ?? productDefaultsValues.price,
+          specialPrice: data.specialPrice ?? productDefaultsValues.specialPrice,
+          weight: data.weight ?? productDefaultsValues.weight,
+          length: data.length ?? productDefaultsValues.length,
+          width: data.width ?? productDefaultsValues.width,
+          height: data.height ?? productDefaultsValues.height,
+          stock: data.stock ?? productDefaultsValues.stock,
+          sku: data.sku ? String(data.sku) : buildVariantSku(combo, ""),
+        };
+      })
+      : [];
+
+    const matchedCategory = categories.find(c => String(c.id) === categoryId);
+
+    return {
+      name,
+      slug,
+      category: matchedCategory?.name ?? "",
+      productDescription,
+      highlights: highlights.split("\n").filter(Boolean),
+      tags: tags.split(",").map(t => t.trim()).filter(Boolean),
+      productImages: productImages.filter(Boolean),
+      productDefaults: productDefaultsValues,
+      options: options.map(o => ({
+        name: o.name,
+        hasImages: o.hasImages,
+        values: (o.values ?? []).map(v => ({ value: v.value })),
+      })),
+      variants,
+    };
+  };
+
+  // ── Storefront preview (from live form state) ────────────────────────────
+
+  const buildPreviewCategories = (): Category[] =>
+    categories.map(c => ({
+      id: c.id,
+      name: c.name,
+      slug: c.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
+      description: null,
+      image_url: null,
+      parent_id: c.parent?.id ?? null,
+      sort_order: 0,
+      hidden: false,
+    }));
+
+  const buildPreviewProduct = (): ProductType => {
+    const dimsAtProductLevel = !dimensionsOnVariantTable;
+
+    const productDefaultsValues = {
+      price: Number(productDefaults.price) || 0,
+      specialPrice: productDefaults.specialPrice ? Number(productDefaults.specialPrice) : null,
+      weight: dimsAtProductLevel ? (productDefaults.weight == null ? null : Number(productDefaults.weight)) : null,
+      length: dimsAtProductLevel ? (productDefaults.length == null ? null : Number(productDefaults.length)) : null,
+      width: dimsAtProductLevel ? (productDefaults.width == null ? null : Number(productDefaults.width)) : null,
+      height: dimsAtProductLevel ? (productDefaults.height == null ? null : Number(productDefaults.height)) : null,
+      stock: Number(productDefaults.stock) || 0,
+      sku: String(productDefaults.sku ?? ""),
+    };
+
+    const variants: ProductVariant[] = hasRealVariantCombinations
+      ? visibleCombinations.map(combo => {
+        const key = getComboKey(combo);
+        const data = variantDataMap[key] || {};
+        const imageKey = getImageComboKey(combo);
+        return {
+          id: 0,
+          product_id: existingProduct?.productId ?? 0,
+          price: data.price ?? productDefaultsValues.price,
+          special_price: data.specialPrice ?? productDefaultsValues.specialPrice,
+          weight: dimsAtProductLevel ? productDefaultsValues.weight : (data.weight ?? null),
+          weight_unit: weightUnit,
+          length: dimsAtProductLevel ? productDefaultsValues.length : (data.length ?? null),
+          width: dimsAtProductLevel ? productDefaultsValues.width : (data.width ?? null),
+          height: dimsAtProductLevel ? productDefaultsValues.height : (data.height ?? null),
+          dimension_unit: dimensionUnit,
+          stock: data.stock ?? productDefaultsValues.stock,
+          sku: data.sku ? String(data.sku) : buildVariantSku(combo, ""),
+          options: combo,
+          images: variantImagesMap[imageKey] ?? [],
+        };
+      })
+      : [];
+
+    // Customization type is inferred from the option name the way the live
+    // storefront types come out of mapProduct (color/size/material).
+    const optionType = (name: string): "color" | "size" | "material" => {
+      const lower = name.toLowerCase();
+      if (lower.includes("color") || lower.includes("colour")) return "color";
+      if (lower.includes("size")) return "size";
+      return "material";
+    };
+
+    const customizations: CustomizationOption[] = options
+      .filter(o => o.name && (o.values ?? []).some(v => v.value))
+      .map(o => ({
+        type: optionType(o.name),
+        label: o.name,
+        isRequired: true,
+        hasImages: o.hasImages,
+        options: (o.values ?? []).filter(v => v.value).map(v => ({ value: v.value, label: v.value })),
+      }));
+
+    let minPrice = productDefaultsValues.price;
+    let minPriceOriginal: number | undefined = undefined;
+    let totalStock = 0;
+    let inStock = false;
+    let baseSku = "";
+
+    if (variants.length === 0) {
+      minPrice = productDefaultsValues.specialPrice ?? productDefaultsValues.price;
+      if (productDefaultsValues.specialPrice !== null && productDefaultsValues.specialPrice < productDefaultsValues.price) {
+        minPriceOriginal = productDefaultsValues.price;
+      }
+      totalStock = productDefaultsValues.stock;
+      if (totalStock > 0) inStock = true;
+      baseSku = productDefaultsValues.sku;
+    }
+
+    for (const v of variants) {
+      const effectivePrice = v.special_price ?? v.price;
+      if (effectivePrice < minPrice) {
+        minPrice = effectivePrice;
+        if (v.special_price !== null && v.special_price < v.price) {
+          minPriceOriginal = v.price;
+        } else {
+          minPriceOriginal = undefined;
+        }
+      }
+      totalStock += v.stock;
+      if (v.stock > 0) inStock = true;
+      if (!baseSku) baseSku = v.sku;
+    }
+
+    const matchedCategory = categories.find(c => String(c.id) === categoryId);
+
+    return {
+      id: existingProduct?.productId ?? 0,
+      name,
+      slug: slug || name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
+      product_description: productDescription || null,
+      highlights: highlights || null,
+      price: minPrice,
+      special_price: minPriceOriginal ?? null,
+      weight: dimsAtProductLevel ? productDefaultsValues.weight : null,
+      weight_unit: weightUnit,
+      length: dimsAtProductLevel ? productDefaultsValues.length : null,
+      width: dimsAtProductLevel ? productDefaultsValues.width : null,
+      height: dimsAtProductLevel ? productDefaultsValues.height : null,
+      dimension_unit: dimensionUnit,
+      compareAtPrice: minPriceOriginal,
+      daraz_id: darazId ? Number(darazId) : null,
+      category_id: matchedCategory?.id ?? null,
+      categorySlug: matchedCategory?.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
+      categoryName: matchedCategory?.name,
+      images: productImages.filter(Boolean),
+      hidden: isHidden,
+      inStock,
+      stockQuantity: totalStock,
+      sku: baseSku,
+      salesCount: 0,
+      tags: tags.split(",").map(t => t.trim()).filter(Boolean),
+      dimensions_at_variant_level: dimensionsOnVariantTable,
+      customizations,
+      variants,
+    };
   };
 
   const handleApplyVariantFieldToAll = (field: keyof VariantRowData) => {
@@ -919,8 +1148,9 @@ export function ProductFormShared({
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="space-y-12">
-        <div className="mb-8 flex items-start justify-between gap-4">
+      <div className="flex min-h-0 flex-1">
+      <div className="min-w-0 flex-1 md:pr-96">
+        <div className="mb-8 flex items-start justify-between gap-4 px-5 pt-6 lg:px-10 lg:pt-8">
           <div>
             <h1 className="text-2xl font-bold text-foreground mb-1">
               {draftDarazId ? "Edit Draft" : isEditMode ? "Edit Product" : "Add Product"}
@@ -932,7 +1162,51 @@ export function ProductFormShared({
             </p>
           </div>
           <div className="flex items-center gap-2">
-            {isEditMode && existingProduct && (
+            {draftDarazId && (
+              <>
+                {listedSlug && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-success bg-success/10 border border-success/20 rounded-md px-2.5 py-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Live at <span className="font-medium">/product/{listedSlug}</span></span>
+                  </span>
+                )}
+                {discarded && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/30 border border-border rounded-md px-2.5 py-1.5">
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Discarded — removed from pipeline</span>
+                  </span>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={draftBusy !== null || listedSlug !== null || discarded}
+                  onClick={() => handleDraftReview("discard")}
+                  className="text-destructive/80 border-destructive/20 hover:bg-destructive/5 hover:text-destructive hover:border-destructive/40"
+                >
+                  {draftBusy === "discard" ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="mr-2 h-4 w-4" />
+                  )}
+                  Discard
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={draftBusy !== null || listedSlug !== null || discarded}
+                  onClick={() => handleDraftReview("list")}
+                >
+                  {draftBusy === "list" ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                  )}
+                  List it
+                </Button>
+              </>
+            )}
+            {!draftDarazId && isEditMode && existingProduct && (
               <Button type="button" variant="outline" size="sm" asChild>
                 <a
                   href={`/api/admin/products/${existingProduct.productId}/instagram-card`}
@@ -944,39 +1218,29 @@ export function ProductFormShared({
                 </a>
               </Button>
             )}
-            <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
-            <DialogTrigger asChild>
-              <Button type="button" variant="outline" size="sm" disabled={isAiGenerating}>
-                {isAiGenerating ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Sparkles className="mr-2 h-4 w-4" />}
-                AI Fill
-              </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-2xl">
-              <DialogHeader>
-                <DialogTitle>Describe the product</DialogTitle>
-                <DialogDescription>
-                  Tell Gemini what the product is, what options it has, and the variant details.
-                  {isEditMode ? " This will replace the current form contents." : " The form will be populated for you."}
-                </DialogDescription>
-              </DialogHeader>
-              <Textarea
-                value={aiPrompt}
-                onChange={e => setAiPrompt(e.target.value)}
-                placeholder="Example: A premium silk evening gown for women with color and size options, 3 color variants, price range $120–$180, features, and product images..."
-                className="min-h-36"
-              />
-              <DialogFooter>
-                <Button type="button" variant="outline" onClick={() => setIsAiDialogOpen(false)}>
-                  Cancel
-                </Button>
-                <Button type="button" onClick={handleAiFill} disabled={isAiGenerating || !aiPrompt.trim()}>
-                  {isAiGenerating ? "Generating..." : "Generate form"}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+            <Segmented
+              value={view}
+              onChange={setView}
+              options={[{ value: "edit", label: "Edit" }, { value: "preview", label: "Preview" }]}
+            />
+          </div>
         </div>
-        </div>
+
+        {view === "preview" ? (
+          <ProductClient
+            wide
+            product={buildPreviewProduct()}
+            relatedProducts={[]}
+            reviews={[]}
+            reviewSummary={{ average: 0, count: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }}
+            categories={buildPreviewCategories()}
+            isLoggedIn={false}
+            myReview={null}
+            hasPurchased={false}
+            showReviews={false}
+          />
+        ) : (
+        <form onSubmit={handleSubmit} className="space-y-12 px-5 pb-10 lg:px-10">
 
         {/* ── Basic Info ─────────────────────────────────────────────────────── */}
         <div>
@@ -989,17 +1253,23 @@ export function ProductFormShared({
               <Input value={slug} onChange={e => setSlug(e.target.value)} placeholder="silk-evening-gown" />
             </Field>
             <Field label="Category">
-              <select
-                value={categoryId}
-                onChange={e => setCategoryId(e.target.value)}
-                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              <Combobox
+                items={categoryItems(categories)}
+                value={(() => { const c = categories.find(c => String(c.id) === categoryId); return c ? categoryOptionLabel(c) : null; })()}
+                onValueChange={v => setCategoryId(v === null ? "" : String(categoryLabelToId(categories, v)))}
               >
-                <option value="">Select Category</option>
-                {categories
-                  .slice()
-                  .sort((a, b) => categoryOptionLabel(a).localeCompare(categoryOptionLabel(b)))
-                  .map(c => <option key={c.id} value={c.id}>{categoryOptionLabel(c)}</option>)}
-              </select>
+                <ComboboxInput placeholder="Search categories…" className="h-10 w-full" />
+                <ComboboxContent align="start">
+                  <ComboboxEmpty>No matching category</ComboboxEmpty>
+                  <ComboboxList>
+                    {(item) => (
+                      <ComboboxItem key={item} value={item}>
+                        {item}
+                      </ComboboxItem>
+                    )}
+                  </ComboboxList>
+                </ComboboxContent>
+              </Combobox>
             </Field>
             <Field label="Tags" hint="Comma separated">
               <Input value={tags} onChange={e => setTags(e.target.value)} placeholder="summer, dress, elegant" />
@@ -1073,13 +1343,17 @@ export function ProductFormShared({
                     </Button>
                   </div>
                 </div>
-                {productImages.length > 0 ? (
+                {productImages.length > 0 || pendingMain.length > 0 ? (
                   <div 
                     className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
                     onDragOver={e => e.preventDefault()}
                     onDrop={e => {
                       e.preventDefault();
-                      handleDropImage('main', productImages.length);
+                      if (e.dataTransfer.files?.length) {
+                        handleProductImageUpload(e.dataTransfer.files);
+                      } else {
+                        handleDropImage('main', productImages.length);
+                      }
                     }}
                   >
                     {productImages.map((imageUrl, index) => (
@@ -1092,7 +1366,11 @@ export function ProductFormShared({
                         onDrop={e => {
                           e.stopPropagation();
                           e.preventDefault();
-                          handleDropImage('main', index);
+                          if (e.dataTransfer.files?.length) {
+                            handleProductImageUpload(e.dataTransfer.files);
+                          } else {
+                            handleDropImage('main', index);
+                          }
                         }}
                       >
                         <img src={imageUrl} alt={`Product image ${index + 1}`} className="h-28 w-full object-cover" />
@@ -1117,13 +1395,30 @@ export function ProductFormShared({
                         </div>
                       </div>
                     ))}
+                    {pendingMain.map(p => (
+                      <div
+                        key={p.localUrl}
+                        className="relative overflow-hidden rounded-lg border border-primary/40 bg-muted/20 pb-8 flex flex-col"
+                      >
+                        <img src={p.localUrl} alt="Uploading product image" className="h-28 w-full object-cover" />
+                        <div className="absolute inset-0 flex items-center justify-center bg-background/50">
+                          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                        </div>
+                        <div className="absolute bottom-0 left-0 right-0 p-1 bg-background/95 border-t border-border flex items-center gap-1.5">
+                          <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                          <span className="text-[10px] font-mono text-muted-foreground">Uploading…</span>
+                        </div>
+                      </div>
+                    ))}
                   </div>
                 ) : (
                   <div
                     onDragOver={e => e.preventDefault()}
                     onDrop={e => {
                       e.preventDefault();
-                      handleDropImage('main', 0);
+                      if (e.dataTransfer.files?.length) {
+                        handleProductImageUpload(e.dataTransfer.files);
+                      }
                     }}
                   >
                     <EmptyState icon={ImageIcon} message="No images yet — add a few photos so shoppers can see this product. You can also drag images here." />
@@ -1446,6 +1741,7 @@ export function ProductFormShared({
                 <div className="grid gap-4 sm:grid-cols-2">
                   {visibleImageCombos.map(combo => {
                     const images = variantImagesMap[combo.key] ?? [];
+                    const pendingCombo = pending.filter(p => p.group === combo.key);
                     return (
                       <div key={combo.key} className="rounded-lg border border-border/60 bg-background p-3 space-y-2">
                         <div className="flex items-center justify-between gap-3">
@@ -1475,18 +1771,23 @@ export function ProductFormShared({
                           className="h-8 text-xs"
                         />
                         <div 
-                          className={`flex flex-wrap gap-2 p-1 min-h-20 rounded-md border border-dashed border-border/50 ${images.length === 0 ? "items-center justify-center bg-muted/10" : ""}`}
+                          className={`flex flex-wrap gap-2 p-1 min-h-20 rounded-md border border-dashed border-border/50 ${images.length === 0 && pendingCombo.length === 0 ? "items-center justify-center bg-muted/10" : ""}`}
                           onPaste={handlePasteVariantImage(combo.key)}
                           onDragOver={e => e.preventDefault()}
                           onDrop={e => {
                             e.preventDefault();
-                            handleDropImage('variant', images.length, combo.key);
+                            if (e.dataTransfer.files?.length) {
+                              handleVariantComboImageUpload(e.dataTransfer.files, combo.key);
+                            } else {
+                              handleDropImage('variant', images.length, combo.key);
+                            }
                           }}
                         >
-                          {images.length === 0 ? (
+                          {images.length === 0 && pendingCombo.length === 0 ? (
                             <span className="text-xs text-muted-foreground">Drag, drop, or Ctrl+V an image here</span>
                           ) : (
-                            images.map((url, imgIndex) => (
+                            <>
+                            {images.map((url, imgIndex) => (
                               <div 
                                 key={imgIndex} 
                                 className="relative w-24 overflow-hidden rounded-md border border-border/60 bg-muted/10 flex flex-col"
@@ -1496,7 +1797,11 @@ export function ProductFormShared({
                                 onDrop={e => {
                                   e.stopPropagation();
                                   e.preventDefault();
-                                  handleDropImage('variant', imgIndex, combo.key);
+                                  if (e.dataTransfer.files?.length) {
+                                    handleVariantComboImageUpload(e.dataTransfer.files, combo.key);
+                                  } else {
+                                    handleDropImage('variant', imgIndex, combo.key);
+                                  }
                                 }}
                               >
                                 {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -1529,7 +1834,21 @@ export function ProductFormShared({
                                   />
                                 </div>
                               </div>
-                            ))
+                            ))}
+                            {pendingCombo.map(p => (
+                              <div key={p.localUrl} className="relative w-24 overflow-hidden rounded-md border border-primary/40 bg-muted/10 flex flex-col">
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img src={p.localUrl} alt="Uploading image" className="h-24 w-full object-cover" />
+                                <div className="absolute inset-0 flex items-center justify-center bg-background/50">
+                                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                                </div>
+                                <div className="p-0.5 border-t border-border bg-background flex items-center gap-1">
+                                  <Loader2 className="h-2.5 w-2.5 animate-spin text-muted-foreground" />
+                                  <span className="text-[9px] font-mono text-muted-foreground truncate">Uploading…</span>
+                                </div>
+                              </div>
+                            ))}
+                            </>
                           )}
                         </div>
                       </div>
@@ -1589,15 +1908,21 @@ export function ProductFormShared({
 
         {/* ── Actions ────────────────────────────────────────────────────────── */}
         <div className="flex items-center justify-end gap-4 pt-4 border-t border-border">
+          {pendingCount > 0 && (
+            <span className="text-xs text-muted-foreground flex items-center gap-1.5 mr-auto">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Uploading {pendingCount} image{pendingCount === 1 ? "" : "s"}…
+            </span>
+          )}
           <button
             type="button"
             onClick={() => router.back()}
-            disabled={isSubmitting}
-            className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+            disabled={isSubmitting || pendingCount > 0}
+            className="text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
           >
             Cancel
           </button>
-          <Button type="submit" disabled={isSubmitting} size="sm">
+          <Button type="submit" disabled={isSubmitting || pendingCount > 0} size="sm">
             {isSubmitting ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
@@ -1611,7 +1936,37 @@ export function ProductFormShared({
             )}
           </Button>
         </div>
-      </form>
+        </form>
+        )}
+      </div>
+
+      {/* Desktop chat — fixed right rail, pins like the left side nav. Main has
+          overflow-x-auto so `sticky` here pins to <main>, not the window; fixed
+          matches how the left sidebar behaves (it's a sibling of main). */}
+      <aside className="fixed top-0 right-0 z-30 hidden h-screen w-96 shrink-0 flex-col border-l border-border bg-background md:flex">
+        <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} />
+      </aside>
+      </div>
+
+      <Sheet open={chatOpen} onOpenChange={setChatOpen}>
+        <SheetTrigger asChild>
+          <Button type="button" variant="outline" size="sm" className="fixed bottom-5 right-5 z-40 shadow-lg md:hidden">
+            <MessageCircle className="mr-1.5 h-4 w-4" />
+            AI Assistant
+          </Button>
+        </SheetTrigger>
+        <SheetContent
+          side="right"
+          className="w-full p-0 sm:max-w-sm"
+          showCloseButton
+        >
+          <SheetHeader className="sr-only">
+            <SheetTitle>AI Assistant</SheetTitle>
+            <SheetDescription>Chat with the AI to fill or edit this product.</SheetDescription>
+          </SheetHeader>
+<ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} hasCloseButton />
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

@@ -44,6 +44,7 @@ export interface ProductRow {
   variantCount: number;
   stock: number;
   price: number | null;
+  priceRange: string | null; // server-formatted "Rs X – Y" for variant rows
   discountedPrice: number | null;
   description: string;
   highlights: string;
@@ -292,9 +293,13 @@ export function ProductsGridClient({
         if (Object.keys(patch).length === 0) continue;
         const label = before.name;
         jobs.push(
-          updateProductCells(row.id, patch).then((res) => {
-            if (res?.error) toast.error(`${label}: ${res.error}`);
-          }),
+          updateProductCells(row.id, patch)
+            .then((res) => {
+              if (res?.error) toast.error(`${label}: ${res.error}`);
+            })
+            .catch((err) => {
+              toast.error(`${label}: ${err instanceof Error ? err.message : "Save failed"}`);
+            }),
         );
       }
 
@@ -342,7 +347,7 @@ export function ProductsGridClient({
       {
         accessorKey: "sku",
         header: "SKU",
-        meta: { label: "SKU", cell: { variant: "short-text" } },
+        meta: { label: "SKU", cell: { variant: "variant-text" } },
         filterFn,
         size: 150,
       },
@@ -365,21 +370,21 @@ export function ProductsGridClient({
       {
         accessorKey: "stock",
         header: "Stock",
-        meta: { label: "Stock", cell: { variant: "number", min: 0, step: 1 } },
+        meta: { label: "Stock", cell: { variant: "variant-number", min: 0, step: 1 } },
         filterFn,
         size: 100,
       },
       {
         accessorKey: "price",
         header: "Price",
-        meta: { label: "Price", cell: { variant: "number", min: 0, step: 0.01 } },
+        meta: { label: "Price", cell: { variant: "variant-price" } },
         filterFn,
         size: 110,
       },
       {
         accessorKey: "discountedPrice",
         header: "Discounted",
-        meta: { label: "Discounted price", cell: { variant: "number", min: 0, step: 0.01 } },
+        meta: { label: "Discounted price", cell: { variant: "variant-number", min: 0, step: 0.01 } },
         filterFn,
         size: 110,
       },

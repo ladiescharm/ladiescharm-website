@@ -5,6 +5,10 @@ import { ChevronRight, Package } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DataGridCellWrapper } from "@/components/data-grid/data-grid-cell-wrapper";
+import {
+  NumberCell,
+  ShortTextCell,
+} from "@/components/data-grid/data-grid-cell-variants";
 import type { DataGridCellProps } from "@/types/data-grid";
 
 /**
@@ -179,6 +183,40 @@ export function ReadOnlyNumberCell<TData>(props: DataGridCellProps<TData>) {
       </span>
     </StaticWrapper>
   );
+}
+
+// ── Variant-aware cells: product-level price/SKU/stock are set per-variant ──────
+// When the row has variants (variantCount > 0) the grid shows read-only values
+// (via the same static cells the ro-* variants use); otherwise it falls through
+// to the normal editable cells.
+
+function isVariantRow<TData>(props: DataGridCellProps<TData>): boolean {
+  const row = props.cell.row.original as { variantCount?: number };
+  return (row.variantCount ?? 0) > 0;
+}
+
+export function VariantAwareNumberCell<TData>(props: DataGridCellProps<TData>) {
+  if (isVariantRow(props)) return <ReadOnlyNumberCell {...props} />;
+  return <NumberCell {...props} />;
+}
+
+export function VariantAwareTextCell<TData>(props: DataGridCellProps<TData>) {
+  if (isVariantRow(props)) return <ReadOnlyTextCell {...props} />;
+  return <ShortTextCell {...props} />;
+}
+
+export function VariantAwarePriceCell<TData>(props: DataGridCellProps<TData>) {
+  if (isVariantRow(props)) {
+    const { priceRange } = props.cell.row.original as { priceRange?: string | null };
+    return (
+      <StaticWrapper {...props}>
+        <span className="text-[13px] text-muted-foreground truncate block">
+          {priceRange ?? "—"}
+        </span>
+      </StaticWrapper>
+    );
+  }
+  return <NumberCell {...props} />;
 }
 
 // ── Row actions cell: renders buttons from context ──────────────────────────

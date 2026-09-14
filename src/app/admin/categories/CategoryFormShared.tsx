@@ -17,10 +17,10 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import type { Category } from "@/lib/types";
-import { uploadImage } from "../actions";
 import { createCategory, updateCategory, CreateCategoryInput, UpdateCategoryInput } from "./actions";
 import { Upload, Image as ImageIcon, Trash2, Sparkles, Loader2, FolderTree, Save } from "lucide-react";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
+import { useImageUpload } from "@/hooks/useImageUpload";
 import { Field, SectionHeading } from "@/components/ui/admin-form";
 
 // ── Empty state ──────────────────────────────────────────────────────────────
@@ -67,7 +67,8 @@ export function CategoryForm({
   const [parentId, setParentId] = useState(existingCategory?.parent_id ? String(existingCategory.parent_id) : "");
   const [sortOrder, setSortOrder] = useState(existingCategory?.sort_order ?? 0);
   const [hidden, setHidden] = useState(existingCategory?.hidden ?? false);
-  const [isUploading, setIsUploading] = useState(false);
+  const { pending, pendingCount, uploadImages } = useImageUpload();
+  const isUploading = pendingCount > 0;
 
   const [aiPrompt, setAiPrompt] = useState("");
   const [isAiDialogOpen, setIsAiDialogOpen] = useState(false);
@@ -90,30 +91,15 @@ export function CategoryForm({
   const { setClean } = useUnsavedChangesGuard(isDirty);
   const hasSavedRef = useRef(false);
 
-  const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+  const uploadFromFiles = (files: FileList | null) => {
+    if (!files?.length) return;
+    uploadImages({ files, onResolved: setImageUrl });
+  };
+
+  const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const input = e.target;
-    if (!file) return;
-
-    try {
-      setIsUploading(true);
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const result = await uploadImage(formData);
-
-      if (result.error) throw new Error(result.error);
-      if (result.url) {
-        setImageUrl(result.url);
-        toast.success("Image uploaded successfully");
-      }
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Error uploading image";
-      toast.error(message);
-    } finally {
-      setIsUploading(false);
-      input.value = "";
-    }
+    uploadFromFiles(e.target.files);
+    input.value = "";
   };
 
   const applyGeneratedCategoryData = (payload: {
@@ -156,6 +142,8 @@ export function CategoryForm({
       setIsAiGenerating(false);
     }
   };
+
+  const previewUrl = pending.length > 0 ? pending[pending.length - 1].localUrl : imageUrl;
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -277,13 +265,17 @@ export function CategoryForm({
               <Textarea value={description} onChange={e => setDescription(e.target.value)} placeholder="Brief description of this category..." className="min-h-25" />
             </Field>
 
-            <Field label="Image" hint="Provide a link or upload a file">
+                        <Field label="Image" hint="Provide a link, upload, or drop a file">
               <div className="space-y-3">
                 <div className="flex items-center gap-3">
-                  <Input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." className="flex-1" />
+                  <Input value={imageUrl} onChange={e => setImageUrl(e.target.value)} placeholder="https://..." className="flex-1" disabled={isUploading} />
                   <div className="relative">
                     <Button type="button" variant="outline" disabled={isUploading} className="border-border text-foreground hover:bg-muted relative overflow-hidden">
-                      {isUploading ? "Uploading..." : <><Upload className="w-4 h-4 mr-2" /> Upload</>}
+                      {isUploading ? (
+                        <><Loader2 className="w-4 h-4 mr-2 animate-spin" /> Uploading…</>
+                      ) : (
+                        <><Upload className="w-4 h-4 mr-2" /> Upload</>
+                      )}
                       <input
                         type="file"
                         accept="image/*"
@@ -294,21 +286,37 @@ export function CategoryForm({
                     </Button>
                   </div>
                 </div>
-                {imageUrl ? (
-                  <div className="group relative w-40 overflow-hidden rounded-lg border border-border bg-muted/20">
-                    <img src={imageUrl} alt="Category image preview" className="h-28 w-full object-cover" />
-                    <button
-                      type="button"
-                      onClick={() => setImageUrl("")}
-                      className="absolute right-2 top-2 rounded-full bg-background/90 p-1 text-muted-foreground shadow-sm transition-colors hover:text-destructive"
-                      aria-label="Remove image"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <EmptyState icon={ImageIcon} message="No image yet — add one so this category looks good in menus and listings." />
-                )}
+                <div
+                  className="rounded-lg"
+                  onDragOver={e => e.preventDefault()}
+                  onDrop={e => {
+                    e.preventDefault();
+                    if (e.dataTransfer.files?.length) uploadFromFiles(e.dataTransfer.files);
+                  }}
+                >
+                  {previewUrl ? (
+                    <div className={`group relative w-40 overflow-hidden rounded-lg border bg-muted/20 ${isUploading ? "border-primary/50" : "border-border"}`}>
+                      <img src={previewUrl} alt="Category image preview" className="h-28 w-full object-cover" />
+                      {isUploading && (
+                        <div className="absolute inset-0 flex items-center justify-center bg-background/60">
+                          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                        </div>
+                      )}
+                      {!isUploading && (
+                        <button
+                          type="button"
+                          onClick={() => setImageUrl("")}
+                          className="absolute right-2 top-2 rounded-full bg-background/90 p-1 text-muted-foreground shadow-sm transition-colors hover:text-destructive"
+                          aria-label="Remove image"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <EmptyState icon={ImageIcon} message="No image yet — add one so this category looks good in menus and listings." />
+                  )}
+                </div>
               </div>
             </Field>
 
@@ -328,15 +336,21 @@ export function CategoryForm({
         </div>
 
         <div className="flex items-center justify-end gap-4 pt-4 border-t border-border">
+          {isUploading && (
+            <span className="text-xs text-muted-foreground flex items-center gap-1.5 mr-auto">
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              Uploading image…
+            </span>
+          )}
           <button
             type="button"
             onClick={() => router.back()}
-            disabled={isSubmitting}
-            className="text-sm text-muted-foreground hover:text-foreground transition-colors"
+            disabled={isSubmitting || isUploading}
+            className="text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
           >
             Cancel
           </button>
-          <Button type="submit" disabled={isSubmitting} size="sm">
+          <Button type="submit" disabled={isSubmitting || isUploading} size="sm">
             {isSubmitting ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

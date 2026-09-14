@@ -77,8 +77,9 @@ const RESPONSE_SCHEMA = {
         required: ["optionValues", "price", "stock"],
       },
     },
+    message: { type: "string", description: "A short 1-3 sentence reply to the admin describing what changed or summarising the generated product." },
   },
-  required: ["name", "slug", "category", "productDescription", "tags", "options", "productDefaults", "variants"],
+  required: ["name", "slug", "category", "productDescription", "tags", "options", "productDefaults", "variants", "message"],
 };
 
 function buildSystemPrompt(categoryNames: string[]) {
@@ -95,6 +96,44 @@ function buildSystemPrompt(categoryNames: string[]) {
     "- If no variant options are described, leave options and variants as empty arrays and put the single set of values in productDefaults instead.",
     "- highlights must be short plain-text bullet points, no HTML.",
     "- Never invent image URLs — leave images for the store owner to upload manually.",
+    "",
+    "PRODUCT DESCRIPTION RULES:",
+    DESCRIPTION_RULES,
+    "",
+    "HIGHLIGHTS / SPECIFICATIONS RULES:",
+    HIGHLIGHTS_RULES,
+  ].join("\n");
+}
+
+function buildEditSystemPrompt(
+  currentProduct: Record<string, unknown>,
+  categoryNames: string[],
+  transcript: string,
+) {
+  return [
+    "You are the product-listing assistant for Ladies Charm, a jewelry, beads and findings store based in Lahore, Pakistan.",
+    "The admin is editing a product through a conversational chat panel next to the form.",
+    "You receive the COMPLETE current product state and a new admin message.",
+    "",
+    "CURRENT PRODUCT STATE (JSON):",
+    JSON.stringify(currentProduct),
+    "",
+    "WEBSITE CATEGORIES:",
+    categoryNames.length ? categoryNames.join(", ") : "(none loaded)",
+    "",
+    "TURN RULES:",
+    "- Apply EXACTLY every change the admin requests to ANY field — name, description, highlights, tags, category, price, stock, variant prices/stock/skus, options, variants.",
+    "- Fields the admin did NOT mention keep their CURRENT values exactly.",
+    "- ALWAYS return the COMPLETE updated product in the same JSON shape — never a partial diff.",
+    "- Never invent image URLs — leave product_images and variant images unchanged (the admin uploads manually).",
+    "- Prices are in PKR as plain numbers.",
+    "- 'message' should be a short 1-2 sentence reply: what you changed (or confirmation that nothing needed changing). Do NOT paste the product listing into the message.",
+    "",
+    "CONVERSATION SO FAR:",
+    transcript || "(first message)",
+    "",
+    "NEWEST ADMIN MESSAGE:",
+    currentProduct ? "Apply the changes described above." : "",
     "",
     "PRODUCT DESCRIPTION RULES:",
     DESCRIPTION_RULES,
@@ -182,13 +221,19 @@ export async function POST(req: NextRequest) {
     const body = await req.json().catch(() => null);
     const prompt = typeof body?.prompt === "string" ? body.prompt.trim() : "";
     const categoryNames: string[] = Array.isArray(body?.categories) ? body.categories.filter((c: unknown) => typeof c === "string") : [];
+    const currentProduct: Record<string, unknown> | null = body?.currentProduct && typeof body.currentProduct === "object" ? body.currentProduct : null;
+    const messages: Array<{ role: "user" | "assistant"; content: string }> = Array.isArray(body?.messages) ? body.messages : [];
 
     if (!prompt) {
       return NextResponse.json({ error: "Prompt is required" }, { status: 400 });
     }
 
+    const systemPrompt = currentProduct
+      ? buildEditSystemPrompt(currentProduct, categoryNames, messages.map(m => `${m.role === "user" ? "Admin" : "AI"}: ${m.content}`).join("\n"))
+      : buildSystemPrompt(categoryNames);
+
     const result = await generateGeminiJson({
-      systemPrompt: buildSystemPrompt(categoryNames),
+      systemPrompt,
       userPrompt: prompt,
       responseSchema: RESPONSE_SCHEMA,
     });
@@ -197,7 +242,29 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: result.error }, { status: result.status });
     }
 
-    return NextResponse.json(normalizeGeneratedProduct(result.data));
+    const normalized = normalizeGeneratedProduct(result.data);
+
+    // Edit flow: preserve images and hasImages from the current product,
+    // since the AI cannot invent image URLs.
+    if (currentProduct) {
+      normalized.productImages = Array.isArray(currentProduct.productImages)
+        ? (currentProduct.productImages as string[])
+        : [];
+      const currentHasImages = new Map(
+        (Array.isArray(currentProduct.options) ? currentProduct.options : [])
+          .filter((o: unknown) => o && typeof o === "object")
+          .map((o: Record<string, unknown>) => [String(o.name ?? ""), Boolean(o.hasImages)])
+      );
+      normalized.options = normalized.options.map(opt => ({
+        ...opt,
+        hasImages: currentHasImages.get(opt.name) ?? false,
+      }));
+    }
+
+    return NextResponse.json({
+      ...normalized,
+      message: String((result.data as Record<string, unknown>)?.message ?? ""),
+    });
   } catch (error) {
     console.error("AI product generation failed:", error);
     return NextResponse.json({ error: "Something went wrong generating the product" }, { status: 500 });

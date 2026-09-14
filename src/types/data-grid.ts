@@ -31,6 +31,10 @@ export type CellOpts =
   | {
       variant: "ro-text" | "ro-number";
     }
+  // Hide product-level value when the row has variants (variantCount > 0)
+  | {
+      variant: "variant-text" | "variant-number" | "variant-price";
+    }
   | {
       variant: "number";
       min?: number;

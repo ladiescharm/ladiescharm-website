@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Plus, Send } from "lucide-react";
+import { Loader2, Plus, Send, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -76,8 +76,38 @@ const SKU_LEVEL = new Set([
   "__images__",
 ]);
 
+const STOPWORDS = new Set([
+  "a", "an", "the", "and", "or", "of", "for", "with", "in", "on", "to", "by", "at", "from",
+  "ladies", "ladiescharm", "women", "womens", "girls", "new", "latest", "premium",
+  "fashion", "style", "stylish", "trendy", "hot", "sale", "special", "charm", "collection",
+  "set", "combo", "pack", "packing", "quantity", "size", "free", "delivery", "pakistan",
+  "handmade", "simple", "multi", "multiple", "colored", "colour", "color", "design", "beautiful",
+]);
+
 const attrOptions = (attr: DarazCategoryAttribute): string[] =>
   (attr.options ?? []).map((o) => o.name ?? o.label ?? "").filter(Boolean);
+
+/** Extract meaningful keywords from a product name. */
+function extractKeywords(name: string): string[] {
+  return [...new Set(
+    name.toLowerCase().split(/[^a-z0-9]+/)
+      .filter((t) => t.length >= 2 && !STOPWORDS.has(t) && !/^\d+$/.test(t))
+  )];
+}
+
+/** Rank categories by how many product keywords match the category label. */
+function rankCategories(categories: DarazCategory[], productName: string): { cat: DarazCategory; hits: number }[] {
+  const kws = extractKeywords(productName);
+  if (kws.length === 0) return [];
+  return categories
+    .map((cat) => {
+      const labelTokens = cat.label.toLowerCase().split(/[\s>&,'("-]+/).filter(Boolean);
+      const hits = kws.filter((kw) => labelTokens.some((tok) => tok === kw || tok.startsWith(kw) || tok.includes(kw))).length;
+      return { cat, hits };
+    })
+    .filter((r) => r.hits > 0)
+    .sort((a, b) => b.hits - a.hits || a.cat.label.split(">").length - b.cat.label.split(">").length);
+}
 
 /** Best-effort initial value for a sale prop, from the imported options map. */
 function guessVariantValues(
@@ -124,6 +154,29 @@ export function DarazPostDialog({
   const loading = !draft && !failed;
   const saleProps = (schema ?? []).filter((a) => a.is_sale_prop === 1);
 
+  /** Common category attributes filled from the product's existing fields. */
+  const commonDefaults = (): Record<string, string> => {
+    const base = draft?.attributes ?? {};
+    return {
+      name_en: base.name ?? "",
+      short_description_en: base.short_description ?? "",
+      description_en: base.description ?? "",
+      Hazmat: "None",
+      product_warranty: base.warranty ?? "No Warranty",
+      product_warranty_en: base.warranty ?? "No Warranty",
+      express_delivery: "Lahore",
+      delivery_option_standard: "Yes",
+      delivery_option_express: "No",
+      delivery_option_economy: "No",
+      tax_class: "default",
+    };
+  };
+
+  const suggestions = useMemo(
+    () => (categories.length > 0 && productName ? rankCategories(categories, productName).slice(0, 8) : []),
+    [categories, productName],
+  );
+
   const fetchSchema = (catId: number, baseOptions: Record<string, string>[]) => {
     const id = Number(catId);
     if (!Number.isFinite(id) || id <= 0) {
@@ -147,7 +200,7 @@ export function DarazPostDialog({
         }
         for (const a of attrs) {
           if (a.is_sale_prop === 1 || SKU_LEVEL.has(a.name) || a.input_type === "img") continue;
-          if (next[a.name] === undefined) next[a.name] = "";
+          if (next[a.name] === undefined) next[a.name] = commonDefaults()[a.name] ?? "";
         }
         return next;
       });
@@ -249,6 +302,7 @@ export function DarazPostDialog({
       if (result?.error) throw new Error(result.error);
       const posted = result?.darazItemId ? `Posted to Daraz — item ${result.darazItemId}` : "Posted to Daraz";
       toast.success(result?.collapsed ? `${posted} (${variants.length} SKUs merged — category lacks those size/variant options)` : posted);
+      if (result?.saveError) toast.warning(`Listing created, but daraz_id couldn't be saved: ${result.saveError}`);
       onOpenChange(false);
       router.refresh();
     } catch (err) {
@@ -304,6 +358,32 @@ export function DarazPostDialog({
                   </ComboboxList>
                 </ComboboxContent>
               </Combobox>
+
+              {suggestions.length > 0 && (
+                <div className="space-y-1.5 pt-1">
+                  <p className="flex items-center gap-1 text-[11px] font-medium text-muted-foreground">
+                    <Tags className="h-3 w-3" /> Suggested by title keywords
+                  </p>
+                  <div className="flex flex-wrap gap-1.5">
+                    {suggestions.map(({ cat, hits }) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() => {
+                          setCategoryId(cat.id);
+                          fetchSchema(cat.id, draftOptions);
+                        }}
+                        title={`${hits} matching keyword${hits === 1 ? "" : "s"}`}
+                        className={`rounded-full border px-2.5 py-0.5 text-left text-[11px] transition-colors hover:border-accent hover:bg-accent/10 ${
+                          cat.id === categoryId ? "border-accent bg-accent/10 font-medium" : "border-border"
+                        }`}
+                      >
+                        {cat.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
 
             <section className="space-y-1.5">
@@ -361,13 +441,15 @@ export function DarazPostDialog({
                   );
                 })}
               </div>
-              <button
-                type="button"
-                className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
-                onClick={() => setAttributes((prev) => ({ ...prev, "": "" }))}
-              >
-                <Plus className="h-3 w-3" /> Add attribute
-              </button>
+              {!schema && (
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+                  onClick={() => setAttributes((prev) => ({ ...prev, "": "" }))}
+                >
+                  <Plus className="h-3 w-3" /> Add attribute
+                </button>
+              )}
             </section>
 
             <section className="space-y-1.5">

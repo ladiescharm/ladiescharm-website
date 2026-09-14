@@ -8,6 +8,17 @@ import { DarazSyncAllButton } from "./DarazSyncAllButton";
 import { DarazSyncModalButton } from "./DarazSyncModal";
 import { ProductsGridClient, type ProductRow } from "./ProductsGridClient";
 import { deriveStatus } from "@/lib/product-status";
+import { formatPrice } from "@/lib/utils";
+
+// Selling price range across variants ("Rs 800 – 1,200"), or a single price
+// when all variants share one, else null (no pricing info).
+function variantPriceRange(prices: number[]): string | null {
+  const valid = prices.filter((n) => Number.isFinite(n) && n > 0);
+  if (valid.length === 0) return null;
+  const min = Math.min(...valid);
+  const max = Math.max(...valid);
+  return min === max ? formatPrice(min) : `${formatPrice(min)} – ${formatPrice(max)}`;
+}
 
 export default async function AdminProductsPage() {
   const [{ products, error }, categoriesResult, darazChannel] = await Promise.all([
@@ -22,24 +33,32 @@ export default async function AdminProductsPage() {
   }
 
   // Map the typed Product[] into flat grid rows (exact DB values via mapProduct)
-  const rows: ProductRow[] = (products ?? []).map((p) => ({
-    id: p.id,
-    name: p.name,
-    slug: p.slug,
-    image: p.images[0] ?? null,
-    sku: p.sku || null,
-    daraz_id: p.daraz_id,
-    categoryId: p.category_id != null ? String(p.category_id) : "",
-    variantCount: p.variants.length,
-    stock: p.stockQuantity,
-    price: p.compareAtPrice ?? p.price,
-    discountedPrice: p.compareAtPrice != null ? p.price : null,
-    description: p.product_description ?? "",
-    highlights: p.highlights ?? "",
-    tagsString: p.tags.join(", "),
-    hidden: p.hidden,
-    ...deriveStatus(p.stockQuantity),
-  }));
+  const rows: ProductRow[] = (products ?? []).map((p) => {
+    const hasVariants = p.variants.length > 0;
+    return {
+      id: p.id,
+      name: p.name,
+      slug: p.slug,
+      image: p.images[0] ?? null,
+      sku: hasVariants ? null : (p.sku || null),
+      daraz_id: p.daraz_id,
+      categoryId: p.category_id != null ? String(p.category_id) : "",
+      variantCount: p.variants.length,
+      stock: p.stockQuantity,
+      price: p.compareAtPrice ?? p.price,
+      // Variant products price/sku/stock live on the variants; the storefront
+      // prices come from a range across variants, not the product row.
+      priceRange: hasVariants
+        ? variantPriceRange(p.variants.map((v) => v.special_price ?? v.price))
+        : null,
+      discountedPrice: !hasVariants && p.compareAtPrice != null ? p.price : null,
+      description: p.product_description ?? "",
+      highlights: p.highlights ?? "",
+      tagsString: p.tags.join(", "),
+      hidden: p.hidden,
+      ...deriveStatus(p.stockQuantity),
+    };
+  });
 
   // Subcategories read as "Parent › Child" so hierarchy is visible in the cell
   const categoryOptions = categories

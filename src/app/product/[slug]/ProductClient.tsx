@@ -1,5 +1,6 @@
 "use client";
 import { formatPrice, isNewArrival } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { resolveColorName, toPastel } from "@/lib/colors";
 import { getProxiedImageUrl } from "@/lib/image-loader";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -78,6 +79,8 @@ interface ProductClientProps {
   myReview: { id: number; status: string } | null;
   hasPurchased: boolean;
   showReviews?: boolean;
+  /** Admin preview: drop the storefront max-width/px gutters so the preview bleeds edge to edge. */
+  wide?: boolean;
 }
 
 type OptionAvailability = "available" | "out-of-stock" | "no-combo";
@@ -87,7 +90,7 @@ type OptionAvailability = "available" | "out-of-stock" | "no-combo";
 // instead of wrapping onto an ever-taller block of rows.
 const MANY_OPTIONS_THRESHOLD = 8;
 
-export function ProductClient({ product, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased, showReviews = true }: ProductClientProps) {
+export function ProductClient({ product, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased, showReviews = true, wide = false }: ProductClientProps) {
   const { addItem } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const [quantity, setQuantity] = useState(1);
@@ -535,7 +538,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     <div className="min-h-screen bg-background pb-6 lg:pb-0">
       {/* Breadcrumb */}
       <div className="bg-secondary/50 border-b border-border/50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
+        <div className={cn("px-4 sm:px-6 lg:px-8 py-3", !wide && "max-w-7xl mx-auto")}>
           <nav className="flex items-center gap-1.5 text-xs text-muted-foreground overflow-x-auto whitespace-nowrap scrollbar-none">
             <Link href="/" className="hover:text-primary transition-colors">
               Home
@@ -570,7 +573,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
         </div>
       </div>
 
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12">
+      <div className={cn("px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12", !wide && "max-w-7xl mx-auto")}>
         <div className="grid gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-16">
           {/* Left: Product Image Gallery — product images first, variant images appended */}
           <div className="min-w-0">

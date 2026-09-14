@@ -1161,7 +1161,20 @@ export async function postToDaraz(
 
   try {
     const data = await createDarazProduct(payload);
-    return { success: true, darazItemId: data?.item_id ?? null, collapsed };
+    const darazItemId = data?.item_id ?? null;
+    let saveError: string | null = null;
+    if (darazItemId) {
+      const admin = createAdminClient();
+      const { error } = await admin
+        .from("products")
+        .update({ daraz_id: Number(darazItemId) })
+        .eq("id", productId);
+      if (error) {
+        console.error("[postToDaraz] failed to save daraz_id:", error.message);
+        saveError = error.message;
+      }
+    }
+    return { success: true, darazItemId, collapsed, saveError };
   } catch (err) {
     return { error: err instanceof Error ? err.message : "Failed to create Daraz listing." };
   }

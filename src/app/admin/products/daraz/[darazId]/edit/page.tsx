@@ -29,8 +29,6 @@ export default async function EditDraftPage({ params }: EditDraftProps) {
   const existingProduct = normalizeDraftForEdit(draft, detail);
 
   return (
-    <div className="p-8 max-w-5xl mx-auto">
-      <ProductFormShared categories={categoriesResult} existingProduct={existingProduct} draftDarazId={darazId} />
-    </div>
+    <ProductFormShared categories={categoriesResult} existingProduct={existingProduct} draftDarazId={darazId} />
   );
 }
