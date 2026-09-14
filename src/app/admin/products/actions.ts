@@ -114,7 +114,7 @@ export async function createProduct(input: CreateProductInput) {
       length: input.length ?? null,
       width: input.width ?? null,
       height: input.height ?? null,
-      stock: input.stock ?? 0,
+      stock: input.variants.length > 0 ? null : (input.stock ?? 0),
       sku: input.sku?.trim() || generateSkuFromTitle(input.name),
       weight_unit: input.weightUnit,
       dimension_unit: input.dimensionUnit,
@@ -254,7 +254,7 @@ export async function updateProduct(input: UpdateProductInput) {
       length: input.length ?? null,
       width: input.width ?? null,
       height: input.height ?? null,
-      stock: input.stock ?? 0,
+      stock: input.variants.length > 0 ? null : (input.stock ?? 0),
       sku: input.sku?.trim() || generateSkuFromTitle(input.name),
       weight_unit: input.weightUnit,
       dimension_unit: input.dimensionUnit,
@@ -765,13 +765,51 @@ export async function bulkUpdatePrices(input: BulkPriceUpdateInput) {
   return { updatedProducts, updatedVariants };
 }
 
-/** Publish a product's Instagram card as a live Instagram post via the
- * Content Publishing API. Flow: render card PNG → upload to public Supabase
- * storage → create IG media container → publish it. */
-export async function postToInstagram(productId: number) {
+/** Data the Instagram post modal needs: product images (ordered) and a
+ * pre-filled caption. */
+export async function getInstagramPostDraft(
+  productId: number
+): Promise<{ error: string } | { images: string[]; caption: string }> {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const { data: product, error } = await admin
+    .from("products")
+    .select("id, name, slug, price, special_price, product_description, tags, product_images ( image_url )")
+    .eq("id", productId)
+    .order("sort_order", { foreignTable: "product_images" })
+    .single();
+  if (error || !product) return { error: "Product not found" };
+
+  const { buildInstagramCaption } = await import("@/lib/instagram-card");
+  const images = ((product.product_images ?? []) as { image_url: string | null }[])
+    .map((i) => i.image_url)
+    .filter((u): u is string => Boolean(u));
+
+  return {
+    images,
+    caption: buildInstagramCaption({
+      id: product.id,
+      name: product.name,
+      slug: product.slug,
+      price: product.price,
+      special_price: product.special_price,
+      product_description: product.product_description,
+      tags: product.tags ?? [],
+    }),
+  };
+}
+
+/** Publish a product to Instagram as a carousel: the selected product images
+ * in order, then the Instagram card last (only when included). Falls back to a
+ * single image post when exactly one item is selected. Caption is passed
+ * through and editable. */
+export async function postToInstagram(
+  productId: number,
+  input: { caption: string; imageUrls: string[]; includeCard: boolean }
+) {
   await requireAdmin();
 
-  const { getInstagramAccessToken } = await import("@/lib/instagram");
+  const { getInstagramAccessToken, GRAPH_API } = await import("@/lib/instagram");
   let instagram: { accessToken: string; igUserId: string };
   try {
     instagram = await getInstagramAccessToken();
@@ -779,43 +817,74 @@ export async function postToInstagram(productId: number) {
     return { error: err instanceof Error ? err.message : "Instagram not authorized." };
   }
 
-  const { renderInstagramCardPng, buildInstagramCaption, INSTAGRAM_API } = await import("@/lib/instagram-card");
+  const { renderInstagramCardPng } = await import("@/lib/instagram-card");
 
-  const { png, product } = await renderInstagramCardPng(productId);
+  const caption = input.caption.trim().slice(0, 2200);
+  const imageUrls = input.imageUrls.slice(0, input.includeCard ? 19 : 20);
+  const itemUrls = [...imageUrls];
 
-  const admin = createAdminClient();
-  const filePath = `instagram-posts/${productId}-${Date.now()}.png`;
-  const { error: uploadError } = await admin.storage
-    .from("images")
-    .upload(filePath, png, { contentType: "image/png", upsert: false });
-  if (uploadError) return { error: `Failed to upload card image: ${uploadError.message}` };
-  const { data: urlData } = admin.storage.from("images").getPublicUrl(filePath);
-
-  const createRes = await fetch(`${INSTAGRAM_API}/${instagram.igUserId}/media`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({
-      image_url: urlData.publicUrl,
-      caption: buildInstagramCaption(product),
-      access_token: instagram.accessToken,
-    }),
-  });
-  const created = (await createRes.json()) as { id?: string; error?: { message?: string } };
-  if (!createRes.ok || !created.id) {
-    return { error: `Instagram rejected the image: ${created?.error?.message ?? JSON.stringify(created)}` };
+  if (input.includeCard) {
+    const admin = createAdminClient();
+    const { png } = await renderInstagramCardPng(productId);
+    const filePath = `instagram-posts/${productId}-${Date.now()}.png`;
+    const { error: uploadError } = await admin.storage
+      .from("images")
+      .upload(filePath, png, { contentType: "image/png", upsert: false });
+    if (uploadError) return { error: `Failed to upload card image: ${uploadError.message}` };
+    const { data: urlData } = admin.storage.from("images").getPublicUrl(filePath);
+    itemUrls.push(urlData.publicUrl);
   }
 
-  const publishRes = await fetch(`${INSTAGRAM_API}/${instagram.igUserId}/media_publish`, {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ creation_id: created.id, access_token: instagram.accessToken }),
-  });
-  const published = (await publishRes.json()) as { id?: string; error?: { message?: string } };
-  if (!publishRes.ok) {
-    return { error: `Instagram failed to publish: ${published?.error?.message ?? JSON.stringify(published)}` };
-  }
+  if (itemUrls.length === 0) return { error: "Nothing selected to post." };
 
-  return { success: true, mediaId: published.id };
+  const createMedia = async (what: string, body: Record<string, string>): Promise<string> => {
+    const res = await fetch(`${GRAPH_API}/${instagram.igUserId}/media`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ access_token: instagram.accessToken, ...body }),
+    });
+    const data = (await res.json()) as { id?: string; error?: { message?: string } };
+    if (!res.ok || !data.id) {
+      throw new Error(`Instagram rejected ${what}: ${data?.error?.message ?? JSON.stringify(data)}`);
+    }
+    return data.id;
+  };
+
+  const post = async (creationId: string): Promise<{ id?: string; error?: string }> => {
+    const publishRes = await fetch(`${GRAPH_API}/${instagram.igUserId}/media_publish`, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: new URLSearchParams({ creation_id: creationId, access_token: instagram.accessToken }),
+    });
+    const published = (await publishRes.json()) as { id?: string; error?: { message?: string } };
+    if (!publishRes.ok) {
+      return { error: `Instagram failed to publish: ${published?.error?.message ?? JSON.stringify(published)}` };
+    }
+    return { id: published.id };
+  };
+
+  try {
+    if (itemUrls.length === 1) {
+      const creationId = await createMedia("the image", { image_url: itemUrls[0], caption });
+      const { id, error } = await post(creationId);
+      return error ? { error } : { success: true, mediaId: id };
+    }
+
+    const children: string[] = [];
+    for (const url of itemUrls) {
+      children.push(await createMedia("an image", { image_url: url, is_carousel_item: "true" }));
+    }
+
+    const creationId = await createMedia("the carousel", {
+      media_type: "CAROUSEL",
+      children: children.join(","),
+      caption,
+    });
+    const { id, error } = await post(creationId);
+    return error ? { error } : { success: true, mediaId: id };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to post to Instagram." };
+  }
 }
 
 /** Persist an admin's manual form edits back into a Daraz draft. */
@@ -826,4 +895,274 @@ export async function saveDarazDraftAction(darazId: string, product: Record<stri
   product = { ...product, daraz_id: id };
   await saveDarazDraft(darazId, product);
   return { ok: true };
+}
+
+/** Build the data the Daraz post dialog needs: product, images, variants,
+ * package dims, prefilled attributes, and — when the product was synced from
+ * Daraz — its Daraz category. */
+export async function getDarazPostDraft(productId: number) {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const { data: product, error } = await admin
+    .from("products")
+    .select(
+      "id, name, slug, daraz_id, price, special_price, sku, weight, weight_unit, length, width, height, dimension_unit, product_description, highlights, tags, product_images ( image_url, sort_order ), product_options ( id, name, has_images, product_option_values ( id, value ) ), product_variants ( id, price, special_price, stock, sku, weight, weight_unit, length, width, height, dimension_unit, variant_options ( product_option_values ( option_id, value ) ), variant_images ( image_url, sort_order ) )"
+    )
+    .eq("id", productId)
+    .order("sort_order", { foreignTable: "product_images" })
+    .single();
+  if (error || !product) return { error: "Product not found" };
+
+  const images = ((product.product_images ?? []) as { image_url: string | null }[])
+    .map((i) => i.image_url)
+    .filter((u): u is string => Boolean(u));
+
+  type RawParentOption = { id: number; name: string; product_option_values?: { id: number; value: string }[] };
+  type RawVariant = {
+    id: number;
+    price: number | null;
+    special_price: number | null;
+    stock: number;
+    sku: string | null;
+    weight: number | null;
+    weight_unit: string | null;
+    length: number | null;
+    width: number | null;
+    height: number | null;
+    dimension_unit: string | null;
+    variant_options?: { product_option_values?: { option_id: number; value: string } | { option_id: number; value: string }[] }[];
+    variant_images?: { image_url: string | null }[];
+  };
+
+  const parentOptions = ((product.product_options ?? []) as RawParentOption[]).map((o) => ({
+    id: o.id,
+    name: o.name,
+    values: (o.product_option_values ?? []).map((v) => v.value),
+  }));
+  const optionNameById = new Map(parentOptions.map((o) => [o.id, o.name]));
+  const optionIdxSort = (name: string) => {
+    const i = parentOptions.findIndex((o) => o.name === name);
+    return i === -1 ? Number.MAX_SAFE_INTEGER : i;
+  };
+
+  const variants = ((product.product_variants ?? []) as RawVariant[])
+    .map((v, i) => {
+      const toPovs = (vo: { product_option_values?: unknown }): { option_id: number; value: string }[] => {
+        const pov = vo?.product_option_values;
+        if (Array.isArray(pov)) return pov as { option_id: number; value: string }[];
+        if (pov && typeof pov === "object") return [pov as { option_id: number; value: string }];
+        return [];
+      };
+      const rawOpts: { option_id: number; value: string }[] = [];
+      for (const vo of (v.variant_options ?? []) as { product_option_values?: unknown }[]) rawOpts.push(...toPovs(vo));
+      const options: Record<string, string> = {};
+      for (const o of rawOpts) {
+        const name = optionNameById.get(o.option_id) ?? `Option ${o.option_id}`;
+        options[name] = o.value;
+      }
+      const ordered = Object.entries(options).sort(([a], [b]) => optionIdxSort(a) - optionIdxSort(b));
+      return {
+        sellerSku: v.sku?.trim() || `${product.slug}-${i + 1}`,
+        price: (v.price ?? product.price) || 0,
+        specialPrice: v.special_price,
+        stock: v.stock,
+        options: Object.fromEntries(ordered),
+        images: ((v.variant_images ?? []) as { image_url: string | null }[])
+          .map((vi) => vi.image_url)
+          .filter((u): u is string => Boolean(u)),
+      };
+    });
+
+  // Simple product (no variants): one default SKU so it can still be posted.
+  if (variants.length === 0) {
+    variants.push({
+      sellerSku: product.sku?.trim() || `${product.slug}-1`,
+      price: (product.price ?? 0) || 0,
+      specialPrice: product.special_price,
+      stock: 0,
+      options: {},
+      images,
+    });
+  }
+
+  let linkedDarazCategory: { id: number; name: string } | null = null;
+  if (product.daraz_id != null) {
+    try {
+      const { fetchDarazProduct, getDarazCategoryName } = await import("@/lib/daraz");
+      const detail = await fetchDarazProduct(String(product.daraz_id));
+      if (detail.category_id != null) {
+        const name = await getDarazCategoryName(detail.category_id);
+        linkedDarazCategory = { id: detail.category_id, name: name ?? String(detail.category_id) };
+      }
+    } catch {
+      // Linked listing fetch failed — category still editable in the dialog.
+    }
+  }
+
+  // Package dims: prefer product-level; fall back to the first SKU's dims
+  // (Daraz stores them per SKU).
+  const firstVariantDims = product.product_variants?.[0];
+  const packageDims =
+    product.weight != null || product.length != null
+      ? {
+          weight: product.weight,
+          weightUnit: product.weight_unit ?? "kg",
+          length: product.length,
+          width: product.width,
+          height: product.height,
+          dimensionUnit: product.dimension_unit ?? "cm",
+        }
+      : firstVariantDims && (firstVariantDims.weight != null || firstVariantDims.length != null)
+        ? {
+            weight: firstVariantDims.weight,
+            weightUnit: firstVariantDims.weight_unit ?? "kg",
+            length: firstVariantDims.length,
+            width: firstVariantDims.width,
+            height: firstVariantDims.height,
+            dimensionUnit: firstVariantDims.dimension_unit ?? "cm",
+          }
+        : null;
+
+  const stripHtml = (s: string | null) => (s ? s.replace(/<[^>]*>/g, "").trim() : "");
+
+  return {
+    product: { id: product.id, name: product.name, slug: product.slug },
+    linkedDarazCategory,
+    categoryId: linkedDarazCategory?.id ?? null,
+    images,
+    variants,
+    packageDims,
+    sellerSku: product.sku?.trim() || product.slug,
+    attributes: {
+      name: product.name,
+      short_description: stripHtml(product.highlights).slice(0, 255) || stripHtml(product.product_description).slice(0, 255),
+      description: stripHtml(product.product_description).slice(0, 1500) || product.name,
+      brand: "No Brand",
+      model: product.slug,
+      warranty_type: "No Warranty",
+      warranty: "No Warranty",
+      package_content: `${product.name} (1 item)`,
+      hazmat: "No",
+      recommended_time: "3",
+      recommended_region: "IS,LA,AS,FS,GU,SW,KH,LH,ML,RW,SG,RY,PK,QI,BH,BT,SS,MB,MM,MT,SI,TA,KI,WH,ZK,DB,GD,JW,SW,AR,HR,DC",
+    },
+  };
+}
+
+/** All publishable Daraz leaf categories, for the post-to-Daraz category picker. */
+export async function getDarazCategories() {
+  await requireAdmin();
+  try {
+    const { getDarazCategories: fetchCategories } = await import("@/lib/daraz");
+    return { categories: await fetchCategories() };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to load Daraz categories." };
+  }
+}
+
+/** Attribute schema for a Daraz leaf category (/category/attributes/get), so
+ * the post dialog can render the fields the category actually expects. */
+export async function getDarazPostAttributes(categoryId: number) {
+  await requireAdmin();
+  try {
+    const { getDarazCategoryAttributes } = await import("@/lib/daraz");
+    const attrs = await getDarazCategoryAttributes(Number(categoryId));
+    return { attributes: attrs };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to load category attributes." };
+  }
+}
+
+/** Publish a store product as a new Daraz listing via /product/create. */
+export async function postToDaraz(
+  productId: number,
+  input: {
+    categoryId: number;
+    sellerSku: string;
+    attributes: Record<string, string>;
+    skus: { sellerSku: string; price: number; specialPrice: number | null; stock: number; options: string; image?: string }[];
+    images: string[];
+    packageDims?: { weight?: number | null; length?: number | null; width?: number | null; height?: number | null };
+  }
+) {
+  await requireAdmin();
+  if (!Number.isFinite(input.categoryId) || input.categoryId <= 0) return { error: "Pick a Daraz category first." };
+  if (input.skus.length === 0) return { error: "No SKUs to post." };
+  if (!input.attributes.name?.trim()) return { error: "Attribute 'name' is required." };
+
+  const clean = (s: string) =>
+    s.trim().replace(/[\u0000-\u001F\u007F]/g, "").replace(/\]\]>/g, "]]&gt;").slice(0, 5000);
+
+  const {
+    buildProductCreatePayload,
+    createDarazProduct,
+    getDarazCategoryAttributes,
+    sanitizeDarazAttributes,
+    ensureMandatoryDarazAttributes,
+    mapSkusToDarazVariations,
+    collapseDarazSkus,
+    migrateDarazImage,
+  } = await import("@/lib/daraz");
+
+  const cleanedAttributes = Object.fromEntries(
+    Object.entries(input.attributes)
+      .filter(([k]) => k.trim().length > 0)
+      .map(([k, v]) => [k.trim(), clean(v)])
+  );
+
+  let attributes = cleanedAttributes;
+  let saleProps: Awaited<ReturnType<typeof getDarazCategoryAttributes>> = [];
+  try {
+    const schema = await getDarazCategoryAttributes(input.categoryId);
+    saleProps = schema.filter((a) => a.is_sale_prop === 1);
+    attributes = ensureMandatoryDarazAttributes(sanitizeDarazAttributes(cleanedAttributes, schema), schema);
+    for (const prop of saleProps) delete attributes[prop.name];
+  } catch (err) {
+    console.error("[postToDaraz] failed to validate attributes against category schema:", err);
+  }
+
+  const skus = input.skus.map((s) => ({
+    sellerSku: clean(s.sellerSku) || `SKU-${s.price}-${s.stock}`,
+    price: s.price,
+    specialPrice: s.specialPrice,
+    stock: Math.max(0, Math.floor(s.stock)),
+    variation: mapSkusToDarazVariations(clean(s.options), saleProps),
+    image: s.image,
+  }));
+  const [publishedSkus, collapsed] = collapseDarazSkus(skus);
+
+  // Daraz only accepts images hosted on its own CDN, so migrate every image
+  // (per-SKU + product) before building the create payload.
+  const imageSource = [...new Set([...input.images, ...publishedSkus.flatMap((s) => (s.image ? [s.image] : []))])];
+  const migratedImages = new Map<string, string>();
+  for (const url of imageSource) {
+    try {
+      migratedImages.set(url, await migrateDarazImage(url));
+    } catch (err) {
+      return {
+        error: `Failed to migrate image to Daraz: ${err instanceof Error ? err.message : "network error"}`,
+      };
+    }
+  }
+  const images = input.images.map((u) => migratedImages.get(u) ?? u);
+  const darazSkus = publishedSkus.map((s) => ({
+    ...s,
+    image: s.image ? migratedImages.get(s.image) ?? s.image : undefined,
+  }));
+
+  const payload = buildProductCreatePayload({
+    categoryId: input.categoryId,
+    attributes,
+    skus: darazSkus,
+    images,
+    packageDims: input.packageDims,
+    packageContent: attributes.package_content,
+  });
+
+  try {
+    const data = await createDarazProduct(payload);
+    return { success: true, darazItemId: data?.item_id ?? null, collapsed };
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : "Failed to create Daraz listing." };
+  }
 }

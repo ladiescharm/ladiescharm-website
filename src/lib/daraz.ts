@@ -295,6 +295,300 @@ export type FetchProgress = { page: number; total: number | null; fetched: numbe
 // not risking a throttle/ban on a bulk sync.
 const CATALOG_PAGE_CONCURRENCY = 4;
 
+/** Mandatory attribute names that live on the <Sku>, not in <Attributes>. */
+const SKU_LEVEL_ATTRIBUTES = new Set([
+  "SellerSku",
+  "quantity",
+  "price",
+  "special_price",
+  "package_content",
+  "package_weight",
+  "package_length",
+  "package_width",
+  "package_height",
+  "__images__",
+]);
+
+/** One entry from /category/attributes/get for a leaf category. */
+export type DarazCategoryAttribute = {
+  name: string;
+  label: string;
+  input_type: string; // text | richText | singleSelect | multiSelect | enumInput | multiEnumInput | ...
+  is_mandatory: number;
+  is_sale_prop?: number;
+  options?: { name?: string; label?: string }[];
+};
+
+/** Valid option values for a schema attribute (names preferred, label fallback). */
+function darazAttrOptions(attr: DarazCategoryAttribute): string[] {
+  return (attr.options ?? []).map((o) => o.name ?? o.label ?? "").filter(Boolean);
+}
+
+/** Fetch the attribute schema for a leaf category (/category/attributes/get). */
+export async function getDarazCategoryAttributes(categoryId: number): Promise<DarazCategoryAttribute[]> {
+  const accessToken = await getValidAccessToken();
+  const res = await darazGet<{ code?: string; message?: string; data?: DarazCategoryAttribute[] }>(
+    "/category/attributes/get",
+    { primary_category_id: String(categoryId), language_code: "en_US" },
+    accessToken,
+    "category/attributes/get"
+  );
+  if (res.code && res.code !== "0") {
+    throw new Error(`Daraz error ${res.code}: ${res.message ?? JSON.stringify(res)}`);
+  }
+  return Array.isArray(res.data) ? res.data : [];
+}
+
+/**
+ * Drop attribute values the category schema rejects: unknown keys and values
+ * that aren't valid options for enum/select attributes (skipped for free-text
+ * and numeric types). SKU-level keys are returned untouched so the Sku builder
+ * can emit them; callers that feed <Attributes> should skip them.
+ */
+export function sanitizeDarazAttributes(
+  attributes: Record<string, string>,
+  schema: DarazCategoryAttribute[]
+): Record<string, string> {
+  if (schema.length === 0) return attributes;
+  const known = new Map(schema.map((a) => [a.name, a]));
+  const out: Record<string, string> = {};
+  for (const [key, raw] of Object.entries(attributes)) {
+    const value = raw.trim();
+    if (!value || key.trim() === "") continue;
+    const attr = known.get(key);
+    if (!attr || SKU_LEVEL_ATTRIBUTES.has(key)) continue;
+    const options = darazAttrOptions(attr);
+    if (options.length === 0 || ["text", "richText", "numeric", "img", "date"].includes(attr.input_type)) {
+      out[key] = value;
+      continue;
+    }
+    const allowed = new Set(options);
+    if (attr.input_type.startsWith("multi")) {
+      const valid = value.split(/[,/]/).map((s) => s.trim()).filter((s) => allowed.has(s));
+      if (valid.length) out[key] = valid.join(",");
+    } else if (allowed.has(value)) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+/** Add missing mandatory <Attributes> entries: first valid option for
+ * select/enum attrs; for `_en` fields copy the base-language value. Sale-prop
+ * attributes are left out — they belong per-SKU, not in <Attributes>. */
+export function ensureMandatoryDarazAttributes(
+  attributes: Record<string, string>,
+  schema: DarazCategoryAttribute[]
+): Record<string, string> {
+  const out = { ...attributes };
+  for (const attr of schema) {
+    if (attr.is_mandatory && attr.is_sale_prop !== 1 && !SKU_LEVEL_ATTRIBUTES.has(attr.name) && !out[attr.name]) {
+      const first = darazAttrOptions(attr)[0];
+      if (first) {
+        out[attr.name] = first;
+      } else if (attr.name.endsWith("_en")) {
+        const base = attr.name.replace(/_en$/, "");
+        if (out[base]) out[attr.name] = out[base];
+      }
+    }
+  }
+  return out;
+}
+
+/** Map one store SKU's options string ("Size:Adult/Variant:6") to category
+ * sale-prop tags, validating values against the category's option list. Each
+ * sale prop gets a value; unrecognized values fall back to the first option. */
+export function mapSkusToDarazVariations(
+  options: string,
+  saleProps: DarazCategoryAttribute[]
+): Record<string, string> {
+  const store = options
+    .split("/")
+    .map((p) => p.split(":"))
+    .filter((p) => p.length === 2 && p[1].trim())
+    .map(([k, v]) => [k.trim(), v.trim()] as const);
+  const tags: Record<string, string> = {};
+  for (const prop of saleProps) {
+    const allowed = new Set(darazAttrOptions(prop));
+    let value = store.find(([k]) => k.toLowerCase() === prop.name.toLowerCase())?.[1];
+    if (value && !allowed.has(value)) value = undefined;
+    if (!value) value = store.find(([, v]) => allowed.has(v))?.[1];
+    tags[prop.name] = value ?? darazAttrOptions(prop)[0];
+  }
+  return tags;
+}
+
+/** Group SKUs with identical sale-prop values; when every SKU collapses to the
+ * same variation (or the category has no sale props), merge into one SKU with
+ * summed quantity and the lowest price. Returns [skus, collapsed]. */
+export function collapseDarazSkus<T extends { variation: Record<string, string>; stock: number; price: number }>(
+  skus: T[]
+): [T[], boolean] {
+  const merged = new Map<string, T>();
+  for (const sku of skus) {
+    const key = Object.entries(sku.variation).sort().map(([k, v]) => `${k}=${v}`).join("|");
+    const existing = merged.get(key);
+    if (existing) {
+      (existing as { stock: number }).stock += sku.stock;
+      (existing as { price: number }).price = Math.min(existing.price, sku.price);
+    } else {
+      merged.set(key, { ...sku });
+    }
+  }
+  const result = [...merged.values()];
+  return [result, result.length < skus.length];
+}
+
+/** Build the XML payload for /product/create, matching the canonical Daraz
+ * shape (as in easydaraz's working example): PrimaryCategory + Attributes at
+ * product level; per-SKU lowercase package/price/quantity tags, and images
+ * per-SKU (each SKU needs its own image). */
+export function buildProductCreatePayload(opts: {
+  categoryId: number;
+  attributes: Record<string, string>;
+  skus: {
+    sellerSku: string;
+    price: number;
+    specialPrice?: number | null;
+    stock: number;
+    variation: Record<string, string>; // category sale-prop tags, e.g. { bracelet_size: "M" }
+    image?: string; // per-SKU main image URL
+  }[];
+  images: string[];
+  packageDims?: {
+    weight?: number | null;
+    length?: number | null;
+    width?: number | null;
+    height?: number | null;
+  };
+  packageContent?: string;
+}): string {
+  const attrs = Object.entries(opts.attributes)
+    .filter(([k]) => !SKU_LEVEL_ATTRIBUTES.has(k))
+    .map(([k, v]) => `<${k}><![CDATA[${v}]]></${k}>`)
+    .join("");
+  const pd = opts.packageDims ?? {};
+  const packageContent = opts.packageContent ?? "1 x item";
+  const skus = opts.skus
+    .map((s) => {
+      const dims = [
+        pd.length != null ? `<package_length>${pd.length}</package_length>` : "",
+        pd.width != null ? `<package_width>${pd.width}</package_width>` : "",
+        pd.height != null ? `<package_height>${pd.height}</package_height>` : "",
+        pd.weight != null ? `<package_weight>${pd.weight}</package_weight>` : "",
+      ].join("");
+      const variation = Object.entries(s.variation)
+        .filter(([k, v]) => k && v)
+        .map(([k, v]) => `<${k}><![CDATA[${v}]]></${k}>`)
+        .join("");
+      const skuImage = s.image || opts.images[0];
+      const images = skuImage
+        ? `<Images><Image><![CDATA[${skuImage}]]></Image></Images>`
+        : "";
+      return `<Sku><SellerSku><![CDATA[${s.sellerSku}]]></SellerSku>${variation}<quantity>${s.stock}</quantity><price>${s.price}</price>${s.specialPrice != null && s.specialPrice > 0 ? `<special_price>${s.specialPrice}</special_price>` : ""}${dims}<package_content><![CDATA[${packageContent}]]></package_content>${images}</Sku>`;
+    })
+    .join("");
+
+  return `<Request><Product><PrimaryCategory>${opts.categoryId}</PrimaryCategory><SPUId/><AssociatedSku/><Attributes>${attrs}</Attributes><Skus>${skus}</Skus></Product></Request>`;
+}
+
+export async function createDarazProduct(xmlPayload: string) {
+  const accessToken = await getValidAccessToken();
+  console.log(`[Daraz] product/create payload:\n${xmlPayload}`);
+  const res = await darazPost<{ code?: string; message?: string; detail?: string; data?: { item_id?: string } }>(
+    "/product/create",
+    { payload: xmlPayload },
+    accessToken,
+    "product/create"
+  );
+  if (res.code && res.code !== "0") {
+    console.error(`[Daraz] product/create ERROR ${res.code}: ${res.message ?? ""} ${res.detail ?? ""} (raw: ${JSON.stringify(res)})`);
+    throw new Error(`Daraz error ${res.code}: ${res.message ?? JSON.stringify(res)}`);
+  }
+  return res.data;
+}
+
+/** Migrate an external image to Daraz's CDN (/image/migrate). The returned URL
+ * (hosted on Daraz) is what product/create accepts — external hosts like
+ * Supabase storage are rejected. */
+export async function migrateDarazImage(url: string): Promise<string> {
+  const accessToken = await getValidAccessToken();
+  const payload = `<Request><Image><Url>${url}</Url></Image></Request>`;
+  const res = await darazPost<{ code?: string; message?: string; data?: { url?: string; image?: { url?: string } } }>(
+    "/image/migrate",
+    { payload },
+    accessToken,
+    `image/migrate ${url}`
+  );
+  if (res.code && res.code !== "0") {
+    throw new Error(`Daraz error ${res.code}: ${res.message ?? "image migrate failed"}`);
+  }
+  const migratedUrl = res.data?.url ?? res.data?.image?.url;
+  if (!migratedUrl) throw new Error("Daraz image migrate returned no URL");
+  return migratedUrl;
+}
+
+type DarazCategoryNode = {
+  category_id: number;
+  name_en?: string;
+  name?: string;
+  /** Response uses `children`; older payloads used `childrens`. */
+  leaf?: boolean;
+  children?: DarazCategoryNode[];
+  childrens?: DarazCategoryNode[];
+};
+
+const categoryChildren = (n: DarazCategoryNode): DarazCategoryNode[] => n.children ?? n.childrens ?? [];
+const isLeafCategory = (n: DarazCategoryNode): boolean => n.leaf === true || categoryChildren(n).length === 0;
+
+let categoryTreeCache: DarazCategoryNode[] | null = null;
+
+async function getCategoryTree(): Promise<DarazCategoryNode[]> {
+  if (categoryTreeCache) return categoryTreeCache;
+  const accessToken = await getValidAccessToken();
+  const tree = await darazGet<{ data?: DarazCategoryNode[] }>(
+    "/category/tree/get",
+    {},
+    accessToken,
+    "category/tree/get"
+  );
+  categoryTreeCache = tree.data ?? [];
+  return categoryTreeCache;
+}
+
+/** All publishable (leaf) Daraz categories as a flat list with full path labels. */
+export async function getDarazCategories(): Promise<{ id: number; label: string }[]> {
+  const tree = await getCategoryTree();
+  const out: { id: number; label: string }[] = [];
+  const walk = (nodes: DarazCategoryNode[], path: string[]) => {
+    for (const n of nodes) {
+      const label = (n.name_en ?? n.name ?? String(n.category_id)) as string;
+      if (isLeafCategory(n)) out.push({ id: n.category_id, label: [...path, label].join(" > ") });
+      else walk(categoryChildren(n), [...path, label]);
+    }
+  };
+  walk(tree, []);
+  return out;
+}
+
+/** Fetch a category name by id from the category tree. */
+export async function getDarazCategoryName(categoryId: number): Promise<string | null> {
+  try {
+    const tree = await getCategoryTree();
+    const walk = (nodes: DarazCategoryNode[]): string | null => {
+      for (const n of nodes) {
+        if (n.category_id === categoryId) return (n.name_en ?? n.name) as string | null;
+        const child = walk(categoryChildren(n));
+        if (child) return child;
+      }
+      return null;
+    };
+    return walk(tree);
+  } catch {
+    return null;
+  }
+}
+
 export async function fetchAllDarazProducts(
   filter = "all",
   onProgress?: (p: FetchProgress) => void

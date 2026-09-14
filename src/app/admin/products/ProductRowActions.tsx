@@ -4,8 +4,9 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Edit, Loader2, ScanQrCode, Trash2 } from "lucide-react";
+import { Edit, Loader2, Plus, Trash2 } from "lucide-react";
 import { FaInstagram } from "react-icons/fa";
+import { DarazIcon } from "@/components/svg/DarazIcon";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,29 +17,24 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { deleteProduct, postToInstagram } from "./actions";
+import { deleteProduct } from "./actions";
+import { InstagramPostDialog } from "./InstagramPostDialog";
+import { DarazPostDialog } from "./DarazPostDialog";
 
-export function ProductRowActions({ productId, productName }: { productId: number; productName: string }) {
+export function ProductRowActions({
+  productId,
+  productName,
+  darazId,
+}: {
+  productId: number;
+  productName: string;
+  darazId: number | null;
+}) {
   const router = useRouter();
+  const [isPostOpen, setIsPostOpen] = useState(false);
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isDeleting, setIsDeleting] = useState(false);
-  const [isPostOpen, setIsPostOpen] = useState(false);
-  const [isPosting, setIsPosting] = useState(false);
-
-  const handlePostToInstagram = async () => {
-    if (isPosting) return;
-    setIsPosting(true);
-    try {
-      const result = await postToInstagram(productId);
-      if (result?.error) throw new Error(result.error);
-      toast.success(`Posted "${productName}" to Instagram`);
-      setIsPostOpen(false);
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to post to Instagram");
-    } finally {
-      setIsPosting(false);
-    }
-  };
+  const [isDarazOpen, setIsDarazOpen] = useState(false);
 
   const handleDelete = async () => {
     setIsDeleting(true);
@@ -62,22 +58,29 @@ export function ProductRowActions({ productId, productName }: { productId: numbe
         <button
           type="button"
           onClick={() => setIsPostOpen(true)}
-          className="text-muted-foreground hover:text-primary transition-colors"
+          className="relative text-muted-foreground hover:text-primary transition-colors"
           title={`Post ${productName} to Instagram`}
           aria-label={`Post ${productName} to Instagram`}
         >
           <FaInstagram className="w-4 h-4" />
+          <span className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-accent text-accent-foreground ring-1 ring-border">
+            <Plus className="h-2.5 w-2.5" />
+          </span>
         </button>
-        <a
-          href={`/api/admin/products/${productId}/instagram-card`}
-          target="_blank"
-          rel="noreferrer"
-          className="text-muted-foreground hover:text-primary transition-colors"
-          title={`Generate Instagram card for ${productName}`}
-          aria-label={`Generate Instagram card for ${productName}`}
-        >
-          <ScanQrCode className="w-4 h-4" />
-        </a>
+        {darazId == null && (
+          <button
+            type="button"
+            onClick={() => setIsDarazOpen(true)}
+            className="relative text-muted-foreground hover:text-primary transition-colors"
+            title={`Post ${productName} to Daraz`}
+            aria-label={`Post ${productName} to Daraz`}
+          >
+            <DarazIcon className="w-4 h-4" />
+            <span className="absolute -right-1 -top-1 flex h-3 w-3 items-center justify-center rounded-full bg-accent text-accent-foreground ring-1 ring-border">
+              <Plus className="h-2.5 w-2.5" />
+            </span>
+          </button>
+        )}
         <Link
           href={`/admin/products/${productId}/edit`}
           className="text-muted-foreground hover:text-foreground transition-colors"
@@ -118,24 +121,19 @@ export function ProductRowActions({ productId, productName }: { productId: numbe
         </AlertDialogContent>
       </AlertDialog>
 
-      <AlertDialog open={isPostOpen} onOpenChange={setIsPostOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Post &quot;{productName}&quot; to Instagram?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This publishes the product&apos;s Instagram card as a live post on @ladies_charm__. It can&apos;t be
-              unpublished from here.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={isPosting}>Cancel</AlertDialogCancel>
-            <AlertDialogAction onClick={handlePostToInstagram} disabled={isPosting}>
-              {isPosting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
-              {isPosting ? "Posting..." : "Post"}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <InstagramPostDialog
+        productId={productId}
+        productName={productName}
+        open={isPostOpen}
+        onOpenChange={setIsPostOpen}
+      />
+
+      <DarazPostDialog
+        productId={productId}
+        productName={productName}
+        open={isDarazOpen}
+        onOpenChange={setIsDarazOpen}
+      />
     </>
   );
 }

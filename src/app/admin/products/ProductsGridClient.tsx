@@ -440,7 +440,7 @@ export function ProductsGridClient({
         meta: { cell: { variant: "row-actions" }, label: "Actions" },
         enableSorting: false,
         enableHiding: false,
-        size: 170,
+        size: 240,
       },
     ];
   }, [categories]);
@@ -471,7 +471,7 @@ export function ProductsGridClient({
               <DarazIcon className="h-3.5 w-3.5" />
             </Link>
           )}
-          <ProductRowActions productId={row.id as number} productName={row.name as string} />
+          <ProductRowActions productId={row.id as number} productName={row.name as string} darazId={row.daraz_id as number | null} />
         </>
       ),
     }),
