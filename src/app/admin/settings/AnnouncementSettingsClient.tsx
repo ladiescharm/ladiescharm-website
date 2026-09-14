@@ -26,6 +26,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
+import { Field, SectionHeading } from "@/components/ui/admin-form";
 import { setAnnouncementConfig, uploadImage } from "../actions";
 import {
   ANNOUNCEMENT_ICONS,
@@ -36,45 +37,6 @@ import {
 } from "@/lib/announcement";
 
 // ── Local layout helpers (mirrors ShippingSettingsClient's pattern) ────────
-
-function SectionHeading({
-  title,
-  hint,
-  icon: Icon,
-  action,
-}: {
-  title: string;
-  hint?: string;
-  icon: React.ComponentType<{ className?: string }>;
-  action?: React.ReactNode;
-}) {
-  return (
-    <div className="flex items-start justify-between gap-3 py-4 border-b border-border mb-6">
-      <div className="flex items-start gap-2.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary mt-0.5">
-          <Icon className="h-3.5 w-3.5" />
-        </span>
-        <div>
-          <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-          {hint && <p className="text-xs text-muted-foreground mt-1 normal-case tracking-normal">{hint}</p>}
-        </div>
-      </div>
-      {action && <div className="shrink-0">{action}</div>}
-    </div>
-  );
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[220px_1fr] gap-6 items-start py-4 border-b border-border last:border-0">
-      <div>
-        <p className="text-sm font-medium text-foreground">{label}</p>
-        {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
-      </div>
-      <div>{children}</div>
-    </div>
-  );
-}
 
 function emptyItem(): AnnouncementBarItem {
   return { icon: "Sparkles", label: "", highlight: "", suffix: "" };

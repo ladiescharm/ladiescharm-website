@@ -1,5 +1,5 @@
 -- ============================================================================
--- Consolidated DB check constraints & unique indexes for Ladies Charm Store
+-- Consolidated DB check constraints for Ladies Charm Store
 --
 -- This file consolidates every CHECK / partial-UNIQUE rule that lives in
 -- docs/supabase_schema.sql (originally inline in CREATE TABLE) plus the
@@ -51,13 +51,6 @@ ALTER TABLE public.daraz_messages
 ALTER TABLE public.daraz_messages
   VALIDATE CONSTRAINT daraz_messages_direction_check;
 
--- One cart can never hold the same product+variant twice — including simple
--- products where variant_id is NULL. Postgres treats NULLs as distinct in
--- plain unique indexes, so coalesce NULL to 0 to make it null-safe (matches
--- the COALESCE index already defined in docs/supabase_schema.sql).
-CREATE UNIQUE INDEX IF NOT EXISTS cart_items_cart_product_variant_key
-  ON public.cart_items (cart_id, product_id, COALESCE(variant_id, 0));
-
 -- ----------------------------------------------------------------------------
 -- 2) Stock & order data-integrity checks (defense-in-depth for overselling)
 --    Applied in app code too (src/lib/stock.ts decrements atomically), but
@@ -65,10 +58,12 @@ CREATE UNIQUE INDEX IF NOT EXISTS cart_items_cart_product_variant_key
 --    order to carry invalid values.
 -- ----------------------------------------------------------------------------
 
--- Stock can never go below zero (aggregate + per-variant counts).
+-- Stock can never go below zero. NULL is allowed on products — variant-carrying
+-- products track stock on product_variants only (see trigger below), so a NULL
+-- product row signals "no product-level stock; look at the variants".
 ALTER TABLE public.products
   ADD CONSTRAINT products_stock_nonnegative
-  CHECK (stock >= 0) NOT VALID;
+  CHECK (stock >= 0 OR stock IS NULL) NOT VALID;
 
 ALTER TABLE public.products
   VALIDATE CONSTRAINT products_stock_nonnegative;
@@ -216,19 +211,3 @@ ALTER TABLE public.cancellations
 
 ALTER TABLE public.returns
   ADD CONSTRAINT returns_unique_order_id UNIQUE (order_id);
-
--- A purchased line item (order_item) is reviewed at most once. The app
--- already maps a 23505 unique-violation to "You have already reviewed this
--- product" — this partial index is what makes the per-line guard hold.
-CREATE UNIQUE INDEX IF NOT EXISTS product_reviews_unique_order_item_idx
-  ON public.product_reviews (order_item_id)
-  WHERE order_item_id IS NOT NULL;
-
--- Daraz-imported reviews aren't tied to a website order_item (order_item_id is
--- NULL). The admin importer (admin/reviews/actions.ts) dedupes them by
--- (product_id, daraz_order_id) with a read-then-write check that isn't atomic;
--- this partial unique index makes that guard race-safe and prevents duplicate
--- rows even on concurrent/repeated imports of the same file.
-CREATE UNIQUE INDEX IF NOT EXISTS product_reviews_daraz_order_dedup_idx
-  ON public.product_reviews (product_id, daraz_order_id)
-  WHERE source = 'daraz' AND daraz_order_id IS NOT NULL;

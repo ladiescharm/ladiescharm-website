@@ -7,6 +7,7 @@ import { Loader2, Save, Tag, Users } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { Field, SectionHeading } from "@/components/ui/admin-form";
 import {
   createDiscountCode,
   updateDiscountCode,
@@ -15,34 +16,6 @@ import {
   type DiscountType,
   type DiscountActivationMode,
 } from "./actions";
-
-// ── Small local layout helpers (mirrors ProductFormShared's, kept
-// self-contained here since this form is otherwise independent) ───────────
-
-function SectionHeading({ title, icon: Icon }: { title: string; icon?: React.ComponentType<{ className?: string }> }) {
-  return (
-    <div className="flex items-center gap-2.5 py-4 border-b border-border mb-6">
-      {Icon && (
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-          <Icon className="h-3.5 w-3.5" />
-        </span>
-      )}
-      <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-    </div>
-  );
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[220px_1fr] gap-6 items-start py-4 border-b border-border last:border-0">
-      <div>
-        <p className="text-sm font-medium text-foreground">{label}</p>
-        {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
-      </div>
-      <div>{children}</div>
-    </div>
-  );
-}
 
 function Segmented<T extends string>({
   value,

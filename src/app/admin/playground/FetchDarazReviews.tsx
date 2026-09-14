@@ -103,11 +103,6 @@ export function FetchDarazReviews() {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-muted-foreground">
-        Fetches all reviews for a Daraz product going back up to 90 days (the
-        API&apos;s maximum). Paginates through 7-day windows automatically.
-        Shows review content, ratings, images, and seller replies.
-      </p>
       <form onSubmit={handleFetch} className="flex flex-wrap items-end gap-3">
         <div className="space-y-1.5">
           <Label htmlFor="test-reviews-item-id">item_id</Label>

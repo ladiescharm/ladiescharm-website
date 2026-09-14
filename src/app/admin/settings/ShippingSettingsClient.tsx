@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
+import { Field, SectionHeading } from "@/components/ui/admin-form";
 import { setPostExShippingConfig } from "../actions";
 import {
   PROVINCES,
@@ -16,32 +17,6 @@ import {
 } from "@/lib/shipping";
 
 // ── Local layout helpers (mirrors DiscountFormShared's pattern) ────────────
-
-function SectionHeading({ title, hint, icon: Icon }: { title: string; hint?: string; icon: React.ComponentType<{ className?: string }> }) {
-  return (
-    <div className="flex items-start gap-2.5 py-4 border-b border-border mb-6">
-      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary mt-0.5">
-        <Icon className="h-3.5 w-3.5" />
-      </span>
-      <div>
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-        {hint && <p className="text-xs text-muted-foreground mt-1 normal-case tracking-normal">{hint}</p>}
-      </div>
-    </div>
-  );
-}
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[220px_1fr] gap-6 items-start py-4 border-b border-border last:border-0">
-      <div>
-        <p className="text-sm font-medium text-foreground">{label}</p>
-        {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
-      </div>
-      <div>{children}</div>
-    </div>
-  );
-}
 
 type RateFields = { tier1: string; tier2: string; additionalSlab: string };
 type FormState = {

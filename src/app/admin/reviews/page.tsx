@@ -2,6 +2,8 @@ import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
 import { Star, ShieldCheck, Download, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import type { ReviewStatus } from "@/lib/order-state-machine";
 import { getAdminReviews, type AdminReview, type AdminReviewImage } from "./actions";
 import { ReviewRowActions } from "./ReviewRowActions";
@@ -28,60 +30,38 @@ export default async function AdminReviewsPage({
     : { reviews: [], error: null };
 
   return (
-    <div className="px-10 py-10">
-      <div className="mb-8">
-        <h1 className="text-xl font-semibold text-foreground mb-1">Reviews</h1>
-        <p className="text-sm text-muted-foreground">Manage reviews from website and Daraz</p>
-      </div>
+    <div className="px-6 py-8 md:px-10 md:py-10 max-w-7xl mx-auto space-y-8">
+      <AdminPageHeader title="Reviews" subtitle="Manage reviews from website and Daraz" />
 
       {/* Top-level tabs */}
-      <div className="flex items-center gap-1 mb-8 border-b border-border">
-        <Link
-          href="/admin/reviews?tab=reviews&status=pending"
-          className={
-            "px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors " +
-            (activeTab === "reviews"
-              ? "border-primary text-foreground"
-              : "border-transparent text-muted-foreground hover:text-foreground")
-          }
-        >
-          All Reviews
-        </Link>
-        <Link
-          href="/admin/reviews?tab=import"
-          className={
-            "px-3 py-2 text-sm font-medium border-b-2 -mb-px transition-colors inline-flex items-center gap-1.5 " +
-            (activeTab === "import"
-              ? "border-primary text-foreground"
-              : "border-transparent text-muted-foreground hover:text-foreground")
-          }
-        >
-          <Download className="w-3.5 h-3.5" />
-          Import from Daraz
-        </Link>
-      </div>
+      <Tabs defaultValue={activeTab} className="w-full">
+        <TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
+          <TabsTrigger value="reviews" asChild>
+            <Link href="/admin/reviews?tab=reviews&status=pending">All Reviews</Link>
+          </TabsTrigger>
+          <TabsTrigger value="import" asChild>
+            <Link href="/admin/reviews?tab=import">
+              <Download className="h-3.5 w-3.5" />
+              Import from Daraz
+            </Link>
+          </TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {activeTab === "import" ? (
         <DarazImportTab />
       ) : (
         <>
           {/* Status sub-tabs */}
-          <div className="flex items-center gap-1 mb-6">
-            {statusTabs.map(s => (
-              <Link
-                key={s.value}
-                href={`/admin/reviews?tab=reviews&status=${s.value}`}
-                className={
-                  "px-2.5 py-1 text-xs font-medium rounded-md transition-colors " +
-                  (activeStatus === s.value
-                    ? "bg-muted text-foreground"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted/50")
-                }
-              >
-                {s.label}
-              </Link>
-            ))}
-          </div>
+          <Tabs defaultValue={activeStatus} className="w-full">
+            <TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
+              {statusTabs.map(s => (
+                <TabsTrigger key={s.value} value={s.value} asChild>
+                  <Link href={`/admin/reviews?tab=reviews&status=${s.value}`}>{s.label}</Link>
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
 
           {error ? (
             <div className="text-destructive text-sm">Error loading reviews: {error}</div>

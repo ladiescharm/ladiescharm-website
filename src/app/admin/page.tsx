@@ -1,4 +1,5 @@
 import { getDashboardData } from "./actions";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import { ArrowUpRight, ArrowDownRight, Minus } from "lucide-react";
 
 function fmt(n: number) {
@@ -12,50 +13,48 @@ export default async function AdminDashboardPage() {
   const growthPositive = (data.revenueGrowth ?? 0) >= 0;
 
   return (
-    <div className="px-10 py-10 space-y-12 max-w-6xl">
+    <div className="px-6 py-8 md:px-10 md:py-10 max-w-7xl mx-auto space-y-8">
 
       {/* ── Headline KPIs ─────────────────────────────────────────────────── */}
-      <div>
-        <h1 className="text-xl font-semibold text-foreground mb-1">Dashboard</h1>
-        <p className="text-sm text-muted-foreground mb-8">
-          {new Date().toLocaleDateString("en-PK", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
-        </p>
+      <AdminPageHeader
+        title="Dashboard"
+        subtitle={new Date().toLocaleDateString("en-PK", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
+      />
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-10 gap-y-8">
-          {/* Total Revenue */}
-          <div>
-            <p className="text-2xl font-bold text-foreground tabular-nums">{fmt(data.totalRevenue)}</p>
-            <p className="text-xs text-muted-foreground mt-1">Total Revenue</p>
-          </div>
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-x-10 gap-y-8">
+        {/* Total Revenue */}
+        <div>
+          <p className="text-2xl font-bold text-foreground tabular-nums">{fmt(data.totalRevenue)}</p>
+          <p className="text-xs text-muted-foreground mt-1">Total Revenue</p>
+        </div>
 
-          {/* This Month */}
-          <div>
-            <div className="flex items-baseline gap-2">
-              <p className="text-2xl font-bold text-foreground tabular-nums">{fmt(data.thisMonthRevenue)}</p>
-              {data.revenueGrowth !== null && (
-                <span className={`flex items-center text-xs font-medium gap-0.5 ${growthPositive ? "text-success" : "text-destructive"}`}>
-                  {growthPositive ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
-                  {Math.abs(data.revenueGrowth).toFixed(1)}%
-                </span>
-              )}
-              {data.revenueGrowth === null && <Minus className="w-3 h-3 text-muted-foreground" />}
-            </div>
-            <p className="text-xs text-muted-foreground mt-1">This Month vs Last</p>
+        {/* This Month */}
+        <div>
+          <div className="flex items-baseline gap-2">
+            <p className="text-2xl font-bold text-foreground tabular-nums">{fmt(data.thisMonthRevenue)}</p>
+            {data.revenueGrowth !== null && (
+              <span className={`flex items-center text-xs font-medium gap-0.5 ${growthPositive ? "text-success" : "text-destructive"}`}>
+                {growthPositive ? <ArrowUpRight className="w-3 h-3" /> : <ArrowDownRight className="w-3 h-3" />}
+                {Math.abs(data.revenueGrowth).toFixed(1)}%
+              </span>
+            )}
+            {data.revenueGrowth === null && <Minus className="w-3 h-3 text-muted-foreground" />}
           </div>
+          <p className="text-xs text-muted-foreground mt-1">This Month vs Last</p>
+        </div>
 
-          {/* Total Orders */}
-          <div>
-            <p className="text-2xl font-bold text-foreground tabular-nums">{data.totalOrders}</p>
-            <p className="text-xs text-muted-foreground mt-1">Total Orders</p>
-          </div>
+        {/* Total Orders */}
+        <div>
+          <p className="text-2xl font-bold text-foreground tabular-nums">{data.totalOrders}</p>
+          <p className="text-xs text-muted-foreground mt-1">Total Orders</p>
+        </div>
 
-          {/* Confirmed (newly placed, not yet in processing) */}
-          <div>
-            <p className={`text-2xl font-bold tabular-nums ${data.confirmedOrders > 0 ? "text-info" : "text-foreground"}`}>
-              {data.confirmedOrders}
-            </p>
-            <p className="text-xs text-muted-foreground mt-1">Confirmed Orders</p>
-          </div>
+        {/* Confirmed (newly placed, not yet in processing) */}
+        <div>
+          <p className={`text-2xl font-bold tabular-nums ${data.confirmedOrders > 0 ? "text-info" : "text-foreground"}`}>
+            {data.confirmedOrders}
+          </p>
+          <p className="text-xs text-muted-foreground mt-1">Confirmed Orders</p>
         </div>
       </div>
 

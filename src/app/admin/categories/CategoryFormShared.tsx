@@ -21,29 +21,7 @@ import { uploadImage } from "../actions";
 import { createCategory, updateCategory, CreateCategoryInput, UpdateCategoryInput } from "./actions";
 import { Upload, Image as ImageIcon, Trash2, Sparkles, Loader2, FolderTree, Save } from "lucide-react";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
-
-// ── Reusable section heading ────────────────────────────────────────────────
-
-function SectionHeading({
-  title,
-  icon: Icon,
-}: {
-  title: string;
-  icon?: React.ComponentType<{ className?: string }>;
-}) {
-  return (
-    <div className="flex items-center justify-between py-4 border-b border-border mb-6">
-      <div className="flex items-center gap-2.5">
-        {Icon && (
-          <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-            <Icon className="h-3.5 w-3.5" />
-          </span>
-        )}
-        <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">{title}</h2>
-      </div>
-    </div>
-  );
-}
+import { Field, SectionHeading } from "@/components/ui/admin-form";
 
 // ── Empty state ──────────────────────────────────────────────────────────────
 
@@ -58,20 +36,6 @@ function EmptyState({
     <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/10 py-8 text-center">
       <Icon className="h-5 w-5 text-muted-foreground/60" />
       <p className="max-w-xs text-sm text-muted-foreground">{message}</p>
-    </div>
-  );
-}
-
-// ── Field row ───────────────────────────────────────────────────────────────
-
-function Field({ label, hint, children }: { label: string; hint?: string; children: React.ReactNode }) {
-  return (
-    <div className="grid grid-cols-[200px_1fr] gap-6 items-start py-4 border-b border-border last:border-0">
-      <div>
-        <p className="text-sm font-medium text-foreground">{label}</p>
-        {hint && <p className="text-xs text-muted-foreground mt-0.5">{hint}</p>}
-      </div>
-      <div>{children}</div>
     </div>
   );
 }

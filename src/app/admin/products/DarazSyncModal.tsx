@@ -28,7 +28,7 @@ type ReviewCard = {
   product?: Product | null;
 };
 
-type StockRow = { darazId: string; name: string | null; from: number; to: number };
+type StockRow = { darazId: string; name: string | null; from: number | null; to: number | null };
 type RemovalRow = { darazId: string; listed: boolean; resolved?: "removed" | "kept" };
 type ChatEntry = { messages: { role: "ai" | "admin"; text: string }[]; input: string; busy: boolean };
 type StageState = { label: string; state: "pending" | "running" | "done"; note: string };
@@ -109,8 +109,8 @@ function StockChangeRow({ row }: { row: StockRow }) {
     <div className="flex items-center gap-3 px-3 py-2 text-xs">
       <span className="font-mono text-muted-foreground shrink-0">#{row.darazId}</span>
       <span className="flex-1 truncate">{row.name ?? "Product"}</span>
-      <span className="text-muted-foreground line-through">{row.from}</span>
-      <span className="text-success font-medium">→ {row.to}</span>
+      <span className="text-muted-foreground line-through">{row.from ?? "—"}</span>
+      <span className="text-success font-medium">→ {row.to ?? "—"}</span>
     </div>
   );
 }

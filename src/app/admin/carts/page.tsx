@@ -1,7 +1,7 @@
 import { Users, ShoppingCart } from "lucide-react";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ProductRow } from "@/components/ui/ProductRow";
 import { getAdminCarts, type AdminCart, type AdminCartItem } from "./actions";
+import { EmptyCartButton } from "./EmptyCartButton";
 import { formatPrice } from "@/lib/utils";
 
 function itemUnitPrice(item: AdminCartItem) {
@@ -59,92 +59,96 @@ export default async function AdminCartsPage() {
         </div>
       </div>
 
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Customer</TableHead>
-            <TableHead>Items</TableHead>
-            <TableHead>Subtotal</TableHead>
-            <TableHead>Last Updated</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {nonEmptyCarts.length === 0 && (
-            <TableRow>
-              <TableCell colSpan={4} className="text-center text-muted-foreground py-16 text-sm">
-                No active carts right now.
-              </TableCell>
-            </TableRow>
-          )}
+      {nonEmptyCarts.length === 0 ? (
+        <div className="rounded-2xl border border-dashed border-border p-14 text-center">
+          <ShoppingCart className="w-8 h-8 text-muted-foreground/50 mx-auto mb-3" />
+          <p className="text-sm font-medium text-foreground">No active carts right now</p>
+          <p className="text-xs text-muted-foreground mt-1">Carts appear here once shoppers add something.</p>
+        </div>
+      ) : (
+        <div className="space-y-3">
           {nonEmptyCarts.map((cart) => (
-            <TableRow key={cart.id}>
-              <TableCell>
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
-                    <Users className="h-3.5 w-3.5" />
-                  </span>
-                  <div>
+            <div
+              key={cart.id}
+              className="rounded-2xl border border-border bg-card overflow-hidden transition-colors hover:border-foreground/15"
+            >
+              {/* ── Summary row ────────────────────────────────────────── */}
+              <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 rounded-full bg-muted/60 flex items-center justify-center shrink-0">
+                    <Users className="w-5 h-5 text-primary" />
+                  </div>
+                  <div className="min-w-0">
                     {cart.owner?.isAnonymous ? (
                       <>
                         <p className="text-sm font-medium text-foreground">Guest</p>
                         <p className="text-[11px] text-muted-foreground font-mono">{cart.auth_user_id.slice(0, 8)}…</p>
                       </>
                     ) : (
-                      <p className="text-sm font-medium text-foreground">{cart.owner?.email ?? "Unknown"}</p>
+                      <p className="text-sm font-medium text-foreground truncate">{cart.owner?.email ?? "Unknown"}</p>
                     )}
                   </div>
                 </div>
-              </TableCell>
-              <TableCell>
-                <div className="flex items-center gap-1.5 text-xs text-muted-foreground mb-2">
-                  <ShoppingCart className="h-3 w-3" />
-                  {cart.itemCount} item{cart.itemCount !== 1 ? "s" : ""}
+
+                <div className="flex items-center gap-4 pl-13 sm:pl-0">
+                  <span className="text-xs text-muted-foreground inline-flex items-center gap-1.5">
+                    <ShoppingCart className="w-3.5 h-3.5" />
+                    {cart.itemCount} item{cart.itemCount !== 1 ? "s" : ""}
+                  </span>
+                  <span className="text-xs text-muted-foreground">
+                    {new Date(cart.updated_at).toLocaleString("en-PK", {
+                      day: "numeric",
+                      month: "short",
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    })}
+                  </span>
+                  <p className="text-sm font-semibold text-foreground tabular-nums">{formatPrice(cart.subtotal)}</p>
+                  <EmptyCartButton cartId={cart.id} />
                 </div>
-                <div className="space-y-2 min-w-[240px]">
-                  {cart.items.map((item) => {
-                    const variantImages = item.product_variants?.variant_images
-                      ?.slice()
-                      ?.sort((a, b) => ((a.sort_order ?? 0) - (b.sort_order ?? 0)))
-                      ?.map((vi) => vi.image_url);
-                    const imgUrl = (variantImages && variantImages[0]) || item.products?.product_images?.[0]?.image_url;
-                    return (
-                      <ProductRow
-                        key={item.id}
-                        image={imgUrl}
-                        name={item.products?.name ?? "Unknown product"}
-                        slug={item.products?.slug}
-                        variant="compact"
-                        linkProps={{ target: "_blank", rel: "noopener noreferrer" }}
-                        actions={
-                          <div className="text-right shrink-0">
-                            <p className="font-medium text-foreground">
-                              {formatPrice(itemUnitPrice(item))} × {item.quantity}
-                            </p>
-                            <p className="text-muted-foreground font-mono">{formatPrice(itemUnitPrice(item) * item.quantity)}</p>
-                          </div>
-                        }
-                      >
-                        {item.special_note && (
-                          <p className="text-[11px] text-muted-foreground">{item.special_note}</p>
-                        )}
-                      </ProductRow>
-                    );
-                  })}
-                </div>
-              </TableCell>
-              <TableCell className="text-sm font-semibold text-foreground tabular-nums">{formatPrice(cart.subtotal)}</TableCell>
-              <TableCell className="text-xs text-muted-foreground">
-                {new Date(cart.updated_at).toLocaleString("en-PK", {
-                  day: "numeric",
-                  month: "short",
-                  hour: "2-digit",
-                  minute: "2-digit",
+              </div>
+
+              {/* ── Items ──────────────────────────────────────────────── */}
+              <div className="border-t border-border p-4 sm:p-5 space-y-2">
+                {cart.items.map((item) => {
+                  const variantImages = item.product_variants?.variant_images
+                    ?.slice()
+                    ?.sort((a, b) => ((a.sort_order ?? 0) - (b.sort_order ?? 0)))
+                    ?.map((vi) => vi.image_url);
+                  const imgUrl = (variantImages && variantImages[0]) || item.products?.product_images?.[0]?.image_url;
+                  return (
+                    <ProductRow
+                      key={item.id}
+                      image={imgUrl}
+                      name={item.products?.name ?? "Unknown product"}
+                      slug={item.products?.slug}
+                      variant="compact"
+                      linkProps={{ target: "_blank", rel: "noopener noreferrer" }}
+                      actions={
+                        <div className="text-right shrink-0">
+                          <p className="font-medium text-foreground">
+                            {formatPrice(itemUnitPrice(item))} × {item.quantity}
+                          </p>
+                          <p className="text-muted-foreground font-mono">{formatPrice(itemUnitPrice(item) * item.quantity)}</p>
+                        </div>
+                      }
+                    >
+                      {Object.keys(item.options).length > 0 && (
+                        <p className="text-[11px] text-muted-foreground">
+                          {Object.entries(item.options).map(([k, v]) => `${k}: ${v}`).join(", ")}
+                        </p>
+                      )}
+                      {item.special_note && (
+                        <p className="text-[11px] text-muted-foreground">{item.special_note}</p>
+                      )}
+                    </ProductRow>
+                  );
                 })}
-              </TableCell>
-            </TableRow>
+              </div>
+            </div>
           ))}
-        </TableBody>
-      </Table>
+        </div>
+      )}
     </div>
   );
 }

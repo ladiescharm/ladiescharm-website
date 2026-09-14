@@ -1,12 +1,14 @@
 "use server";
 
 import { createAdminClient } from "@/utils/supabase/admin";
+import { revalidatePath } from "next/cache";
 import { requireAdmin } from "../actions";
 
 export type AdminCartItem = {
   id: number;
   quantity: number;
   special_note: string | null;
+  options: Record<string, string>;
   products: {
     id: number;
     name: string;
@@ -44,8 +46,16 @@ export async function getAdminCarts() {
       id, auth_user_id, created_at, updated_at,
       cart_items(
         id, quantity, special_note,
-        products(id, name, price, special_price, slug, product_images(image_url, sort_order)),
-        product_variants(id, price, special_price, sku, variant_images(image_url, sort_order))
+        products(
+          id, name, price, special_price, slug,
+          product_images(image_url, sort_order),
+          product_options(id, name)
+        ),
+        product_variants(
+          id, price, special_price, sku,
+          variant_images(image_url, sort_order),
+          variant_options(product_option_values(option_id, value))
+        )
       )
     `
     )
@@ -74,5 +84,43 @@ export async function getAdminCarts() {
     })
   );
 
-  return { carts: cartsWithOwners as unknown as AdminCart[] };
+  // Assemble each item's variant options (e.g. Color: Red, Size: XL) the same
+  // way the storefront loader does — variant_options -> product_option_values
+  // names resolve through the product's product_options.
+  const cartsWithOptions = cartsWithOwners.map(cart => ({
+    ...cart,
+    cart_items: (cart.cart_items ?? []).map(item => {
+      const productOptions = (item.products as
+        | { product_options?: { id: number; name: string }[] }
+        | null)?.product_options ?? [];
+      const variantOptions = (item.product_variants as
+        | { variant_options?: { product_option_values?: { option_id: number; value: string } | null }[] }
+        | null)?.variant_options ?? [];
+
+      const options: Record<string, string> = {};
+      for (const vo of variantOptions) {
+        const pov = vo.product_option_values;
+        if (!pov) continue;
+        const opt = productOptions.find(po => po.id === pov.option_id);
+        if (opt) options[opt.name] = pov.value;
+      }
+
+      return { ...item, options } as unknown as AdminCartItem;
+    }),
+  }));
+
+  return { carts: cartsWithOptions as unknown as AdminCart[] };
+}
+
+/** Removes every item from a cart without deleting the cart row itself.
+ * Admin-only. */
+export async function emptyCart(cartId: number): Promise<{ error: string | null }> {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { error } = await admin.from("cart_items").delete().eq("cart_id", cartId);
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin/carts");
+  return { error: null };
 }
