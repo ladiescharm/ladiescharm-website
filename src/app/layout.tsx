@@ -63,8 +63,18 @@ export const metadata: Metadata = {
     description:
       "Premium beads, handcrafted jewelry, accessories, and findings. Nationwide delivery across Pakistan.",
     type: "website",
+    url: SITE_URL,
     locale: "en_US",
     siteName: "Ladies Charm",
+    images: [{ url: `${SITE_URL}/logo.png`, alt: "Ladies Charm" }],
+  },
+  twitter: {
+    card: "summary",
+    title: "Ladies Charm — Jewelry & Craft Store",
+    description:
+      "Premium beads, handcrafted jewelry, accessories, and findings. Nationwide delivery across Pakistan.",
+    site: "@ladiescharm",
+    images: [`${SITE_URL}/logo.png`],
   },
 };
 
