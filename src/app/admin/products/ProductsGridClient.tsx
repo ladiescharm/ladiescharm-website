@@ -297,7 +297,11 @@ export function ProductsGridClient({
         jobs.push(
           updateProductCells(row.id, patch)
             .then((res) => {
-              if (res?.error) toast.error(`${label}: ${res.error}`);
+              if (res?.error) {
+                toast.error(`${label}: ${res.error}`);
+              } else {
+                toast.success(`${label} saved`);
+              }
             })
             .catch((err) => {
               toast.error(`${label}: ${err instanceof Error ? err.message : "Save failed"}`);
