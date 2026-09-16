@@ -47,6 +47,7 @@ export interface ProductVariant {
   product_id: number;
   price: number;
   special_price: number | null;
+  cost: number | null;
   weight: number | null;
   weight_unit: WeightUnit;
   length: number | null;
@@ -73,6 +74,7 @@ export interface Product {
   highlights: string | null; // maps directly to products.highlights (text column)
   price: number; // Lowest variant price for display
   special_price: number | null;
+  cost: number | null;
   weight: number | null;
   weight_unit: WeightUnit;
   length: number | null;

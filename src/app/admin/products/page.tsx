@@ -52,6 +52,7 @@ export default async function AdminProductsPage() {
         ? variantPriceRange(p.variants.map((v) => v.special_price ?? v.price))
         : null,
       discountedPrice: !hasVariants && p.compareAtPrice != null ? p.price : null,
+      cost: hasVariants ? null : p.cost,
       description: p.product_description ?? "",
       highlights: p.highlights ?? "",
       tagsString: p.tags.join(", "),

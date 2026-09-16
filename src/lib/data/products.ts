@@ -47,6 +47,7 @@ interface DbProductVariant {
   product_id: number;
   price: number;
   special_price: number | null;
+  cost: number | null;
   weight: number | null;
   weight_unit: 'kg' | 'g';
   length: number | null;
@@ -70,6 +71,7 @@ export interface DbProduct {
   highlights: string | null;
   price: number | null;
   special_price: number | null;
+  cost: number | null;
   weight: number | null;
   weight_unit: 'kg' | 'g';
   length: number | null;
@@ -101,6 +103,7 @@ export const PRODUCT_SELECT = [
   "highlights",
   "price",
   "special_price",
+  "cost",
   "weight",
   "length",
   "width",
@@ -115,7 +118,7 @@ export const PRODUCT_SELECT = [
   "tags",
   "categories ( name, slug )",
   "product_images ( id, product_id, image_url, sort_order )",
-  "product_variants ( id, product_id, price, special_price, weight, length, width, height, weight_unit, dimension_unit, stock, sku, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
+  "product_variants ( id, product_id, price, special_price, cost, weight, length, width, height, weight_unit, dimension_unit, stock, sku, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
   "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value ) )",
 ].join(", ");
 
@@ -178,6 +181,7 @@ export function mapProduct(row: DbProduct): Product {
       product_id: v.product_id,
       price: v.price,
       special_price: v.special_price,
+      cost: v.cost,
       weight: v.weight,
       weight_unit: v.weight_unit,
       length: v.length,
@@ -223,6 +227,7 @@ export function mapProduct(row: DbProduct): Product {
     highlights: row.highlights,
     price: minPrice,
     special_price: row.special_price ?? null,
+    cost: row.cost ?? null,
     // Weight/dimensions live on the product row when they're shared across
     // every variant. When dimensions_at_variant_level is true, look at each
     // entry in `variants` instead — these product-level values are null.

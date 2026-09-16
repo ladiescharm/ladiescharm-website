@@ -46,6 +46,7 @@ export interface ProductRow {
   price: number | null;
   priceRange: string | null; // server-formatted "Rs X – Y" for variant rows
   discountedPrice: number | null;
+  cost: number | null;
   description: string;
   highlights: string;
   tagsString: string;
@@ -283,6 +284,7 @@ export function ProductsGridClient({
         if (row.price !== before.price) patch.price = row.price ?? undefined;
         if (row.discountedPrice !== before.discountedPrice)
           patch.special_price = row.discountedPrice ?? null;
+        if (row.cost !== before.cost) patch.cost = row.cost ?? null;
         if ((row.daraz_id ?? null) !== (before.daraz_id ?? null))
           patch.daraz_id = row.daraz_id ?? null;
         if (row.description !== before.description) patch.product_description = row.description;
@@ -385,6 +387,13 @@ export function ProductsGridClient({
         accessorKey: "discountedPrice",
         header: "Discounted",
         meta: { label: "Discounted price", cell: { variant: "variant-number", min: 0, step: 0.01 } },
+        filterFn,
+        size: 110,
+      },
+      {
+        accessorKey: "cost",
+        header: "Cost",
+        meta: { label: "Cost", cell: { variant: "variant-number", min: 0, step: 0.01 } },
         filterFn,
         size: 110,
       },

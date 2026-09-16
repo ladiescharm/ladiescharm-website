@@ -18,6 +18,7 @@ export interface RawProductRow {
   daraz_id: number | null;
   price: number;
   special_price: number | null;
+  cost: number | null;
   weight: number | null;
   length: number | null;
   width: number | null;
@@ -41,6 +42,7 @@ export interface RawProductRow {
     id: number;
     price: number;
     special_price: number | null;
+    cost: number | null;
     weight: number | null;
     length: number | null;
     width: number | null;
@@ -106,6 +108,7 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
       id: variant.id,
       price: variant.price,
       specialPrice: variant.special_price,
+      cost: variant.cost ?? undefined,
       weight: variant.weight ?? undefined,
       length: variant.length ?? undefined,
       width: variant.width ?? undefined,
@@ -150,6 +153,7 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
     : {
         price: row.price,
         specialPrice: row.special_price,
+        cost: row.cost ?? undefined,
         weight: row.weight ?? undefined,
         length: row.length ?? undefined,
         width: row.width ?? undefined,

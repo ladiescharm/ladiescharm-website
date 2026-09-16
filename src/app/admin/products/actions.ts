@@ -29,6 +29,7 @@ export interface VariantInput {
   optionValues: Record<string, string>;
   price: ProductVariant["price"];
   specialPrice: ProductVariant["special_price"];
+  cost: ProductVariant["cost"];
   weight: ProductVariant["weight"];
   weight_unit: 'kg' | 'g';
   length: ProductVariant["length"];
@@ -57,6 +58,7 @@ export interface ProductFieldsInput {
   productImages: string[];
   price: number;
   specialPrice: number | null;
+  cost: Product["cost"];
   weight: number | null;
   length: number | null;
   width: number | null;
@@ -113,7 +115,8 @@ export async function createProduct(input: CreateProductInput) {
       hidden: input.isHidden,
       daraz_id: input.darazId ?? null,
       price: nullablePrice(input.price),
-      special_price: input.specialPrice ?? null,
+      special_price: nullablePrice(input.specialPrice),
+      cost: nullablePrice(input.cost),
       weight: input.weight ?? null,
       length: input.length ?? null,
       width: input.width ?? null,
@@ -187,7 +190,8 @@ export async function createProduct(input: CreateProductInput) {
       .insert({
         product_id: productId,
         price: nullablePrice(variant.price) ?? nullablePrice(input.price),
-        special_price: variant.specialPrice ?? input.specialPrice ?? null,
+        special_price: nullablePrice(variant.specialPrice) ?? nullablePrice(input.specialPrice),
+        cost: nullablePrice(variant.cost) ?? nullablePrice(input.cost),
         weight: input.dimensionsAtVariantLevel ? (variant.weight ?? input.weight ?? null) : null,
         length: input.dimensionsAtVariantLevel ? (variant.length ?? input.length ?? null) : null,
         width: input.dimensionsAtVariantLevel ? (variant.width ?? input.width ?? null) : null,
@@ -253,7 +257,8 @@ export async function updateProduct(input: UpdateProductInput) {
       hidden: input.isHidden,
       daraz_id: input.darazId ?? null,
       price: nullablePrice(input.price),
-      special_price: input.specialPrice ?? null,
+      special_price: nullablePrice(input.specialPrice),
+      cost: nullablePrice(input.cost),
       weight: input.weight ?? null,
       length: input.length ?? null,
       width: input.width ?? null,
@@ -433,6 +438,7 @@ export async function updateProduct(input: UpdateProductInput) {
       product_id: input.productId,
       price: nullablePrice(variant.price) ?? nullablePrice(input.price),
       special_price: variant.specialPrice ?? input.specialPrice ?? null,
+      cost: variant.cost ?? input.cost ?? null,
       weight: input.dimensionsAtVariantLevel ? (variant.weight ?? input.weight ?? null) : null,
       length: input.dimensionsAtVariantLevel ? (variant.length ?? input.length ?? null) : null,
       width: input.dimensionsAtVariantLevel ? (variant.width ?? input.width ?? null) : null,
@@ -550,7 +556,7 @@ export async function getAdminProductForEdit(productId: number) {
     .from("products")
     .select(`
       id, name, slug, category_id, product_description, highlights, tags,
-      hidden, daraz_id, price, special_price, weight, length, width, height,
+      hidden, daraz_id, price, special_price, cost, weight, length, width, height,
       stock, sku, weight_unit, dimension_unit, dimensions_at_variant_level,
       product_images(image_url, sort_order),
       product_options(
@@ -558,7 +564,7 @@ export async function getAdminProductForEdit(productId: number) {
         product_option_values(id, value)
       ),
       product_variants(
-        id, price, special_price, weight, length, width, height, stock, sku,
+        id, price, special_price, cost, weight, length, width, height, stock, sku,
         weight_unit, dimension_unit,
         variant_options(
           product_option_values(value, product_options(name))
@@ -601,6 +607,7 @@ export interface ProductCellPatch {
   category_id?: string | null;
   price?: number;
   special_price?: number | null;
+  cost?: number | null;
   daraz_id?: number | null;
   stock?: number;
   product_description?: string;
@@ -630,8 +637,7 @@ export async function updateProductCells(productId: number, patch: ProductCellPa
     updates.sku = patch.sku.trim() || null;
   }
   if (patch.special_price !== undefined) {
-    const v = patch.special_price;
-    updates.special_price = v === null ? null : Number(v);
+    updates.special_price = nullablePrice(patch.special_price);
   }
   if (patch.daraz_id !== undefined) {
     const v = patch.daraz_id;
@@ -651,6 +657,11 @@ export async function updateProductCells(productId: number, patch: ProductCellPa
     const price = Number(patch.price);
     if (!Number.isFinite(price) || price < 0) return { error: "Invalid price" };
     updates.price = price === 0 ? null : price;
+  }
+  if (patch.cost !== undefined) {
+    const cost = nullablePrice(patch.cost);
+    if (cost !== null && (!Number.isFinite(cost) || cost < 0)) return { error: "Invalid cost" };
+    updates.cost = cost;
   }
   if (patch.product_description !== undefined) {
     updates.product_description = patch.product_description || null;
