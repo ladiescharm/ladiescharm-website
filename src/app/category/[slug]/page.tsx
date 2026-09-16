@@ -9,6 +9,7 @@ import {
 } from "@/lib/data/categories";
 import { getProductsByCategory, getAllProducts, getSalesCounts } from "@/lib/data/products";
 import { getReviewSummaries } from "@/lib/data/reviews";
+import { getLiveStoreSale } from "@/app/actions/coupons";
 import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
 import { CategorySearchBar } from "@/components/category/CategorySearchBar";
 import { CategoryPagination } from "@/components/category/CategoryPagination";
@@ -291,6 +292,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     getReviewSummaries(allIds),
     getSalesCounts(allIds),
   ]);
+  const storeSale = await getLiveStoreSale();
 
   // 4. Apply sort
   const sortedProducts = sortProducts(filteredProducts, (sort as SortKey) ?? "relevance", reviewSummaries, salesCounts);
@@ -536,7 +538,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6 stagger-children">
                   {paginatedProducts.map((product) => (
                     <div key={product.id} style={{ contentVisibility: "auto", containIntrinsicSize: "0 420px" }}>
-                      <ProductCard product={product} reviewSummary={reviewSummaries.get(product.id)} />
+                      <ProductCard product={product} salePercent={storeSale?.discountPercent} reviewSummary={reviewSummaries.get(product.id)} />
                     </div>
                   ))}
                 </div>

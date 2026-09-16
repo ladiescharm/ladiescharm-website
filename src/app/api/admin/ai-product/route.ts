@@ -43,7 +43,6 @@ const RESPONSE_SCHEMA = {
       description: "Only used when there are no variant option combinations",
       properties: {
         price: { type: "number" },
-        specialPrice: { type: "number", nullable: true },
         weight: { type: "number", nullable: true },
         length: { type: "number", nullable: true },
         width: { type: "number", nullable: true },
@@ -67,7 +66,6 @@ const RESPONSE_SCHEMA = {
             },
           },
           price: { type: "number" },
-          specialPrice: { type: "number", nullable: true },
           weight: { type: "number", nullable: true },
           length: { type: "number", nullable: true },
           width: { type: "number", nullable: true },
@@ -174,7 +172,6 @@ function normalizeGeneratedProduct(parsed: any) {
         return {
           optionValues,
           price: Number(variant?.price) || 0,
-          specialPrice: variant?.specialPrice == null ? null : Number(variant.specialPrice),
           weight: variant?.weight == null ? null : Number(variant.weight),
           length: variant?.length == null ? null : Number(variant.length),
           width: variant?.width == null ? null : Number(variant.width),
@@ -195,7 +192,6 @@ function normalizeGeneratedProduct(parsed: any) {
     productImages: [] as string[], // AI never invents URLs — left for manual upload
     productDefaults: {
       price: parsed?.productDefaults?.price != null ? Number(parsed.productDefaults.price) : undefined,
-      specialPrice: parsed?.productDefaults?.specialPrice != null ? Number(parsed.productDefaults.specialPrice) : null,
       weight: parsed?.productDefaults?.weight != null ? Number(parsed.productDefaults.weight) : undefined,
       length: parsed?.productDefaults?.length != null ? Number(parsed.productDefaults.length) : undefined,
       width: parsed?.productDefaults?.width != null ? Number(parsed.productDefaults.width) : undefined,

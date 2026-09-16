@@ -46,7 +46,6 @@ export interface ProductVariant {
   id: number;
   product_id: number;
   price: number;
-  special_price: number | null;
   cost: number | null;
   weight: number | null;
   weight_unit: WeightUnit;
@@ -73,7 +72,6 @@ export interface Product {
   product_description: string | null;
   highlights: string | null; // maps directly to products.highlights (text column)
   price: number; // Lowest variant price for display
-  special_price: number | null;
   cost: number | null;
   weight: number | null;
   weight_unit: WeightUnit;
@@ -81,7 +79,6 @@ export interface Product {
   width: number | null;
   height: number | null;
   dimension_unit: DimensionUnit;
-  compareAtPrice?: number;
   daraz_id: number | null;
   category_id: number | null;
   categorySlug?: string;

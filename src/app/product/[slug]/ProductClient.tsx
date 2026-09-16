@@ -81,6 +81,8 @@ interface ProductClientProps {
   showReviews?: boolean;
   /** Admin preview: drop the storefront max-width/px gutters so the preview bleeds edge to edge. */
   wide?: boolean;
+  /** Storewide sale percent (from getLiveStoreSale) — drives the discount chip. */
+  salePercent?: number;
 }
 
 type OptionAvailability = "available" | "out-of-stock" | "no-combo";
@@ -90,7 +92,7 @@ type OptionAvailability = "available" | "out-of-stock" | "no-combo";
 // instead of wrapping onto an ever-taller block of rows.
 const MANY_OPTIONS_THRESHOLD = 8;
 
-export function ProductClient({ product, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased, showReviews = true, wide = false }: ProductClientProps) {
+export function ProductClient({ product, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased, showReviews = true, wide = false, salePercent }: ProductClientProps) {
   const { addItem } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const [quantity, setQuantity] = useState(1);
@@ -106,8 +108,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     const sellable = product.variants.filter((v) => v.stock > 0);
     const pool = sellable.length > 0 ? sellable : product.variants;
     return pool.reduce((best, v) => {
-      const vPrice = v.special_price ?? v.price;
-      const bestPrice = best.special_price ?? best.price;
+      const vPrice = v.price;
+      const bestPrice = best.price;
       return vPrice < bestPrice ? v : best;
     }, pool[0]);
   }, [product.variants]);
@@ -191,8 +193,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     ? categories.find((c) => c.id === category.parent_id)
     : undefined;
 
-  const currentPrice = activeVariant ? (activeVariant.special_price ?? activeVariant.price) : product.price;
-  const currentComparePrice = activeVariant ? (activeVariant.special_price ? activeVariant.price : undefined) : product.compareAtPrice;
+  const currentPrice = activeVariant ? activeVariant.price : product.price;
   const currentStock = activeVariant ? activeVariant.stock : product.stockQuantity;
 
   // Stock count is never shown to the customer directly — the only place a
@@ -207,10 +208,11 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   // stock changes, e.g. after switching variants).
   const effectiveQuantity = currentStock > 0 ? Math.min(quantity, currentStock) : quantity;
 
-  const hasDiscount = currentComparePrice && currentComparePrice > currentPrice;
-  const discountPercent = hasDiscount
-    ? Math.round(((currentComparePrice! - currentPrice) / currentComparePrice!) * 100)
-    : 0;
+  const hasSale = (salePercent ?? 0) > 0;
+  const discountPercent = hasSale ? Math.round(salePercent!) : 0;
+  const displayPrice = hasSale
+    ? Math.round(currentPrice * (1 - discountPercent / 100))
+    : currentPrice;
 
   // Dimensions/weight: prefer the active variant's own numbers when the product
   // is flagged as having variant-level dimensions and a variant is selected.
@@ -640,7 +642,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   {isActiveBlockOutOfStock ? (
                     <p className="text-primary text-[10px] sm:text-xs font-semibold">Out of Stock</p>
                   ) : (
-                    <p className="text-white/80 text-[10px] sm:text-xs">{formatPrice(currentPrice)}</p>
+                    <p className="text-white/80 text-[10px] sm:text-xs">{formatPrice(displayPrice)}</p>
                   )}
                 </div>
               )}
@@ -681,7 +683,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                     New
                   </Badge>
                 )}
-                {hasDiscount && (
+                {hasSale && (
                   <Badge className="bg-primary text-white border-0 text-[10px] sm:text-xs">
                     -{discountPercent}% Off
                   </Badge>
@@ -859,22 +861,14 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
               {/* Price */}
               <div className="flex items-center gap-3 mt-4">
-                <span className="text-2xl font-bold text-primary">
-                  {formatPrice(currentPrice)}
-                </span>
-                {hasDiscount && currentComparePrice && (
+                {hasSale && (
                   <span className="text-lg text-muted-foreground line-through">
-                    {formatPrice(currentComparePrice)}
+                    {formatPrice(currentPrice)}
                   </span>
                 )}
-                {hasDiscount && currentComparePrice && (
-                  <Badge
-                    variant="secondary"
-                    className="bg-primary/10 text-primary border-0"
-                  >
-                    Save {formatPrice(currentComparePrice - currentPrice)}
-                  </Badge>
-                )}
+                <span className="text-2xl font-bold text-primary">
+                  {formatPrice(displayPrice)}
+                </span>
               </div>
 
               {product.salesCount > 0 && (
@@ -1101,7 +1095,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 <ShoppingBag className="w-4 h-4 mr-2" />
                 {isOutOfStock
                   ? "Out of Stock"
-                  : `Add to Cart — ${formatPrice(currentPrice * quantity)}`}
+                  : `Add to Cart — ${formatPrice(displayPrice * quantity)}`}
               </ShimmerButton>
             </div>
 
@@ -1211,7 +1205,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
             </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
               {relatedProducts.map((p) => (
-                <ProductCard key={p.id} product={p} reviewSummary={relatedReviewSummaries?.get(p.id)} />
+                <ProductCard key={p.id} product={p} salePercent={salePercent} reviewSummary={relatedReviewSummaries?.get(p.id)} />
               ))}
             </div>
           </div>
@@ -1258,7 +1252,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
             <ShoppingBag className="w-3.5 h-3.5 mr-1.5 sm:w-4 sm:h-4 sm:mr-2" />
             {isOutOfStock
               ? "Out of Stock"
-              : `Add — ${formatPrice(currentPrice * quantity)}`}
+              : `Add — ${formatPrice(displayPrice * quantity)}`}
           </ShimmerButton>
         </div>
 
@@ -1306,7 +1300,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
             </div>
             <div className="flex items-center justify-between text-sm border-t border-border/60 pt-2">
               <span className="text-foreground/60">Total</span>
-              <span className="font-semibold text-foreground">{formatPrice(currentPrice * quantity)}</span>
+              <span className="font-semibold text-foreground">{formatPrice(displayPrice * quantity)}</span>
             </div>
           </div>
 

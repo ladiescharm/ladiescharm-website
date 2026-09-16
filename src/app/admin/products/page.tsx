@@ -50,13 +50,12 @@ export default async function AdminProductsPage() {
       categoryId: p.category_id != null ? String(p.category_id) : "",
       variantCount: p.variants.length,
       stock: p.stockQuantity,
-      price: sellablePrice(p.compareAtPrice ?? p.price),
+      price: sellablePrice(p.price),
       // Variant products price/sku/stock live on the variants; the storefront
       // prices come from a range across variants, not the product row.
       priceRange: hasVariants
-        ? variantPriceRange(p.variants.map((v) => v.special_price ?? v.price))
+        ? variantPriceRange(p.variants.map((v) => v.price))
         : null,
-      discountedPrice: !hasVariants && p.compareAtPrice != null ? sellablePrice(p.price) : null,
       cost: hasVariants ? null : p.cost,
       description: p.product_description ?? "",
       highlights: p.highlights ?? "",

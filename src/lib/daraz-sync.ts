@@ -368,7 +368,6 @@ export function buildWebsiteDraft(detail: DarazProductSummary): Record<string, u
     tags: [],
     category_id: null,
     price: single ? single.price : hasVariants ? null : detail.price,
-    special_price: single ? single.special_price : hasVariants ? null : detail.special_price,
     stock: single ? single.stock : hasVariants ? null : detail.stock,
     sku: single ? single.seller_sku : hasVariants ? null : detail.sku,
     weight: dimsSource?.weight ?? null,
@@ -393,7 +392,6 @@ export function buildWebsiteDraft(detail: DarazProductSummary): Record<string, u
           ],
           product_variants: combos.map(({ combo, s }) => ({
             price: s.price,
-            special_price: s.special_price,
             weight: s.weight,
             length: s.length,
             width: s.width,
@@ -455,7 +453,6 @@ export function buildDraftProduct(
     ? []
     : detail.skus.map((s) => ({
         price: s.price,
-        special_price: s.special_price,
         stock: s.stock,
         sku: s.seller_sku,
         variant_options: Object.entries(s.options)
@@ -474,20 +471,12 @@ export function buildDraftProduct(
     : detail.images;
 
   let minPrice = Infinity;
-  let compareAtPrice: number | undefined;
   let totalStock = 0;
   let baseSku = "";
   const webVariants: ProductVariant[] = variants.map((v, i) => {
     const vPrice = num(v.price) ?? 0;
-    const vSpecial = num(v.special_price);
-    const effective = vSpecial ?? vPrice;
-    if (effective < minPrice) {
-      minPrice = effective;
-      if (vSpecial !== null && vSpecial !== undefined && vSpecial !== 0 && vSpecial < vPrice) {
-        compareAtPrice = vPrice;
-      } else {
-        compareAtPrice = undefined;
-      }
+    if (vPrice < minPrice) {
+      minPrice = vPrice;
     }
     totalStock += num(v.stock) ?? 0;
     const vSku = String(v.sku ?? "").trim() || (baseSku ? baseSku : "");
@@ -503,7 +492,6 @@ export function buildDraftProduct(
       id: -(Number(draft.daraz_id ?? detail.item_id) * 1000 + i + 1),
       product_id: -Number(draft.daraz_id ?? detail.item_id),
       price: vPrice,
-      special_price: vSpecial,
       cost: null,
       weight: num(v.weight),
       weight_unit: (v.weight_unit as string) === "g" ? "g" : "kg",
@@ -525,11 +513,7 @@ export function buildDraftProduct(
   // No variants at all — mirror the single-SKU fallback used by mapProduct.
   if (webVariants.length === 0) {
     const price = num(draft.price) ?? detail.price ?? 0;
-    const special = num(draft.special_price);
-    minPrice = special !== null && special !== undefined && special > 0 && special < price ? special : price;
-    if (special !== null && special !== undefined && special > 0 && special < price) {
-      compareAtPrice = price;
-    }
+    minPrice = price;
     totalStock = num(draft.stock) ?? detail.stock ?? 0;
     baseSku = String(draft.sku ?? detail.sku ?? "").trim();
   }
@@ -563,7 +547,6 @@ export function buildDraftProduct(
     product_description: String(draft.product_description ?? detail.description_en ?? detail.short_description_en ?? "").trim() || null,
     highlights: typeof draft.highlights === "string" && draft.highlights.trim() ? draft.highlights : null,
     price: minPrice,
-    special_price: num(draft.special_price) ?? detail.special_price,
     cost: null,
     weight: weight != null ? weight : dimsSource?.weight ?? null,
     weight_unit: (dims.weight_unit as string) === "g" ? "g" : "kg",
@@ -572,7 +555,6 @@ export function buildDraftProduct(
     height: num(dims.height) ?? dimsSource?.height ?? null,
     dimension_unit: (dims.dimension_unit as DimensionUnit) ?? "cm",
     dimensions_at_variant_level: draft.dimensions_at_variant_level === true,
-    compareAtPrice,
     daraz_id: Number(draft.daraz_id ?? detail.item_id),
     category_id: category?.id ?? null,
     categorySlug: category?.slug,
@@ -1056,7 +1038,7 @@ ${JSON.stringify(currentDraft)}
 WEBSITE CATEGORIES (category_id MUST be one of these ids — the Daraz category id is NOT valid on the website; pick the closest match or null):
 ${categoryList}
 
-DRAFT SHAPE: name, product_description, highlights, tags[], category_id, price, special_price, stock, sku, weight/length/width/height, weight_unit, dimension_unit, dimensions_at_variant_level, product_images[{image_url,sort_order}], product_options[{name,has_images,product_option_values[{value}]}], product_variants[{price,special_price,weight,length,width,height,stock,sku,variant_options[{name,value}],variant_images[{image_url,sort_order}]}]
+DRAFT SHAPE: name, product_description, highlights, tags[], category_id, price, stock, sku, weight/length/width/height, weight_unit, dimension_unit, dimensions_at_variant_level, product_images[{image_url,sort_order}], product_options[{name,has_images,product_option_values[{value}]}], product_variants[{price,weight,length,width,height,stock,sku,variant_options[{name,value}],variant_images[{image_url,sort_order}]}]
 
 TURN RULES:
 - FIRST TURN (${isFirstTurn ? "this IS the first turn" : "not the first turn"}): fill ONLY product_description, highlights, tags, category_id per COPY RULES below. Everything else (name, prices, stock, skus, images, variants with their weights/dimensions) is already correct — pass it through UNCHANGED.
@@ -1118,7 +1100,6 @@ export async function listProductOnSite(
     product_description: (draft.product_description as string) ?? null,
     highlights: (draft.highlights as string) ?? null,
     price: num(draft.price),
-    special_price: num(draft.special_price),
     weight: num(draft.weight),
     length: num(draft.length),
     width: num(draft.width),

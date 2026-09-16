@@ -92,7 +92,6 @@ export async function writeProductOptionsAndVariants(
       .insert({
         product_id: productId,
         price: num(vr.price) ?? 0,
-        special_price: num(vr.special_price),
         weight: num(vr.weight),
         length: num(vr.length),
         width: num(vr.width),

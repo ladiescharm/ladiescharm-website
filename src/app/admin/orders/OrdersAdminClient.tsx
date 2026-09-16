@@ -56,7 +56,6 @@ export type AdminOrderItem = {
   stock_deducted_at?: string | null;
   products?: {
     price: number | null;
-    special_price: number | null;
     weight: number | null;
     weight_unit: string | null;
     slug: string | null;
@@ -64,7 +63,6 @@ export type AdminOrderItem = {
   } | null;
   product_variants?: {
     price: number | null;
-    special_price: number | null;
     weight: number | null;
     weight_unit: string | null;
     variant_images?: { image_url: string; sort_order?: number | null }[] | null;
@@ -178,7 +176,7 @@ function checkOrderPricing(order: AdminOrderRow): PricingCheck | null {
     const unit = i.product_variants?.weight_unit ?? i.products?.weight_unit ?? "kg";
     totalWeight += (unit === "g" ? (weight ?? 0) / 1000 : weight ?? 0) * (i.quantity || 1);
 
-    const price = i.product_variants?.special_price ?? i.product_variants?.price ?? i.products?.special_price ?? i.products?.price;
+    const price = i.product_variants?.price ?? i.products?.price;
     if (price != null) recalcSubtotal += price * (i.quantity || 1);
   });
 

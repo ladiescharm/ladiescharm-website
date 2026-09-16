@@ -17,12 +17,39 @@ type HeroSlide = {
   detailPosition: string;
   mainAlt: string;
   detailAlt: string;
+  /** Slide is never rendered (kept for later re-use, excluded from autoplay,
+   *  image preload, and the indicator count). */
+  hidden?: boolean;
+  /** Store-wide sale slide — rendered only while a store-wide sale is live.
+   *  Its countdown runs to the sale's `ends_at`. */
+  isStoreSale?: boolean;
+  /** Signup reward slide — rendered only while the signup discount is live
+   *  (is_active in the `sales` singleton). */
+  isSignup?: boolean;
 };
 
 const AUTOPLAY_MS = 5000;
 
 const slides: HeroSlide[] = [
+  // Store-wide sale slide — rendered only when a store-wide sale is active.
+  // headingLine2/eyebrow update from the live sale; countdown runs to ends_at.
   {
+    eyebrow: "Limited Time Sale",
+    headingLine1: "Store-Wide",
+    headingLine2: "",
+    ctaLabel: "Shop the Sale",
+    ctaHref: "/shop",
+    mainImage: "/carousel/offer-2-main.jpg",
+    mainPosition: "center",
+    detailImage: "/carousel/offer-2-detail.jpg",
+    detailPosition: "center",
+    mainAlt: "Gold jewelry on sale at a warm neutral display",
+    detailAlt: "Jewelry clearance sale",
+    isStoreSale: true,
+  },
+  {
+    // Signup reward slide — shown only while the signup discount is active
+    // (is_active in the `sales` singleton). Copy reflects the DB values.
     eyebrow: "Welcome Offer",
     headingLine1: "15% Off",
     headingLine2: "First 3 Orders",
@@ -34,6 +61,7 @@ const slides: HeroSlide[] = [
     detailPosition: "center",
     mainAlt: "Woman wearing a delicate gold necklace over a white blazer",
     detailAlt: "Close-up of gold jewelry",
+    isSignup: true,
   },
   {
     eyebrow: "Finest Jewelry",
@@ -61,19 +89,6 @@ const slides: HeroSlide[] = [
     mainAlt: "Handcrafted beaded necklace",
     detailAlt: "Handmade jewelry detail",
   },
-  // {
-  //   eyebrow: "Beads & Findings",
-  //   headingLine1: "DIY Jewelry",
-  //   headingLine2: "Supplies & Beads",
-  //   ctaLabel: "Shop Beads",
-  //   ctaHref: "/category/beads",
-  //   mainImage: "/carousel/offer-3-main.jpg",
-  //   mainPosition: "center",
-  //   detailImage: "/carousel/offer-3-detail.jpg",
-  //   detailPosition: "center",
-  //   mainAlt: "A collection of colorful beaded bracelets arranged on display",
-  //   detailAlt: "Colorful braided bracelets with beads",
-  // },
   {
     eyebrow: "Statement Pieces",
     headingLine1: "Bold Statement",
@@ -91,9 +106,41 @@ const slides: HeroSlide[] = [
 
 type WrapState = number | null;
 
-// `isSignedUp` is derived server-side (the homepage's already-fetched real
-// user) and passed down as a prop — no client-side re-fetch here.
-export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
+export type SignupDiscountConfig = {
+  code: string;
+  discountPercent: number;
+  isActive: boolean;
+  maxUsesPerUser: number;
+};
+
+// Short boolean gate for the signup reward slide — visible while the signup
+// discount is live in the `sales` singleton, hidden when it's off/ended.
+export function isSignupDiscountLive(sd: SignupDiscountConfig | null): boolean {
+  if (!sd) return false;
+  if (!sd.isActive) return false;
+  if (sd.discountPercent <= 0) return false;
+  // ponytail: signup sales have no ends_at today (toggled off in admin).
+  // Add an ends_at comparison here if dated signup promos ever get supported.
+  return true;
+}
+
+export function HeroCarousel({
+  isSignedUp = false,
+  storeSale = null,
+  signupDiscount = null,
+}: {
+  isSignedUp?: boolean;
+  storeSale?: { name: string; discountPercent: number; endsAt: string } | null;
+  signupDiscount?: SignupDiscountConfig | null;
+}) {
+  // Store-sale and signup slides participate only while their sale is live.
+  const effectiveSlides = slides.filter(
+    (s) =>
+      !s.hidden &&
+      (!s.isStoreSale || Boolean(storeSale)) &&
+      (!s.isSignup || isSignupDiscountLive(signupDiscount))
+  );
+
   const [active, setActive] = useState(0);
   const [wrap, setWrap] = useState<WrapState>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
@@ -105,7 +152,7 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
 
   const goTo = useCallback(
     (rawIndex: number) => {
-      const total = slides.length;
+      const total = effectiveSlides.length;
       setActive((prev) => {
         const target = ((rawIndex % total) + total) % total;
         if (target === prev) return prev;
@@ -123,20 +170,20 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
         return target;
       });
     },
-    [clearPending]
+    [effectiveSlides.length, clearPending]
   );
 
   useEffect(() => {
     const id = setInterval(() => {
-      goTo((active + 1) % slides.length);
+      goTo((active + 1) % effectiveSlides.length);
     }, AUTOPLAY_MS);
     return () => clearInterval(id);
-  }, [active, goTo]);
+  }, [active, goTo, effectiveSlides.length]);
 
   useEffect(() => clearPending, [clearPending]);
 
-  const previousIndex = (active - 1 + slides.length) % slides.length;
-  const preloadIndex = (active + 1) % slides.length;
+  const previousIndex = (active - 1 + effectiveSlides.length) % effectiveSlides.length;
+  const preloadIndex = (active + 1) % effectiveSlides.length;
   const renderedIndexes = [previousIndex, active, preloadIndex];
 
   return (
@@ -148,7 +195,7 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
           {/* 1. TEXT CONTENT */}
           <div className="relative z-20 w-full lg:col-span-5 lg:col-start-1 lg:row-start-1 flex flex-col justify-center text-center lg:text-left py-10 lg:py-0">
             <div className="relative min-h-65 sm:min-h-75 lg:min-h-80">
-              {slides.map((slide, i) => (
+              {effectiveSlides.map((slide, i) => (
                 <div
                   key={i}
                   className={
@@ -158,13 +205,20 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
                   }
                 >
                   <p className="mb-5 text-xs font-medium tracking-[0.3em] uppercase text-foreground/50">
-                    {slide.eyebrow}
+                    {slide.isStoreSale ? (storeSale?.name || "Limited Time Sale") : slide.eyebrow}
                   </p>
                   <h1 className="font-heading text-5xl sm:text-6xl lg:text-[4.25rem] font-normal text-foreground leading-[1.05] tracking-tight italic">
-                    {slide.headingLine1}
+                    {slide.isStoreSale
+                      ? `${storeSale?.discountPercent ?? 0}% Off Everything`
+                      : slide.isSignup
+                        ? `${signupDiscount?.discountPercent ?? 15}% Off`
+                        : slide.headingLine1}
                     <br />
-                    {slide.headingLine2}
+                    {slide.isStoreSale ? "Store-Wide" : slide.headingLine2}
                   </h1>
+                  {slide.isStoreSale && storeSale?.endsAt && (
+                    <SaleCountdown endsAt={storeSale.endsAt} />
+                  )}
                   <div className="mt-10 flex justify-center lg:justify-start">
                     <Link
                       href={isSignedUp && slide.ctaHref === "/register" ? "/?r=c" : slide.ctaHref}
@@ -175,7 +229,9 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
                       }}
                       className="inline-flex items-center justify-center px-10 py-4 border border-foreground text-foreground text-xs font-medium tracking-[0.2em] uppercase hover:bg-charcoal hover:text-ivory transition-colors duration-300 bg-background sm:bg-background/80 sm:backdrop-blur-xs lg:bg-transparent"
                     >
-                      {isSignedUp && slide.ctaHref === "/register" ? "Get 15% Off" : slide.ctaLabel}
+                      {isSignedUp && slide.ctaHref === "/register"
+                        ? `Get ${signupDiscount?.discountPercent ?? 15}% Off`
+                        : slide.ctaLabel}
                     </Link>
                   </div>
                 </div>
@@ -185,7 +241,7 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
             {/* Indicator */}
             <div className="mt-10 lg:mt-16">
               <CarouselIndicator
-                total={slides.length}
+                total={effectiveSlides.length}
                 active={active}
                 wrap={wrap}
                 onSelect={goTo}
@@ -202,12 +258,12 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
               {renderedIndexes.map((i) => (
                 <ProductImage
                   key={i}
-                  src={slides[i].mainImage}
-                  alt={slides[i].mainAlt}
+                  src={effectiveSlides[i].mainImage}
+                  alt={effectiveSlides[i].mainAlt}
                   fill
                   priority={i === 0}
                   sizes="(min-width: 1024px) 50vw, 66vw"
-                  style={{ objectPosition: slides[i].mainPosition }}
+                  style={{ objectPosition: effectiveSlides[i].mainPosition }}
                   className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
                     }`}
                 />
@@ -221,11 +277,11 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
               {renderedIndexes.map((i) => (
                 <ProductImage
                   key={i}
-                  src={slides[i].detailImage}
-                  alt={slides[i].detailAlt}
+                  src={effectiveSlides[i].detailImage}
+                  alt={effectiveSlides[i].detailAlt}
                   fill
                   sizes="(min-width: 1024px) 25vw, 33vw"
-                  style={{ objectPosition: slides[i].detailPosition }}
+                  style={{ objectPosition: effectiveSlides[i].detailPosition }}
                   className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
                     }`}
                 />
@@ -237,5 +293,52 @@ export function HeroCarousel({ isSignedUp = false }: { isSignedUp?: boolean }) {
         </div>
       </div>
     </section>
+  );
+}
+
+// ── Sale countdown (DD : HH : MM : SS to the sale's end) ────────────────
+
+function SaleCountdown({ endsAt }: { endsAt: string }) {
+  const [now, setNow] = useState(() => Date.now());
+
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+
+  const remaining = Math.max(0, new Date(endsAt).getTime() - now);
+  const totalSeconds = Math.floor(remaining / 1000);
+  const days = Math.floor(totalSeconds / 86400);
+  const hours = Math.floor((totalSeconds % 86400) / 3600);
+  const minutes = Math.floor((totalSeconds % 3600) / 60);
+  const seconds = totalSeconds % 60;
+
+  const pad = (n: number) => String(n).padStart(2, "0");
+
+  const units = [
+    { label: "days", value: pad(days) },
+    { label: "hrs", value: pad(hours) },
+    { label: "min", value: pad(minutes) },
+    { label: "sec", value: pad(seconds) },
+  ];
+
+  return (
+    <div className="mt-8 flex items-center justify-center lg:justify-start gap-3">
+      {units.map((u, i) => (
+        <span key={u.label} className="flex items-center gap-3">
+          <span className="flex flex-col items-center">
+            <span className="font-heading text-3xl sm:text-4xl text-primary leading-none tabular-nums">
+              {u.value}
+            </span>
+            <span className="mt-1 text-[10px] font-medium tracking-[0.25em] uppercase text-foreground/50">
+              {u.label}
+            </span>
+          </span>
+          {i < units.length - 1 && (
+            <span className="text-xl text-foreground/30 self-start pt-1.5">:</span>
+          )}
+        </span>
+      ))}
+    </div>
   );
 }

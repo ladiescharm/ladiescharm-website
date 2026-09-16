@@ -140,7 +140,6 @@ function EmptyState({
 
 type VariantRowData = Partial<{
   price: ProductVariant["price"];
-  specialPrice: ProductVariant["special_price"];
   cost: ProductVariant["cost"];
   weight: ProductVariant["weight"];
   length: ProductVariant["length"];
@@ -451,14 +450,13 @@ const handleDraftReview = async (action: "list" | "discard") => {
   const variantTableFields = useMemo(
     () =>
       (dimensionsOnVariantTable
-        ? ["price", "specialPrice", "cost", "weight", "length", "width", "height", "stock", "sku"]
-        : ["price", "specialPrice", "cost", "stock", "sku"]) as (keyof VariantRowData)[],
+        ? ["price", "cost", "weight", "length", "width", "height", "stock", "sku"]
+        : ["price", "cost", "stock", "sku"]) as (keyof VariantRowData)[],
     [dimensionsOnVariantTable]
   );
 
   const variantFieldLabels = useMemo<Record<keyof VariantRowData, string>>(() => ({
     price: "Price *",
-    specialPrice: "Sale Price",
     cost: "Cost",
     weight: `Weight (${weightUnit})`,
     length: `Length (${dimensionUnit})`,
@@ -486,7 +484,7 @@ const handleDraftReview = async (action: "list" | "discard") => {
         ...(prev[key] ?? {}),
         [field]: field === "sku"
           ? value
-          : field === "specialPrice" || field === "cost"
+          : field === "cost"
             ? (value === "" ? null : Number(value))
             : value === ""
               ? undefined
@@ -500,11 +498,9 @@ const handleDraftReview = async (action: "list" | "discard") => {
       ...prev,
       [field]: field === "sku"
         ? value
-        : field === "specialPrice"
-          ? (value === "" ? null : Number(value))
-          : value === ""
-            ? undefined
-            : Number(value),
+        : value === ""
+          ? undefined
+          : Number(value),
     }));
   };
 
@@ -558,7 +554,6 @@ const handleDraftReview = async (action: "list" | "discard") => {
     variants?: Array<{
       optionValues?: Record<string, string>;
       price?: number | null;
-      specialPrice?: number | null;
       cost?: number | null;
       weight?: number | null;
       length?: number | null;
@@ -605,7 +600,6 @@ const handleDraftReview = async (action: "list" | "discard") => {
         setProductDefaults({
           ...(payload.productDefaults ?? {}),
           price: single.price ?? payload.productDefaults?.price,
-          specialPrice: single.specialPrice ?? payload.productDefaults?.specialPrice ?? null,
           cost: single.cost ?? payload.productDefaults?.cost ?? null,
           weight: single.weight ?? payload.productDefaults?.weight,
           length: single.length ?? payload.productDefaults?.length,
@@ -634,7 +628,6 @@ const handleDraftReview = async (action: "list" | "discard") => {
       const comboKey = getComboKey(variant.optionValues ?? {});
       nextVariantDataMap[comboKey] = {
         price: variant.price ?? undefined,
-        specialPrice: variant.specialPrice ?? undefined,
         cost: variant.cost ?? undefined,
         weight: variant.weight ?? undefined,
         length: variant.length ?? undefined,
@@ -684,7 +677,6 @@ const handleDraftReview = async (action: "list" | "discard") => {
 
     const productDefaultsValues = {
       price: Number(productDefaults.price) || 0,
-      specialPrice: productDefaults.specialPrice ? Number(productDefaults.specialPrice) : null,
       cost: productDefaults.cost == null ? null : Number(productDefaults.cost),
       weight: dimsAtProductLevel ? (productDefaults.weight == null ? null : Number(productDefaults.weight)) : null,
       length: dimsAtProductLevel ? (productDefaults.length == null ? null : Number(productDefaults.length)) : null,
@@ -701,7 +693,6 @@ const handleDraftReview = async (action: "list" | "discard") => {
         return {
           optionValues: combo,
           price: data.price ?? productDefaultsValues.price,
-          specialPrice: data.specialPrice ?? productDefaultsValues.specialPrice,
           cost: data.cost ?? productDefaultsValues.cost,
           weight: data.weight ?? productDefaultsValues.weight,
           length: data.length ?? productDefaultsValues.length,
@@ -752,7 +743,6 @@ const handleDraftReview = async (action: "list" | "discard") => {
 
     const productDefaultsValues = {
       price: Number(productDefaults.price) || 0,
-      specialPrice: productDefaults.specialPrice ? Number(productDefaults.specialPrice) : null,
       cost: productDefaults.cost == null ? null : Number(productDefaults.cost),
       weight: dimsAtProductLevel ? (productDefaults.weight == null ? null : Number(productDefaults.weight)) : null,
       length: dimsAtProductLevel ? (productDefaults.length == null ? null : Number(productDefaults.length)) : null,
@@ -771,7 +761,6 @@ const handleDraftReview = async (action: "list" | "discard") => {
           id: 0,
           product_id: existingProduct?.productId ?? 0,
           price: data.price ?? productDefaultsValues.price,
-          special_price: data.specialPrice ?? productDefaultsValues.specialPrice,
           cost: data.cost ?? productDefaultsValues.cost,
           weight: dimsAtProductLevel ? productDefaultsValues.weight : (data.weight ?? null),
           weight_unit: weightUnit,
@@ -807,30 +796,19 @@ const handleDraftReview = async (action: "list" | "discard") => {
       }));
 
     let minPrice = productDefaultsValues.price;
-    let minPriceOriginal: number | undefined = undefined;
     let totalStock = 0;
     let inStock = false;
     let baseSku = "";
 
     if (variants.length === 0) {
-      minPrice = productDefaultsValues.specialPrice ?? productDefaultsValues.price;
-      if (productDefaultsValues.specialPrice !== null && productDefaultsValues.specialPrice < productDefaultsValues.price) {
-        minPriceOriginal = productDefaultsValues.price;
-      }
       totalStock = productDefaultsValues.stock;
       if (totalStock > 0) inStock = true;
       baseSku = productDefaultsValues.sku;
     }
 
     for (const v of variants) {
-      const effectivePrice = v.special_price ?? v.price;
-      if (effectivePrice < minPrice) {
-        minPrice = effectivePrice;
-        if (v.special_price !== null && v.special_price < v.price) {
-          minPriceOriginal = v.price;
-        } else {
-          minPriceOriginal = undefined;
-        }
+      if (v.price < minPrice) {
+        minPrice = v.price;
       }
       totalStock += v.stock;
       if (v.stock > 0) inStock = true;
@@ -846,7 +824,6 @@ const handleDraftReview = async (action: "list" | "discard") => {
       product_description: productDescription || null,
       highlights: highlights || null,
       price: minPrice,
-      special_price: minPriceOriginal ?? null,
       cost: dimsAtProductLevel ? productDefaultsValues.cost : null,
       weight: dimsAtProductLevel ? productDefaultsValues.weight : null,
       weight_unit: weightUnit,
@@ -854,7 +831,6 @@ const handleDraftReview = async (action: "list" | "discard") => {
       width: dimsAtProductLevel ? productDefaultsValues.width : null,
       height: dimsAtProductLevel ? productDefaultsValues.height : null,
       dimension_unit: dimensionUnit,
-      compareAtPrice: minPriceOriginal,
       daraz_id: darazId ? Number(darazId) : null,
       category_id: matchedCategory?.id ?? null,
       categorySlug: matchedCategory?.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
@@ -893,9 +869,7 @@ const handleDraftReview = async (action: "list" | "discard") => {
           return;
         }
 
-        const parsedValue = field === "specialPrice"
-          ? Number(fieldValue)
-          : Number(fieldValue);
+        const parsedValue = Number(fieldValue);
 
         next[key] = {
           ...current,
@@ -956,7 +930,6 @@ const handleDraftReview = async (action: "list" | "discard") => {
 
 const productDefaultsValues = {
       price: Number(productDefaults.price) || 0,
-      specialPrice: productDefaults.specialPrice ? Number(productDefaults.specialPrice) : null,
       cost: productDefaults.cost == null ? null : Number(productDefaults.cost),
       weight: dimsAtProductLevel ? (productDefaults.weight == null ? null : Number(productDefaults.weight)) : null,
         length: dimsAtProductLevel ? (productDefaults.length == null ? null : Number(productDefaults.length)) : null,
@@ -978,7 +951,6 @@ const productDefaultsValues = {
           const base: EditVariantInput = {
             optionValues: combo,
             price: data.price ?? productDefaultsValues.price,
-            specialPrice: data.specialPrice ?? productDefaultsValues.specialPrice,
             cost: data.cost ?? productDefaultsValues.cost,
             weight: data.weight ?? productDefaultsValues.weight,
             weight_unit: weightUnit,
@@ -1006,7 +978,6 @@ const productDefaultsValues = {
           tags: tags.split(",").map((t) => t.trim()).filter(Boolean),
           category_id: categoryId ? Number(categoryId) : null,
           price: productDefaultsValues.price,
-          special_price: productDefaultsValues.specialPrice,
           stock: hasRealVariantCombinations ? 0 : productDefaultsValues.stock,
           sku: hasRealVariantCombinations ? null : productDefaultsValues.sku,
           weight: dimensionsOnVariantTable ? null : productDefaultsValues.weight,
@@ -1027,7 +998,6 @@ const productDefaultsValues = {
             })),
           product_variants: variants.map((v) => ({
             price: v.price,
-            special_price: v.specialPrice,
             weight: v.weight,
             length: v.length,
             width: v.width,
@@ -1060,7 +1030,6 @@ const productDefaultsValues = {
           productImages: productImages.filter(Boolean),
           keptProductImageUrls: originalImageUrlsRef.current.filter(url => productImages.includes(url)),
           price: productDefaultsValues.price,
-          specialPrice: productDefaultsValues.specialPrice,
           cost: productDefaultsValues.cost,
           weight: productDefaultsValues.weight,
           length: productDefaultsValues.length,
@@ -1088,7 +1057,6 @@ const productDefaultsValues = {
           isHidden, options, variants,
           productImages: productImages.filter(Boolean),
           price: productDefaultsValues.price,
-          specialPrice: productDefaultsValues.specialPrice,
           cost: productDefaultsValues.cost,
           weight: productDefaultsValues.weight,
           length: productDefaultsValues.length,
@@ -1119,7 +1087,6 @@ const productDefaultsValues = {
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
       {([
         ["Price *", "price", "number", "0.01"],
-        ["Special Price", "specialPrice", "number", "0.01"],
         ["Cost", "cost", "number", "0.01"],
         ["Stock *", "stock", "number", undefined],
         ["SKU *", "sku", "text", undefined],

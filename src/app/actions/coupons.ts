@@ -36,6 +36,82 @@ interface DiscountCodeData {
   usage_limit?: number | null;
 }
 
+// ── Sales singleton reads ─────────────────────────────────────────────────
+
+interface DbSaleRow {
+  id: number;
+  sale_type: "signup" | "storewide";
+  name: string;
+  discount_percent: number;
+  is_active: boolean;
+  starts_at: string;
+  ends_at: string | null;
+  code: string | null;
+  max_uses_per_user: number | null;
+}
+
+async function getSignupDiscountRow(): Promise<DbSaleRow | null> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("sales")
+    .select("*")
+    .eq("sale_type", "signup")
+    .maybeSingle();
+  if (error || !data || !data.code) return null;
+  return data as unknown as DbSaleRow;
+}
+
+/**
+ * The signup-reward singleton (code + percent + per-user limit). Replaces the
+ * old hardcoded CHARM15. Called from client components to render the promo
+ * chip, popup, and checkout — so it must be a server action, not a lib fn.
+ */
+export async function getSignupDiscount(): Promise<{
+  code: string;
+  discountPercent: number;
+  isActive: boolean;
+  maxUsesPerUser: number;
+} | null> {
+  const row = await getSignupDiscountRow();
+  if (!row) return null;
+  return {
+    code: row.code!,
+    discountPercent: row.discount_percent,
+    isActive: row.is_active,
+    maxUsesPerUser: row.max_uses_per_user ?? 3,
+  };
+}
+
+/**
+ * The currently-live store-wide sale singleton, or null. A store-wide sale is
+ * live when its row exists, `is_active`, and `now` is within starts_at..ends_at.
+ */
+export async function getLiveStoreSale(): Promise<{
+  name: string;
+  discountPercent: number;
+  endsAt: string;
+} | null> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("sales")
+    .select("*")
+    .eq("sale_type", "storewide")
+    .maybeSingle();
+  if (error || !data) return null;
+  const row = data as unknown as DbSaleRow;
+  if (!row.is_active) return null;
+  const now = Date.now();
+  if (new Date(row.starts_at).getTime() > now) return null;
+  if (row.ends_at && new Date(row.ends_at).getTime() < now) return null;
+  return {
+    name: row.name,
+    discountPercent: row.discount_percent,
+    endsAt: row.ends_at ?? new Date(now + 10 * 24 * 60 * 60 * 1000).toISOString(),
+  };
+}
+
+// ── Coupon validation ─────────────────────────────────────────────────────
+
 export async function validateCouponCode(
   input: ValidateCouponInput
 ): Promise<CouponValidationResult> {
@@ -44,42 +120,49 @@ export async function validateCouponCode(
     return { valid: false, message: "Please enter a coupon code." };
   }
 
-  // CHARM15 (15% off first 3 orders) is a signup reward — only real,
-  // non-anonymous accounts can use it. Anonymous guests must sign up first.
-  if (code === "CHARM15" && input.isAnonymous) {
+  const signup = await getSignupDiscountRow();
+
+  // Signup reward — matched by the singleton's code (no longer hardcoded).
+  const isSignupCode = signup !== null && code === (signup.code ?? "").toUpperCase();
+
+  // Only real, non-anonymous accounts can use the signup reward.
+  if (isSignupCode && input.isAnonymous) {
     return {
       valid: false,
-      message: "CHARM15 is for signed-up customers. Sign up for an account to collect it.",
+      message: `${code} is for signed-up customers. Sign up for an account to collect it.`,
     };
   }
 
   const admin = createAdminClient();
 
-  // Special hardcoded fallback support for CHARM15 if DB row doesn't exist yet
   let discountCodeData: DiscountCodeData | null = null;
+  let maxUsesPerUser: number | null = null;
 
-  const { data: dbCode, error: fetchErr } = await admin
-    .from("discount_codes")
-    .select("*")
-    .ilike("code", code)
-    .maybeSingle();
-
-  if (fetchErr) {
-    console.warn("[Coupon] Warning querying discount_codes table:", fetchErr.message);
-  }
-
-  if (dbCode) {
-    discountCodeData = dbCode;
-  } else if (code === "CHARM15") {
-    // Fallback default config for CHARM15
+  if (isSignupCode) {
+    if (signup.is_active === false) {
+      return { valid: false, message: "This offer is no longer active." };
+    }
     discountCodeData = {
-      code: "CHARM15",
+      code: signup.code!,
       discount_type: "percentage",
-      discount_value: 15,
+      discount_value: signup.discount_percent,
       min_order_value: 0,
       is_active: true,
-      start_date: new Date(0).toISOString(),
+      start_date: signup.starts_at,
     };
+    maxUsesPerUser = signup.max_uses_per_user ?? 3;
+  } else {
+    const { data: dbCode, error: fetchErr } = await admin
+      .from("discount_codes")
+      .select("*")
+      .ilike("code", code)
+      .maybeSingle();
+
+    if (fetchErr) {
+      console.warn("[Coupon] Warning querying discount_codes table:", fetchErr.message);
+    }
+
+    if (dbCode) discountCodeData = dbCode;
   }
 
   if (!discountCodeData) {
@@ -109,12 +192,12 @@ export async function validateCouponCode(
     };
   }
 
-  // Enforce customer usage limit for CHARM15 (3 times max per customer)
-  let usesCount = 0;
-  const isCharm15 = code === "CHARM15";
-  const maxUses = isCharm15 ? 3 : discountCodeData.usage_limit ?? null;
+  // Enforce customer usage limit — signup reward uses its singleton limit
+  // (default 3), regular codes use their usage_limit.
+  const effectiveMaxUses = isSignupCode ? maxUsesPerUser : (discountCodeData.usage_limit ?? null);
 
-  if (isCharm15 || maxUses) {
+  let usesCount = 0;
+  if (effectiveMaxUses !== null) {
     // Query discount_code_uses table or orders table for match
     let query = admin.from("discount_code_uses").select("id", { count: "exact" }).ilike("discount_code", code);
 
@@ -131,12 +214,12 @@ export async function validateCouponCode(
       }
     }
 
-    if (maxUses !== null && usesCount >= maxUses) {
+    if (usesCount >= effectiveMaxUses) {
       return {
         valid: false,
-        message: `You have reached the maximum limit of ${maxUses} uses for code ${code}.`,
+        message: `You have reached the maximum limit of ${effectiveMaxUses} uses for code ${code}.`,
         usesCount,
-        maxUsesPerUser: maxUses,
+        maxUsesPerUser: isSignupCode ? (effectiveMaxUses ?? undefined) : undefined,
       };
     }
   }
@@ -158,7 +241,7 @@ export async function validateCouponCode(
     discountValue: discountCodeData.discount_value,
     discountAmount,
     usesCount,
-    maxUsesPerUser: isCharm15 ? 3 : undefined,
+    maxUsesPerUser: isSignupCode ? (effectiveMaxUses ?? undefined) : undefined,
     message: `Coupon ${discountCodeData.code} applied!`,
   };
 }
@@ -250,4 +333,3 @@ export async function collectDiscountCode(code: string): Promise<{ ok?: boolean;
   }
   return { ok: true };
 }
-

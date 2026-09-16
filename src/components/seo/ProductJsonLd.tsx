@@ -8,11 +8,10 @@ interface ProductJsonLdProps {
 }
 
 export function ProductJsonLd({ product, reviewSummary }: ProductJsonLdProps) {
-  const effectivePrice = product.special_price ?? product.price;
   const offer: Record<string, unknown> = {
     "@type": "Offer",
     priceCurrency: "PKR",
-    price: effectivePrice,
+    price: product.price,
     availability: product.inStock
       ? "https://schema.org/InStock"
       : "https://schema.org/OutOfStock",
@@ -22,10 +21,6 @@ export function ProductJsonLd({ product, reviewSummary }: ProductJsonLdProps) {
       name: "Ladies Charm",
     },
   };
-
-  if (product.compareAtPrice && product.compareAtPrice > effectivePrice) {
-    offer.priceValidFrom = new Date().toISOString();
-  }
 
   const jsonLd: Record<string, unknown> = {
     "@context": "https://schema.org",

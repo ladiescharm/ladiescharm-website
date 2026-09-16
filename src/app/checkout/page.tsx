@@ -39,7 +39,14 @@ import {
   CheckCircle2,
   X,
 } from "lucide-react";
-import { validateCouponCode, isCouponExhausted, collectDiscountCode, type CouponValidationResult } from "@/app/actions/coupons";
+import {
+  validateCouponCode,
+  isCouponExhausted,
+  collectDiscountCode,
+  getSignupDiscount,
+  getLiveStoreSale,
+  type CouponValidationResult,
+} from "@/app/actions/coupons";
 
 const paymentMethods = [
   {
@@ -150,20 +157,69 @@ export default function CheckoutPage() {
   });
   const [appliedCoupon, setAppliedCoupon] = useState<CouponValidationResult | null>(null);
   const [isValidatingCoupon, setIsValidatingCoupon] = useState(false);
-  const [isCharm15Exhausted, setIsCharm15Exhausted] = useState(false);
-  const [hasCollectedCharm15, setHasCollectedCharm15] = useState<boolean | null>(null);
+  const [signupDiscount, setSignupDiscount] = useState<{
+    code: string;
+    discountPercent: number;
+    isActive: boolean;
+    maxUsesPerUser: number;
+  } | null>(null);
+  const [storeSale, setStoreSale] = useState<{
+    name: string;
+    discountPercent: number;
+    endsAt: string;
+  } | null>(null);
+  const [isSignupDiscountExhausted, setIsSignupDiscountExhausted] = useState(false);
+  const [hasCollectedSignupDiscount, setHasCollectedSignupDiscount] = useState<boolean | null>(null);
 
-  // Check if CHARM15 is exhausted for this user/email/phone
+  const signupCode = signupDiscount?.code ?? null;
+
   useEffect(() => {
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user) {
+        setUser(data.user);
+      }
+    });
+  }, [supabase]);
+
+  // Load the DB-driven signup reward + store-wide sale configs (the old
+  // CHARM15 / sale copy is no longer hardcoded).
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const [sd, ss] = await Promise.all([
+        getSignupDiscount().catch(() => null),
+        getLiveStoreSale().catch(() => null),
+      ]);
+      if (cancelled) return;
+      setSignupDiscount(sd);
+      setStoreSale(ss);
+
+      if (sd?.code && user) {
+        const { data: collected } = await supabase
+          .from("user_discounts")
+          .select("code")
+          .eq("code", sd.code)
+          .maybeSingle();
+        if (!cancelled) setHasCollectedSignupDiscount(Boolean(collected));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, user]);
+
+  // Check if the signup reward is exhausted for this user/email/phone
+  useEffect(() => {
+    if (!signupCode) return;
     isCouponExhausted({
-      code: "CHARM15",
+      code: signupCode,
       userId: user?.id,
       email: formData.email,
       phone: formData.phone,
     }).then((exhausted) => {
-      setIsCharm15Exhausted(exhausted);
+      setIsSignupDiscountExhausted(exhausted);
     });
-  }, [user?.id, formData.email, formData.phone]);
+  }, [signupCode, user?.id, formData.email, formData.phone]);
 
   // Keep an applied coupon in sync with the selected items: re-validate
   // (recomputes discountAmount) whenever the subtotal changes, and drop it
@@ -195,18 +251,6 @@ export default function CheckoutPage() {
     };
   }, [appliedCouponCode, subtotal, user?.id, user?.is_anonymous, formData.email, formData.phone]);
 
-  useEffect(() => {
-    supabase.auth.getUser().then(({ data }) => {
-      if (data.user) {
-        setUser(data.user);
-
-        // Has this user already collected CHARM15 (RLS-gated to own rows)?
-        supabase.from("user_discounts").select("code").eq("code", "CHARM15").maybeSingle()
-          .then(({ data: collected }) => setHasCollectedCharm15(Boolean(collected)));
-      }
-    });
-  }, [supabase]);
-
   // Determine currently selected city/province from the shared address section
   const currentCity = resolved.city;
   const currentProvince = resolved.state;
@@ -231,7 +275,20 @@ export default function CheckoutPage() {
 
   const isFreeShipping = effectiveCoupon?.valid && effectiveCoupon.discountType === "free_shipping";
   const shippingCost = isFreeShipping ? 0 : (shippingBreakdown?.total ?? 0);
-  const discountAmount = effectiveCoupon?.valid ? (effectiveCoupon.discountAmount || 0) : 0;
+
+  // No stacking: an applied coupon wins over the store-wide sale. Store-wide
+  // sale discount applies to the whole subtotal when no coupon is applied.
+  const couponDiscount = effectiveCoupon?.valid ? (effectiveCoupon.discountAmount || 0) : 0;
+  const storeSaleDiscount =
+    storeSale && !effectiveCoupon?.valid
+      ? Math.round((subtotal * storeSale.discountPercent) / 100)
+      : 0;
+  const discountAmount = couponDiscount + storeSaleDiscount;
+  const discountLabel = effectiveCoupon?.valid
+    ? effectiveCoupon.code!
+    : storeSale && storeSaleDiscount > 0
+      ? storeSale.name
+      : null;
   const total = Math.max(0, subtotal + shippingCost - discountAmount);
 
   const handleApplyCoupon = async (codeToApply?: string) => {
@@ -270,13 +327,13 @@ export default function CheckoutPage() {
   };
 
   const handleCollectAndApply = async (code: string) => {
-    if (!hasCollectedCharm15) {
+    if (!hasCollectedSignupDiscount) {
       const res = await collectDiscountCode(code);
       if (res?.error) {
         toast.error(res.error);
         return;
       }
-      setHasCollectedCharm15(true);
+      setHasCollectedSignupDiscount(true);
     }
     handleApplyCoupon(code);
   };
@@ -345,6 +402,8 @@ export default function CheckoutPage() {
           paymentMethod,
           discountAmount,
           couponCode: effectiveCoupon?.valid ? effectiveCoupon.code : undefined,
+          storeSaleDiscount,
+          storeSaleName: storeSale?.name,
         }),
       });
       const data = await res.json();
@@ -643,7 +702,7 @@ export default function CheckoutPage() {
                     </div>
                   )}
 
-                  {!effectiveCoupon && !isCharm15Exhausted && (
+                  {signupDiscount?.isActive && !effectiveCoupon && !isSignupDiscountExhausted && (
                     <div className="pt-1">
                       <button
                         type="button"
@@ -652,17 +711,17 @@ export default function CheckoutPage() {
                             router.push(`/register?redirect=${encodeURIComponent("/checkout")}`);
                             return;
                           }
-                          setCouponInput("CHARM15");
-                          handleCollectAndApply("CHARM15");
+                          setCouponInput(signupDiscount.code);
+                          handleCollectAndApply(signupDiscount.code);
                         }}
                         disabled={subtotal <= 0}
                         className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-primary/10 hover:bg-primary/15 text-primary text-xs font-medium transition-colors border border-primary/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <span className="text-[10px] font-semibold text-primary/80">
-                          {isAnonymous ? "Sign up to get" : hasCollectedCharm15 ? "Apply" : "Collect & Apply"}
+                          {isAnonymous ? "Sign up to get" : hasCollectedSignupDiscount ? "Apply" : "Collect & Apply"}
                         </span>
-                        <span className="font-mono font-bold uppercase tracking-wider">CHARM15</span>
-                        <span className="text-[10px] font-semibold text-primary/80">for 15% OFF?</span>
+                        <span className="font-mono font-bold uppercase tracking-wider">{signupDiscount.code}</span>
+                        <span className="text-[10px] font-semibold text-primary/80">for {signupDiscount.discountPercent}% OFF?</span>
                       </button>
                     </div>
                   )}
@@ -676,7 +735,7 @@ export default function CheckoutPage() {
                   {discountAmount > 0 && (
                     <div className="flex justify-between text-success font-medium">
                       <span className="inline-flex items-center gap-1">
-                        <Percent className="w-3.5 h-3.5" /> Discount ({effectiveCoupon?.code})
+                        <Percent className="w-3.5 h-3.5" /> Discount ({discountLabel})
                       </span>
                       <span>-{formatPrice(discountAmount)}</span>
                     </div>

@@ -37,13 +37,12 @@ export interface InstagramCardProduct {
   name: string;
   slug: string;
   price: number | null;
-  special_price: number | null;
   product_description: string | null;
   tags?: string[];
 }
 
 const PRODUCT_SELECT = `
-  id, name, slug, price, special_price, product_description,
+  id, name, slug, price, product_description,
   product_variants ( id ),
   product_options ( id, name, product_option_values ( value ) ),
   product_images ( image_url, sort_order )
@@ -137,7 +136,6 @@ export async function renderInstagramCardPng(
       name: product.name,
       slug: product.slug,
       price: product.price,
-      special_price: product.special_price,
       product_description: product.product_description,
     },
   };

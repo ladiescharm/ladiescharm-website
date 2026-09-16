@@ -6,7 +6,6 @@ import type { ExistingProductData } from "../../../ProductFormShared";
 
 interface DraftVariantRow {
   price?: unknown;
-  special_price?: unknown;
   weight?: unknown;
   length?: unknown;
   width?: unknown;
@@ -53,7 +52,6 @@ export function normalizeDraftForEdit(
     const comboKey = JSON.stringify(combo);
     variantDataMap[comboKey] = {
       price: num(variant.price) ?? 0,
-      specialPrice: num(variant.special_price),
       weight: num(variant.weight) ?? undefined,
       length: num(variant.length) ?? undefined,
       width: num(variant.width) ?? undefined,
@@ -87,7 +85,6 @@ export function normalizeDraftForEdit(
 
   const hasRealOptions = options.some((o) => o.name && o.values.some((v) => v.value));
   const price = num(draft.price) ?? detail.price ?? 0;
-  const specialPrice = num(draft.special_price) ?? detail.special_price;
   const stock = num(draft.stock) ?? detail.stock ?? 0;
   const sku = str(draft.sku) || str(detail.sku);
   const productDefaults = hasRealOptions
@@ -99,7 +96,6 @@ export function normalizeDraftForEdit(
       }
     : {
         price,
-        specialPrice,
         weight: num(draft.weight) ?? undefined,
         length: num(draft.length) ?? undefined,
         width: num(draft.width) ?? undefined,

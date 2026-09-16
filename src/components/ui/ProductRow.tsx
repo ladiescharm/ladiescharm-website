@@ -23,8 +23,6 @@ interface ProductRowProps {
   /** When provided, renders a selection checkbox on the image; clicking the image toggles it. */
   selected?: boolean;
   onSelectedChange?: () => void;
-  /** Whether to show the "Save Rs. X" text when the item has a discount. */
-  showSavings?: boolean;
   /** Right-most slot (e.g. line total). */
   actions?: ReactNode;
   /** Extra props for the name link (target, onClick, rel…). */
@@ -65,7 +63,6 @@ export function ProductRow({
   onRemove,
   selected,
   onSelectedChange,
-  showSavings = false,
 }: ProductRowProps) {
   const productName = item ? item.product.name : (name ?? "");
   const productSlug = slug ?? (item ? item.product.slug : undefined);
@@ -122,11 +119,7 @@ export function ProductRow({
   let body: ReactNode = children;
 
   if (item) {
-    const { effectivePrice, originalPrice } = getItemPricing(item);
-    const savings =
-      originalPrice && originalPrice > effectivePrice
-        ? (originalPrice - effectivePrice) * item.quantity
-        : 0;
+    const { effectivePrice } = getItemPricing(item);
     const customizations = Object.entries(item.customizations)
       .sort(([a], [b]) => a.localeCompare(b))
       .filter(([, value]) => value);
@@ -138,16 +131,6 @@ export function ProductRow({
             }`}>
             {formatPrice(effectivePrice)}
           </p>
-          {originalPrice && (
-            <p className="text-xs text-muted-foreground line-through tabular-nums">
-              {formatPrice(originalPrice)}
-            </p>
-          )}
-          {showSavings && savings > 0 && (
-            <p className="text-[11px] font-medium text-success">
-              Save {formatPrice(savings)}
-            </p>
-          )}
         </div>
 
         {customizations.length > 0 && (

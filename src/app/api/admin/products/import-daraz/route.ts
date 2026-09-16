@@ -142,7 +142,6 @@ export async function POST(req: NextRequest) {
             weight_unit: (draft.weight_unit as string) ?? "kg",
             dimension_unit: (draft.dimension_unit as string) ?? "cm",
             price: numOrNull(draft.price),
-            special_price: numOrNull(draft.special_price),
             sku: (draft.sku as string) ?? null,
             weight: numOrNull(draft.weight),
             length: numOrNull(draft.length),
@@ -168,7 +167,6 @@ export async function POST(req: NextRequest) {
         if (!summary) { skipped++; continue; }
         const patch: Record<string, number | null> = {};
         patch.price = priceOrNull(summary.price);
-        patch.special_price = priceOrNull(summary.special_price);
         const { error: priceErr } = await admin.from("products").update(patch).eq("id", p.id);
         if (!priceErr) updatedIds.push(p.id);
       }

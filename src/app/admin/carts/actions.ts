@@ -13,14 +13,12 @@ export type AdminCartItem = {
     id: number;
     name: string;
     price: number;
-    special_price: number | null;
     slug: string | null;
     product_images: { image_url: string; sort_order: number }[];
   } | null;
   product_variants: {
     id: number;
     price: number;
-    special_price: number | null;
     sku: string | null;
     variant_images: { image_url: string; sort_order: number }[];
   } | null;
@@ -47,12 +45,12 @@ export async function getAdminCarts() {
       cart_items(
         id, quantity, special_note,
         products(
-          id, name, price, special_price, slug,
+          id, name, price, slug,
           product_images(image_url, sort_order),
           product_options(id, name)
         ),
         product_variants(
-          id, price, special_price, sku,
+          id, price, sku,
           variant_images(image_url, sort_order),
           variant_options(product_option_values(option_id, value))
         )

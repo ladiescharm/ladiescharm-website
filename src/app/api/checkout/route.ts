@@ -10,7 +10,6 @@ import { SITE_URL } from '@/lib/utils';
 interface CartVariant {
   id: number;
   price: number;
-  special_price?: number | null;
   options?: unknown;
 }
 
@@ -18,7 +17,6 @@ interface CartProduct {
   id: number;
   name: string;
   price: number;
-  special_price?: number | null;
   variants?: CartVariant[];
 }
 
@@ -86,8 +84,45 @@ export async function POST(req: NextRequest) {
   let paymentMethodForCleanup = 'rapidpay';
 
   try {
-    const { amount, phone, email, orderId, formData, items, subtotal, shippingCost, paymentMethod = 'rapidpay', discountAmount = 0, couponCode } = await req.json();
+    const { amount: clientAmount, phone, email, orderId, formData, items, subtotal, shippingCost, paymentMethod = 'rapidpay', discountAmount: clientDiscountAmount = 0, couponCode, storeSaleDiscount: clientStoreSaleDiscount = 0, storeSaleName } = await req.json();
     paymentMethodForCleanup = paymentMethod;
+
+    // ── Server-side discount revalidation ─────────────────────────────────────
+    // Never trust the client-supplied discountAmount — recompute from DB so
+    // a tampered request can't inflate discounts.
+    const { validateCouponCode, getLiveStoreSale } = await import('@/app/actions/coupons');
+    let discountAmount = 0;
+    let discountLabel: string | undefined;
+
+    if (couponCode) {
+      const cookieStore = await cookies();
+      const supabase = createClient(cookieStore);
+      const { data: { user } } = await supabase.auth.getUser();
+      const result = await validateCouponCode({
+        code: couponCode,
+        subtotal,
+        userId: user?.id ?? null,
+        email: email || null,
+        phone: phone || null,
+        isAnonymous: Boolean(user?.is_anonymous),
+      });
+      if (!result.valid) {
+        // Client claimed a coupon but server says no — proceed without discount
+        console.warn('[Checkout] Server rejected coupon:', couponCode, result.message);
+        discountAmount = 0;
+      } else {
+        discountAmount = result.discountAmount || 0;
+        discountLabel = result.code;
+      }
+    } else if (clientStoreSaleDiscount > 0) {
+      const storeSale = await getLiveStoreSale();
+      if (storeSale) {
+        discountAmount = Math.round((subtotal * storeSale.discountPercent) / 100);
+        discountLabel = storeSale.name;
+      }
+    }
+
+    const amount = Math.max(0, subtotal + shippingCost - discountAmount);
 
     const env = process.env.RG_ENVIRONMENT || 'TEST';
     const isTest = env === 'TEST';
@@ -166,8 +201,8 @@ export async function POST(req: NextRequest) {
         : null;
 
       const unitPrice = variant
-        ? (variant.special_price ?? variant.price)
-        : (item.product.special_price ?? item.product.price);
+        ? variant.price
+        : item.product.price;
 
       return {
         order_id: orderData.id,

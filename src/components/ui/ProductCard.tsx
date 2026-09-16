@@ -24,17 +24,14 @@ interface ProductCardProps {
   target?: string;
   /** Hide storefront-only overlays (wishlist / add-to-cart / admin links) — for not-yet-listed drafts. */
   preview?: boolean;
+  /** Storewide sale percent (from getLiveStoreSale) — surcharges the card's discount chip. */
+  salePercent?: number;
 }
 
-export function ProductCard({ product, reviewSummary, href, target, preview }: ProductCardProps) {
-  const hasDiscount =
-    product.compareAtPrice && product.compareAtPrice > product.price;
-  const discountPercent = hasDiscount
-    ? Math.round(
-        ((product.compareAtPrice! - product.price) / product.compareAtPrice!) *
-          100
-      )
-    : 0;
+export function ProductCard({ product, reviewSummary, href, target, preview, salePercent }: ProductCardProps) {
+  const hasSale = (salePercent ?? 0) > 0;
+  const discountPercent = hasSale ? Math.round(salePercent!) : 0;
+  const salePrice = hasSale ? Math.round(product.price * (1 - discountPercent / 100)) : null;
 
   // Cards can't offer variant selection, so a multi-variant product routes
   // to the product page (via the pill below) instead of adding to cart blind.
@@ -108,7 +105,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview }: P
               New
             </Badge>
           )}
-          {hasDiscount && (
+          {hasSale && (
             <Badge className="h-3.5 sm:h-5 bg-primary text-white text-[8px] sm:text-[10px] font-semibold tracking-wide uppercase px-1 sm:px-2 py-0 sm:py-0.5 rounded-full border-0">
               -{discountPercent}%
             </Badge>
@@ -191,12 +188,18 @@ export function ProductCard({ product, reviewSummary, href, target, preview }: P
         </h3>
 
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1.5">
-          <span className="text-sm font-medium text-primary">
-            {formatPrice(product.price)}
-          </span>
-          {hasDiscount && (
-            <span className="text-xs text-muted-foreground line-through">
-              {formatPrice(product.compareAtPrice!)}
+          {salePrice != null ? (
+            <>
+              <span className="text-sm font-medium text-primary">
+                {formatPrice(salePrice)}
+              </span>
+              <span className="text-xs text-muted-foreground line-through">
+                {formatPrice(product.price)}
+              </span>
+            </>
+          ) : (
+            <span className="text-sm font-medium text-primary">
+              {formatPrice(product.price)}
             </span>
           )}
           {reviewSummary && reviewSummary.count > 0 && (

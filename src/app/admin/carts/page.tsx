@@ -6,9 +6,9 @@ import { formatPrice } from "@/lib/utils";
 
 function itemUnitPrice(item: AdminCartItem) {
   const variant = item.product_variants;
-  if (variant) return variant.special_price ?? variant.price ?? 0;
+  if (variant) return variant.price ?? item.products?.price ?? 0;
   const product = item.products;
-  return product?.special_price ?? product?.price ?? 0;
+  return product?.price ?? 0;
 }
 
 export default async function AdminCartsPage() {

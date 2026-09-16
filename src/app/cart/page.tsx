@@ -33,11 +33,6 @@ export default function CartPage() {
   const checkoutQuery = new URLSearchParams(
     selectedItems.map((i) => i.cartItemId).map((id) => ["items", id])
   ).toString();
-  const totalSavings = selectedItems.reduce((sum, item) => {
-    const { effectivePrice, originalPrice } = getItemPricing(item);
-    if (!originalPrice) return sum;
-    return sum + (originalPrice - effectivePrice) * item.quantity;
-  }, 0);
 
   if (cartLoading) {
     return (
@@ -136,7 +131,6 @@ export default function CartPage() {
                 <ProductRow
                   key={item.cartItemId}
                   item={item}
-                  showSavings
                   muted={!selectedItemIds.has(item.cartItemId)}
                   selected={selectedItemIds.has(item.cartItemId)}
                   onSelectedChange={() => toggleItemSelected(item.cartItemId)}
@@ -175,14 +169,6 @@ export default function CartPage() {
                   <span className="text-muted-foreground">Subtotal</span>
                   <span className="font-medium">{formatPrice(selectedSubtotal)}</span>
                 </div>
-                {totalSavings > 0 && (
-                  <div className="flex justify-between text-success">
-                    <span className="font-medium">Discount</span>
-                    <span className="font-semibold">
-                      − {formatPrice(totalSavings)}
-                    </span>
-                  </div>
-                )}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Shipping</span>
                   <span className="text-xs text-muted-foreground">

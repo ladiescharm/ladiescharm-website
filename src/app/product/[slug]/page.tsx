@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { ProductClient } from "./ProductClient";
 import { ProductJsonLd } from "@/components/seo/ProductJsonLd";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
+import { getLiveStoreSale } from "@/app/actions/coupons";
 import type { Metadata } from "next";
 
 interface ProductPageProps {
@@ -74,6 +75,7 @@ export default async function ProductPage({
     getReviewSummaries(relatedProducts.map((p) => p.id)),
   ]);
   const reviewSummary = summarizeReviews(reviews);
+  const storeSale = await getLiveStoreSale();
 
   // We need categories to resolve breadcrumbs. Let's fetch top categories and their subs just in case.
   const topCategories = await getTopCategories();
@@ -109,6 +111,7 @@ export default async function ProductPage({
         isLoggedIn={!!user}
         myReview={myReview}
         hasPurchased={hasPurchased}
+        salePercent={storeSale?.discountPercent}
       />
     </>
   );

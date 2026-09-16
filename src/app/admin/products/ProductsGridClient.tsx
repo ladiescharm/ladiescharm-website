@@ -21,7 +21,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { DarazIcon } from "@/components/svg/DarazIcon";
 import { ProductRowActions } from "./ProductRowActions";
-import { updateProductCells, bulkUpdatePrices, type ProductCellPatch, type PriceTarget } from "./actions";
+import { updateProductCells, bulkUpdatePrices, type ProductCellPatch } from "./actions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { charmRound } from "@/lib/utils";
@@ -45,7 +45,6 @@ export interface ProductRow {
   stock: number;
   price: number | null;
   priceRange: string | null; // server-formatted "Rs X – Y" for variant rows
-  discountedPrice: number | null;
   cost: number | null;
   description: string;
   highlights: string;
@@ -88,7 +87,6 @@ export function ProductsGridClient({
   // ── Bulk price update ──────────────────────────────────────────────────────
   const [pricePopoverOpen, setPricePopoverOpen] = React.useState(false);
   const [pricePercentage, setPricePercentage] = React.useState<number>(0);
-  const [priceTarget, setPriceTarget] = React.useState<PriceTarget>("both");
   const [charmRounding, setCharmRounding] = React.useState(true);
   const [pricing, setPricing] = React.useState(false);
 
@@ -228,16 +226,9 @@ export function ProductsGridClient({
     const samples = data.slice(0, 5);
     return samples.map((row) => {
       const results: { name: string; before: string; after: string }[] = [];
-      if (priceTarget === "price" || priceTarget === "both") {
-        const before = row.price ?? 0;
-        const after = charmRounding ? charmRound(before * (1 + pricePercentage / 100)) : Math.round(before * (1 + pricePercentage / 100) * 100) / 100;
-        results.push({ name: row.name, before: `Rs ${before}`, after: `Rs ${after}` });
-      }
-      if (priceTarget === "special_price" || priceTarget === "both") {
-        const base = row.discountedPrice ?? row.price ?? 0;
-        const after = charmRounding ? charmRound(base * (1 + pricePercentage / 100)) : Math.round(base * (1 + pricePercentage / 100) * 100) / 100;
-        results.push({ name: row.name, before: `Rs ${base} (special)`, after: `Rs ${after}` });
-      }
+      const before = row.price ?? 0;
+      const after = charmRounding ? charmRound(before * (1 + pricePercentage / 100)) : Math.round(before * (1 + pricePercentage / 100) * 100) / 100;
+      results.push({ name: row.name, before: `Rs ${before}`, after: `Rs ${after}` });
       return results;
     }).flat();
   }
@@ -250,7 +241,6 @@ export function ProductsGridClient({
       const res = await bulkUpdatePrices({
         productIds: ids,
         percentage: pricePercentage,
-        target: priceTarget,
         charmRounding,
       });
       if (res?.error) {
@@ -282,8 +272,6 @@ export function ProductsGridClient({
         if (row.categoryId !== before.categoryId) patch.category_id = row.categoryId || null;
         if (row.stock !== before.stock) patch.stock = row.stock;
         if (row.price !== before.price) patch.price = row.price ?? undefined;
-        if (row.discountedPrice !== before.discountedPrice)
-          patch.special_price = row.discountedPrice ?? null;
         if (row.cost !== before.cost) patch.cost = row.cost ?? null;
         if ((row.daraz_id ?? null) !== (before.daraz_id ?? null))
           patch.daraz_id = row.daraz_id ?? null;
@@ -384,13 +372,6 @@ export function ProductsGridClient({
         accessorKey: "price",
         header: "Price",
         meta: { label: "Price", cell: { variant: "variant-price" } },
-        filterFn,
-        size: 110,
-      },
-      {
-        accessorKey: "discountedPrice",
-        header: "Discounted",
-        meta: { label: "Discounted price", cell: { variant: "variant-number", min: 0, step: 0.01 } },
         filterFn,
         size: 110,
       },
@@ -628,18 +609,6 @@ export function ProductsGridClient({
                     <span className="text-[11px] text-muted-foreground">
                       Negative = discount, Positive = increase
                     </span>
-                  </div>
-                  <div className="grid gap-2">
-                    <label className="text-xs font-medium text-muted-foreground">Apply to</label>
-                    <select
-                      value={priceTarget}
-                      onChange={(e) => setPriceTarget(e.target.value as PriceTarget)}
-                      className="h-8 text-xs rounded-md border border-border bg-background px-2 text-foreground"
-                    >
-                      <option value="price">Price only</option>
-                      <option value="special_price">Special Price only</option>
-                      <option value="both">Both</option>
-                    </select>
                   </div>
                   <div className="flex items-center gap-2">
                     <Switch

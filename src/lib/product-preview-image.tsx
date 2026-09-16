@@ -13,7 +13,6 @@ type DraftVariantOption = { name?: unknown; value?: unknown };
 type DraftVariantImage = { image_url?: unknown; sort_order?: unknown };
 type DraftVariant = {
   price?: unknown;
-  special_price?: unknown;
   weight?: unknown;
   length?: unknown;
   width?: unknown;
@@ -71,8 +70,6 @@ export async function renderProductPreviewImage(opts: {
   const varPrices = draftVariants.map((v) => Number(v.price)).filter(Number.isFinite);
   const name = String(d.name ?? s?.name_en ?? "Untitled draft");
   const price = Number(d.price ?? varPrices[0] ?? s?.price ?? 0);
-  const specialRaw = d.special_price == null ? null : Number(d.special_price);
-  const special = specialRaw != null && specialRaw > 0 && specialRaw < price ? specialRaw : null;
   const stock = draftVariants.length
     ? draftVariants.reduce((sum, v) => sum + (Number(v.stock) || 0), 0)
     : Number(d.stock ?? s?.stock ?? 0);
@@ -108,7 +105,6 @@ export async function renderProductPreviewImage(opts: {
       : "",
     sku: String(v.sku ?? ""),
     price: numOrNull(v.price),
-    specialPrice: numOrNull(v.special_price),
     stock: numOrNull(v.stock),
     available: (numOrNull(v.stock) ?? 0) > 0,
     pkg: fmtPackage(numOrNull(v.weight), numOrNull(v.length), numOrNull(v.width), numOrNull(v.height),
@@ -202,13 +198,8 @@ export async function renderProductPreviewImage(opts: {
         {/* prices */}
         <div style={{ display: "flex", alignItems: "baseline", gap: 14, marginBottom: 10 }}>
           <div style={{ display: "flex", fontSize: 34, fontWeight: 700, color: "#8B3A62" }}>
-            Rs. {special ?? price}
+            Rs. {price}
           </div>
-          {special != null && (
-            <div style={{ display: "flex", fontSize: 22, color: "#6B5E5E", textDecoration: "line-through" }}>
-              Rs. {price}
-            </div>
-          )}
         </div>
 
         {/* stock pill */}
@@ -286,9 +277,6 @@ export async function renderProductPreviewImage(opts: {
               {`Variants (${variantRows.length})`}
             </div>
             {variantRows.map((r, i) => {
-              const vSpecial = r.specialPrice != null && r.specialPrice > 0 && r.specialPrice < (r.price ?? 0)
-                ? r.specialPrice
-                : null;
               const label = r.combo || r.sku || "—";
               return (
                 <div
@@ -307,13 +295,8 @@ export async function renderProductPreviewImage(opts: {
                     <div style={{ display: "flex", fontWeight: 600, fontSize: 15 }}>{label}</div>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexShrink: 0 }}>
                       <div style={{ display: "flex", fontWeight: 700, fontSize: 17, color: "#8B3A62" }}>
-                        {`Rs. ${vSpecial ?? r.price ?? "—"}`}
+                        {`Rs. ${r.price ?? "—"}`}
                       </div>
-                      {vSpecial != null && (
-                        <div style={{ display: "flex", fontSize: 13, color: "#6B5E5E", textDecoration: "line-through" }}>
-                          {`Rs. ${r.price}`}
-                        </div>
-                      )}
                     </div>
                   </div>
                   {/* line 2: sku · package · stock */}

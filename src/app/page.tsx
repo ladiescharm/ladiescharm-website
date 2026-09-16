@@ -14,6 +14,7 @@ import { HeroCarousel } from "@/components/layout/HeroCarousel";
 import { Marquee } from "@/components/shadcn-space/animations/marquee";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
+import { getLiveStoreSale, getSignupDiscount } from "@/app/actions/coupons";
 
 const testimonials: Testimonial[] = [
   {
@@ -103,6 +104,9 @@ export default async function Home() {
   ]);
   const isSignedUp = Boolean(user && !user.is_anonymous);
 
+  const storeSale = await getLiveStoreSale();
+  const signupDiscount = await getSignupDiscount();
+
   const allProductIds = [...featuredProducts, ...newArrivals].map(p => p.id);
   const reviewSummaries = await getReviewSummaries(allProductIds);
 
@@ -110,7 +114,7 @@ export default async function Home() {
   return (
     <>
       {/* ───── Hero Section ───── */}
-      <HeroCarousel isSignedUp={isSignedUp} />
+      <HeroCarousel isSignedUp={isSignedUp} storeSale={storeSale} signupDiscount={signupDiscount} />
 
       <BeadedDivider className="py-8 bg-background" />
 
@@ -161,7 +165,7 @@ export default async function Home() {
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
             {featuredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} reviewSummary={reviewSummaries.get(product.id)} />
+              <ProductCard key={product.id} product={product} salePercent={storeSale?.discountPercent} reviewSummary={reviewSummaries.get(product.id)} />
             ))}
           </div>
 
@@ -229,7 +233,7 @@ export default async function Home() {
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
             {newArrivals.map((product) => (
-              <ProductCard key={product.id} product={product} reviewSummary={reviewSummaries.get(product.id)} />
+              <ProductCard key={product.id} product={product} salePercent={storeSale?.discountPercent} reviewSummary={reviewSummaries.get(product.id)} />
             ))}
           </div>
         </div>

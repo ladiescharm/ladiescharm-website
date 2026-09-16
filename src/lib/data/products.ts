@@ -46,7 +46,6 @@ interface DbProductVariant {
   id: number;
   product_id: number;
   price: number;
-  special_price: number | null;
   cost: number | null;
   weight: number | null;
   weight_unit: 'kg' | 'g';
@@ -70,7 +69,6 @@ export interface DbProduct {
   product_description: string | null;
   highlights: string | null;
   price: number | null;
-  special_price: number | null;
   cost: number | null;
   weight: number | null;
   weight_unit: 'kg' | 'g';
@@ -102,7 +100,6 @@ export const PRODUCT_SELECT = [
   "product_description",
   "highlights",
   "price",
-  "special_price",
   "cost",
   "weight",
   "length",
@@ -118,7 +115,7 @@ export const PRODUCT_SELECT = [
   "tags",
   "categories ( name, slug )",
   "product_images ( id, product_id, image_url, sort_order )",
-  "product_variants ( id, product_id, price, special_price, cost, weight, length, width, height, weight_unit, dimension_unit, stock, sku, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
+  "product_variants ( id, product_id, price, cost, weight, length, width, height, weight_unit, dimension_unit, stock, sku, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
   "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value ) )",
 ].join(", ");
 
@@ -126,7 +123,6 @@ export const PRODUCT_SELECT = [
 
 export function mapProduct(row: DbProduct): Product {
   let minPrice = Infinity;
-  let minPriceOriginal: number | undefined = undefined;
   let inStock = false;
   let totalStock = 0;
   let baseSku = "";
@@ -137,15 +133,10 @@ export function mapProduct(row: DbProduct): Product {
     // A 0 (or negative) DB price means "unpriced" — normalize to null. Cost is
     // intentionally excluded: a free/cost-0 item is a real value.
     const fallbackPrice = row.price != null && row.price > 0 ? row.price : null;
-    const fallbackSpecialPrice =
-      row.special_price != null && row.special_price > 0 ? row.special_price : null;
     const fallbackStock = row.stock ?? 0;
     const fallbackSku = row.sku ?? "";
 
-    minPrice = fallbackSpecialPrice ?? fallbackPrice ?? 0;
-    if (fallbackSpecialPrice !== null && fallbackPrice !== null && fallbackSpecialPrice < fallbackPrice) {
-      minPriceOriginal = fallbackPrice;
-    }
+    minPrice = fallbackPrice ?? 0;
     totalStock = fallbackStock;
     if (fallbackStock > 0) inStock = true;
     baseSku = fallbackSku;
@@ -153,15 +144,8 @@ export function mapProduct(row: DbProduct): Product {
 
   for (const v of row.product_variants) {
     const vPrice = v.price != null && v.price > 0 ? v.price : null;
-    const vSpecial = v.special_price != null && v.special_price > 0 ? v.special_price : null;
-    const effectivePrice = vSpecial ?? vPrice;
-    if (effectivePrice !== null && effectivePrice < minPrice) {
-      minPrice = effectivePrice;
-      if (vSpecial !== null && vPrice !== null && vSpecial < vPrice) {
-        minPriceOriginal = vPrice;
-      } else {
-        minPriceOriginal = undefined;
-      }
+    if (vPrice !== null && vPrice < minPrice) {
+      minPrice = vPrice;
     }
     totalStock += v.stock;
     if (v.stock > 0) inStock = true;
@@ -185,7 +169,6 @@ export function mapProduct(row: DbProduct): Product {
       id: v.id,
       product_id: v.product_id,
       price: v.price,
-      special_price: v.special_price,
       cost: v.cost,
       weight: v.weight,
       weight_unit: v.weight_unit,
@@ -231,7 +214,6 @@ export function mapProduct(row: DbProduct): Product {
     product_description: row.product_description,
     highlights: row.highlights,
     price: minPrice,
-    special_price: row.special_price ?? null,
     cost: row.cost ?? null,
     // Weight/dimensions live on the product row when they're shared across
     // every variant. When dimensions_at_variant_level is true, look at each
@@ -243,7 +225,6 @@ export function mapProduct(row: DbProduct): Product {
     height: row.height ?? null,
     dimension_unit: row.dimension_unit,
     dimensions_at_variant_level: row.dimensions_at_variant_level,
-    compareAtPrice: minPriceOriginal,
     daraz_id: row.daraz_id,
     category_id: row.category_id,
     categorySlug: row.categories?.slug,

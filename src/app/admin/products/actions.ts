@@ -28,7 +28,6 @@ export interface OptionValueInput {
 export interface VariantInput {
   optionValues: Record<string, string>;
   price: ProductVariant["price"];
-  specialPrice: ProductVariant["special_price"];
   cost: ProductVariant["cost"];
   weight: ProductVariant["weight"];
   weight_unit: 'kg' | 'g';
@@ -57,7 +56,6 @@ export interface ProductFieldsInput {
   variants: VariantInput[];
   productImages: string[];
   price: number;
-  specialPrice: number | null;
   cost: Product["cost"];
   weight: number | null;
   length: number | null;
@@ -115,7 +113,6 @@ export async function createProduct(input: CreateProductInput) {
       hidden: input.isHidden,
       daraz_id: input.darazId ?? null,
       price: nullablePrice(input.price),
-      special_price: nullablePrice(input.specialPrice),
       cost: nullablePrice(input.cost),
       weight: input.weight ?? null,
       length: input.length ?? null,
@@ -190,7 +187,6 @@ export async function createProduct(input: CreateProductInput) {
       .insert({
         product_id: productId,
         price: nullablePrice(variant.price) ?? nullablePrice(input.price),
-        special_price: nullablePrice(variant.specialPrice) ?? nullablePrice(input.specialPrice),
         cost: nullablePrice(variant.cost) ?? nullablePrice(input.cost),
         weight: input.dimensionsAtVariantLevel ? (variant.weight ?? input.weight ?? null) : null,
         length: input.dimensionsAtVariantLevel ? (variant.length ?? input.length ?? null) : null,
@@ -257,7 +253,6 @@ export async function updateProduct(input: UpdateProductInput) {
       hidden: input.isHidden,
       daraz_id: input.darazId ?? null,
       price: nullablePrice(input.price),
-      special_price: nullablePrice(input.specialPrice),
       cost: nullablePrice(input.cost),
       weight: input.weight ?? null,
       length: input.length ?? null,
@@ -437,7 +432,6 @@ export async function updateProduct(input: UpdateProductInput) {
     const variantPayload = {
       product_id: input.productId,
       price: nullablePrice(variant.price) ?? nullablePrice(input.price),
-      special_price: nullablePrice(variant.specialPrice) ?? nullablePrice(input.specialPrice),
       cost: nullablePrice(variant.cost) ?? nullablePrice(input.cost),
       weight: input.dimensionsAtVariantLevel ? (variant.weight ?? input.weight ?? null) : null,
       length: input.dimensionsAtVariantLevel ? (variant.length ?? input.length ?? null) : null,
@@ -556,7 +550,7 @@ export async function getAdminProductForEdit(productId: number) {
     .from("products")
     .select(`
       id, name, slug, category_id, product_description, highlights, tags,
-      hidden, daraz_id, price, special_price, cost, weight, length, width, height,
+      hidden, daraz_id, price, cost, weight, length, width, height,
       stock, sku, weight_unit, dimension_unit, dimensions_at_variant_level,
       product_images(image_url, sort_order),
       product_options(
@@ -564,7 +558,7 @@ export async function getAdminProductForEdit(productId: number) {
         product_option_values(id, value)
       ),
       product_variants(
-        id, price, special_price, cost, weight, length, width, height, stock, sku,
+        id, price, cost, weight, length, width, height, stock, sku,
         weight_unit, dimension_unit,
         variant_options(
           product_option_values(value, product_options(name))
@@ -606,7 +600,6 @@ export interface ProductCellPatch {
   sku?: string;
   category_id?: string | null;
   price?: number;
-  special_price?: number | null;
   cost?: number | null;
   daraz_id?: number | null;
   stock?: number;
@@ -635,9 +628,6 @@ export async function updateProductCells(productId: number, patch: ProductCellPa
   }
   if (patch.sku !== undefined) {
     updates.sku = patch.sku.trim() || null;
-  }
-  if (patch.special_price !== undefined) {
-    updates.special_price = nullablePrice(patch.special_price);
   }
   if (patch.daraz_id !== undefined) {
     const v = patch.daraz_id;
@@ -699,12 +689,9 @@ export async function updateProductCells(productId: number, patch: ProductCellPa
 
 // ── Bulk price update ────────────────────────────────────────────────────────
 
-export type PriceTarget = "price" | "special_price" | "both";
-
 export interface BulkPriceUpdateInput {
   productIds: number[];
   percentage: number;
-  target: PriceTarget;
   charmRounding: boolean;
 }
 
@@ -718,7 +705,7 @@ export async function bulkUpdatePrices(input: BulkPriceUpdateInput) {
   await requireAdmin();
   const admin = createAdminClient();
 
-  const { productIds, percentage, target, charmRounding } = input;
+  const { productIds, percentage, charmRounding } = input;
 
   if (!productIds.length) return { error: "No products selected" };
   if (!Number.isFinite(percentage)) return { error: "Invalid percentage" };
@@ -730,28 +717,17 @@ export async function bulkUpdatePrices(input: BulkPriceUpdateInput) {
   for (const id of productIds) {
     const { data: product, error: fetchErr } = await admin
       .from("products")
-      .select("price, special_price")
+      .select("price")
       .eq("id", id)
       .single();
 
     if (fetchErr || !product) continue;
 
-    const patch: Record<string, number | null> = {};
-
-    if (target === "price" || target === "both") {
-      if (product.price != null) {
-        patch.price = applyPercentage(product.price, percentage, charmRounding);
-      }
-    }
-    if (target === "special_price" || target === "both") {
-      const base = product.special_price ?? product.price;
-      if (base != null) {
-        patch.special_price = applyPercentage(base, percentage, charmRounding);
-      }
-    }
-
-    if (Object.keys(patch).length > 0) {
-      const { error } = await admin.from("products").update(patch).eq("id", id);
+    if (product.price != null) {
+      const { error } = await admin
+        .from("products")
+        .update({ price: applyPercentage(product.price, percentage, charmRounding) })
+        .eq("id", id);
       if (!error) updatedProducts++;
     }
   }
@@ -759,21 +735,15 @@ export async function bulkUpdatePrices(input: BulkPriceUpdateInput) {
   // Update variant-level prices
   const { data: variants } = await admin
     .from("product_variants")
-    .select("id, price, special_price")
+    .select("id, price")
     .in("product_id", productIds);
 
   for (const v of variants ?? []) {
-    const patch: Record<string, number | null> = {};
-
-    if (target === "price" || target === "both") {
-      patch.price = applyPercentage(v.price, percentage, charmRounding);
-    }
-    if (target === "special_price" || target === "both") {
-      const base = v.special_price ?? v.price;
-      patch.special_price = applyPercentage(base, percentage, charmRounding);
-    }
-
-    const { error } = await admin.from("product_variants").update(patch).eq("id", v.id);
+    if (v.price == null) continue;
+    const { error } = await admin
+      .from("product_variants")
+      .update({ price: applyPercentage(v.price, percentage, charmRounding) })
+      .eq("id", v.id);
     if (!error) updatedVariants++;
   }
 
@@ -789,7 +759,7 @@ export async function getInstagramPostDraft(
   const admin = createAdminClient();
   const { data: product, error } = await admin
     .from("products")
-    .select("id, name, slug, price, special_price, product_description, tags, product_images ( image_url )")
+    .select("id, name, slug, price, product_description, tags, product_images ( image_url )")
     .eq("id", productId)
     .order("sort_order", { foreignTable: "product_images" })
     .single();
@@ -807,7 +777,6 @@ export async function getInstagramPostDraft(
       name: product.name,
       slug: product.slug,
       price: product.price,
-      special_price: product.special_price,
       product_description: product.product_description,
       tags: product.tags ?? [],
     }),
@@ -921,7 +890,7 @@ export async function getDarazPostDraft(productId: number) {
   const { data: product, error } = await admin
     .from("products")
     .select(
-      "id, name, slug, daraz_id, price, special_price, sku, weight, weight_unit, length, width, height, dimension_unit, product_description, highlights, tags, product_images ( image_url, sort_order ), product_options ( id, name, has_images, product_option_values ( id, value ) ), product_variants ( id, price, special_price, stock, sku, weight, weight_unit, length, width, height, dimension_unit, variant_options ( product_option_values ( option_id, value ) ), variant_images ( image_url, sort_order ) )"
+      "id, name, slug, daraz_id, price, sku, weight, weight_unit, length, width, height, dimension_unit, product_description, highlights, tags, product_images ( image_url, sort_order ), product_options ( id, name, has_images, product_option_values ( id, value ) ), product_variants ( id, price, stock, sku, weight, weight_unit, length, width, height, dimension_unit, variant_options ( product_option_values ( option_id, value ) ), variant_images ( image_url, sort_order ) )"
     )
     .eq("id", productId)
     .order("sort_order", { foreignTable: "product_images" })
@@ -936,7 +905,6 @@ export async function getDarazPostDraft(productId: number) {
   type RawVariant = {
     id: number;
     price: number | null;
-    special_price: number | null;
     stock: number;
     sku: string | null;
     weight: number | null;
@@ -979,7 +947,7 @@ export async function getDarazPostDraft(productId: number) {
       return {
         sellerSku: v.sku?.trim() || `${product.slug}-${i + 1}`,
         price: (v.price ?? product.price) || 0,
-        specialPrice: v.special_price,
+        specialPrice: null,
         stock: v.stock,
         options: Object.fromEntries(ordered),
         images: ((v.variant_images ?? []) as { image_url: string | null }[])
@@ -993,7 +961,7 @@ export async function getDarazPostDraft(productId: number) {
     variants.push({
       sellerSku: product.sku?.trim() || `${product.slug}-1`,
       price: (product.price ?? 0) || 0,
-      specialPrice: product.special_price,
+      specialPrice: null,
       stock: 0,
       options: {},
       images,

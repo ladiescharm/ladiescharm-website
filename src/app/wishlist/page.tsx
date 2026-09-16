@@ -4,11 +4,13 @@ import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { getWishlistItems } from "@/app/actions/wishlist";
 import { getReviewSummaries } from "@/lib/data/reviews";
+import { getLiveStoreSale } from "@/app/actions/coupons";
 
 export const dynamic = "force-dynamic";
 
 export default async function WishlistPage() {
   const items = await getWishlistItems();
+  const storeSale = await getLiveStoreSale();
   const reviewSummaries = items.length > 0 ? await getReviewSummaries(items.map((p) => p.id)) : new Map();
 
   if (items.length === 0) {
@@ -43,7 +45,7 @@ export default async function WishlistPage() {
 
         <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
           {items.map((product) => (
-            <ProductCard key={product.id} product={product} reviewSummary={reviewSummaries.get(product.id)} />
+            <ProductCard key={product.id} product={product} salePercent={storeSale?.discountPercent} reviewSummary={reviewSummaries.get(product.id)} />
           ))}
         </div>
       </div>

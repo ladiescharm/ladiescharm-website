@@ -31,7 +31,6 @@ interface ProductRow extends Record<string, unknown> {
   sku?: string | null;
   daraz_id?: string | null;
   price?: number | null;
-  special_price?: number | null;
   stock?: number | null;
   categories?: Array<{ id: number; name: string }> | { id: number; name: string } | null;
   product_variants?: VariantRow[] | null;
@@ -40,7 +39,6 @@ interface ProductRow extends Record<string, unknown> {
 interface VariantRow extends Record<string, unknown> {
   id: number;
   price?: number | null;
-  special_price?: number | null;
   stock?: number | null;
   sku?: string | null;
   weight?: number | null;
@@ -118,9 +116,9 @@ export async function GET(req: NextRequest) {
     .from("products")
     .select(`
       id, name, slug, product_description, highlights, tags, category_id, sku, daraz_id,
-      price, special_price, stock,
+      price, stock,
       categories(id, name),
-      product_variants(id, price, special_price, stock, sku, weight, length, width, height, weight_unit, dimension_unit)
+      product_variants(id, price, stock, sku, weight, length, width, height, weight_unit, dimension_unit)
     `)
     .order("id")
     .range(offset, offset + limit - 1);
@@ -145,12 +143,10 @@ export async function GET(req: NextRequest) {
       sku: p.sku,
       darazId: p.daraz_id,
       price: p.price,
-      specialPrice: p.special_price,
       stock: p.stock,
       variants: (p.product_variants ?? []).map((v: VariantRow) => ({
         id: v.id,
         price: v.price,
-        specialPrice: v.special_price,
         stock: v.stock,
         sku: v.sku,
         weight: v.weight,
@@ -257,9 +253,9 @@ export async function POST(req: NextRequest) {
           .from("products")
           .select(`
             id, name, slug, product_description, highlights, tags, category_id, sku,
-            price, special_price, stock,
+            price, stock,
             categories(id, name),
-            product_variants(id, price, special_price, stock, sku, weight, length, width, height, weight_unit, dimension_unit)
+            product_variants(id, price, stock, sku, weight, length, width, height, weight_unit, dimension_unit)
           `)
           .in("id", ids);
 
@@ -279,13 +275,12 @@ export async function POST(req: NextRequest) {
           category: categoryName(p.categories),
           categoryId: p.category_id,
           tags: p.tags ?? [],
-          price: p.price,
-          stock: p.stock,
-          variants: (p.product_variants ?? []).map((v: VariantRow) => ({
-            sku: v.sku,
-            price: v.price,
-            specialPrice: v.special_price,
-            stock: v.stock,
+price: p.price,
+            stock: p.stock,
+            variants: (p.product_variants ?? []).map((v: VariantRow) => ({
+              sku: v.sku,
+              price: v.price,
+              stock: v.stock,
             weight: v.weight,
             weightUnit: v.weight_unit,
             length: v.length,

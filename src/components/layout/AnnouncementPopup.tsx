@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { AnnouncementConfig } from "@/lib/announcement";
-import { collectDiscountCode } from "@/app/actions/coupons";
+import { collectDiscountCode, getSignupDiscount } from "@/app/actions/coupons";
 import { Tag, Check, Sparkles, UserPlus, Loader2 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 
@@ -24,6 +24,11 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
   const [imageLoaded, setImageLoaded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [isCollecting, setIsCollecting] = useState(false);
+  const [signupDiscount, setSignupDiscount] = useState<{
+    code: string;
+    discountPercent: number;
+    isActive: boolean;
+  } | null>(null);
   // Session close flag (set in handleDismiss). The 12-hour window is persisted
   // to localStorage and read lazily here, same as MainPageNoticeBar.
   const [dismissed, setDismissed] = useState(false);
@@ -37,6 +42,17 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
   });
   const searchParams = useSearchParams();
   const isSignedUp = Boolean(user && !user.is_anonymous);
+  const signupCode = signupDiscount?.code ?? null;
+  const signupPercent = signupDiscount?.discountPercent ?? 15;
+
+  // Load the DB-driven signup reward (code + percent) — replaces hardcoded CHARM15.
+  useEffect(() => {
+    getSignupDiscount()
+      .then((sd) => {
+        if (sd) setSignupDiscount(sd);
+      })
+      .catch(() => {});
+  }, []);
 
   // Derived open state — no effect drives `open` directly.
   const isReferral = referralEvent || searchParams?.get("r") === "c";
@@ -83,10 +99,10 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
   const handleCopyCode = async () => {
     setIsCollecting(true);
     try {
-      navigator.clipboard.writeText("CHARM15");
-      localStorage.setItem("applied_promo_code", "CHARM15");
+      navigator.clipboard.writeText(signupCode!);
+      localStorage.setItem("applied_promo_code", signupCode!);
       // Persist the collection to the user's account so it shows on the profile.
-      await collectDiscountCode("CHARM15");
+      await collectDiscountCode(signupCode!);
       setCopied(true);
       setTimeout(() => handleDismiss(), 1200);
     } catch {
@@ -129,11 +145,11 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
               {/* Title & Description */}
               <div className="space-y-2">
                 <h2 className="font-heading text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
-                  Get 15% Off
+                  Get {signupPercent}% Off
                 </h2>
                 <p className="text-xs sm:text-sm text-foreground/70 leading-relaxed max-w-sm mx-auto">
                   Sign up for a free account and unlock an extra{" "}
-                  <strong className="text-foreground font-semibold">15% OFF</strong> on your first 3 orders across our entire collection.
+<strong className="text-foreground font-semibold">{signupPercent}% OFF</strong> on your first 3 orders across our entire collection.
                 </p>
               </div>
 
@@ -148,7 +164,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
                       PROMO CODE
                     </span>
                     <span className="font-mono text-xl font-extrabold text-foreground tracking-[0.15em]">
-                      CHARM15
+                      {signupCode}
                     </span>
                   </div>
                 </div>
@@ -194,7 +210,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
                   Thank You For Visiting Us
                 </h2>
                 <p className="text-xs sm:text-sm text-foreground/70 leading-relaxed max-w-sm mx-auto">
-                  As our valued customer, enjoy an extra <strong className="text-foreground font-semibold">15% OFF</strong> on your first 3 orders across our entire collection.
+                  As our valued customer, enjoy an extra <strong className="text-foreground font-semibold">{signupPercent}% OFF</strong> on your first 3 orders across our entire collection.
                 </p>
               </div>
 
@@ -209,7 +225,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
                       PROMO CODE
                     </span>
                     <span className="font-mono text-xl font-extrabold text-foreground tracking-[0.15em]">
-                      CHARM15
+                      {signupCode}
                     </span>
                   </div>
                 </div>
@@ -234,11 +250,11 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
                     </>
                   )}
                   {isCollecting ? (
-                    "Collect 15% Off"
+                    `Collect ${signupPercent}% Off`
                   ) : copied ? (
                     "Applied at Checkout!"
                   ) : (
-                    "Collect 15% Off"
+                    `Collect ${signupPercent}% Off`
                   )}
                 </button>
               </div>
