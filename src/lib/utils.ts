@@ -58,6 +58,22 @@ export function charmRound(price: number): number {
   return best;
 }
 
+/**
+ * The store's shared price-adjustment calculator (used by the admin bulk
+ * price tool and the storefront sale display). Applies a percentage change —
+ * positive to increase, negative to discount — then rounds, optionally to a
+ * "charm" price. Kept here so the shown sale price always matches what the
+ * bulk calculator produces.
+ */
+export function applyPercentage(
+  current: number,
+  percentage: number,
+  charmRounding: boolean,
+): number {
+  const raw = current * (1 + percentage / 100);
+  return Math.max(0, charmRounding ? charmRound(raw) : Math.round(raw * 100) / 100);
+}
+
 export const NEW_ARRIVAL_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
 export function isNewArrival(createdAt?: string): boolean {

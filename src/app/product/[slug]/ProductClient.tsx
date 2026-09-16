@@ -1,5 +1,5 @@
 "use client";
-import { formatPrice, isNewArrival } from "@/lib/utils";
+import { formatPrice, isNewArrival, applyPercentage } from "@/lib/utils";
 import { cn } from "@/lib/utils";
 import { resolveColorName, toPastel } from "@/lib/colors";
 import { getProxiedImageUrl } from "@/lib/image-loader";
@@ -211,7 +211,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   const hasSale = (salePercent ?? 0) > 0;
   const discountPercent = hasSale ? Math.round(salePercent!) : 0;
   const displayPrice = hasSale
-    ? Math.round(currentPrice * (1 - discountPercent / 100))
+    ? applyPercentage(currentPrice, -discountPercent, true)
     : currentPrice;
 
   // Dimensions/weight: prefer the active variant's own numbers when the product

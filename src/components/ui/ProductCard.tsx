@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { formatPrice, cn, isNewArrival } from "@/lib/utils";
+import { formatPrice, cn, applyPercentage, isNewArrival } from "@/lib/utils";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
 import type { Product } from "@/lib/types";
@@ -31,7 +31,7 @@ interface ProductCardProps {
 export function ProductCard({ product, reviewSummary, href, target, preview, salePercent }: ProductCardProps) {
   const hasSale = (salePercent ?? 0) > 0;
   const discountPercent = hasSale ? Math.round(salePercent!) : 0;
-  const salePrice = hasSale ? Math.round(product.price * (1 - discountPercent / 100)) : null;
+  const salePrice = hasSale ? applyPercentage(product.price, -discountPercent, true) : null;
 
   // Cards can't offer variant selection, so a multi-variant product routes
   // to the product page (via the pill below) instead of adding to cart blind.

@@ -7,7 +7,7 @@ import { generateSkuFromTitle } from "@/lib/sku";
 import { requireAdmin } from "../actions";
 import { PRODUCT_SELECT, mapProduct, type DbProduct } from "@/lib/data/products";
 import { saveDarazDraft } from "@/lib/daraz-sync";
-import { charmRound } from "@/lib/utils";
+import { applyPercentage } from "@/lib/utils";
 
 // Admin saving 0 for a price means "unpriced" → store null, not a literal 0.
 const nullablePrice = (v: number | null | undefined): number | null =>
@@ -693,12 +693,6 @@ export interface BulkPriceUpdateInput {
   productIds: number[];
   percentage: number;
   charmRounding: boolean;
-}
-
-function applyPercentage(current: number, percentage: number, charmRounding: boolean): number {
-  const raw = current * (1 + percentage / 100);
-  const rounded = Math.max(0, charmRounding ? charmRound(raw) : Math.round(raw * 100) / 100);
-  return rounded;
 }
 
 export async function bulkUpdatePrices(input: BulkPriceUpdateInput) {

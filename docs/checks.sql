@@ -211,3 +211,9 @@ ALTER TABLE public.cancellations
 
 ALTER TABLE public.returns
   ADD CONSTRAINT returns_unique_order_id UNIQUE (order_id);
+
+alter table public.products
+  add constraint products_cost_nonnegative check (cost is null or cost >= 0);
+
+alter table public.product_variants
+  add constraint product_variants_cost_nonnegative check (cost is null or cost >= 0);

@@ -3,7 +3,7 @@
 import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
-import type { DiscountType } from "@/app/admin/discounts/actions";
+import type { DiscountType, DiscountActivationMode } from "@/app/admin/discounts/actions";
 
 export interface ValidateCouponInput {
   code: string;
@@ -26,6 +26,7 @@ export interface CouponValidationResult {
 }
 
 interface DiscountCodeData {
+  id?: number;
   code?: string;
   discount_type?: DiscountType;
   discount_value?: number;
@@ -34,31 +35,40 @@ interface DiscountCodeData {
   start_date?: string;
   end_date?: string;
   usage_limit?: number | null;
+  activation_mode?: DiscountActivationMode;
+  event_window_days?: number | null;
 }
 
 // ── Sales singleton reads ─────────────────────────────────────────────────
+// Two separate singleton tables — a storewide sale is never keyed by a
+// code, a signup discount always is, so there's no shared shape to fold
+// them into a single "sales" row type.
 
-interface DbSaleRow {
-  id: number;
-  sale_type: "signup" | "storewide";
+interface SignupDiscountRow {
+  code: string;
+  discount_percent: number;
+  is_active: boolean;
+  max_uses_per_user: number | null;
+  starts_at: string;
+}
+
+interface StoreSaleRow {
   name: string;
   discount_percent: number;
   is_active: boolean;
   starts_at: string;
   ends_at: string | null;
-  code: string | null;
-  max_uses_per_user: number | null;
 }
 
-async function getSignupDiscountRow(): Promise<DbSaleRow | null> {
+async function getSignupDiscountRow(): Promise<SignupDiscountRow | null> {
   const admin = createAdminClient();
   const { data, error } = await admin
-    .from("sales")
+    .from("signup_discounts")
     .select("*")
-    .eq("sale_type", "signup")
+    .eq("id", 1)
     .maybeSingle();
   if (error || !data || !data.code) return null;
-  return data as unknown as DbSaleRow;
+  return data as unknown as SignupDiscountRow;
 }
 
 /**
@@ -93,12 +103,12 @@ export async function getLiveStoreSale(): Promise<{
 } | null> {
   const admin = createAdminClient();
   const { data, error } = await admin
-    .from("sales")
+    .from("store_sales")
     .select("*")
-    .eq("sale_type", "storewide")
+    .eq("id", 1)
     .maybeSingle();
   if (error || !data) return null;
-  const row = data as unknown as DbSaleRow;
+  const row = data as unknown as StoreSaleRow;
   if (!row.is_active) return null;
   const now = Date.now();
   if (new Date(row.starts_at).getTime() > now) return null;

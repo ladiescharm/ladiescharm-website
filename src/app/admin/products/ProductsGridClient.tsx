@@ -24,7 +24,7 @@ import { ProductRowActions } from "./ProductRowActions";
 import { updateProductCells, bulkUpdatePrices, type ProductCellPatch } from "./actions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
-import { charmRound } from "@/lib/utils";
+import { applyPercentage } from "@/lib/utils";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 
 export interface CategoryOption {
@@ -227,7 +227,7 @@ export function ProductsGridClient({
     return samples.map((row) => {
       const results: { name: string; before: string; after: string }[] = [];
       const before = row.price ?? 0;
-      const after = charmRounding ? charmRound(before * (1 + pricePercentage / 100)) : Math.round(before * (1 + pricePercentage / 100) * 100) / 100;
+      const after = applyPercentage(before, pricePercentage, charmRounding);
       results.push({ name: row.name, before: `Rs ${before}`, after: `Rs ${after}` });
       return results;
     }).flat();
