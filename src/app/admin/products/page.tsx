@@ -10,6 +10,11 @@ import { ProductsGridClient, type ProductRow } from "./ProductsGridClient";
 import { deriveStatus } from "@/lib/product-status";
 import { formatPrice } from "@/lib/utils";
 
+// 0 (or negative) DB prices mean "unpriced" — null them app-side only.
+// Cost is a real value at 0, so it's never normalized.
+const sellablePrice = (n: number | null | undefined): number | null =>
+  n != null && n > 0 ? n : null;
+
 // Selling price range across variants ("Rs 800 – 1,200"), or a single price
 // when all variants share one, else null (no pricing info).
 function variantPriceRange(prices: number[]): string | null {
@@ -45,13 +50,13 @@ export default async function AdminProductsPage() {
       categoryId: p.category_id != null ? String(p.category_id) : "",
       variantCount: p.variants.length,
       stock: p.stockQuantity,
-      price: p.compareAtPrice ?? p.price,
+      price: sellablePrice(p.compareAtPrice ?? p.price),
       // Variant products price/sku/stock live on the variants; the storefront
       // prices come from a range across variants, not the product row.
       priceRange: hasVariants
         ? variantPriceRange(p.variants.map((v) => v.special_price ?? v.price))
         : null,
-      discountedPrice: !hasVariants && p.compareAtPrice != null ? p.price : null,
+      discountedPrice: !hasVariants && p.compareAtPrice != null ? sellablePrice(p.price) : null,
       cost: hasVariants ? null : p.cost,
       description: p.product_description ?? "",
       highlights: p.highlights ?? "",

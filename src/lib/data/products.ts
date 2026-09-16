@@ -134,13 +134,16 @@ export function mapProduct(row: DbProduct): Product {
   const variants: ProductVariant[] = [];
 
   if (row.product_variants.length === 0) {
-    const fallbackPrice = row.price ?? 0;
-    const fallbackSpecialPrice = row.special_price ?? null;
+    // A 0 (or negative) DB price means "unpriced" — normalize to null. Cost is
+    // intentionally excluded: a free/cost-0 item is a real value.
+    const fallbackPrice = row.price != null && row.price > 0 ? row.price : null;
+    const fallbackSpecialPrice =
+      row.special_price != null && row.special_price > 0 ? row.special_price : null;
     const fallbackStock = row.stock ?? 0;
     const fallbackSku = row.sku ?? "";
 
-    minPrice = fallbackSpecialPrice ?? fallbackPrice;
-    if (fallbackSpecialPrice !== null && fallbackSpecialPrice < fallbackPrice) {
+    minPrice = fallbackSpecialPrice ?? fallbackPrice ?? 0;
+    if (fallbackSpecialPrice !== null && fallbackPrice !== null && fallbackSpecialPrice < fallbackPrice) {
       minPriceOriginal = fallbackPrice;
     }
     totalStock = fallbackStock;
@@ -149,11 +152,13 @@ export function mapProduct(row: DbProduct): Product {
   }
 
   for (const v of row.product_variants) {
-    const effectivePrice = v.special_price ?? v.price;
-    if (effectivePrice < minPrice) {
+    const vPrice = v.price != null && v.price > 0 ? v.price : null;
+    const vSpecial = v.special_price != null && v.special_price > 0 ? v.special_price : null;
+    const effectivePrice = vSpecial ?? vPrice;
+    if (effectivePrice !== null && effectivePrice < minPrice) {
       minPrice = effectivePrice;
-      if (v.special_price !== null && v.special_price < v.price) {
-        minPriceOriginal = v.price;
+      if (vSpecial !== null && vPrice !== null && vSpecial < vPrice) {
+        minPriceOriginal = vPrice;
       } else {
         minPriceOriginal = undefined;
       }

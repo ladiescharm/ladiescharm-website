@@ -104,10 +104,15 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
     }
 
     const comboKey = JSON.stringify(combo);
+    // 0/negative DB prices read as "unpriced" → leave as undefined so the form
+    // shows empty and the next save writes null, never a literal 0.
     variantDataMap[comboKey] = {
       id: variant.id,
-      price: variant.price,
-      specialPrice: variant.special_price,
+      price: variant.price > 0 ? variant.price : undefined,
+      specialPrice:
+        variant.special_price != null && variant.special_price > 0
+          ? variant.special_price
+          : undefined,
       cost: variant.cost ?? undefined,
       weight: variant.weight ?? undefined,
       length: variant.length ?? undefined,
@@ -151,8 +156,9 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
         height: row.height ?? undefined,
       }
     : {
-        price: row.price,
-        specialPrice: row.special_price,
+        price: row.price > 0 ? row.price : undefined,
+        specialPrice:
+          row.special_price != null && row.special_price > 0 ? row.special_price : undefined,
         cost: row.cost ?? undefined,
         weight: row.weight ?? undefined,
         length: row.length ?? undefined,
