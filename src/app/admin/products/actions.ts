@@ -437,8 +437,8 @@ export async function updateProduct(input: UpdateProductInput) {
     const variantPayload = {
       product_id: input.productId,
       price: nullablePrice(variant.price) ?? nullablePrice(input.price),
-      special_price: variant.specialPrice ?? input.specialPrice ?? null,
-      cost: variant.cost ?? input.cost ?? null,
+      special_price: nullablePrice(variant.specialPrice) ?? nullablePrice(input.specialPrice),
+      cost: nullablePrice(variant.cost) ?? nullablePrice(input.cost),
       weight: input.dimensionsAtVariantLevel ? (variant.weight ?? input.weight ?? null) : null,
       length: input.dimensionsAtVariantLevel ? (variant.length ?? input.length ?? null) : null,
       width: input.dimensionsAtVariantLevel ? (variant.width ?? input.width ?? null) : null,
