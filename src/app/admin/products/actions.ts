@@ -9,6 +9,10 @@ import { PRODUCT_SELECT, mapProduct, type DbProduct } from "@/lib/data/products"
 import { saveDarazDraft } from "@/lib/daraz-sync";
 import { charmRound } from "@/lib/utils";
 
+// Admin saving 0 for a price means "unpriced" → store null, not a literal 0.
+const nullablePrice = (v: number | null | undefined): number | null =>
+  v === 0 ? null : v ?? null;
+
 // ── Type helpers ──────────────────────────────────────────────────────────────
 
 export interface OptionInput {
@@ -108,7 +112,7 @@ export async function createProduct(input: CreateProductInput) {
       tags: input.tags.length ? input.tags : null,
       hidden: input.isHidden,
       daraz_id: input.darazId ?? null,
-      price: input.price ?? 0,
+      price: nullablePrice(input.price),
       special_price: input.specialPrice ?? null,
       weight: input.weight ?? null,
       length: input.length ?? null,
@@ -182,7 +186,7 @@ export async function createProduct(input: CreateProductInput) {
       .from("product_variants")
       .insert({
         product_id: productId,
-        price: variant.price ?? input.price ?? 0,
+        price: nullablePrice(variant.price) ?? nullablePrice(input.price),
         special_price: variant.specialPrice ?? input.specialPrice ?? null,
         weight: input.dimensionsAtVariantLevel ? (variant.weight ?? input.weight ?? null) : null,
         length: input.dimensionsAtVariantLevel ? (variant.length ?? input.length ?? null) : null,
@@ -248,7 +252,7 @@ export async function updateProduct(input: UpdateProductInput) {
       tags: input.tags.length ? input.tags : null,
       hidden: input.isHidden,
       daraz_id: input.darazId ?? null,
-      price: input.price ?? 0,
+      price: nullablePrice(input.price),
       special_price: input.specialPrice ?? null,
       weight: input.weight ?? null,
       length: input.length ?? null,
@@ -427,7 +431,7 @@ export async function updateProduct(input: UpdateProductInput) {
   for (const variant of input.variants) {
     const variantPayload = {
       product_id: input.productId,
-      price: variant.price ?? input.price ?? 0,
+      price: nullablePrice(variant.price) ?? nullablePrice(input.price),
       special_price: variant.specialPrice ?? input.specialPrice ?? null,
       weight: input.dimensionsAtVariantLevel ? (variant.weight ?? input.weight ?? null) : null,
       length: input.dimensionsAtVariantLevel ? (variant.length ?? input.length ?? null) : null,
@@ -646,7 +650,7 @@ export async function updateProductCells(productId: number, patch: ProductCellPa
   if (patch.price !== undefined) {
     const price = Number(patch.price);
     if (!Number.isFinite(price) || price < 0) return { error: "Invalid price" };
-    updates.price = price;
+    updates.price = price === 0 ? null : price;
   }
   if (patch.product_description !== undefined) {
     updates.product_description = patch.product_description || null;
