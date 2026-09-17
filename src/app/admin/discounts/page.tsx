@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getAdminDiscountCodes } from "./actions";
+import { getAdminDiscountCodes, getDiscountToggles } from "./actions";
 import { DiscountsGridClient, type DiscountRow } from "./DiscountsGridClient";
+import { DiscountToggles } from "./DiscountToggles";
 
 function toDateOnly(value: string | null): string {
   if (!value) return "";
@@ -11,7 +12,10 @@ function toDateOnly(value: string | null): string {
 }
 
 export default async function AdminDiscountsPage() {
-  const { discountCodes, error } = await getAdminDiscountCodes();
+  const [{ discountCodes, error }, toggles] = await Promise.all([
+    getAdminDiscountCodes(),
+    getDiscountToggles(),
+  ]);
 
   if (error) {
     return <div className="px-10 py-10 text-destructive text-sm">Error loading discount codes: {error}</div>;
@@ -25,7 +29,6 @@ export default async function AdminDiscountsPage() {
     min_order_value: (d.min_order_value as number | null) ?? null,
     usage_limit: (d.usage_limit as number | null) ?? null,
     times_used: (d.times_used as number) ?? 0,
-    activation_mode: String(d.activation_mode ?? "fixed_duration"),
     start_date: toDateOnly(d.start_date as string),
     end_date: toDateOnly(d.end_date as string | null),
     is_active: Boolean(d.is_active),
@@ -52,6 +55,11 @@ export default async function AdminDiscountsPage() {
           </p>
         </div>
       </div>
+
+      <DiscountToggles
+        signupReward={toggles.signupReward}
+        storeSale={toggles.storeSale}
+      />
 
       <DiscountsGridClient
         initialRows={rows}

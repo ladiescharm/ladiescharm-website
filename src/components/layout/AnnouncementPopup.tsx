@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { AnnouncementConfig } from "@/lib/announcement";
-import { collectDiscountCode, getSignupDiscount } from "@/app/actions/coupons";
+import { getSignupDiscount } from "@/app/actions/coupons";
 import { Tag, Check, Sparkles, UserPlus, Loader2 } from "lucide-react";
 import type { User } from "@supabase/supabase-js";
 
@@ -101,8 +101,6 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
     try {
       navigator.clipboard.writeText(signupCode!);
       localStorage.setItem("applied_promo_code", signupCode!);
-      // Persist the collection to the user's account so it shows on the profile.
-      await collectDiscountCode(signupCode!);
       setCopied(true);
       setTimeout(() => handleDismiss(), 1200);
     } catch {

@@ -12,6 +12,7 @@ import { Suspense } from "react";
 import { AuthErrorHandler } from "@/utils/AuthErrorHandler";
 import { SupabaseAuthListener } from "@/components/auth/SupabaseAuthListener";
 import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
+import { getLiveStoreSale } from "@/app/actions/coupons";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { Analytics } from "@vercel/analytics/next";
 import { OrganizationJsonLd } from "@/components/seo/OrganizationJsonLd";
@@ -87,6 +88,7 @@ export default async function RootLayout({
   const realUser = user && !user.is_anonymous ? user : null;
   const announcementConfig = await getAnnouncementConfig();
   const isAdmin = await isAdminUser(realUser?.email);
+  const storeSale = await getLiveStoreSale();
 
   return (
     <html
@@ -114,7 +116,7 @@ export default async function RootLayout({
         <ThemeProvider>
           <CartProvider>
             <WishlistProvider>
-              <SiteLayoutWrapper categories={categoriesWithSubs} user={realUser} announcementConfig={announcementConfig} isAdminUser={isAdmin}>
+              <SiteLayoutWrapper categories={categoriesWithSubs} user={realUser} announcementConfig={announcementConfig} isAdminUser={isAdmin} storeSale={storeSale}>
                 {children}
               </SiteLayoutWrapper>
             </WishlistProvider>

@@ -7,6 +7,7 @@ import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { CartDrawer } from "@/components/cart/CartDrawer";
 import { AnnouncementBar } from "@/components/layout/AnnouncementBar";
 import { MainPageNoticeBar } from "@/components/layout/MainPageNoticeBar";
+import { StoreSaleBanner } from "@/components/layout/StoreSaleBanner";
 import { AnnouncementPopup } from "@/components/layout/AnnouncementPopup";
 import { Sheet, SheetContent, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import {
@@ -33,11 +34,13 @@ export function Header({
   user,
   announcementConfig,
   isAdminUser,
+  storeSale,
 }: {
   categories: CategoryWithSubs[];
   user: User | null;
   announcementConfig: AnnouncementConfig;
   isAdminUser: boolean;
+  storeSale?: { name: string; discountPercent: number; endsAt: string } | null;
 }) {
   const { totalItems, openCart } = useCart();
   const { totalItems: wishlistTotal } = useWishlist();
@@ -91,6 +94,7 @@ export function Header({
     <>
       <AnnouncementPopup config={announcementConfig.popup} user={user} />
       <AnnouncementBar config={announcementConfig.bar} />
+      <StoreSaleBanner storeSale={storeSale ?? null} />
       <MainPageNoticeBar />
       {/* Main header */}
       <header className={`sticky top-0 z-50 bg-background backdrop-blur-none sm:bg-background/95 sm:backdrop-blur-md border-b border-border/50 overflow-visible transition-transform duration-300 ease-in-out ${isHeaderVisible ? "translate-y-0" : "-translate-y-full"

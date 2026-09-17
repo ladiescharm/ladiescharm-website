@@ -15,9 +15,10 @@ interface SiteLayoutWrapperProps {
   user: User | null;
   announcementConfig: AnnouncementConfig;
   isAdminUser: boolean;
+  storeSale: { name: string; discountPercent: number; endsAt: string } | null;
 }
 
-export function SiteLayoutWrapper({ children, categories, user, announcementConfig, isAdminUser }: SiteLayoutWrapperProps) {
+export function SiteLayoutWrapper({ children, categories, user, announcementConfig, isAdminUser, storeSale }: SiteLayoutWrapperProps) {
   const pathname = usePathname();
   const isAdmin = pathname?.startsWith("/admin");
 
@@ -27,7 +28,7 @@ export function SiteLayoutWrapper({ children, categories, user, announcementConf
 
   return (
     <AdminProvider isAdmin={isAdminUser}>
-      <Header categories={categories} user={user} announcementConfig={announcementConfig} isAdminUser={isAdminUser} />
+      <Header categories={categories} user={user} announcementConfig={announcementConfig} isAdminUser={isAdminUser} storeSale={storeSale} />
       {/* pb-16 reserves room for the fixed mobile bottom nav in Header */}
       <main className="flex-1">{children}</main>
       <FloatingWhatsAppButton />

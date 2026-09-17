@@ -180,22 +180,11 @@ alter table public.daraz_ids enable row level security;
 alter table public.daraz_messages enable row level security;
 alter table public.instagram_tokens enable row level security;
 alter table public.discount_codes enable row level security;
-alter table public.discount_code_uses enable row level security;
+alter table public.signup_rewards enable row level security;
+alter table public.store_sales enable row level security;
 alter table public.review_images enable row level security;
 
-alter table public.user_discounts enable row level security;
-
-create policy "user_discounts_select" on public.user_discounts
-  for select to authenticated
-  using ( (select auth.uid()) = user_id );
-
-create policy "user_discounts_insert" on public.user_discounts
-  for insert to authenticated
-  with check ( (select auth.uid()) = user_id );
-
-  alter table public.sales enable row level security;
-
-create policy "sales_read" on public.sales
-  for select
-  to anon, authenticated
-  using (true);
+-- Note: discount tables (signup_rewards, store_sales) are admin-only — RLS
+-- enabled with no policies. Storefront reads/writes go through the service-role
+-- client (see getLiveStoreSale/getSignupDiscount/validateCouponCode). Usage
+-- limits are counted from orders.discount_code; there are no ledger tables.

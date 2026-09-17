@@ -42,7 +42,6 @@ import {
 import {
   validateCouponCode,
   isCouponExhausted,
-  collectDiscountCode,
   getSignupDiscount,
   getLiveStoreSale,
   type CouponValidationResult,
@@ -169,7 +168,6 @@ export default function CheckoutPage() {
     endsAt: string;
   } | null>(null);
   const [isSignupDiscountExhausted, setIsSignupDiscountExhausted] = useState(false);
-  const [hasCollectedSignupDiscount, setHasCollectedSignupDiscount] = useState<boolean | null>(null);
 
   const signupCode = signupDiscount?.code ?? null;
 
@@ -193,20 +191,11 @@ export default function CheckoutPage() {
       if (cancelled) return;
       setSignupDiscount(sd);
       setStoreSale(ss);
-
-      if (sd?.code && user) {
-        const { data: collected } = await supabase
-          .from("user_discounts")
-          .select("code")
-          .eq("code", sd.code)
-          .maybeSingle();
-        if (!cancelled) setHasCollectedSignupDiscount(Boolean(collected));
-      }
     })();
     return () => {
       cancelled = true;
     };
-  }, [supabase, user]);
+  }, []);
 
   // Check if the signup reward is exhausted for this user/email/phone
   useEffect(() => {
@@ -324,18 +313,6 @@ export default function CheckoutPage() {
     } finally {
       setIsValidatingCoupon(false);
     }
-  };
-
-  const handleCollectAndApply = async (code: string) => {
-    if (!hasCollectedSignupDiscount) {
-      const res = await collectDiscountCode(code);
-      if (res?.error) {
-        toast.error(res.error);
-        return;
-      }
-      setHasCollectedSignupDiscount(true);
-    }
-    handleApplyCoupon(code);
   };
 
   const handleRemoveCoupon = () => {
@@ -712,13 +689,13 @@ export default function CheckoutPage() {
                             return;
                           }
                           setCouponInput(signupDiscount.code);
-                          handleCollectAndApply(signupDiscount.code);
+                          handleApplyCoupon(signupDiscount.code);
                         }}
                         disabled={subtotal <= 0}
                         className="inline-flex items-center gap-1.5 pl-3 pr-1.5 py-1 rounded-full bg-primary/10 hover:bg-primary/15 text-primary text-xs font-medium transition-colors border border-primary/20 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <span className="text-[10px] font-semibold text-primary/80">
-                          {isAnonymous ? "Sign up to get" : hasCollectedSignupDiscount ? "Apply" : "Collect & Apply"}
+                          {isAnonymous ? "Sign up to get" : "Apply"}
                         </span>
                         <span className="font-mono font-bold uppercase tracking-wider">{signupDiscount.code}</span>
                         <span className="text-[10px] font-semibold text-primary/80">for {signupDiscount.discountPercent}% OFF?</span>

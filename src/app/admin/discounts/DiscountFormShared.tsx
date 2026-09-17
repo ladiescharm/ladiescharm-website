@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Save, Tag, Users } from "lucide-react";
+import { Loader2, Save, Tag } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -11,10 +11,8 @@ import { Field, SectionHeading } from "@/components/ui/admin-form";
 import {
   createDiscountCode,
   updateDiscountCode,
-  getDiscountCodeActivationStats,
   type DiscountCodeInput,
   type DiscountType,
-  type DiscountActivationMode,
 } from "./actions";
 
 function Segmented<T extends string>({
@@ -70,8 +68,6 @@ export interface ExistingDiscountData {
   usageLimit: number | null;
   timesUsed: number;
   isActive: boolean;
-  activationMode: DiscountActivationMode;
-  eventWindowDays: number | null;
 }
 
 export function DiscountFormShared({ existingDiscount }: { existingDiscount?: ExistingDiscountData }) {
@@ -95,22 +91,6 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
     existingDiscount?.usageLimit != null ? String(existingDiscount.usageLimit) : ""
   );
   const [isActive, setIsActive] = useState<boolean>(existingDiscount?.isActive ?? true);
-  const [activationMode, setActivationMode] = useState<DiscountActivationMode>(
-    existingDiscount?.activationMode ?? "fixed_duration"
-  );
-  const [eventWindowDays, setEventWindowDays] = useState<string>(
-    existingDiscount?.eventWindowDays != null ? String(existingDiscount.eventWindowDays) : "30"
-  );
-
-  // Activation stats -- only meaningful once a code exists and is (or was)
-  // event-based, so only fetched in edit mode.
-  const [activationStats, setActivationStats] = useState<{ totalCount: number; activeCount: number } | null>(null);
-  useEffect(() => {
-    if (!existingDiscount) return;
-    getDiscountCodeActivationStats(existingDiscount.id).then(result => {
-      if (!result.error) setActivationStats({ totalCount: result.totalCount, activeCount: result.activeCount ?? 0 });
-    });
-  }, [existingDiscount]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -121,10 +101,6 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
     }
     if (discountType !== "free_shipping" && !discountValue) {
       toast.error("Discount value is required for this type");
-      return;
-    }
-    if (activationMode === "event_based" && !eventWindowDays) {
-      toast.error("Event window (days) is required for event-based codes");
       return;
     }
 
@@ -139,8 +115,6 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
         endDate: fromDatetimeLocal(endDate),
         usageLimit: usageLimit === "" ? null : Number(usageLimit),
         isActive,
-        activationMode,
-        eventWindowDays: activationMode === "event_based" ? Number(eventWindowDays) : null,
       };
 
       const result =
@@ -250,24 +224,7 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
       <div>
         <SectionHeading title="Validity" />
         <div className="space-y-0">
-          <Field
-            label="Validity Mode"
-            hint={
-              activationMode === "fixed_duration"
-                ? "Same start/end window applies to every customer"
-                : "Each customer's own countdown starts the first time they use this code"
-            }
-          >
-            <Segmented
-              value={activationMode}
-              onChange={setActivationMode}
-              options={[
-                { value: "fixed_duration", label: "Fixed Duration" },
-                { value: "event_based", label: "Event Based" },
-              ]}
-            />
-          </Field>
-          <Field label="Start Date" hint={activationMode === "event_based" ? "When the campaign starts accepting first-time uses" : undefined}>
+          <Field label="Start Date" hint="When this code starts being accepted at checkout">
             <Input
               type="datetime-local"
               value={startDate}
@@ -276,43 +233,15 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
               required
             />
           </Field>
-          <Field
-            label="End Date"
-            hint={
-              activationMode === "event_based"
-                ? "Campaign stops accepting new first-time uses after this date. Leave blank to run indefinitely"
-                : "Leave blank for no expiry"
-            }
-          >
+          <Field label="End Date" hint="Leave blank for no expiry">
             <Input type="datetime-local" value={endDate} onChange={e => setEndDate(e.target.value)} className="max-w-xs" />
           </Field>
-          {activationMode === "event_based" && (
-            <Field label="Event Window (days)" hint="Days each customer has to use the code, counted from their own first use">
-              <Input
-                type="number"
-                min="1"
-                step="1"
-                value={eventWindowDays}
-                onChange={e => setEventWindowDays(e.target.value)}
-                className="max-w-xs"
-                required
-              />
-            </Field>
-          )}
           <Field label="Active" hint="Inactive codes are rejected at checkout even before their end date">
             <label className="flex items-center gap-2 cursor-pointer">
               <Switch checked={isActive} onCheckedChange={setIsActive} />
               <span className="text-sm text-foreground">{isActive ? "Active" : "Inactive"}</span>
             </label>
           </Field>
-          {isEditMode && activationMode === "event_based" && activationStats && (
-            <Field label="Customer Activations" hint="How many customers have started their own window on this code">
-              <div className="flex items-center gap-2 text-sm text-foreground">
-                <Users className="h-3.5 w-3.5 text-muted-foreground" />
-                {activationStats.activeCount} currently in-window / {activationStats.totalCount} total
-              </div>
-            </Field>
-          )}
         </div>
       </div>
 

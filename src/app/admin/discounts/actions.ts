@@ -5,8 +5,6 @@ import { requireAdmin } from "../actions";
 
 export type DiscountType = "percentage" | "fixed_amount" | "free_shipping";
 
-export type DiscountActivationMode = "fixed_duration" | "event_based";
-
 export interface DiscountCodeInput {
   code: string;
   discountType: DiscountType;
@@ -16,10 +14,6 @@ export interface DiscountCodeInput {
   endDate: string | null; // ISO timestamp
   usageLimit: number | null;
   isActive: boolean;
-  activationMode: DiscountActivationMode;
-  // Required when activationMode is "event_based" -- days each customer
-  // gets, counted from their own first use. Null for fixed_duration.
-  eventWindowDays: number | null;
 }
 
 function normalizeCode(code: string) {
@@ -58,10 +52,6 @@ export async function createDiscountCode(input: DiscountCodeInput) {
       end_date: input.endDate,
       usage_limit: input.usageLimit,
       is_active: input.isActive,
-      activation_mode: input.activationMode,
-      // Force null for fixed_duration regardless of stale form state,
-      // same reasoning as the free_shipping guard above.
-      event_window_days: input.activationMode === "event_based" ? input.eventWindowDays : null,
     })
     .select("id")
     .single();
@@ -98,8 +88,6 @@ export async function updateDiscountCode(discountId: number, input: DiscountCode
       end_date: input.endDate,
       usage_limit: input.usageLimit,
       is_active: input.isActive,
-      activation_mode: input.activationMode,
-      event_window_days: input.activationMode === "event_based" ? input.eventWindowDays : null,
     })
     .eq("id", discountId);
 
@@ -113,9 +101,8 @@ export async function deleteDiscountCode(discountId: number) {
   await requireAdmin();
   const admin = createAdminClient();
 
-  // orders.discount_code_id has "on delete set null", so this is always
-  // safe -- past orders keep their discount_amount, they just lose the
-  // reference to which code caused it.
+  // orders.discount_code is a snapshot column, so deleting a code never loses
+  // a past order's discount attribution.
   const { error } = await admin.from("discount_codes").delete().eq("id", discountId);
   if (error) return { error: error.message };
   return { success: true };
@@ -127,25 +114,25 @@ export async function getAdminDiscountCodes() {
   await requireAdmin();
   const admin = createAdminClient();
 
-  const [{ data, error }, { data: uses }] = await Promise.all([
+  const [{ data, error }, { data: orders }] = await Promise.all([
     admin.from("discount_codes").select("*").order("created_at", { ascending: false }),
-    admin.from("discount_code_uses").select("discount_code"),
+    admin.from("orders").select("discount_code").not("discount_code", "is", null),
   ]);
 
   if (error) return { error: error.message, discountCodes: [] };
 
-  // discount_codes has no times_used column in the live DB; real redemption
-  // counts come from discount_code_uses rows written at checkout.
+  // Redemption counts come from orders rows (orders.discount_code snapshot),
+  // bucketed case-insensitively by code.
   const usageCounts: Record<string, number> = {};
-  for (const u of uses ?? []) {
-    const code = String((u as { discount_code?: string }).discount_code ?? "").toUpperCase();
+  for (const o of orders ?? []) {
+    const code = (o as { discount_code?: string }).discount_code?.toUpperCase();
     if (code) usageCounts[code] = (usageCounts[code] ?? 0) + 1;
   }
 
   return {
-    discountCodes: (data ?? []).map((d: { code: string } & Record<string, unknown>) => ({
+    discountCodes: (data ?? []).map((d: { id: number; code: string } & Record<string, unknown>) => ({
       ...d,
-      times_used: usageCounts[String(d.code).toUpperCase()] ?? 0,
+      times_used: usageCounts[String(d.code ?? "").toUpperCase()] ?? 0,
     })),
   };
 }
@@ -164,26 +151,6 @@ export async function getAdminDiscountCodeForEdit(discountId: number) {
 
   if (error || !data) return { error: error?.message ?? "Discount code not found" };
   return { discountCode: data };
-}
-
-// ── Read (activation stats, event-based codes only) ─────────────────────
-
-export async function getDiscountCodeActivationStats(discountId: number) {
-  await requireAdmin();
-  const admin = createAdminClient();
-
-  const { data, error, count } = await admin
-    .from("discount_code_activations")
-    .select("auth_user_id, activated_at, expires_at", { count: "exact" })
-    .eq("discount_code_id", discountId)
-    .order("activated_at", { ascending: false });
-
-  if (error) return { error: error.message, activations: [], totalCount: 0 };
-
-  const now = new Date();
-  const activeCount = (data ?? []).filter(a => !a.expires_at || new Date(a.expires_at) > now).length;
-
-  return { activations: data ?? [], totalCount: count ?? 0, activeCount };
 }
 
 // ── Inline cell updates (data grid) ──────────────────────────────────────────
@@ -246,6 +213,47 @@ export async function updateDiscountCells(discountId: number, patch: DiscountCel
   if (Object.keys(updates).length === 0) return { success: true };
 
   const { error } = await admin.from("discount_codes").update(updates).eq("id", discountId);
+  if (error) return { error: error.message };
+  return { success: true };
+}
+
+// ── Singleton toggles (signup reward + store-wide sale) ──────────────────────
+
+export async function getDiscountToggles() {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const [signup, sale] = await Promise.all([
+    admin
+      .from("signup_rewards")
+      .select("code, discount_percent, is_active, max_uses_per_user")
+      .eq("id", 1)
+      .maybeSingle(),
+    admin
+      .from("store_sales")
+      .select("name, discount_percent, is_active, starts_at, ends_at")
+      .eq("id", 1)
+      .maybeSingle(),
+  ]);
+
+  return {
+    signupReward: signup.data ?? null,
+    storeSale: sale.data ?? null,
+  };
+}
+
+export async function setSignupRewardActive(active: boolean) {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const { error } = await admin.from("signup_rewards").update({ is_active: active }).eq("id", 1);
+  if (error) return { error: error.message };
+  return { success: true };
+}
+
+export async function setStoreSaleActive(active: boolean) {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const { error } = await admin.from("store_sales").update({ is_active: active }).eq("id", 1);
   if (error) return { error: error.message };
   return { success: true };
 }

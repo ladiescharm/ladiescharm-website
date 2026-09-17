@@ -29,12 +29,6 @@ export default async function ProfileOverviewPage() {
 
   const recentOrders = orders ?? [];
 
-  // Collected discount codes (RLS-gated to this user)
-  const { data: collected } = await supabase
-    .from("user_discounts")
-    .select("code, collected_at")
-    .order("collected_at", { ascending: false });
-
   return (
     <div className="space-y-10">
       {/* Heading */}
@@ -67,27 +61,6 @@ export default async function ProfileOverviewPage() {
         <div className="rounded-md border border-border/50 p-4">
           <DarkModeToggle />
         </div>
-      </div>
-
-      {/* Collected discount codes */}
-      <div className="space-y-4">
-        <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Collected Discounts</h2>
-        {collected && collected.length > 0 ? (
-          <div className="divide-y divide-border">
-            {collected.map((d: { code: string; collected_at: string }) => (
-              <div key={d.code} className="flex justify-between items-center py-4">
-                <span className="font-mono text-sm font-semibold text-foreground tracking-widest">
-                  {d.code}
-                </span>
-                <span className="text-xs text-muted-foreground">
-                  Collected {new Date(d.collected_at).toLocaleDateString("en-PK", { day: "numeric", month: "short", year: "numeric" })}
-                </span>
-              </div>
-            ))}
-          </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">No discount codes collected yet.</p>
-        )}
       </div>
 
       {/* Recent orders */}

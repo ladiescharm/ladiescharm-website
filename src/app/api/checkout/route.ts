@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
   let paymentMethodForCleanup = 'rapidpay';
 
   try {
-    const { amount: clientAmount, phone, email, orderId, formData, items, subtotal, shippingCost, paymentMethod = 'rapidpay', discountAmount: clientDiscountAmount = 0, couponCode, storeSaleDiscount: clientStoreSaleDiscount = 0, storeSaleName } = await req.json();
+    const { phone, email, orderId, formData, items, subtotal, shippingCost, paymentMethod = 'rapidpay', couponCode, storeSaleDiscount: clientStoreSaleDiscount = 0 } = await req.json();
     paymentMethodForCleanup = paymentMethod;
 
     // ── Server-side discount revalidation ─────────────────────────────────────
@@ -169,6 +169,7 @@ export async function POST(req: NextRequest) {
         subtotal: subtotal,
         shipping_cost: shippingCost,
         discount_amount: discountAmount || 0,
+        discount_code: discountLabel || null,
         total: amount,
         status: paymentMethod === 'cod' ? 'confirmed' : 'pending',
       })
@@ -181,18 +182,6 @@ export async function POST(req: NextRequest) {
     }
 
     dbOrderId = orderData.id;
-
-    // Record coupon usage in DB if a coupon code was applied
-    if (couponCode) {
-      const { recordCouponUsage } = await import('@/app/actions/coupons');
-      await recordCouponUsage({
-        code: couponCode,
-        userId: user?.id || null,
-        email: email,
-        phone: phone,
-        orderId: dbOrderId,
-      });
-    }
 
     // Insert order items
     const orderItems = items.map((item: CartItem) => {

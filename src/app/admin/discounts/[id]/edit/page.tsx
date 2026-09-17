@@ -26,8 +26,6 @@ export default async function EditDiscountCodePage({
     usageLimit: row.usage_limit,
     timesUsed: row.times_used,
     isActive: row.is_active,
-    activationMode: row.activation_mode,
-    eventWindowDays: row.event_window_days,
   };
 
   return (

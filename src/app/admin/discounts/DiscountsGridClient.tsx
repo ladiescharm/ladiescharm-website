@@ -24,7 +24,6 @@ export interface DiscountRow {
   min_order_value: number | null;
   usage_limit: number | null;
   times_used: number;
-  activation_mode: string;
   start_date: string; // yyyy-MM-dd for the date cell
   end_date: string; // "" = no end
   is_active: boolean;
@@ -182,15 +181,6 @@ export function DiscountsGridClient({
         filterFn,
         enableEditing: false,
         size: 80,
-      },
-      {
-        id: "mode_label",
-        accessorFn: (row) => (row.activation_mode === "event_based" ? "Event" : "Fixed"),
-        header: "Mode",
-        meta: { label: "Mode", cell: { variant: "badge" } },
-        filterFn,
-        enableEditing: false,
-        size: 95,
       },
       {
         accessorKey: "status_label",
