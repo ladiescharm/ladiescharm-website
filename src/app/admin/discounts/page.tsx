@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getAdminDiscountCodes, getDiscountToggles } from "./actions";
+import { getAdminDiscountCodes, getDiscountToggles, getShippingDiscounts } from "./actions";
 import { DiscountsGridClient, type DiscountRow } from "./DiscountsGridClient";
 import { DiscountToggles } from "./DiscountToggles";
 
@@ -12,13 +12,14 @@ function toDateOnly(value: string | null): string {
 }
 
 export default async function AdminDiscountsPage() {
-  const [{ discountCodes, error }, toggles] = await Promise.all([
+  const [{ discountCodes, error }, toggles, shippingDiscounts] = await Promise.all([
     getAdminDiscountCodes(),
     getDiscountToggles(),
+    getShippingDiscounts(),
   ]);
 
   if (error) {
-    return <div className="px-10 py-10 text-destructive text-sm">Error loading discount codes: {error}</div>;
+    return <div className="px-10 py-10 text-destructive text-sm">Error loading discounts: {error}</div>;
   }
 
   const rows: DiscountRow[] = discountCodes.map((d: Record<string, unknown>) => ({
@@ -49,7 +50,7 @@ export default async function AdminDiscountsPage() {
     <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh flex-col">
       <div className="flex items-center justify-between shrink-0 border-b border-border bg-background px-6 h-20">
         <div>
-          <h1 className="text-xl font-semibold text-foreground mb-1">Discount Codes</h1>
+          <h1 className="text-xl font-semibold text-foreground mb-1">Discounts</h1>
           <p className="text-sm text-muted-foreground">
             Manage promo codes shoppers can apply at checkout — click any cell to edit inline.
           </p>
@@ -59,6 +60,7 @@ export default async function AdminDiscountsPage() {
       <DiscountToggles
         signupReward={toggles.signupReward}
         storeSale={toggles.storeSale}
+        shippingDiscounts={shippingDiscounts}
       />
 
       <DiscountsGridClient

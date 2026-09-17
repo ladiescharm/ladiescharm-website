@@ -1,7 +1,9 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "../actions";
+import { mergeShippingConfig } from "@/lib/shipping";
 
 export type DiscountType = "percentage" | "fixed_amount" | "free_shipping";
 
@@ -256,4 +258,147 @@ export async function setStoreSaleActive(active: boolean) {
   const { error } = await admin.from("store_sales").update({ is_active: active }).eq("id", 1);
   if (error) return { error: error.message };
   return { success: true };
+}
+
+// ── Singleton updates (signup reward + store-wide sale) ──────────────────────
+
+export interface SignupRewardInput {
+  code: string;
+  discountPercent: number;
+  maxUsesPerUser: number;
+  isActive: boolean;
+}
+
+export async function updateSignupReward(input: SignupRewardInput) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const code = normalizeCode(input.code);
+  if (!code) return { error: "Code is required" };
+  if (input.discountPercent < 0 || input.discountPercent > 100) return { error: "Discount percent must be 0–100" };
+  if (input.maxUsesPerUser < 1) return { error: "Max uses per user must be at least 1" };
+
+  const { data: existing } = await admin
+    .from("signup_rewards")
+    .select("id")
+    .ilike("code", code)
+    .neq("id", 1)
+    .maybeSingle();
+  if (existing) return { error: "Another signup reward already uses this code" };
+
+  const { error } = await admin
+    .from("signup_rewards")
+    .update({
+      code,
+      discount_percent: input.discountPercent,
+      max_uses_per_user: input.maxUsesPerUser,
+      is_active: input.isActive,
+    })
+    .eq("id", 1);
+
+  if (error) return { error: error.message };
+  return { success: true };
+}
+
+export interface StoreSaleInput {
+  name: string;
+  discountPercent: number;
+  startsAt: string;
+  endsAt: string | null;
+  isActive: boolean;
+}
+
+export async function updateStoreSale(input: StoreSaleInput) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  if (!input.name.trim()) return { error: "Sale name is required" };
+  if (input.discountPercent < 0 || input.discountPercent > 100) return { error: "Discount percent must be 0–100" };
+
+  const { error } = await admin
+    .from("store_sales")
+    .update({
+      name: input.name.trim(),
+      discount_percent: input.discountPercent,
+      starts_at: input.startsAt,
+      ends_at: input.endsAt,
+      is_active: input.isActive,
+    })
+    .eq("id", 1);
+
+  if (error) return { error: error.message };
+  return { success: true };
+}
+
+// ── Shipping discount thresholds ────────────────────────────────────────────
+
+const SHIPPING_CONFIG_KEY = "postex_shipping_config";
+
+export async function getShippingDiscounts() {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  try {
+    const { data, error } = await admin
+      .from("store_settings")
+      .select("value")
+      .eq("key", SHIPPING_CONFIG_KEY)
+      .maybeSingle();
+
+    if (error || !data) return { freeShippingThreshold: 4000, discountShippingThreshold: 3000 };
+    const config = mergeShippingConfig(JSON.parse(data.value));
+    return {
+      freeShippingThreshold: config.freeShippingThreshold,
+      discountShippingThreshold: config.discountShippingThreshold,
+    };
+  } catch {
+    return { freeShippingThreshold: 4000, discountShippingThreshold: 3000 };
+  }
+}
+
+export interface ShippingDiscountsInput {
+  freeShippingThreshold: number;
+  discountShippingThreshold: number;
+}
+
+export async function updateShippingDiscounts(input: ShippingDiscountsInput) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  if (input.freeShippingThreshold < 0) return { error: "Free shipping threshold must be ≥ 0" };
+  if (input.discountShippingThreshold < 0) return { error: "Discount threshold must be ≥ 0" };
+  if (input.discountShippingThreshold >= input.freeShippingThreshold && input.freeShippingThreshold > 0) {
+    return { error: "Discount threshold must be lower than free shipping threshold" };
+  }
+
+  try {
+    const { data } = await admin
+      .from("store_settings")
+      .select("value")
+      .eq("key", SHIPPING_CONFIG_KEY)
+      .maybeSingle();
+
+    const current = data ? mergeShippingConfig(JSON.parse(data.value)) : mergeShippingConfig(null);
+    const updated = {
+      ...current,
+      freeShippingThreshold: input.freeShippingThreshold,
+      discountShippingThreshold: input.discountShippingThreshold,
+    };
+
+    const { error } = await admin
+      .from("store_settings")
+      .upsert({
+        key: SHIPPING_CONFIG_KEY,
+        value: JSON.stringify(updated),
+        updated_at: new Date().toISOString(),
+      });
+
+    if (error) return { error: error.message };
+    revalidatePath("/admin/settings");
+    revalidatePath("/admin/discounts");
+    revalidatePath("/checkout");
+    return { success: true };
+  } catch {
+    return { error: "Failed to update shipping discounts" };
+  }
 }
