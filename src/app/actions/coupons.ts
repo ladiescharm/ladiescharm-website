@@ -156,6 +156,8 @@ export async function resolveDiscountCode(code: string): Promise<ResolvedDiscoun
   }
   if (!data) return null;
 
+  if (data.discount_type === "free_shipping") return null;
+
   return {
     kind: "promo_code",
     code: data.code,
@@ -273,10 +275,7 @@ function calculateDiscountAmount(discount: ResolvedDiscount, subtotal: number): 
   if (discount.discount_type === "percentage") {
     return Math.round((subtotal * (discount.discount_value || 0)) / 100);
   }
-  if (discount.discount_type === "fixed_amount") {
-    return Math.min(subtotal, discount.discount_value || 0);
-  }
-  return 0; // free_shipping — discount is applied to shipping, not the subtotal
+  return Math.min(subtotal, discount.discount_value || 0);
 }
 
 export async function isCouponExhausted({
@@ -305,4 +304,155 @@ export async function isCouponExhausted({
   } catch {
     return false;
   }
+}
+
+/**
+ * Public lookup — given a code string, find it in discount_codes or
+ * signup_rewards and return enough info to render a shareable popup.
+ * Returns null if the code doesn't exist or isn't active.
+ */
+export async function lookupDiscountCode(code: string): Promise<{
+  code: string;
+  type: "promo" | "signup";
+  discountType: string;
+  discountValue: number | null;
+  discountPercent: number | null;
+  minOrderValue: number | null;
+  endDate: string | null;
+} | null> {
+  const admin = createAdminClient();
+  const normalized = code.trim().toUpperCase();
+
+  // Check promo codes first
+  const { data: promo } = await admin
+    .from("discount_codes")
+    .select("code, discount_type, discount_value, min_order_value, end_date, is_active")
+    .ilike("code", normalized)
+    .maybeSingle();
+
+  if (promo?.is_active) {
+    const expired = promo.end_date && new Date(promo.end_date) < new Date();
+    if (!expired) {
+      return {
+        code: promo.code,
+        type: "promo",
+        discountType: promo.discount_type,
+        discountValue: promo.discount_value,
+        discountPercent: promo.discount_type === "percentage" ? promo.discount_value : null,
+        minOrderValue: promo.min_order_value,
+        endDate: promo.end_date,
+      };
+    }
+  }
+
+  // Check signup rewards
+  const { data: signup } = await admin
+    .from("signup_rewards")
+    .select("code, discount_percent, is_active")
+    .ilike("code", normalized)
+    .maybeSingle();
+
+  if (signup?.is_active) {
+    return {
+      code: signup.code,
+      type: "signup",
+      discountType: "percentage",
+      discountValue: null,
+      discountPercent: signup.discount_percent,
+      minOrderValue: null,
+      endDate: null,
+    };
+  }
+
+  return null;
+}
+
+/**
+ * Public read — returns the admin-configured referral link config
+ * (what discount is shown when someone visits /?r=c).
+ */
+export async function getReferralLinkConfig(): Promise<{
+  type: "signup" | "store_sale" | "shipping" | "promo";
+  code: string | null;
+} | null> {
+  const admin = createAdminClient();
+  try {
+    const { data } = await admin
+      .from("store_settings")
+      .select("value")
+      .eq("key", "referral_link_config")
+      .maybeSingle();
+    if (!data?.value) return null;
+    return JSON.parse(data.value);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve a referral link config into popup-ready data.
+ * For promo/signup: looks up the code in discount_codes/signup_rewards.
+ * For store_sale: reads the store_sales singleton.
+ * For shipping: returns a static shipping discount object.
+ */
+export async function resolveReferralConfig(config: {
+  type: string;
+  code: string | null;
+}): Promise<{
+  code: string | null;
+  type: "promo" | "signup" | "store_sale" | "shipping";
+  discountType: string;
+  discountValue: number | null;
+  discountPercent: number | null;
+  minOrderValue: number | null;
+  endDate: string | null;
+  saleName?: string;
+} | null> {
+  const admin = createAdminClient();
+
+  if (config.type === "promo" && config.code) {
+    return lookupDiscountCode(config.code);
+  }
+
+  if (config.type === "signup" && config.code) {
+    return lookupDiscountCode(config.code);
+  }
+
+  if (config.type === "store_sale") {
+    const { data } = await admin
+      .from("store_sales")
+      .select("name, discount_percent, is_active, starts_at, ends_at")
+      .eq("id", 1)
+      .maybeSingle();
+
+    if (!data?.is_active) return null;
+    const now = Date.now();
+    if (new Date(data.starts_at).getTime() > now) return null;
+    if (data.ends_at && new Date(data.ends_at).getTime() < now) return null;
+
+    return {
+      code: null,
+      type: "store_sale",
+      discountType: "percentage",
+      discountValue: null,
+      discountPercent: data.discount_percent,
+      minOrderValue: null,
+      endDate: data.ends_at,
+      saleName: data.name,
+    };
+  }
+
+  if (config.type === "shipping") {
+    return {
+      code: null,
+      type: "shipping",
+      discountType: "free_shipping",
+      discountValue: null,
+      discountPercent: null,
+      minOrderValue: null,
+      endDate: null,
+    };
+  }
+
+  return null;
 }

@@ -125,7 +125,6 @@ export function DiscountsGridClient({
             options: [
               { value: "percentage", label: "Percentage" },
               { value: "fixed_amount", label: "Fixed amount" },
-              { value: "free_shipping", label: "Free shipping" },
             ],
           },
         },

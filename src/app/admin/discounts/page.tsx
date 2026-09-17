@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { getAdminDiscountCodes, getDiscountToggles, getShippingDiscounts } from "./actions";
+import { getAdminDiscountCodes, getDiscountToggles, getShippingDiscounts, getReferralLinkConfig, listReferralOptions } from "./actions";
 import { DiscountsGridClient, type DiscountRow } from "./DiscountsGridClient";
 import { DiscountToggles } from "./DiscountToggles";
 
@@ -12,10 +12,12 @@ function toDateOnly(value: string | null): string {
 }
 
 export default async function AdminDiscountsPage() {
-  const [{ discountCodes, error }, toggles, shippingDiscounts] = await Promise.all([
+  const [{ discountCodes, error }, toggles, shippingDiscounts, referralConfig, referralOptions] = await Promise.all([
     getAdminDiscountCodes(),
     getDiscountToggles(),
     getShippingDiscounts(),
+    getReferralLinkConfig(),
+    listReferralOptions(),
   ]);
 
   if (error) {
@@ -61,6 +63,8 @@ export default async function AdminDiscountsPage() {
         signupReward={toggles.signupReward}
         storeSale={toggles.storeSale}
         shippingDiscounts={shippingDiscounts}
+        referralConfig={referralConfig}
+        referralOptions={referralOptions}
       />
 
       <DiscountsGridClient

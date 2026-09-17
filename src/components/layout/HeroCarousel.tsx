@@ -299,12 +299,26 @@ export function HeroCarousel({
 // ── Sale countdown (DD : HH : MM : SS to the sale's end) ────────────────
 
 function SaleCountdown({ endsAt }: { endsAt: string }) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
+
+  if (now === null) {
+    return (
+      <div className="mt-8 flex items-center justify-center lg:justify-start gap-3">
+        <span className="flex items-center gap-3">
+          <span className="flex flex-col items-center">
+            <span className="font-heading text-3xl sm:text-4xl text-primary leading-none tabular-nums opacity-0">00</span>
+            <span className="mt-1 text-[10px] font-medium tracking-[0.25em] uppercase text-foreground/50 opacity-0">days</span>
+          </span>
+        </span>
+      </div>
+    );
+  }
 
   const remaining = Math.max(0, new Date(endsAt).getTime() - now);
   const totalSeconds = Math.floor(remaining / 1000);

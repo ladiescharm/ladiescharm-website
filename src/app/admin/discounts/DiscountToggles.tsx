@@ -3,7 +3,7 @@
 import * as React from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { Loader2, Percent, Pencil, Save, Sparkles, Truck } from "lucide-react";
+import { Loader2, Link2, Percent, Pencil, Save, Sparkles, Truck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -22,6 +22,8 @@ import {
   updateSignupReward,
   updateStoreSale,
   updateShippingDiscounts,
+  setReferralLinkConfig,
+  type ReferralLinkConfig,
 } from "./actions";
 
 interface SignupReward {
@@ -60,10 +62,14 @@ export function DiscountToggles({
   signupReward,
   storeSale,
   shippingDiscounts,
+  referralConfig,
+  referralOptions,
 }: {
   signupReward: SignupReward | null;
   storeSale: StoreSale | null;
   shippingDiscounts: ShippingDiscounts;
+  referralConfig: ReferralLinkConfig | null;
+  referralOptions: { value: string; label: string; group: string }[];
 }) {
   const router = useRouter();
   const [signupActive, setSignupActive] = React.useState(signupReward?.is_active ?? false);
@@ -73,6 +79,7 @@ export function DiscountToggles({
   const [editingSignup, setEditingSignup] = React.useState(false);
   const [editingSale, setEditingSale] = React.useState(false);
   const [editingShipping, setEditingShipping] = React.useState(false);
+  const [editingReferral, setEditingReferral] = React.useState(false);
 
   const onToggleSignup = async (next: boolean) => {
     setSignupActive(next);
@@ -105,7 +112,7 @@ export function DiscountToggles({
   const saleEnded = Boolean(storeSale?.ends_at && new Date(storeSale.ends_at) < new Date());
 
   return (
-    <div className="shrink-0 grid gap-3 border-b border-border bg-background px-6 py-4 sm:grid-cols-3">
+    <div className="shrink-0 grid gap-3 border-b border-border bg-background px-6 py-4 sm:grid-cols-2 lg:grid-cols-4">
       <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 px-4 py-3">
         <div className="min-w-0">
           <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -224,6 +231,43 @@ export function DiscountToggles({
         open={editingShipping}
         onOpenChange={setEditingShipping}
         onSaved={() => { setEditingShipping(false); router.refresh(); }}
+      />
+
+      <div className="flex items-center justify-between gap-4 rounded-lg border border-border/60 px-4 py-3">
+        <div className="min-w-0">
+          <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            <Link2 className="h-3.5 w-3.5 text-primary" />
+            Referral Link
+          </div>
+          {referralConfig ? (
+            <p className="mt-1 truncate text-sm">
+              <span className="text-muted-foreground">/?r=c → </span>
+              <span className="font-semibold">
+                {referralOptions.find(o => o.value === (
+                  referralConfig.type === "promo" ? `promo:${referralConfig.code}` : referralConfig.type
+                ))?.label ?? referralConfig.type}
+              </span>
+            </p>
+          ) : (
+            <p className="mt-1 text-sm text-muted-foreground">Not configured</p>
+          )}
+        </div>
+        <button
+          type="button"
+          onClick={() => setEditingReferral(true)}
+          className="rounded-md p-1.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          aria-label="Edit referral link"
+        >
+          <Pencil className="h-4 w-4" />
+        </button>
+      </div>
+
+      <ReferralCouponDialog
+        currentConfig={referralConfig}
+        options={referralOptions}
+        open={editingReferral}
+        onOpenChange={setEditingReferral}
+        onSaved={() => { setEditingReferral(false); router.refresh(); }}
       />
     </div>
   );
@@ -527,6 +571,105 @@ function ShippingDiscountsDialog({
               onChange={e => setDiscountThreshold(e.target.value)}
             />
           </Field>
+        </div>
+
+        <DialogFooter>
+          <Button variant="ghost" onClick={() => onOpenChange(false)} disabled={saving}>
+            Cancel
+          </Button>
+          <Button onClick={handleSave} disabled={saving}>
+            {saving ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Save className="mr-2 h-4 w-4" />}
+            Save
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function ReferralCouponDialog({
+  currentConfig,
+  options,
+  open,
+  onOpenChange,
+  onSaved,
+}: {
+  currentConfig: ReferralLinkConfig | null;
+  options: { value: string; label: string; group: string }[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onSaved: () => void;
+}) {
+  const [saving, setSaving] = React.useState(false);
+  const [selected, setSelected] = React.useState("");
+
+  React.useEffect(() => {
+    if (open) {
+      if (currentConfig) {
+        setSelected(currentConfig.type === "promo" ? `promo:${currentConfig.code}` : currentConfig.type);
+      } else {
+        setSelected("");
+      }
+    }
+  }, [open, currentConfig]);
+
+  const handleSave = async () => {
+    if (!selected) { toast.error("Select a discount"); return; }
+
+    const config: ReferralLinkConfig = selected.startsWith("promo:")
+      ? { type: "promo", code: selected.slice(6) }
+      : { type: selected as ReferralLinkConfig["type"], code: null };
+
+    setSaving(true);
+    try {
+      const res = await setReferralLinkConfig(config);
+      if (res.error) throw new Error(res.error);
+      toast.success("Referral link updated");
+      onSaved();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to save");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const groups = Array.from(new Set(options.map(o => o.group)));
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Link2 className="h-4 w-4 text-primary" />
+            Referral Link
+          </DialogTitle>
+          <DialogDescription>
+            Pick what discount is shown when someone visits <code className="text-xs">/?r=c</code> — share this link on social media or messages.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="py-2">
+          <Field label="Discount to show" hint="The popup displayed when the referral link is opened">
+            <select
+              value={selected}
+              onChange={e => setSelected(e.target.value)}
+              className="flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <option value="">Select a discount…</option>
+              {groups.map(group => (
+                <optgroup key={group} label={group}>
+                  {options.filter(o => o.group === group).map(o => (
+                    <option key={o.value} value={o.value}>{o.label}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </Field>
+          {selected && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Shareable link: <code className="font-mono text-foreground">/?r=c</code>
+            </p>
+          )}
         </div>
 
         <DialogFooter>

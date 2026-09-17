@@ -262,8 +262,7 @@ export default function CheckoutPage() {
   // coupon during render instead of setting state from an effect.
   const effectiveCoupon = subtotal <= 0 ? null : appliedCoupon;
 
-  const isFreeShipping = effectiveCoupon?.valid && effectiveCoupon.discountType === "free_shipping";
-  const shippingCost = isFreeShipping ? 0 : (shippingBreakdown?.total ?? 0);
+  const shippingCost = shippingBreakdown?.total ?? 0;
 
   // No stacking: an applied coupon wins over the store-wide sale. Store-wide
   // sale discount applies to the whole subtotal when no coupon is applied.
@@ -727,7 +726,7 @@ export default function CheckoutPage() {
                     <span>
                       {!shippingBreakdown ? (
                         <span className="text-muted-foreground">—</span>
-                      ) : isFreeShipping || shippingBreakdown.isFreeShipping ? (
+                      ) : shippingBreakdown.isFreeShipping ? (
                         <span className="text-success font-semibold">Free</span>
                       ) : (
                         formatPrice(shippingBreakdown.total)

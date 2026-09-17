@@ -99,8 +99,8 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
       toast.error("Code is required");
       return;
     }
-    if (discountType !== "free_shipping" && !discountValue) {
-      toast.error("Discount value is required for this type");
+    if (!discountValue) {
+      toast.error("Discount value is required");
       return;
     }
 
@@ -109,7 +109,7 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
       const payload: DiscountCodeInput = {
         code: code.trim(),
         discountType,
-        discountValue: discountType === "free_shipping" ? null : Number(discountValue),
+        discountValue: Number(discountValue),
         minOrderValue: minOrderValue === "" ? null : Number(minOrderValue),
         startDate: fromDatetimeLocal(startDate) ?? new Date().toISOString(),
         endDate: fromDatetimeLocal(endDate),
@@ -165,26 +165,23 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
               options={[
                 { value: "percentage", label: "Percentage" },
                 { value: "fixed_amount", label: "Fixed Amount" },
-                { value: "free_shipping", label: "Free Shipping" },
               ]}
             />
           </Field>
-          {discountType !== "free_shipping" && (
-            <Field
-              label="Discount Value"
-              hint={discountType === "percentage" ? "e.g. 20 for 20% off the order" : "Amount taken off, in Rs."}
-            >
-              <Input
-                type="number"
-                min="0"
-                step="0.01"
-                value={discountValue}
-                onChange={e => setDiscountValue(e.target.value)}
-                className="max-w-xs"
-                required
-              />
-            </Field>
-          )}
+          <Field
+            label="Discount Value"
+            hint={discountType === "percentage" ? "e.g. 20 for 20% off the order" : "Amount taken off, in Rs."}
+          >
+            <Input
+              type="number"
+              min="0"
+              step="0.01"
+              value={discountValue}
+              onChange={e => setDiscountValue(e.target.value)}
+              className="max-w-xs"
+              required
+            />
+          </Field>
         </div>
       </div>
 

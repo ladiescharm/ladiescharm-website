@@ -5,7 +5,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "../actions";
 import { mergeShippingConfig } from "@/lib/shipping";
 
-export type DiscountType = "percentage" | "fixed_amount" | "free_shipping";
+export type DiscountType = "percentage" | "fixed_amount";
 
 export interface DiscountCodeInput {
   code: string;
@@ -45,10 +45,7 @@ export async function createDiscountCode(input: DiscountCodeInput) {
     .insert({
       code,
       discount_type: input.discountType,
-      // A free-shipping code doesn't use a numeric value — force it to
-      // null regardless of what the client sent, so stale form state
-      // can't leak a stray value into the row.
-      discount_value: input.discountType === "free_shipping" ? null : input.discountValue,
+      discount_value: input.discountValue,
       min_order_value: input.minOrderValue,
       start_date: input.startDate,
       end_date: input.endDate,
@@ -84,7 +81,7 @@ export async function updateDiscountCode(discountId: number, input: DiscountCode
     .update({
       code,
       discount_type: input.discountType,
-      discount_value: input.discountType === "free_shipping" ? null : input.discountValue,
+      discount_value: input.discountValue,
       min_order_value: input.minOrderValue,
       start_date: input.startDate,
       end_date: input.endDate,
@@ -179,7 +176,7 @@ export async function updateDiscountCells(discountId: number, patch: DiscountCel
     updates.code = code;
   }
   if (patch.discount_type !== undefined) {
-    const allowed = ["percentage", "fixed_amount", "free_shipping"];
+    const allowed = ["percentage", "fixed_amount"];
     if (!allowed.includes(patch.discount_type)) return { error: "Invalid discount type" };
     updates.discount_type = patch.discount_type;
   }
@@ -401,4 +398,119 @@ export async function updateShippingDiscounts(input: ShippingDiscountsInput) {
   } catch {
     return { error: "Failed to update shipping discounts" };
   }
+}
+
+// ── Referral link config (?r=c) ────────────────────────────────────────────
+
+const REFERRAL_LINK_KEY = "referral_link_config";
+
+export interface ReferralLinkConfig {
+  type: "signup" | "store_sale" | "shipping" | "promo";
+  code: string | null;
+}
+
+export async function getReferralLinkConfig(): Promise<ReferralLinkConfig | null> {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data } = await admin
+    .from("store_settings")
+    .select("value")
+    .eq("key", REFERRAL_LINK_KEY)
+    .maybeSingle();
+
+  if (!data?.value) return null;
+  try {
+    return JSON.parse(data.value);
+  } catch {
+    return null;
+  }
+}
+
+export async function setReferralLinkConfig(config: ReferralLinkConfig) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { error } = await admin
+    .from("store_settings")
+    .upsert({
+      key: REFERRAL_LINK_KEY,
+      value: JSON.stringify(config),
+      updated_at: new Date().toISOString(),
+    });
+
+  if (error) return { error: error.message };
+  revalidatePath("/admin/discounts");
+  return { success: true };
+}
+
+export async function listReferralOptions() {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const [promos, signup, sale] = await Promise.all([
+    admin
+      .from("discount_codes")
+      .select("code, discount_type, discount_value, is_active, end_date")
+      .eq("is_active", true)
+      .order("code"),
+    admin
+      .from("signup_rewards")
+      .select("code, discount_percent, is_active")
+      .eq("id", 1)
+      .maybeSingle(),
+    admin
+      .from("store_sales")
+      .select("name, discount_percent, is_active, starts_at, ends_at")
+      .eq("id", 1)
+      .maybeSingle(),
+  ]);
+
+  const options: { value: string; label: string; group: string }[] = [];
+
+  // Signup Reward
+  if (signup.data?.is_active) {
+    options.push({
+      value: "signup",
+      label: `Signup Reward — ${signup.data.code} (${signup.data.discount_percent}% off)`,
+      group: "Automatic Discounts",
+    });
+  }
+
+  // Store-Wide Sale
+  if (sale.data?.is_active) {
+    const now = Date.now();
+    const started = new Date(sale.data.starts_at).getTime() <= now;
+    const ended = sale.data.ends_at && new Date(sale.data.ends_at).getTime() < now;
+    if (started && !ended) {
+      options.push({
+        value: "store_sale",
+        label: `Store-Wide Sale — ${sale.data.name} (${sale.data.discount_percent}% off, auto-applied)`,
+        group: "Automatic Discounts",
+      });
+    }
+  }
+
+  // Shipping Discounts
+  options.push({
+    value: "shipping",
+    label: "Shipping Discounts — threshold-based, auto-applied",
+    group: "Automatic Discounts",
+  });
+
+  // Promo Codes
+  for (const p of promos.data ?? []) {
+    if (p.end_date && new Date(p.end_date) < new Date()) continue;
+    const suffix =
+      p.discount_type === "percentage" ? `${p.discount_value}% off` :
+      p.discount_type === "free_shipping" ? "free shipping" :
+      `Rs. ${p.discount_value} off`;
+    options.push({
+      value: `promo:${p.code}`,
+      label: `${p.code} — ${suffix}`,
+      group: "Promo Codes",
+    });
+  }
+
+  return options;
 }
