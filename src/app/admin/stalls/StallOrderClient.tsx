@@ -4,8 +4,8 @@ import React, { useState, useEffect, useRef, useId } from "react";
 import type { ManualOrderRow } from "@/lib/types";
 import { createStallOrder, getStallEmailPref, setStallEmailPref, StallOrderItemInput } from "./actions";
 import { toast } from "sonner";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import {
-  Store,
   Plus,
   Trash2,
   Download,
@@ -390,53 +390,46 @@ export function StallOrderClient() {
   const giftItemInputId = useId();
 
   return (
-    <div className="px-6 py-8 max-w-6xl mx-auto space-y-8">
-      {/* Top Banner Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-border pb-6">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="p-2 rounded-lg bg-primary/10 text-primary">
-              <Store className="w-5 h-5" />
-            </div>
-            <h1 className="text-2xl font-bold text-foreground">Live Stall Order Portal</h1>
-          </div>
-          <p className="text-xs text-muted-foreground mt-1">
-            Quickly place stall orders without catalog products. Excel-like fast entry, local backup file download & email notification.
-          </p>
-        </div>
+    <div className="flex min-h-dvh flex-col">
+      <AdminPageHeader
+        title="Live Stall Order Portal"
+        subtitle="Quickly place stall orders without catalog products. Excel-like fast entry, local backup file download & email notification."
+        actions={
+          <>
+            {lastSubmittedOrder && (
+              <button
+                type="button"
+                onClick={() =>
+                  downloadReceipt(
+                    `Stall_Order_${lastSubmittedOrder.orderNumber}.txt`,
+                    lastSubmittedOrder.receiptText
+                  )
+                }
+                className="inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium border border-border rounded-lg bg-background hover:bg-muted text-foreground transition-colors"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Re-download Last Receipt ({lastSubmittedOrder.orderNumber})
+              </button>
+            )}
 
-        <div className="flex items-center gap-3">
-          {lastSubmittedOrder && (
             <button
               type="button"
-              onClick={() =>
-                downloadReceipt(
-                  `Stall_Order_${lastSubmittedOrder.orderNumber}.txt`,
-                  lastSubmittedOrder.receiptText
-                )
-              }
-              className="inline-flex items-center justify-center gap-2 px-3 py-1.5 text-xs font-medium border border-border rounded-lg bg-background hover:bg-muted text-foreground transition-colors"
+              onClick={() => handleSubmit()}
+              disabled={isSubmitting}
+              className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground transition-colors disabled:opacity-50 cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
-              Re-download Last Receipt ({lastSubmittedOrder.orderNumber})
+              {isSubmitting ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Send className="w-4 h-4" />
+              )}
+              Place Stall Order <span className="text-[10px] opacity-80">(Shift + Enter)</span>
             </button>
-          )}
+          </>
+        }
+      />
 
-          <button
-            type="button"
-            onClick={() => handleSubmit()}
-            disabled={isSubmitting}
-            className="inline-flex items-center justify-center gap-2 px-4 py-2 text-xs font-semibold rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground transition-colors disabled:opacity-50 cursor-pointer"
-          >
-            {isSubmitting ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Send className="w-4 h-4" />
-            )}
-            Place Stall Order <span className="text-[10px] opacity-80">(Shift + Enter)</span>
-          </button>
-        </div>
-      </div>
+      <div className="px-6 py-8 md:px-8 space-y-8">
 
       {/* Keyboard Shortcuts Hint Bar */}
       <div className="flex items-center gap-4 px-4 py-2.5 rounded-lg bg-muted/50 border border-border/60 text-xs text-muted-foreground">
@@ -857,6 +850,7 @@ export function StallOrderClient() {
             </div>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

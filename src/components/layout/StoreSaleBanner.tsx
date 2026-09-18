@@ -35,7 +35,7 @@ export function StoreSaleBanner({ storeSale }: StoreSaleBannerProps) {
   const pad = (n: number) => String(n).padStart(2, "0");
 
   return (
-    <div className="relative overflow-hidden border-b border-primary/20 bg-gradient-to-r from-[#D4728C] via-[#8B3A62] to-[#D4728C] text-white">
+    <div className="relative overflow-hidden border-b border-white/10 bg-gradient-to-r from-[#4A1D35] via-[#8B3A62] to-[#D4728C] text-white">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[11px] sm:text-xs tracking-wide">
         <span className="font-semibold uppercase tracking-[0.15em]">
           {storeSale.name}

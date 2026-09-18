@@ -2,10 +2,18 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { AdminOrderCourierControls, AdminReturnControls, AdminPaymentControls, AdminOrderNotes } from "./OrderActionControls";
-import { syncPostExOrdersStatus, getAllOrdersAdmin, trackOrderWithPostex, deleteOrder } from "../actions";
+import { syncPostExOrdersStatus, getAllOrdersAdmin, trackOrderWithPostex, deleteOrder, recalculateProductSales, boostProductSales, resetFakeSales } from "../actions";
 import { getPostExTrackingUrl, POSTEX_MAX_AWB_TRACKING_NUMBERS } from "@/lib/postex";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  DEFAULT_BOOST_PARAMS,
+  BOOST_PATTERNS,
+  boostFormulaHint,
+  validateBoostParams,
+  type BoostParams,
+} from "@/lib/boost";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -19,6 +27,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { AdminPageHeader } from "@/components/admin/page-header";
+import { Button } from "@/components/ui/button";
 import {
   ShoppingBag,
   Search,
@@ -36,6 +45,9 @@ import {
   AlertTriangle,
   Loader2,
   Trash2,
+  BarChart3,
+  TrendingUp,
+  Eraser,
 } from "lucide-react";
 import { ProductRow } from "@/components/ui/ProductRow";
 import { formatPrice, toTitleCase } from "@/lib/utils";
@@ -212,6 +224,53 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
   const [selectedForAwb, setSelectedForAwb] = useState<Set<number>>(new Set());
   const [isPrintingAwb, setIsPrintingAwb] = useState(false);
   const [isCreateCustomOpen, setIsCreateCustomOpen] = useState(false);
+  const [salesAction, setSalesAction] = useState<null | "recalc" | "boost" | "reset">(null);
+  const [pendingSalesAction, setPendingSalesAction] = useState<null | "recalc" | "boost" | "reset">(null);
+  const [boostParams, setBoostParams] = useState<BoostParams>(DEFAULT_BOOST_PARAMS);
+  const [boostSeedStr, setBoostSeedStr] = useState("");
+
+  const boostInput: BoostParams = useMemo(
+    () => ({ ...boostParams, seed: boostSeedStr === "" ? undefined : Number(boostSeedStr) }),
+    [boostParams, boostSeedStr]
+  );
+  const boostValidationError = validateBoostParams(boostInput);
+
+  const runSalesAction = async (kind: "recalc" | "boost" | "reset") => {
+    setPendingSalesAction(kind);
+    try {
+      if (kind === "boost") {
+        const res = await boostProductSales(boostInput);
+        if (res.errors.length > 0) {
+          toast.error(`${res.errors.length} product(s) failed — ${res.errors[0]}`);
+        } else {
+          toast.success(
+            `Boosted ${res.imported} product(s) — +${res.totalFake.toLocaleString()} fake units (avg ${res.avgFake.toLocaleString()}, seed ${res.seed})`
+          );
+        }
+      } else if (kind === "reset") {
+        const res = await resetFakeSales();
+        if (res.errors.length > 0) {
+          toast.error(`${res.errors.length} product(s) failed — ${res.errors[0]}`);
+        } else {
+          toast.success(`Fake sales removed from ${res.imported} product(s)`);
+        }
+      } else {
+        const res = await recalculateProductSales();
+        if (res.errors.length > 0) {
+          toast.error(`${res.errors.length} product(s) failed — ${res.errors[0]}`);
+        } else {
+          toast.success(`Sales recalculated for ${res.imported} product(s) from delivered orders`);
+        }
+      }
+    } catch {
+      toast.error(
+        kind === "recalc" ? "Failed to recalculate product sales." : kind === "reset" ? "Failed to reset fake sales." : "Failed to boost product sales."
+      );
+    } finally {
+      setPendingSalesAction(null);
+      setSalesAction(null);
+    }
+  };
 
   const handleRefreshOrders = async () => {
     try {
@@ -355,33 +414,182 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
   }, [orders, activeTab, searchQuery]);
 
   return (
-    <div className="px-6 py-8 md:px-10 md:py-10 max-w-7xl mx-auto space-y-8">
+    <div className="flex min-h-dvh flex-col">
       {/* ── Header ───────────────────────────────────────────────────────── */}
       <AdminPageHeader
         title="Order Management"
         subtitle="Manage customer orders, track PostEx shipments, and handle manual refunds."
-        actions={
-          <>
-            <button
-              onClick={() => setIsCreateCustomOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-lg bg-primary hover:bg-primary/90 text-primary-foreground px-3.5 py-2 text-xs font-medium transition-colors shadow-2xs cursor-pointer"
-            >
-              <Plus className="w-4 h-4" />
-              <span>Create Custom Order</span>
-            </button>
-
-            <button
-              onClick={() => handleSyncPostEx(true)}
-              disabled={isSyncingPostEx}
-              className="flex items-center gap-2 rounded-md border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-muted transition-colors disabled:opacity-50"
-              title="Sync latest delivery statuses from PostEx API"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 text-primary ${isSyncingPostEx ? "animate-spin" : ""}`} />
-              <span>{isSyncingPostEx ? "Syncing PostEx..." : "Sync PostEx"}</span>
-            </button>
-          </>
-        }
       />
+
+      <div className="px-6 py-8 md:px-8 space-y-8">
+      {/* ── Toolbar (matches /products /categories /discounts pattern) ─────── */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Button size="sm" className="gap-2" onClick={() => setIsCreateCustomOpen(true)}>
+          <Plus className="w-3.5 h-3.5" />
+          Create Custom Order
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-2"
+          onClick={() => handleSyncPostEx(true)}
+          disabled={isSyncingPostEx}
+        >
+          <RefreshCw className={`w-3.5 h-3.5 text-primary ${isSyncingPostEx ? "animate-spin" : ""}`} />
+          {isSyncingPostEx ? "Syncing PostEx..." : "Sync PostEx"}
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-2"
+          onClick={() => setSalesAction("recalc")}
+          disabled={pendingSalesAction !== null}
+        >
+          <BarChart3 className="w-3.5 h-3.5 text-primary" />
+          Recalculate Product Sales
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-2"
+          onClick={() => setSalesAction("boost")}
+          disabled={pendingSalesAction !== null}
+        >
+          <TrendingUp className="w-3.5 h-3.5 text-primary" />
+          Boost Sales (Random)
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-2"
+          onClick={() => setSalesAction("reset")}
+          disabled={pendingSalesAction !== null}
+        >
+          <Eraser className="w-3.5 h-3.5 text-primary" />
+          Remove Fake Sales
+        </Button>
+      </div>
+
+      <AlertDialog open={salesAction !== null} onOpenChange={(open) => !open && setSalesAction(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {salesAction === "recalc" && "Recalculate product sales?"}
+              {salesAction === "boost" && "Boost product sales?"}
+              {salesAction === "reset" && "Remove fake sales?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {salesAction === "recalc" &&
+                "Overwrites sales_count for every product with units sold in delivered web orders. Daraz and fake sales counts are left untouched."}
+              {salesAction === "boost" &&
+                "Overwrites fake_sales_count for every product. Seed it for reproducible runs — same seed and settings give identical numbers."}
+              {salesAction === "reset" &&
+                "Sets fake_sales_count to 0 for every product, removing the visual boost. Real web and Daraz sales stay untouched, and you can re-boost anytime."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+
+          {salesAction === "boost" && (
+            <div className="space-y-4">
+              <div className="space-y-1.5">
+                <span className="text-xs font-medium text-muted-foreground">Distribution pattern</span>
+                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                  {BOOST_PATTERNS.map((p) => (
+                    <button
+                      type="button"
+                      key={p.value}
+                      onClick={() => setBoostParams((bp) => ({ ...bp, pattern: p.value }))}
+                      className={`rounded-lg border px-3 py-2 text-left transition-colors ${
+                        boostParams.pattern === p.value
+                          ? "border-primary bg-primary/10 text-primary"
+                          : "border-border text-muted-foreground hover:bg-accent"
+                      }`}
+                    >
+                      <span className="block text-sm font-medium">{p.label}</span>
+                      <span className="block text-[11px] leading-snug opacity-80">{p.hint}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div className="space-y-1.5">
+                  <Label htmlFor="boost-min" className="text-xs">Min base</Label>
+                  <Input
+                    id="boost-min"
+                    type="number"
+                    min={0}
+                    value={boostParams.minBase}
+                    onChange={(e) => setBoostParams((bp) => ({ ...bp, minBase: Number(e.target.value) }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="boost-max" className="text-xs">Max base</Label>
+                  <Input
+                    id="boost-max"
+                    type="number"
+                    min={0}
+                    value={boostParams.maxBase}
+                    onChange={(e) => setBoostParams((bp) => ({ ...bp, maxBase: Number(e.target.value) }))}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="boost-mult" className="text-xs">Multiplier</Label>
+                  <Input
+                    id="boost-mult"
+                    type="number"
+                    min={0}
+                    step={0.05}
+                    value={boostParams.multiplier}
+                    onChange={(e) => setBoostParams((bp) => ({ ...bp, multiplier: Number(e.target.value) }))}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="boost-seed" className="text-xs">Seed</Label>
+                <Input
+                  id="boost-seed"
+                  type="number"
+                  min={0}
+                  placeholder="Random each run"
+                  value={boostSeedStr}
+                  onChange={(e) => setBoostSeedStr(e.target.value)}
+                />
+              </div>
+
+              {boostValidationError ? (
+                <p className="text-xs text-destructive" aria-live="polite">
+                  {boostValidationError === "minBase" && "Min base must be a number ≥ 0."}
+                  {boostValidationError === "maxBase" && "Max base must be ≥ min base."}
+                  {boostValidationError === "multiplier" && "Multiplier must be a number ≥ 0."}
+                  {boostValidationError === "pattern" && "Pick a valid pattern."}
+                  {boostValidationError === "seed" && "Seed must be a whole number ≥ 0."}
+                </p>
+              ) : (
+                <p className="font-mono text-xs text-primary">{boostFormulaHint(boostInput)}</p>
+              )}
+            </div>
+          )}
+
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pendingSalesAction !== null}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={pendingSalesAction !== null || (salesAction === "boost" && boostValidationError !== null)}
+              onClick={() => salesAction && runSalesAction(salesAction)}
+              className="bg-primary text-primary-foreground hover:bg-primary/90"
+            >
+              {pendingSalesAction && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+              {salesAction === "recalc" && "Recalculate"}
+              {salesAction === "boost" && "Boost"}
+              {salesAction === "reset" && "Remove"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <CreateCustomOrderModal isOpen={isCreateCustomOpen} onClose={() => setIsCreateCustomOpen(false)} onOrderCreated={handleRefreshOrders} />
 
@@ -486,6 +694,7 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

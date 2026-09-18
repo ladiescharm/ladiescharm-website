@@ -687,6 +687,62 @@ export async function updateProductCells(productId: number, patch: ProductCellPa
   return { success: true };
 }
 
+// ── Per-variant inline updates (variant popup on the data grid) ──────────────
+
+export interface VariantCellUpdate {
+  id: number;
+  price?: number | null;
+  stock?: number;
+  cost?: number | null;
+  sku?: string | null;
+}
+
+/**
+ * Saves label-wise variant edits from the product grid's variant popup.
+ * One entry per variant; only fields present are written. `productId` guards
+ * every update so a variant can't be touched from another product's popup.
+ */
+export async function updateProductVariants(
+  productId: number,
+  updates: VariantCellUpdate[]
+) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  if (!updates.length) return { success: true };
+
+  for (const u of updates) {
+    if (!Number.isFinite(u.id) || u.id <= 0) return { error: "Invalid variant id" };
+    const patch: Record<string, unknown> = {};
+    if (u.price !== undefined) {
+      const price = nullablePrice(u.price);
+      if (price !== null && (!Number.isFinite(price) || price < 0)) return { error: "Invalid price" };
+      patch.price = price;
+    }
+    if (u.stock !== undefined) {
+      const stock = Math.trunc(Number(u.stock));
+      if (!Number.isFinite(stock) || stock < 0) return { error: "Invalid stock" };
+      patch.stock = stock;
+    }
+    if (u.cost !== undefined) {
+      const cost = nullablePrice(u.cost);
+      if (cost !== null && (!Number.isFinite(cost) || cost < 0)) return { error: "Invalid cost" };
+      patch.cost = cost;
+    }
+    if (u.sku !== undefined) {
+      patch.sku = u.sku?.trim() || null;
+    }
+    if (Object.keys(patch).length === 0) continue;
+    const { error } = await admin
+      .from("product_variants")
+      .update(patch)
+      .eq("id", u.id)
+      .eq("product_id", productId);
+    if (error) return { error: error.message };
+  }
+  return { success: true };
+}
+
 // ── Bulk price update ────────────────────────────────────────────────────────
 
 export interface BulkPriceUpdateInput {

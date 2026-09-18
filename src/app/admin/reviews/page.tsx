@@ -30,9 +30,10 @@ export default async function AdminReviewsPage({
     : { reviews: [], error: null };
 
   return (
-    <div className="px-6 py-8 md:px-10 md:py-10 max-w-7xl mx-auto space-y-8">
+    <div className="flex min-h-dvh flex-col">
       <AdminPageHeader title="Reviews" subtitle="Manage reviews from website and Daraz" />
 
+      <div className="px-6 py-8 md:px-8 space-y-8">
       {/* Top-level tabs */}
       <Tabs defaultValue={activeTab} className="w-full">
         <TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
@@ -155,6 +156,7 @@ export default async function AdminReviewsPage({
           )}
         </>
       )}
+      </div>
     </div>
   );
 }

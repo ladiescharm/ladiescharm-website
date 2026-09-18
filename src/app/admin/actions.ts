@@ -36,6 +36,14 @@ import {
 import { notFound } from "next/navigation";
 import type { AdminOrderRow } from "./orders/OrdersAdminClient";
 import type { ServiceKey } from "@/lib/integrations-check";
+import {
+  computeBoost,
+  mulberry32,
+  rankPercentile,
+  validateBoostParams,
+  type BoostParams,
+  type BoostPattern,
+} from "@/lib/boost";
 
 // ── Auth guard ────────────────────────────────────────────────────────────────
 
@@ -1061,9 +1069,10 @@ type DarazSalesRow = {
   unitsSold: number;
 };
 
-/** Update products.sales_count from Daraz (matched by daraz_id), then add
- * the website's own delivered-order unit count so the total reflects both
- * channels. */
+/** Import Daraz units-sold into products.daraz_sales_count (matched by
+ * daraz_id). Web channel sales live in sales_count (recalculated from orders),
+ * so this import never touches sales_count — the display total is
+ * sales_count + daraz_sales_count + fake_sales_count. */
 export async function importDarazSales(rows: DarazSalesRow[]): Promise<SalesImportResult> {
   await requireAdmin();
   const admin = createAdminClient();
@@ -1075,24 +1084,8 @@ export async function importDarazSales(rows: DarazSalesRow[]): Promise<SalesImpo
     .in("daraz_id", darazIds);
 
   const productIdByDaraz = new Map<number, number>();
-  const productIds: number[] = [];
   for (const p of products ?? []) {
     if (p.daraz_id) productIdByDaraz.set(p.daraz_id, p.id);
-    productIds.push(p.id);
-  }
-
-  // Website sales: count units from DELIVERED web orders for these products,
-  // and add them to the Daraz figure so sales_count reflects both channels.
-  const { data: soldRows } = productIds.length > 0
-    ? await admin
-        .from("order_items")
-        .select("product_id, quantity, orders!inner(status)")
-        .in("product_id", productIds)
-        .eq("orders.status", "delivered")
-    : { data: null };
-  const websiteSold = new Map<number, number>();
-  for (const row of soldRows ?? []) {
-    websiteSold.set(row.product_id, (websiteSold.get(row.product_id) ?? 0) + (row.quantity ?? 0));
   }
 
   const result: SalesImportResult = { imported: 0, unmatched: 0, errors: [] };
@@ -1109,7 +1102,7 @@ export async function importDarazSales(rows: DarazSalesRow[]): Promise<SalesImpo
 
     const { error } = await admin
       .from("products")
-      .update({ sales_count: unitsSold + (websiteSold.get(websiteProductId) ?? 0) })
+      .update({ daraz_sales_count: unitsSold })
       .eq("id", websiteProductId);
 
     if (error) {
@@ -1120,6 +1113,103 @@ export async function importDarazSales(rows: DarazSalesRow[]): Promise<SalesImpo
   }
 
   revalidatePath("/admin/products");
+  return result;
+}
+
+// ─── Recalculate product sales from web orders ──────────────────────────────
+
+/** Recompute products.sales_count from DELIVERED web orders (units per product),
+ * overwriting whatever is stored. Daraz/fake sales live in their own columns and
+ * add on to this total for display, so they're left untouched here. Runs fully
+ * server-side in Postgres — one RPC instead of one query per product. */
+export async function recalculateProductSales(): Promise<SalesImportResult> {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data, error } = await admin.rpc("recalculate_product_sales");
+
+  if (error) return { imported: 0, unmatched: 0, errors: [error.message] };
+
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/orders");
+  return { imported: Number(data ?? 0), unmatched: 0, errors: [] };
+}
+
+// ─── Fake sales boost ────────────────────────────────────────────────────────
+
+export type BoostSalesResult = {
+  imported: number;
+  errors: string[];
+  totalFake: number;
+  avgFake: number;
+  seed: number;
+  pattern: BoostPattern;
+};
+
+/** Assign a boosted fake_sales_count to every product using the params from the
+ * Boost Sales dialog. Same seed + same params → identical output. Seed omitted
+ * → random seed chosen per run. Re-runs re-randomize against the same real
+ * base — the fake never feeds back into itself. */
+export async function boostProductSales(params: BoostParams): Promise<BoostSalesResult> {
+  await requireAdmin();
+  const invalid = validateBoostParams(params);
+  if (invalid) throw new Error(`Invalid boost params: ${invalid}`);
+  const seed = params.seed ?? Math.floor(Math.random() * 0xffffffff);
+  const random = mulberry32(seed);
+  const admin = createAdminClient();
+
+  const { data: products, error } = await admin
+    .from("products")
+    .select("id, sales_count, daraz_sales_count");
+
+  if (error) return { imported: 0, errors: [error.message], totalFake: 0, avgFake: 0, seed, pattern: params.pattern };
+
+  const realSales = (products ?? []).map((p) => (p.sales_count ?? 0) + (p.daraz_sales_count ?? 0));
+  const sortedReal = [...realSales].sort((a, b) => a - b);
+
+  const result: BoostSalesResult = { imported: 0, errors: [], totalFake: 0, avgFake: 0, seed, pattern: params.pattern };
+  for (let i = 0; i < (products ?? []).length; i++) {
+    const p = (products ?? [])[i];
+    const fake = computeBoost({
+      realSales: realSales[i],
+      rank01: rankPercentile(realSales[i], sortedReal),
+      params,
+      random,
+    });
+    const { error: upErr } = await admin
+      .from("products")
+      .update({ fake_sales_count: fake })
+      .eq("id", p.id);
+    if (upErr) result.errors.push(`Failed for product id=${p.id}: ${upErr.message}`);
+    else {
+      result.imported++;
+      result.totalFake += fake;
+    }
+  }
+
+  result.avgFake = result.imported > 0 ? Math.round(result.totalFake / result.imported) : 0;
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/orders");
+  return result;
+}
+
+/** Set fake_sales_count to 0 for every product — removes the visual boost.
+ * Real web and Daraz sales are left untouched. Re-applyable anytime. */
+export async function resetFakeSales(): Promise<SalesImportResult> {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data: products } = await admin.from("products").select("id");
+
+  const result: SalesImportResult = { imported: 0, unmatched: 0, errors: [] };
+  for (const p of products ?? []) {
+    const { error: upErr } = await admin.from("products").update({ fake_sales_count: 0 }).eq("id", p.id);
+    if (upErr) result.errors.push(`Failed for product id=${p.id}: ${upErr.message}`);
+    else result.imported++;
+  }
+
+  revalidatePath("/admin/products");
+  revalidatePath("/admin/orders");
   return result;
 }
 

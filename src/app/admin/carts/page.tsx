@@ -1,5 +1,6 @@
 import { Users, ShoppingCart } from "lucide-react";
 import { ProductRow } from "@/components/ui/ProductRow";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import { getAdminCarts, type AdminCart, type AdminCartItem } from "./actions";
 import { EmptyCartButton } from "./EmptyCartButton";
 import { formatPrice } from "@/lib/utils";
@@ -34,12 +35,10 @@ export default async function AdminCartsPage() {
   const totalCartValue = nonEmptyCarts.reduce((sum: number, c) => sum + c.subtotal, 0);
 
   return (
-    <div className="px-10 py-10">
-      <div className="mb-8">
-        <h1 className="text-xl font-semibold text-foreground mb-1">Carts</h1>
-        <p className="text-sm text-muted-foreground">See what&apos;s currently sitting in shoppers&apos; carts</p>
-      </div>
+    <div className="flex min-h-dvh flex-col">
+      <AdminPageHeader title="Carts" subtitle="See what's currently sitting in shoppers' carts" />
 
+      <div className="px-6 py-8 md:px-8">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-x-10 gap-y-6 mb-10">
         <div>
           <p className="text-2xl font-bold text-foreground tabular-nums">{nonEmptyCarts.length}</p>
@@ -149,6 +148,7 @@ export default async function AdminCartsPage() {
           ))}
         </div>
       )}
+      </div>
     </div>
   );
 }

@@ -21,7 +21,7 @@ import Link from "next/link";
 import { ExternalLink } from "lucide-react";
 import { DarazIcon } from "@/components/svg/DarazIcon";
 import { ProductRowActions } from "./ProductRowActions";
-import { updateProductCells, bulkUpdatePrices, type ProductCellPatch } from "./actions";
+import { updateProductCells, updateProductVariants, bulkUpdatePrices, type ProductCellPatch } from "./actions";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { applyPercentage } from "@/lib/utils";
@@ -30,6 +30,16 @@ import { ImageLightbox } from "@/components/ui/ImageLightbox";
 export interface CategoryOption {
   id: number;
   name: string;
+}
+
+/** Compact per-variant values embedded in the row, used by the variant edit popup. */
+export interface ProductVariantRow {
+  id: number;
+  label: string; // option values joined, e.g. "Red / XL"
+  price: number;
+  stock: number;
+  cost: number | null;
+  sku: string | null;
 }
 
 /** Flat row shape the grid edits — mirrors products table columns. */
@@ -42,9 +52,11 @@ export interface ProductRow {
   daraz_id: number | null;
   categoryId: string; // "" = uncategorized (select cells use string values)
   variantCount: number;
+  variants: ProductVariantRow[]; // populated only for variant products
   stock: number;
   price: number | null;
   priceRange: string | null; // server-formatted "Rs X – Y" for variant rows
+  costRange: string | null; // same, for cost
   cost: number | null;
   description: string;
   highlights: string;
@@ -450,6 +462,7 @@ export function ProductsGridClient({
   const gridContext = React.useMemo<GridRowContextValue>(
     () => ({
       onPreviewImage: (url) => setPreviewUrl(url),
+      onSaveVariants: (productId, updates) => updateProductVariants(productId, updates),
       renderActions: (row) => (
         <>
           <Link

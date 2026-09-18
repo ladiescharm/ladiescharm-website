@@ -49,12 +49,27 @@ export default async function AdminProductsPage() {
       daraz_id: p.daraz_id,
       categoryId: p.category_id != null ? String(p.category_id) : "",
       variantCount: p.variants.length,
+      variants: hasVariants
+        ? p.variants.map((v) => ({
+            id: v.id,
+            label: Object.values(v.options).join(" / "),
+            price: v.price,
+            stock: v.stock,
+            cost: v.cost,
+            sku: v.sku,
+          }))
+        : [],
       stock: p.stockQuantity,
       price: sellablePrice(p.price),
       // Variant products price/sku/stock live on the variants; the storefront
       // prices come from a range across variants, not the product row.
       priceRange: hasVariants
         ? variantPriceRange(p.variants.map((v) => v.price))
+        : null,
+      costRange: hasVariants
+        ? variantPriceRange(
+            p.variants.map((v) => v.cost).filter((n): n is number => n != null)
+          )
         : null,
       cost: hasVariants ? null : p.cost,
       description: p.product_description ?? "",

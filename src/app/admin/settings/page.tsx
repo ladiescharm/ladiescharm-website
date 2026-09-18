@@ -12,12 +12,13 @@ export default async function AdminSettingsPage() {
   ]);
 
   return (
-    <div className="px-6 py-8 md:px-10 md:py-10 max-w-4xl mx-auto space-y-8">
+    <div className="flex min-h-dvh flex-col">
       <AdminPageHeader
         title="Settings"
         subtitle="Store-wide configuration — order fulfillment behavior, PostEx delivery zones, weight-based rates, fuel surcharge, packaging, and provincial tax."
       />
 
+      <div className="px-6 py-8 md:px-8">
       <SettingsPageClient
         initialAutoBook={autoBook}
         initialEmailToggles={emailToggles}
@@ -25,6 +26,7 @@ export default async function AdminSettingsPage() {
         initialAnnouncementConfig={announcementConfig}
         initialDarazAskChannel={darazAskChannel}
       />
+      </div>
     </div>
   );
 }

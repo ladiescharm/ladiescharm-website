@@ -7,20 +7,27 @@ import { Skeleton } from "@/components/ui/skeleton";
 export function AdminLoading({ variant = "table" }: { variant?: "table" | "dashboard" | "form" }) {
   if (variant === "dashboard") {
     return (
-      <div className="px-10 py-10 space-y-12 max-w-6xl" aria-busy="true">
-        <Skeleton className="h-6 w-40" />
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-x-10 gap-y-8">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="space-y-2">
-              <Skeleton className="h-3 w-24" />
-              <Skeleton className="h-8 w-16" />
-            </div>
-          ))}
+      <div className="flex min-h-dvh flex-col" aria-busy="true">
+        <div className="shrink-0 border-b border-border bg-background px-6 h-20 flex items-center">
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-40" />
+            <Skeleton className="h-3 w-72" />
+          </div>
         </div>
-        <div className="space-y-3">
-          {[0, 1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-10 w-full" />
-          ))}
+        <div className="px-6 py-8 md:px-8 space-y-12">
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-x-10 gap-y-8">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="space-y-2">
+                <Skeleton className="h-3 w-24" />
+                <Skeleton className="h-8 w-16" />
+              </div>
+            ))}
+          </div>
+          <div className="space-y-3">
+            {[0, 1, 2, 3, 4].map((i) => (
+              <Skeleton key={i} className="h-10 w-full" />
+            ))}
+          </div>
         </div>
       </div>
     );
@@ -28,22 +35,26 @@ export function AdminLoading({ variant = "table" }: { variant?: "table" | "dashb
 
   if (variant === "form") {
     return (
-      <div className="px-6 py-8 md:px-10 md:py-10 max-w-4xl mx-auto space-y-6" aria-busy="true">
-        <div className="pb-4 border-b border-border space-y-2">
-          <Skeleton className="h-5 w-36" />
-          <Skeleton className="h-3 w-72" />
+      <div className="flex min-h-dvh flex-col" aria-busy="true">
+        <div className="shrink-0 border-b border-border bg-background px-6 h-20 flex items-center">
+          <div className="space-y-2">
+            <Skeleton className="h-5 w-36" />
+            <Skeleton className="h-3 w-72" />
+          </div>
         </div>
-        <div className="flex gap-2">
-          <Skeleton className="h-8 w-24 rounded-md" />
-          <Skeleton className="h-8 w-20 rounded-md" />
-        </div>
-        <div className="space-y-5 max-w-xl pt-2">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="grid grid-cols-[200px_1fr] gap-6 items-center">
-              <Skeleton className="h-4 w-32" />
-              <Skeleton className="h-9 w-full rounded-md" />
-            </div>
-          ))}
+        <div className="px-6 py-8 md:px-8 space-y-6">
+          <div className="flex flex-wrap gap-2">
+            <Skeleton className="h-8 w-24 rounded-md" />
+            <Skeleton className="h-8 w-20 rounded-md" />
+          </div>
+          <div className="space-y-5 max-w-xl pt-2">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="grid grid-cols-[200px_1fr] gap-6 items-center">
+                <Skeleton className="h-4 w-32" />
+                <Skeleton className="h-9 w-full rounded-md" />
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     );

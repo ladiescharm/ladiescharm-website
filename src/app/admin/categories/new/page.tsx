@@ -5,8 +5,10 @@ export default async function NewCategoryPage() {
   const categories = await getAdminCategories();
 
   return (
-    <div className="p-8 max-w-5xl mx-auto">
-      <CategoryForm parentCategories={categories} />
+    <div className="flex min-h-dvh flex-col">
+      <div className="px-6 py-8 md:px-8">
+        <CategoryForm parentCategories={categories} />
+      </div>
     </div>
   );
 }

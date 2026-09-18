@@ -1,22 +1,34 @@
 "use client";
 
 import * as React from "react";
-import { ChevronRight, Package } from "lucide-react";
+import { ChevronRight, Loader2, Package } from "lucide-react";
+import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { DataGridCellWrapper } from "@/components/data-grid/data-grid-cell-wrapper";
 import {
   NumberCell,
   ShortTextCell,
 } from "@/components/data-grid/data-grid-cell-variants";
 import type { DataGridCellProps } from "@/types/data-grid";
+import type { VariantCellUpdate } from "@/app/admin/products/actions";
 
 /**
  * Admin-specific cell variants for the diceui Data Grid.
  *
- * All of them are read-only at the grid level (interactive children stop
- * propagation so the grid never enters cell-edit mode on top of them), except
- * TreeNameCell which reuses the ShortTextCell contentEditable contract.
+ * Most are read-only at the grid level (interactive children stop
+ * propagation so the grid never enters cell-edit mode on top of them); the
+ * editable ones are TreeNameCell (reuses the ShortTextCell contentEditable
+ * contract) and the per-variant price/stock/cost popup (VariantEditCell).
  */
 
 // ── Context: row actions + tree expand callbacks ────────────────────────────
@@ -26,6 +38,11 @@ export interface GridRowContextValue {
   onToggleExpand?: (id: number) => void;
   isExpanded?: (id: number) => boolean;
   onPreviewImage?: (url: string) => void;
+  /** Persists label-wise per-variant edits from the variant popup. */
+  onSaveVariants?: (
+    productId: number,
+    updates: VariantCellUpdate[]
+  ) => Promise<{ error?: string; success?: boolean }>;
 }
 
 const GridRowContext = React.createContext<GridRowContextValue>({});
@@ -185,37 +202,286 @@ export function ReadOnlyNumberCell<TData>(props: DataGridCellProps<TData>) {
   );
 }
 
-// ── Variant-aware cells: product-level price/SKU/stock are set per-variant ──────
-// When the row has variants (variantCount > 0) the grid shows read-only values
-// (via the same static cells the ro-* variants use); otherwise it falls through
-// to the normal editable cells.
+// ── Variant-aware cells: product-level price/stock/cost/SKU are set per-variant ──
+// When the row has variants (variantCount > 0) those cells open a per-variant
+// editing popup (VariantEditCell); otherwise they fall through to the normal
+// editable cells.
 
 function isVariantRow<TData>(props: DataGridCellProps<TData>): boolean {
   const row = props.cell.row.original as { variantCount?: number };
   return (row.variantCount ?? 0) > 0;
 }
 
+type VariantEditField = "price" | "stock" | "cost" | "sku";
+
+function isVariantEditField(columnId: string): columnId is VariantEditField {
+  return (
+    columnId === "price" ||
+    columnId === "stock" ||
+    columnId === "cost" ||
+    columnId === "sku"
+  );
+}
+
+const VARIANT_FIELD_LABEL: Record<VariantEditField, string> = {
+  price: "Price",
+  stock: "Stock",
+  cost: "Cost",
+  sku: "SKU",
+};
+
+interface VariantSummary {
+  id: number;
+  label: string;
+  price: number;
+  stock: number;
+  cost: number | null;
+  sku?: string | null;
+}
+
+/** One label-wise input per variant for the price/stock/cost column edited. */
+function VariantEditCell<TData>({ ...props }: DataGridCellProps<TData>) {
+  const { cell, columnId, tableMeta, isEditing } = props;
+  const { onSaveVariants } = React.useContext(GridRowContext);
+  const row = cell.row.original as {
+    id: number;
+    name: string;
+    priceRange?: string | null;
+    costRange?: string | null;
+    stock?: number;
+    sku?: string | null;
+    variants?: VariantSummary[];
+  };
+  const variants = row.variants ?? [];
+  const field = isVariantEditField(columnId) ? columnId : "price";
+
+  const displayValue =
+    field === "price"
+      ? (row.priceRange ?? "—")
+      : field === "cost"
+        ? (row.costRange ?? "—")
+        : field === "sku"
+          ? (row.sku ?? "—")
+          : row.stock != null
+            ? row.stock.toLocaleString()
+            : "—";
+
+  const close = React.useCallback(() => tableMeta?.onCellEditingStop?.(), [tableMeta]);
+
+  return (
+    <>
+      <DataGridCellWrapper {...props}>
+        <span className="text-[13px] text-muted-foreground truncate block">
+          {displayValue}
+        </span>
+      </DataGridCellWrapper>
+      {isEditing && (
+        <VariantEditor
+          field={field}
+          variants={variants}
+          name={row.name}
+          productId={row.id}
+          onSaveVariants={onSaveVariants}
+          onClose={close}
+        />
+      )}
+    </>
+  );
+}
+
+function VariantEditor({
+  field,
+  variants,
+  name,
+  productId,
+  onSaveVariants,
+  onClose,
+}: {
+  field: VariantEditField;
+  variants: VariantSummary[];
+  name: string;
+  productId: number;
+  onSaveVariants?: GridRowContextValue["onSaveVariants"];
+  onClose: () => void;
+}) {
+  // Mounted fresh per popup, so the initializer carries the row's current values.
+  const [values, setValues] = React.useState<Record<string, string>>(() => {
+    const init: Record<string, string> = {};
+    for (const v of variants) {
+      init[String(v.id)] = field === "sku" ? (v.sku ?? "") : v[field] == null ? "" : String(v[field]);
+    }
+    return init;
+  });
+  const [saving, setSaving] = React.useState(false);
+  const [bulkValue, setBulkValue] = React.useState("");
+  const isStock = field === "stock";
+  const isNumber = field !== "sku";
+
+  const computeUpdate = (v: VariantSummary, raw: string): VariantCellUpdate | null | undefined => {
+    const upd: VariantCellUpdate = { id: v.id };
+    if (field === "sku") {
+      const next = raw.trim() || null;
+      if (next === (v.sku ?? null)) return null;
+      upd.sku = next;
+      return upd;
+    }
+    const current = v[field] as number | null;
+    if (raw === "") {
+      if (current == null) return null;
+      if (isStock) upd.stock = 0;
+      else if (field === "price") upd.price = null;
+      else upd.cost = null;
+      return upd;
+    }
+    const next = Number(raw);
+    if (!Number.isFinite(next) || next < 0) {
+      toast.error(`"${v.label || `Variant #${v.id}`}" has an invalid ${field}.`);
+      return undefined;
+    }
+    if (next === current) return null;
+    if (isStock) upd.stock = next;
+    else if (field === "price") upd.price = next;
+    else upd.cost = next;
+    return upd;
+  };
+
+  const save = async () => {
+    const updates: VariantCellUpdate[] = [];
+    for (const v of variants) {
+      const upd = computeUpdate(v, (values[String(v.id)] ?? "").trim());
+      if (upd === undefined) return; // invalid number → keep popup open
+      if (upd) updates.push(upd);
+    }
+    if (!onSaveVariants) {
+      onClose();
+      return;
+    }
+    if (updates.length === 0) {
+      toast.success("No changes");
+      onClose();
+      return;
+    }
+    setSaving(true);
+    const res = await onSaveVariants(productId, updates);
+    setSaving(false);
+    if (res?.error) {
+      toast.error(res.error);
+      return;
+    }
+    toast.success(`Updated ${updates.length} variant${updates.length === 1 ? "" : "s"}`);
+    onClose();
+  };
+
+  const applyToAll = () => {
+    setValues((s) => {
+      const next = { ...s };
+      for (const v of variants) next[String(v.id)] = bulkValue;
+      return next;
+    });
+  };
+
+  return (
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onClose();
+      }}
+    >
+      <DialogContent data-grid-cell-editor="" className="gap-4 sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle className="text-base">
+            {VARIANT_FIELD_LABEL[field]} — {name}
+          </DialogTitle>
+          <DialogDescription>
+            Set the {field === "sku" ? "SKU" : field} per variant. An empty box clears it.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="flex items-center gap-2 rounded-lg border border-dashed border-border bg-muted/20 px-3 py-2">
+          <input
+            type={isNumber ? "number" : "text"}
+            min={0}
+            step={isStock ? 1 : 0.01}
+            value={bulkValue}
+            onChange={(e) => setBulkValue(e.target.value)}
+            placeholder={`Apply same ${field} to all…`}
+            className="h-8 min-w-0 flex-1 rounded-md border border-border bg-background px-2 text-sm outline-none focus:border-primary"
+          />
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={applyToAll}
+            className="shrink-0"
+          >
+            Apply to all
+          </Button>
+        </div>
+        <div className="grid max-h-[55vh] gap-1.5 overflow-y-auto pr-1">
+          {variants.map((v) => (
+            <label
+              key={v.id}
+              className="flex items-center justify-between gap-3 rounded-lg border border-border px-3 py-2"
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] font-medium">
+                  {v.label || `Variant #${v.id}`}
+                </span>
+                {field !== "sku" && v.sku ? (
+                  <span className="block truncate text-[11px] text-muted-foreground tabular-nums">
+                    SKU: {v.sku}
+                  </span>
+                ) : null}
+              </span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                {field === "price" && (
+                  <span className="text-xs text-muted-foreground">Rs</span>
+                )}
+                <input
+                  type={isNumber ? "number" : "text"}
+                  min={0}
+                  step={isStock ? 1 : 0.01}
+                  value={values[String(v.id)] ?? ""}
+                  onChange={(e) =>
+                    setValues((s) => ({ ...s, [String(v.id)]: e.target.value }))
+                  }
+                  placeholder={field === "sku" ? "SKU" : undefined}
+                  className="h-8 w-28 rounded-md border border-border bg-background px-2 text-sm tabular-nums outline-none focus:border-primary"
+                />
+              </div>
+            </label>
+          ))}
+        </div>
+        <DialogFooter>
+          <Button variant="outline" size="sm" onClick={onClose} disabled={saving}>
+            Cancel
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => void save()}
+            disabled={saving}
+            className="gap-1.5"
+          >
+            {saving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+            {saving ? "Saving…" : "Save"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function VariantAwareNumberCell<TData>(props: DataGridCellProps<TData>) {
-  if (isVariantRow(props)) return <ReadOnlyNumberCell {...props} />;
+  if (isVariantRow(props)) return <VariantEditCell {...props} />;
   return <NumberCell {...props} />;
 }
 
 export function VariantAwareTextCell<TData>(props: DataGridCellProps<TData>) {
-  if (isVariantRow(props)) return <ReadOnlyTextCell {...props} />;
+  if (isVariantRow(props)) return <VariantEditCell {...props} />;
   return <ShortTextCell {...props} />;
 }
 
 export function VariantAwarePriceCell<TData>(props: DataGridCellProps<TData>) {
-  if (isVariantRow(props)) {
-    const { priceRange } = props.cell.row.original as { priceRange?: string | null };
-    return (
-      <StaticWrapper {...props}>
-        <span className="text-[13px] text-muted-foreground truncate block">
-          {priceRange ?? "—"}
-        </span>
-      </StaticWrapper>
-    );
-  }
+  if (isVariantRow(props)) return <VariantEditCell {...props} />;
   return <NumberCell {...props} />;
 }
 

@@ -7,12 +7,13 @@ import { MessageSquare, Star, Tags } from "lucide-react";
 
 export default function AdminPlaygroundPage() {
   return (
-    <div className="px-6 py-8 md:px-10 md:py-10 max-w-7xl mx-auto space-y-8">
+    <div className="flex min-h-dvh flex-col">
       <AdminPageHeader
         title="Playground"
         subtitle="Test external integrations without touching production data."
       />
 
+      <div className="px-6 py-8 md:px-8 space-y-8">
       <section>
         <SectionHeading
           title="WhatsApp — new product ask (live)"
@@ -39,6 +40,7 @@ export default function AdminPlaygroundPage() {
         />
         <CategoryAttributesExplorer />
       </section>
+      </div>
     </div>
   );
 }

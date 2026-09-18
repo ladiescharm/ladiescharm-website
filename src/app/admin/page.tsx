@@ -13,7 +13,7 @@ export default async function AdminDashboardPage() {
   const growthPositive = (data.revenueGrowth ?? 0) >= 0;
 
   return (
-    <div className="px-6 py-8 md:px-10 md:py-10 max-w-7xl mx-auto space-y-8">
+    <div className="flex min-h-dvh flex-col">
 
       {/* ── Headline KPIs ─────────────────────────────────────────────────── */}
       <AdminPageHeader
@@ -21,6 +21,7 @@ export default async function AdminDashboardPage() {
         subtitle={new Date().toLocaleDateString("en-PK", { weekday: "long", year: "numeric", month: "long", day: "numeric" })}
       />
 
+      <div className="px-6 py-8 md:px-8 space-y-8">
       <div className="grid grid-cols-2 md:grid-cols-4 gap-x-10 gap-y-8">
         {/* Total Revenue */}
         <div>
@@ -98,6 +99,7 @@ export default async function AdminDashboardPage() {
             <p className="text-xs text-muted-foreground mt-0.5">Stock</p>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

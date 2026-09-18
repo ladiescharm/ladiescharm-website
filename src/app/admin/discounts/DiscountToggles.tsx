@@ -644,7 +644,7 @@ function ReferralCouponDialog({
             Referral Link
           </DialogTitle>
           <DialogDescription>
-            Pick what discount is shown when someone visits <code className="text-xs">/?r=c</code> — share this link on social media or messages.
+            Choose the discount shown when someone visits <code className="text-xs">/?r=c</code>. Share this link on social media or in messages, or print its QR code on a card.
           </DialogDescription>
         </DialogHeader>
 

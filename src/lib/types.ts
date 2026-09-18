@@ -92,7 +92,7 @@ export interface Product {
   inStock: boolean; // Based on variants stock > 0
   stockQuantity: number; // Sum of variants stock
   sku: string; // Base SKU or first variant SKU
-  salesCount: number; // Persisted products.sales_count (number of units sold)
+  salesCount: number; // Display total = products.sales_count (web orders) + daraz_sales_count (imported) + fake_sales_count (boost) — number of units sold
   tags: string[];
   dimensions_at_variant_level?: boolean;
   customizations: CustomizationOption[];

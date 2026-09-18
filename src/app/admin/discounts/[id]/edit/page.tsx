@@ -29,8 +29,10 @@ export default async function EditDiscountCodePage({
   };
 
   return (
-    <div className="p-8 max-w-3xl mx-auto">
-      <DiscountFormShared existingDiscount={existingDiscount} />
+    <div className="flex min-h-dvh flex-col">
+      <div className="px-6 py-8 md:px-8">
+        <DiscountFormShared existingDiscount={existingDiscount} />
+      </div>
     </div>
   );
 }

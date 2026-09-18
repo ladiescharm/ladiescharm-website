@@ -20,7 +20,7 @@ export default async function EditCategoryPage({
 
   if (error || !category) {
     return (
-      <div className="mx-auto max-w-3xl px-6 py-10">
+      <div className="px-6 py-8 md:px-8">
         <div className="text-destructive">Error: {error ?? "Category not found"}</div>
       </div>
     );
@@ -32,11 +32,13 @@ export default async function EditCategoryPage({
   const parentCategories = categories.filter((c) => c.id !== category.id);
 
   return (
-    <div className="mx-auto max-w-3xl px-6 py-10">
-      <CategoryForm
-        parentCategories={parentCategories}
-        existingCategory={category}
-      />
+    <div className="flex min-h-dvh flex-col">
+      <div className="px-6 py-8 md:px-8">
+        <CategoryForm
+          parentCategories={parentCategories}
+          existingCategory={category}
+        />
+      </div>
     </div>
   );
 }

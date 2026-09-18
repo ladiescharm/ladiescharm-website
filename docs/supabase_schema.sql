@@ -44,6 +44,52 @@ begin
 end;
 $$ language plpgsql;
 
+-- One-shot recompute of products.sales_count from DELIVERED web orders,
+-- resetting every product to its derived value (0 for products with no
+-- delivered sales). Returns the number of products updated. Called by the
+-- admin "Recalculate Product Sales" action (service_role).
+create or replace function public.recalculate_product_sales()
+returns integer
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  touched integer;
+  untouched integer;
+begin
+  update products p
+  set sales_count = coalesce(sold.units, 0)
+  from (
+    select oi.product_id, sum(oi.quantity)::int as units
+    from order_items oi
+    join orders o on o.id = oi.order_id
+    where o.status = 'delivered'
+    group by oi.product_id
+  ) sold
+  where p.id = sold.product_id;
+
+  get diagnostics touched = row_count;
+
+  update products p
+  set sales_count = 0
+  where not exists (
+    select 1
+    from order_items oi
+    join orders o on o.id = oi.order_id
+    where o.status = 'delivered'
+      and oi.product_id = p.id
+  );
+
+  get diagnostics untouched = row_count;
+
+  return touched + untouched;
+end
+$$;
+
+revoke all on function public.recalculate_product_sales() from public;
+grant execute on function public.recalculate_product_sales() to service_role;
+
 -- --------------------------------------------------------
 -- ADDRESS BOOK
 -- Saved addresses for registered users
@@ -106,6 +152,8 @@ create table public.products (
   dimensions_at_variant_level boolean not null default false,
   hidden boolean not null default false,
   sales_count integer not null default 0,
+  daraz_sales_count integer not null default 0,
+  fake_sales_count integer not null default 0,
   tags text[] null,
   daraz_id integer null,
   constraint products_pkey primary key (id),
