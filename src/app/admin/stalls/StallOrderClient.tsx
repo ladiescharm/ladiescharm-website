@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useRef, useId } from "react";
 import type { ManualOrderRow } from "@/lib/types";
-import { createStallOrder, StallOrderItemInput } from "./actions";
+import { createStallOrder, getStallEmailPref, setStallEmailPref, StallOrderItemInput } from "./actions";
 import { toast } from "sonner";
 import {
   Store,
@@ -54,14 +54,12 @@ export function StallOrderClient() {
   const [deliveryPaidByCustomer, setDeliveryPaidByCustomer] = useState(true);
   const [deliveryCharges, setDeliveryCharges] = useState("200");
   const [discountPercent, setDiscountPercent] = useState("0");
-  // Saved email preference — loaded once, lazily, no effect needed.
-  const [sendEmail, setSendEmail] = useState(() => {
-    try {
-      return localStorage.getItem("stall_order_send_email_pref") === "true";
-    } catch {
-      return false;
-    }
-  });
+  const [sendEmail, setSendEmail] = useState(false);
+
+  // Load email preference from store_settings on mount
+  useEffect(() => {
+    getStallEmailPref().then(setSendEmail).catch(() => {});
+  }, []);
 
   const [includeGift, setIncludeGift] = useState(false);
   const [giftItemName, setGiftItemName] = useState("");
@@ -84,11 +82,7 @@ export function StallOrderClient() {
   // Save email preference when changed
   const handleSendEmailChange = (checked: boolean) => {
     setSendEmail(checked);
-    try {
-      localStorage.setItem("stall_order_send_email_pref", String(checked));
-    } catch {
-      // ignore
-    }
+    setStallEmailPref(checked).catch(() => {});
   };
 
   // Helper to ensure inputRefs array length matches items length

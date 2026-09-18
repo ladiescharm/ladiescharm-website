@@ -4,6 +4,33 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "@/app/admin/actions";
 import { sendOrderConfirmationEmail } from "@/lib/email/send";
 
+// ── Stall email preference (persisted in store_settings) ───────────────────
+
+const STALL_EMAIL_KEY = "stall_order_send_email_pref";
+
+export async function getStallEmailPref(): Promise<boolean> {
+  const admin = createAdminClient();
+  try {
+    const { data } = await admin
+      .from("store_settings")
+      .select("value")
+      .eq("key", STALL_EMAIL_KEY)
+      .single();
+    return data?.value === "true";
+  } catch {
+    return false;
+  }
+}
+
+export async function setStallEmailPref(enabled: boolean) {
+  const admin = createAdminClient();
+  await admin.from("store_settings").upsert({
+    key: STALL_EMAIL_KEY,
+    value: String(enabled),
+    updated_at: new Date().toISOString(),
+  });
+}
+
 export interface StallOrderItemInput {
   name: string;
   price: number;
