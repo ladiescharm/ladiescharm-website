@@ -1,5 +1,6 @@
 "use client";
-import { formatPrice, isNewArrival, applyPercentage } from "@/lib/utils";
+import { formatPrice, isNewArrival, formatCompactCount } from "@/lib/utils";
+import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
 import { cn } from "@/lib/utils";
 import { resolveColorName, toPastel } from "@/lib/colors";
 import { getProxiedImageUrl } from "@/lib/image-loader";
@@ -208,11 +209,12 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   // stock changes, e.g. after switching variants).
   const effectiveQuantity = currentStock > 0 ? Math.min(quantity, currentStock) : quantity;
 
-  const hasSale = (salePercent ?? 0) > 0;
-  const discountPercent = hasSale ? Math.round(salePercent!) : 0;
-  const displayPrice = hasSale
-    ? applyPercentage(currentPrice, -discountPercent, true)
-    : currentPrice;
+  // Same charm-rounded sale price the cards, cart, checkout and server use.
+  const salePriceForCurrent =
+    (salePercent ?? 0) > 0 ? getSaleUnitPrice(currentPrice, salePercent!) : currentPrice;
+  const hasSale = salePriceForCurrent < currentPrice;
+  const discountPercent = hasSale ? formatSalePercent(salePercent!) : "";
+  const displayPrice = hasSale ? salePriceForCurrent : currentPrice;
 
   // Dimensions/weight: prefer the active variant's own numbers when the product
   // is flagged as having variant-level dimensions and a variant is selected.
@@ -873,7 +875,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
               {product.salesCount > 0 && (
                 <p className="mt-2 text-xs text-muted-foreground">
-                  {product.salesCount} sold
+                  {formatCompactCount(product.salesCount)} sold
                 </p>
               )}
 

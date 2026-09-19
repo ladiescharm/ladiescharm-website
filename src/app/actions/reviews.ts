@@ -4,6 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { mapWithConcurrency } from "@/lib/concurrency";
 
 const MAX_IMAGES = 4;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024; // 5MB per photo
@@ -135,10 +136,10 @@ export async function submitReview(formData: FormData) {
   // every other upload in this app (see admin's uploadImage action).
   if (images.length > 0) {
     const admin = createAdminClient();
-    const imageRows: { review_id: number; image_url: string; sort_order: number }[] = [];
 
-    for (let i = 0; i < images.length; i++) {
-      const file = images[i];
+    // Uploads are independent I/O — run them with bounded concurrency instead
+    // of one-by-one. Results keep input order so sort_order stays stable.
+    const uploaded = await mapWithConcurrency(images, 4, async (file, i) => {
       const ext = file.name.split(".").pop() || "jpg";
       const fileName = `${Math.random().toString(36).substring(2, 15)}.${ext}`;
       const filePath = `reviews/${review.id}/${fileName}`;
@@ -146,11 +147,14 @@ export async function submitReview(formData: FormData) {
       const { error: uploadError } = await admin.storage.from("images").upload(filePath, file);
       if (uploadError) {
         console.error("Review image upload error:", uploadError);
-        continue;
+        return null;
       }
       const { data: publicUrl } = admin.storage.from("images").getPublicUrl(filePath);
-      imageRows.push({ review_id: review.id, image_url: publicUrl.publicUrl, sort_order: i });
-    }
+      return { review_id: review.id, image_url: publicUrl.publicUrl, sort_order: i };
+    });
+    const imageRows = uploaded.filter(
+      (row): row is { review_id: number; image_url: string; sort_order: number } => row != null
+    );
 
     if (imageRows.length > 0) {
       const { error: imagesError } = await admin.from("review_images").insert(imageRows);

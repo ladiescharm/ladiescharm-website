@@ -6,6 +6,7 @@ import { adjustStockForOrderItems } from '@/lib/stock';
 import { createPostExOrder } from '@/lib/postex';
 import { sendOrderConfirmationEmail, sendNewOrderAdminAlert } from '@/lib/email/send';
 import { SITE_URL } from '@/lib/utils';
+import { getStoreSaleTotals } from '@/lib/item-pricing';
 
 interface CartVariant {
   id: number;
@@ -27,6 +28,14 @@ interface CartItem {
   customizations?: unknown;
 }
 
+/** Full (pre-sale) unit price of a cart line — the same source the order_items rows use. */
+function unitPriceOf(item: CartItem): number {
+  const variant = item.variantId
+    ? item.product.variants?.find((v: CartVariant) => v.id === item.variantId)
+    : null;
+  return variant ? variant.price : item.product.price;
+}
+
 /**
  * Checks that every order item still has enough stock to fulfill the order.
  * Returns the offending item name + requested/available qty, or null if OK.
@@ -35,14 +44,26 @@ async function checkStockSufficiency(
   admin: ReturnType<typeof createAdminClient>,
   items: { product_id: number; variant_id: number | null; quantity: number }[]
 ): Promise<{ product_id: number; variant_id: number | null; quantity: number } | null> {
+  const variantIds = [...new Set(items.filter((it) => it.variant_id).map((it) => it.variant_id as number))];
+  const productIds = [...new Set(items.filter((it) => !it.variant_id).map((it) => it.product_id))];
+
+  const [variantRes, productRes] = await Promise.all([
+    variantIds.length
+      ? admin.from('product_variants').select('id, stock').in('id', variantIds)
+      : Promise.resolve({ data: [] as { id: number; stock: number | null }[], error: null }),
+    productIds.length
+      ? admin.from('products').select('id, stock').in('id', productIds)
+      : Promise.resolve({ data: [] as { id: number; stock: number | null }[], error: null }),
+  ]);
+
+  const variantStock = new Map((variantRes.data ?? []).map((r) => [r.id, r.stock]));
+  const productStock = new Map((productRes.data ?? []).map((r) => [r.id, r.stock]));
+
   for (const it of items) {
-    const table = it.variant_id ? 'product_variants' : 'products';
-    const { data } = await admin
-      .from(table)
-      .select('stock')
-      .eq('id', it.variant_id ?? it.product_id)
-      .single();
-    if (!data || (data.stock as number) < it.quantity) {
+    const stock = it.variant_id
+      ? variantStock.get(it.variant_id)
+      : productStock.get(it.product_id);
+    if (stock == null || stock < it.quantity) {
       return it;
     }
   }
@@ -117,7 +138,16 @@ export async function POST(req: NextRequest) {
     } else if (clientStoreSaleDiscount > 0) {
       const storeSale = await getLiveStoreSale();
       if (storeSale) {
-        discountAmount = Math.round((subtotal * storeSale.discountPercent) / 100);
+        // Same per-unit charm-rounded pricing the shelf, cart and checkout
+        // page use (getStoreSaleTotals), so the charge equals what was shown.
+        const saleTotals = getStoreSaleTotals(
+          (items as CartItem[]).map((it) => ({
+            unitPrice: unitPriceOf(it),
+            quantity: it.quantity,
+          })),
+          storeSale.discountPercent
+        );
+        discountAmount = saleTotals.discount;
         discountLabel = storeSale.name;
       }
     }
@@ -189,9 +219,7 @@ export async function POST(req: NextRequest) {
         ? item.product.variants?.find((v: CartVariant) => v.id === item.variantId)
         : null;
 
-      const unitPrice = variant
-        ? variant.price
-        : item.product.price;
+      const unitPrice = unitPriceOf(item);
 
       return {
         order_id: orderData.id,

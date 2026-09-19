@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { adjustStockForOrderItems } from "@/lib/stock";
+import { mapWithConcurrency } from "@/lib/concurrency";
 import type { DarazChannel } from "@/lib/types";
 import { sendOrderDeliveredEmail, sendOrderShippedEmail } from "@/lib/email/send";
 import {
@@ -1168,24 +1169,34 @@ export async function boostProductSales(params: BoostParams): Promise<BoostSales
   const sortedReal = [...realSales].sort((a, b) => a - b);
 
   const result: BoostSalesResult = { imported: 0, errors: [], totalFake: 0, avgFake: 0, seed, pattern: params.pattern };
-  for (let i = 0; i < (products ?? []).length; i++) {
-    const p = (products ?? [])[i];
-    const fake = computeBoost({
+
+  // computeBoost consumes `random` in order, so compute every value first,
+  // then apply the updates with bounded concurrency.
+  const boosted = (products ?? []).map((p, i) => ({
+    id: p.id,
+    fake: computeBoost({
       realSales: realSales[i],
       rank01: rankPercentile(realSales[i], sortedReal),
       params,
       random,
-    });
+    }),
+  }));
+
+  const errors = await mapWithConcurrency(boosted, 8, async ({ id, fake }) => {
     const { error: upErr } = await admin
       .from("products")
       .update({ fake_sales_count: fake })
-      .eq("id", p.id);
-    if (upErr) result.errors.push(`Failed for product id=${p.id}: ${upErr.message}`);
+      .eq("id", id);
+    return upErr ? `Failed for product id=${id}: ${upErr.message}` : null;
+  });
+
+  boosted.forEach(({ fake }, i) => {
+    if (errors[i]) result.errors.push(errors[i]!);
     else {
       result.imported++;
       result.totalFake += fake;
     }
-  }
+  });
 
   result.avgFake = result.imported > 0 ? Math.round(result.totalFake / result.imported) : 0;
   revalidatePath("/admin/products");
@@ -1202,10 +1213,16 @@ export async function resetFakeSales(): Promise<SalesImportResult> {
   const { data: products } = await admin.from("products").select("id");
 
   const result: SalesImportResult = { imported: 0, unmatched: 0, errors: [] };
-  for (const p of products ?? []) {
-    const { error: upErr } = await admin.from("products").update({ fake_sales_count: 0 }).eq("id", p.id);
-    if (upErr) result.errors.push(`Failed for product id=${p.id}: ${upErr.message}`);
-    else result.imported++;
+
+  const ids = (products ?? []).map((p) => p.id);
+  if (ids.length > 0) {
+    const { data: updated, error: upErr } = await admin
+      .from("products")
+      .update({ fake_sales_count: 0 })
+      .in("id", ids)
+      .select("id");
+    if (upErr) result.errors.push(upErr.message);
+    else result.imported = updated?.length ?? 0;
   }
 
   revalidatePath("/admin/products");

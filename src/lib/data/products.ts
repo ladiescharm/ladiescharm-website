@@ -338,13 +338,15 @@ export async function getProductBySlug(slug: string): Promise<Product | undefine
   return data ? mapProduct(data as unknown as DbProduct) : undefined;
 }
 
-export async function getProductsByCategory(categoryId: number): Promise<Product[]> {
+export async function getProductsByCategory(categoryId: number | number[]): Promise<Product[]> {
+  const ids = Array.isArray(categoryId) ? categoryId : [categoryId];
+  if (!ids.length) return [];
   const supabase = await getClient();
   const { data, error } = await supabase
     .from("products")
     .select(PRODUCT_SELECT)
     .eq("hidden", false)
-    .eq("category_id", categoryId);
+    .in("category_id", ids);
 
   if (error) { console.error("getProductsByCategory:", error.message); return []; }
   return (data as unknown as DbProduct[]).map(mapProduct);

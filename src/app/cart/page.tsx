@@ -1,10 +1,11 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { formatPrice } from "@/lib/utils";
 import Link from "next/link";
 import { ProductRow } from "@/components/ui/ProductRow";
-import { getItemPricing } from "@/lib/item-pricing";
+import { getItemPricing, getStoreSaleTotals } from "@/lib/item-pricing";
+import { getLiveStoreSale } from "@/app/actions/coupons";
 import { useCart } from "@/components/cart/CartProvider";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Separator } from "@/components/ui/separator";
@@ -15,6 +16,23 @@ export default function CartPage() {
   const [selectedItemIds, setSelectedItemIds] = useState<Set<string>>(
     () => new Set(items.map((i) => i.cartItemId))
   );
+  const [storeSale, setStoreSale] = useState<{
+    name: string;
+    discountPercent: number;
+    endsAt: string;
+  } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    getLiveStoreSale()
+      .then((ss) => {
+        if (!cancelled) setStoreSale(ss);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const toggleItemSelected = (cartItemId: string) => {
     setSelectedItemIds((prev) => {
@@ -26,10 +44,23 @@ export default function CartPage() {
   };
 
   const selectedItems = items.filter((i) => selectedItemIds.has(i.cartItemId));
-  const selectedSubtotal = selectedItems.reduce(
-    (sum, item) => sum + getItemPricing(item).effectivePrice * item.quantity,
-    0
+  const salePercent = storeSale?.discountPercent ?? 0;
+  const allTotals = getStoreSaleTotals(
+    items.map((item) => ({
+      unitPrice: getItemPricing(item).effectivePrice,
+      quantity: item.quantity,
+    })),
+    salePercent
   );
+  const selectedTotals = getStoreSaleTotals(
+    selectedItems.map((item) => ({
+      unitPrice: getItemPricing(item).effectivePrice,
+      quantity: item.quantity,
+    })),
+    salePercent
+  );
+  const { subtotal: selectedSubtotal, discount: storeSaleDiscount, total: cartTotal } =
+    selectedTotals;
   const checkoutQuery = new URLSearchParams(
     selectedItems.map((i) => i.cartItemId).map((id) => ["items", id])
   ).toString();
@@ -120,7 +151,7 @@ export default function CartPage() {
         <div className="grid lg:grid-cols-3 gap-8">
           {/* Cart Items */}
           <div className="lg:col-span-2 space-y-4 min-w-0">
-            {items.map((item) => {
+            {items.map((item, index) => {
               const maxStock =
                 item.variantId !== null
                   ? item.product.variants.find((v) => v.id === item.variantId)
@@ -131,6 +162,7 @@ export default function CartPage() {
                 <ProductRow
                   key={item.cartItemId}
                   item={item}
+                  salePrice={allTotals.lines[index]?.discountedUnit}
                   muted={!selectedItemIds.has(item.cartItemId)}
                   selected={selectedItemIds.has(item.cartItemId)}
                   onSelectedChange={() => toggleItemSelected(item.cartItemId)}
@@ -169,6 +201,12 @@ export default function CartPage() {
                   <span className="text-muted-foreground">Subtotal</span>
                   <span className="font-medium">{formatPrice(selectedSubtotal)}</span>
                 </div>
+                {storeSaleDiscount > 0 && (
+                  <div className="flex justify-between text-primary">
+                    <span>{storeSale?.name ?? "Sale"} ({storeSale?.discountPercent}% off)</span>
+                    <span className="font-medium">-{formatPrice(storeSaleDiscount)}</span>
+                  </div>
+                )}
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Shipping</span>
                   <span className="text-xs text-muted-foreground">
@@ -178,7 +216,7 @@ export default function CartPage() {
                 <Separator />
                 <div className="flex justify-between text-base font-bold">
                   <span>Sub Total</span>
-                  <span className="text-primary">{formatPrice(selectedSubtotal)}</span>
+                  <span className="text-primary">{formatPrice(cartTotal)}</span>
                 </div>
               </div>
               {selectedItems.length === 0 && (

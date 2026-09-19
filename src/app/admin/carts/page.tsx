@@ -4,6 +4,8 @@ import { AdminPageHeader } from "@/components/admin/page-header";
 import { getAdminCarts, type AdminCart, type AdminCartItem } from "./actions";
 import { EmptyCartButton } from "./EmptyCartButton";
 import { formatPrice } from "@/lib/utils";
+import { getStoreSaleTotals } from "@/lib/item-pricing";
+import { getLiveStoreSale } from "@/app/actions/coupons";
 
 function itemUnitPrice(item: AdminCartItem) {
   const variant = item.product_variants;
@@ -19,11 +21,26 @@ export default async function AdminCartsPage() {
     return <div className="px-10 py-10 text-destructive text-sm">Error loading carts: {error}</div>;
   }
 
+  const storeSale = await getLiveStoreSale();
+  const salePercent = storeSale?.discountPercent ?? 0;
+
   const cartsWithTotals = carts.map((cart: AdminCart) => {
     const items = cart.cart_items ?? [];
     const itemCount = items.reduce((sum: number, item: AdminCartItem) => sum + item.quantity, 0);
-    const subtotal = items.reduce((sum: number, item: AdminCartItem) => sum + itemUnitPrice(item) * item.quantity, 0);
-    return { ...cart, items, itemCount, subtotal };
+    const totals = getStoreSaleTotals(
+      items.map((item) => ({ unitPrice: itemUnitPrice(item), quantity: item.quantity })),
+      salePercent
+    );
+    return {
+      ...cart,
+      items,
+      itemCount,
+      subtotal: totals.subtotal,
+      discount: totals.discount,
+      total: totals.total,
+      saleUnitByIndex: totals.lines.map((l) => l.discountedUnit),
+      saleTotalByIndex: totals.lines.map((l) => l.discountedTotal),
+    };
   });
 
   // Empty carts (everything added then removed) aren't interesting to
@@ -32,7 +49,7 @@ export default async function AdminCartsPage() {
   const nonEmptyCarts = cartsWithTotals.filter((c) => c.itemCount > 0);
   const guestCartCount = nonEmptyCarts.filter((c) => c.owner?.isAnonymous).length;
   const registeredCartCount = nonEmptyCarts.length - guestCartCount;
-  const totalCartValue = nonEmptyCarts.reduce((sum: number, c) => sum + c.subtotal, 0);
+  const totalCartValue = nonEmptyCarts.reduce((sum: number, c) => sum + c.total, 0);
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -102,19 +119,31 @@ export default async function AdminCartsPage() {
                       minute: "2-digit",
                     })}
                   </span>
-                  <p className="text-sm font-semibold text-foreground tabular-nums">{formatPrice(cart.subtotal)}</p>
+                  <div className="text-right">
+                    <p className="text-sm font-semibold text-foreground tabular-nums">{formatPrice(cart.total)}</p>
+                    {cart.discount > 0 && (
+                      <p className="text-[11px] text-muted-foreground tabular-nums">
+                        <span className="line-through">{formatPrice(cart.subtotal)}</span>{" "}
+                        <span className="text-primary">-{formatPrice(cart.discount)}</span>
+                      </p>
+                    )}
+                  </div>
                   <EmptyCartButton cartId={cart.id} />
                 </div>
               </div>
 
               {/* ── Items ──────────────────────────────────────────────── */}
               <div className="border-t border-border p-4 sm:p-5 space-y-2">
-                {cart.items.map((item) => {
+                {cart.items.map((item, index) => {
                   const variantImages = item.product_variants?.variant_images
                     ?.slice()
                     ?.sort((a, b) => ((a.sort_order ?? 0) - (b.sort_order ?? 0)))
                     ?.map((vi) => vi.image_url);
                   const imgUrl = (variantImages && variantImages[0]) || item.products?.product_images?.[0]?.image_url;
+                  const unit = itemUnitPrice(item);
+                  const saleUnit = cart.saleUnitByIndex[index];
+                  const saleTotal = cart.saleTotalByIndex[index];
+                  const discounted = saleUnit != null && saleUnit < unit;
                   return (
                     <ProductRow
                       key={item.id}
@@ -126,9 +155,16 @@ export default async function AdminCartsPage() {
                       actions={
                         <div className="text-right shrink-0">
                           <p className="font-medium text-foreground">
-                            {formatPrice(itemUnitPrice(item))} × {item.quantity}
+                            {formatPrice(discounted ? saleUnit : unit)} × {item.quantity}
+                            {discounted && (
+                              <span className="ml-1 text-[11px] text-muted-foreground line-through">
+                                {formatPrice(unit)}
+                              </span>
+                            )}
                           </p>
-                          <p className="text-muted-foreground font-mono">{formatPrice(itemUnitPrice(item) * item.quantity)}</p>
+                          <p className="text-muted-foreground font-mono">
+                            {formatPrice(discounted ? saleTotal : unit * item.quantity)}
+                          </p>
                         </div>
                       }
                     >

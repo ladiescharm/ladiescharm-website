@@ -2,6 +2,7 @@
 
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "../actions";
+import { getAuthUsersByIds } from "@/lib/admin-users";
 import { guardAdminApproveReview, guardAdminRejectReview, InvalidTransitionError } from "@/lib/order-state-machine";
 
 import type { ReviewStatus } from "@/lib/order-state-machine";
@@ -54,25 +55,30 @@ export async function getAdminReviews(status: ReviewStatus | "all" = "pending", 
   if (error) return { error: error.message, reviews: [] };
 
   // Resolve reviewer identity: daraz reviews use buyer_name,
-  // website reviews resolve email via Admin Auth API.
-  const reviewsWithAuthors = await Promise.all(
-    (data ?? []).map(async review => {
-      if (review.source === "daraz") {
-        return {
-          ...review,
-          reviewer: { email: review.buyer_name ?? "Daraz Buyer" },
-        };
-      }
-      if (!review.auth_user_id) {
-        return { ...review, reviewer: { email: "Unknown" } };
-      }
-      const { data: userData } = await admin.auth.admin.getUserById(review.auth_user_id);
+  // website reviews resolve email via one Admin Auth lookup for all ids.
+  const userIds = [
+    ...new Set(
+      (data ?? [])
+        .filter((r) => r.source !== "daraz")
+        .map((r) => r.auth_user_id)
+        .filter((id): id is string => Boolean(id))
+    ),
+  ];
+  const emailsById = await getAuthUsersByIds(admin, userIds);
+
+  const reviewsWithAuthors = (data ?? []).map((review) => {
+    if (review.source === "daraz") {
       return {
         ...review,
-        reviewer: userData?.user ? { email: userData.user.email ?? null } : null,
+        reviewer: { email: review.buyer_name ?? "Daraz Buyer" },
       };
-    })
-  );
+    }
+    if (!review.auth_user_id) {
+      return { ...review, reviewer: { email: "Unknown" } };
+    }
+    const user = emailsById.get(review.auth_user_id);
+    return { ...review, reviewer: user === undefined ? null : { email: user.email } };
+  });
 
   return { reviews: reviewsWithAuthors as unknown as AdminReview[] };
 }
@@ -151,6 +157,35 @@ export async function importDarazReviews(rows: DarazReviewRow[]): Promise<Import
 
   const result: ImportResult = { imported: 0, skipped: 0, unmatched: 0, errors: [] };
 
+  // Natural key for order-less rows: (product, buyer[, comment]). Rows with a
+  // daraz_order_id are covered by the DB partial unique index instead.
+  const orderlessKey = (productId: number, buyerName: string, comment: string | null) =>
+    comment ? `${productId}\u0000${buyerName}\u0000${comment}` : `${productId}\u0000${buyerName}`;
+
+  // Pre-load the existing natural keys for every order-less row in one query
+  // rather than one lookup per row.
+  const orderlessProductIds = [
+    ...new Set(
+      rows
+        .filter((r) => !String(r.orderId ?? ""))
+        .map((r) => productIdByDaraz.get(Number(r.productId)))
+        .filter((id): id is number => Boolean(id))
+    ),
+  ];
+  const seenOrderlessKeys = new Set<string>();
+  if (orderlessProductIds.length > 0) {
+    const { data: existingRows } = await admin
+      .from("product_reviews")
+      .select("product_id, buyer_name, comment")
+      .eq("source", "daraz")
+      .in("product_id", orderlessProductIds);
+    for (const r of existingRows ?? []) {
+      seenOrderlessKeys.add(orderlessKey(r.product_id, r.buyer_name ?? "", r.comment));
+    }
+  }
+
+  const pendingImages: { review_id: number; image_url: string; sort_order: number }[] = [];
+
   for (const row of rows) {
     const darazId = Number(row.productId);
     const websiteProductId = productIdByDaraz.get(darazId);
@@ -166,24 +201,9 @@ export async function importDarazReviews(rows: DarazReviewRow[]): Promise<Import
     const darazOrderId = String(row.orderId ?? "");
     const buyerName = String(row.buyerName ?? "Daraz Buyer");
 
-    // Skip if already imported. Duplicates WITH a daraz_order_id are caught by
-    // the DB partial unique index (product_id, daraz_order_id) → the insert's
-    // 23505 below handles them, no pre-check needed. Order-less rows aren't
-    // covered by that index, so guard those with the closest natural key
-    // (product, buyer, comment) to keep re-imports from duplicating.
-    if (!darazOrderId) {
-      const dedupQuery = admin
-        .from("product_reviews")
-        .select("id")
-        .eq("product_id", websiteProductId)
-        .eq("source", "daraz")
-        .eq("buyer_name", buyerName);
-      if (comment) dedupQuery.eq("comment", comment);
-      const { data: existing } = await dedupQuery.limit(1).maybeSingle();
-      if (existing) {
-        result.skipped++;
-        continue;
-      }
+    if (!darazOrderId && seenOrderlessKeys.has(orderlessKey(websiteProductId, buyerName, comment))) {
+      result.skipped++;
+      continue;
     }
 
     // Insert the review — use Daraz's original date if available
@@ -214,18 +234,24 @@ export async function importDarazReviews(rows: DarazReviewRow[]): Promise<Import
       continue;
     }
 
-    // Insert review images (external URLs, no upload needed)
+    if (!darazOrderId) {
+      seenOrderlessKeys.add(orderlessKey(websiteProductId, buyerName, comment));
+    }
+
+    // Queue review images (external URLs, no upload needed) for one bulk insert.
     const images = (row.reviewImages ?? []).filter(Boolean);
-    if (images.length > 0 && review) {
-      const imageRows = images.map((url, i) => ({
-        review_id: review.id,
-        image_url: url,
-        sort_order: i,
-      }));
-      await admin.from("review_images").insert(imageRows);
+    if (review) {
+      images.forEach((url, i) =>
+        pendingImages.push({ review_id: review.id, image_url: url, sort_order: i })
+      );
     }
 
     result.imported++;
+  }
+
+  if (pendingImages.length > 0) {
+    const { error: imageError } = await admin.from("review_images").insert(pendingImages);
+    if (imageError) result.errors.push(`Failed to insert review images: ${imageError.message}`);
   }
 
   return result;

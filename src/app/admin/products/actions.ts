@@ -8,6 +8,7 @@ import { requireAdmin } from "../actions";
 import { PRODUCT_SELECT, mapProduct, type DbProduct } from "@/lib/data/products";
 import { saveDarazDraft } from "@/lib/daraz-sync";
 import { applyPercentage } from "@/lib/utils";
+import { mapWithConcurrency } from "@/lib/concurrency";
 
 // Admin saving 0 for a price means "unpriced" → store null, not a literal 0.
 const nullablePrice = (v: number | null | undefined): number | null =>
@@ -151,80 +152,112 @@ export async function createProduct(input: CreateProductInput) {
   // Build lookup: optionName → optionValueName → option_value_id
   const optionValueIdMap: Record<string, Record<string, number>> = {};
 
-  // 2. Insert options, values, and images
-  for (const opt of input.options) {
-    const { data: optionRow, error: optionError } = await admin
+  // 2. Insert options and their values in one bulk insert each
+  if (input.options.length > 0) {
+    const { data: optionRows, error: optionError } = await admin
       .from("product_options")
-      .insert({ product_id: productId, name: opt.name, has_images: opt.hasImages })
-      .select("id")
-      .single();
-
-    if (optionError || !optionRow) {
-      return { error: optionError?.message ?? "Failed to create option" };
+      .insert(
+        input.options.map((opt) => ({
+          product_id: productId,
+          name: opt.name,
+          has_images: opt.hasImages,
+        }))
+      )
+      .select("id, name");
+    if (optionError || !optionRows) {
+      return { error: optionError?.message ?? "Failed to create options" };
     }
 
-    optionValueIdMap[opt.name] = {};
+    const optionIdByName = new Map(
+      (optionRows as { id: number; name: string }[]).map((r) => [r.name, r.id])
+    );
 
-    for (const val of opt.values) {
-      const { data: valueRow, error: valueError } = await admin
+    const valueRows = input.options.flatMap((opt) =>
+      opt.values.map((val) => ({ option_id: optionIdByName.get(opt.name)!, value: val.value }))
+    );
+    if (valueRows.length > 0) {
+      const { data: insertedValues, error: valueError } = await admin
         .from("product_option_values")
-        .insert({ option_id: optionRow.id, value: val.value })
-        .select("id")
-        .single();
-
-      if (valueError || !valueRow) {
-        return { error: valueError?.message ?? "Failed to create option value" };
+        .insert(valueRows)
+        .select("id, option_id, value");
+      if (valueError || !insertedValues) {
+        return { error: valueError?.message ?? "Failed to create option values" };
       }
 
-      optionValueIdMap[opt.name][val.value] = valueRow.id;
+      const valueIdByKey = new Map(
+        (insertedValues as { id: number; option_id: number; value: string }[]).map((r) => [
+          `${r.option_id}\u0000${r.value}`,
+          r.id,
+        ])
+      );
+      for (const opt of input.options) {
+        const optionId = optionIdByName.get(opt.name)!;
+        optionValueIdMap[opt.name] = {};
+        for (const val of opt.values) {
+          optionValueIdMap[opt.name][val.value] =
+            valueIdByKey.get(`${optionId}\u0000${val.value}`)!;
+        }
+      }
+    } else {
+      for (const opt of input.options) optionValueIdMap[opt.name] = {};
     }
   }
 
   // 3. Insert variants, variant_options, and variant_images
-  for (const variant of input.variants) {
-    const { data: variantRow, error: variantError } = await admin
+  if (input.variants.length > 0) {
+    const { data: insertedVariants, error: variantError } = await admin
       .from("product_variants")
-      .insert({
-        product_id: productId,
-        price: nullablePrice(variant.price) ?? nullablePrice(input.price),
-        cost: nullablePrice(variant.cost) ?? nullablePrice(input.cost),
-        weight: input.dimensionsAtVariantLevel ? (variant.weight ?? input.weight ?? null) : null,
-        length: input.dimensionsAtVariantLevel ? (variant.length ?? input.length ?? null) : null,
-        width: input.dimensionsAtVariantLevel ? (variant.width ?? input.width ?? null) : null,
-        height: input.dimensionsAtVariantLevel ? (variant.height ?? input.height ?? null) : null,
-        stock: variant.stock ?? input.stock ?? 0,
-        sku: variant.sku || input.sku || "",
-        weight_unit: variant.weight_unit ?? input.weightUnit,
-        dimension_unit: variant.dimension_unit ?? input.dimensionUnit,
-      })
-      .select("id")
-      .single();
-
-    if (variantError || !variantRow) {
-      return { error: variantError?.message ?? "Failed to create variant" };
+      .insert(
+        input.variants.map((variant) => ({
+          product_id: productId,
+          price: nullablePrice(variant.price) ?? nullablePrice(input.price),
+          cost: nullablePrice(variant.cost) ?? nullablePrice(input.cost),
+          weight: input.dimensionsAtVariantLevel ? (variant.weight ?? input.weight ?? null) : null,
+          length: input.dimensionsAtVariantLevel ? (variant.length ?? input.length ?? null) : null,
+          width: input.dimensionsAtVariantLevel ? (variant.width ?? input.width ?? null) : null,
+          height: input.dimensionsAtVariantLevel ? (variant.height ?? input.height ?? null) : null,
+          stock: variant.stock ?? input.stock ?? 0,
+          sku: variant.sku || input.sku || "",
+          weight_unit: variant.weight_unit ?? input.weightUnit,
+          dimension_unit: variant.dimension_unit ?? input.dimensionUnit,
+        }))
+      )
+      .select("id");
+    if (variantError || !insertedVariants) {
+      return { error: variantError?.message ?? "Failed to create variants" };
     }
 
-    // Insert variant_options join rows
-    const joinRows = Object.entries(variant.optionValues).map(([optionName, valueName]) => ({
-      variant_id: variantRow.id,
-      option_value_id: optionValueIdMap[optionName]?.[valueName],
-    })).filter(r => r.option_value_id != null);
+    // A single multi-row INSERT assigns serial ids in tuple order, so sorting
+    // the returned ids maps them back to the input variants.
+    const variantIds = (insertedVariants as { id: number }[])
+      .map((r) => r.id)
+      .sort((a, b) => a - b);
+    if (variantIds.length !== input.variants.length) return { error: "Failed to create variants" };
 
-    if (joinRows.length > 0) {
-      const { error: joinError } = await admin.from("variant_options").insert(joinRows);
+    const allJoins: { variant_id: number; option_value_id: number }[] = [];
+    const allImages: { variant_id: number; image_url: string; sort_order: number }[] = [];
+
+    input.variants.forEach((variant, i) => {
+      const variantId = variantIds[i];
+      for (const [optionName, valueName] of Object.entries(variant.optionValues)) {
+        const optionValueId = optionValueIdMap[optionName]?.[valueName];
+        if (optionValueId != null) {
+          allJoins.push({ variant_id: variantId, option_value_id: optionValueId });
+        }
+      }
+      // Images are already scoped to the has_images option groups by the
+      // form, so sibling variants sharing that sub-combo get the same list.
+      variant.images.forEach((url, sortOrder) =>
+        allImages.push({ variant_id: variantId, image_url: url, sort_order: sortOrder })
+      );
+    });
+
+    if (allJoins.length > 0) {
+      const { error: joinError } = await admin.from("variant_options").insert(allJoins);
       if (joinError) return { error: joinError.message };
     }
-
-    // Insert this variant's images (already scoped to the has_images
-    // option groups by the form, so sibling variants sharing that
-    // sub-combo simply get the same list written again here).
-    if (variant.images.length > 0) {
-      const variantImageRows = variant.images.map((url, i) => ({
-        variant_id: variantRow.id,
-        image_url: url,
-        sort_order: i,
-      }));
-      const { error: variantImgError } = await admin.from("variant_images").insert(variantImageRows);
+    if (allImages.length > 0) {
+      const { error: variantImgError } = await admin.from("variant_images").insert(allImages);
       if (variantImgError) return { error: variantImgError.message };
     }
   }
@@ -302,13 +335,15 @@ export async function updateProduct(input: UpdateProductInput) {
   });
 
   if (orderUpdates.length > 0) {
-    for (const row of orderUpdates) {
+    const orderErrors = await mapWithConcurrency(orderUpdates, 8, async (row) => {
       const { error: orderError } = await admin
         .from("product_images")
         .update({ sort_order: row.sort_order })
         .eq("id", row.id);
-      if (orderError) return { error: orderError.message };
-    }
+      return orderError?.message ?? null;
+    });
+    const orderError = orderErrors.find(Boolean);
+    if (orderError) return { error: orderError };
   }
 
   if (rowsToInsert.length > 0) {
@@ -348,50 +383,50 @@ export async function updateProduct(input: UpdateProductInput) {
 
   const optionValueIdMap: Record<string, Record<string, number>> = {};
 
-  for (const opt of input.options) {
-    const row = { product_id: input.productId, name: opt.name, has_images: opt.hasImages };
-    const { data: optRows } = await admin
+  // The old option tree was wiped above, so this is a plain bulk insert.
+  if (input.options.length > 0) {
+    const { data: optRows, error: optError } = await admin
       .from("product_options")
-      .upsert(row, { onConflict: "product_id,name", ignoreDuplicates: true })
-      .select("id");
-    let optionRow = optRows?.[0];
-    if (!optionRow) {
-      const { data: existing } = await admin
-        .from("product_options")
-        .select("id")
-        .eq("product_id", input.productId)
-        .eq("name", opt.name)
-        .single();
-      optionRow = existing ?? undefined;
-    }
+      .insert(
+        input.options.map((opt) => ({
+          product_id: input.productId,
+          name: opt.name,
+          has_images: opt.hasImages,
+        }))
+      )
+      .select("id, name");
+    if (optError || !optRows) return { error: optError?.message ?? "Failed to create options" };
 
-    if (!optionRow) {
-      return { error: `Failed to upsert option "${opt.name}"` };
-    }
+    const optionIdByName = new Map(
+      (optRows as { id: number; name: string }[]).map((r) => [r.name, r.id])
+    );
 
-    optionValueIdMap[opt.name] = {};
-
-    for (const val of opt.values) {
-      const { data: valRows } = await admin
+    const valueRows = input.options.flatMap((opt) =>
+      opt.values.map((val) => ({ option_id: optionIdByName.get(opt.name)!, value: val.value }))
+    );
+    if (valueRows.length > 0) {
+      const { data: valRows, error: valError } = await admin
         .from("product_option_values")
-        .upsert({ option_id: optionRow.id, value: val.value }, { ignoreDuplicates: true })
-        .select("id");
-      let valueRow = valRows?.[0];
-      if (!valueRow) {
-        const { data: existing } = await admin
-          .from("product_option_values")
-          .select("id")
-          .eq("option_id", optionRow.id)
-          .eq("value", val.value)
-          .single();
-        valueRow = existing ?? undefined;
-      }
+        .insert(valueRows)
+        .select("id, option_id, value");
+      if (valError || !valRows) return { error: valError?.message ?? "Failed to create option values" };
 
-      if (!valueRow) {
-        return { error: `Failed to upsert option value "${val.value}"` };
+      const valueIdByKey = new Map(
+        (valRows as { id: number; option_id: number; value: string }[]).map((r) => [
+          `${r.option_id}\u0000${r.value}`,
+          r.id,
+        ])
+      );
+      for (const opt of input.options) {
+        const optionId = optionIdByName.get(opt.name)!;
+        optionValueIdMap[opt.name] = {};
+        for (const val of opt.values) {
+          optionValueIdMap[opt.name][val.value] =
+            valueIdByKey.get(`${optionId}\u0000${val.value}`)!;
+        }
       }
-
-      optionValueIdMap[opt.name][val.value] = valueRow.id;
+    } else {
+      for (const opt of input.options) optionValueIdMap[opt.name] = {};
     }
   }
 
@@ -428,65 +463,91 @@ export async function updateProduct(input: UpdateProductInput) {
     if (deleteVariantError) return { error: deleteVariantError.message };
   }
 
-  for (const variant of input.variants) {
-    const variantPayload = {
-      product_id: input.productId,
-      price: nullablePrice(variant.price) ?? nullablePrice(input.price),
-      cost: nullablePrice(variant.cost) ?? nullablePrice(input.cost),
-      weight: input.dimensionsAtVariantLevel ? (variant.weight ?? input.weight ?? null) : null,
-      length: input.dimensionsAtVariantLevel ? (variant.length ?? input.length ?? null) : null,
-      width: input.dimensionsAtVariantLevel ? (variant.width ?? input.width ?? null) : null,
-      height: input.dimensionsAtVariantLevel ? (variant.height ?? input.height ?? null) : null,
-      stock: variant.stock ?? input.stock ?? 0,
-      sku: variant.sku || input.sku || "",
-      weight_unit: variant.weight_unit ?? input.weightUnit,
-      dimension_unit: variant.dimension_unit ?? input.dimensionUnit,
-    };
+  const variantPayload = (variant: (typeof input.variants)[number]) => ({
+    product_id: input.productId,
+    price: nullablePrice(variant.price) ?? nullablePrice(input.price),
+    cost: nullablePrice(variant.cost) ?? nullablePrice(input.cost),
+    weight: input.dimensionsAtVariantLevel ? (variant.weight ?? input.weight ?? null) : null,
+    length: input.dimensionsAtVariantLevel ? (variant.length ?? input.length ?? null) : null,
+    width: input.dimensionsAtVariantLevel ? (variant.width ?? input.width ?? null) : null,
+    height: input.dimensionsAtVariantLevel ? (variant.height ?? input.height ?? null) : null,
+    stock: variant.stock ?? input.stock ?? 0,
+    sku: variant.sku || input.sku || "",
+    weight_unit: variant.weight_unit ?? input.weightUnit,
+    dimension_unit: variant.dimension_unit ?? input.dimensionUnit,
+  });
 
-    let variantId = variant.id;
-
-    if (variantId != null && existingVariantIds.has(variantId)) {
-      const { error: updateVariantError } = await admin
-        .from("product_variants")
-        .update(variantPayload)
-        .eq("id", variantId);
-      if (updateVariantError) return { error: updateVariantError.message };
+  const toUpdate: { index: number; variant: (typeof input.variants)[number]; id: number }[] = [];
+  const toInsert: { index: number; variant: (typeof input.variants)[number] }[] = [];
+  input.variants.forEach((variant, index) => {
+    if (variant.id != null && existingVariantIds.has(variant.id)) {
+      toUpdate.push({ index, variant, id: variant.id });
     } else {
-      const { data: insertedVariant, error: insertVariantError } = await admin
+      toInsert.push({ index, variant });
+    }
+  });
+
+  const finalVariantIds: number[] = new Array(input.variants.length);
+
+  if (toUpdate.length > 0) {
+    const updateErrors = await mapWithConcurrency(toUpdate, 8, async ({ id, variant }) => {
+      const { error } = await admin
         .from("product_variants")
-        .insert(variantPayload)
-        .select("id")
-        .single();
-      if (insertVariantError || !insertedVariant) {
-        return { error: insertVariantError?.message ?? "Failed to create new variant" };
+        .update(variantPayload(variant))
+        .eq("id", id);
+      return error?.message ?? null;
+    });
+    const updateError = updateErrors.find(Boolean);
+    if (updateError) return { error: updateError };
+    for (const { index, id } of toUpdate) finalVariantIds[index] = id;
+  }
+
+  if (toInsert.length > 0) {
+    const { data: insertedVariants, error: insertVariantError } = await admin
+      .from("product_variants")
+      .insert(toInsert.map(({ variant }) => variantPayload(variant)))
+      .select("id");
+    if (insertVariantError || !insertedVariants) {
+      return { error: insertVariantError?.message ?? "Failed to create new variant" };
+    }
+    const newVariantIds = (insertedVariants as { id: number }[])
+      .map((r) => r.id)
+      .sort((a, b) => a - b);
+    if (newVariantIds.length !== toInsert.length) return { error: "Failed to create new variant" };
+    toInsert.forEach(({ index }, i) => (finalVariantIds[index] = newVariantIds[i]));
+  }
+
+  // Rebuild variant_options joins and variant_images for every variant in the
+  // draft in bulk — the option-tree wipe above already removed stale joins.
+  const allJoins: { variant_id: number; option_value_id: number }[] = [];
+  const allImages: { variant_id: number; image_url: string; sort_order: number }[] = [];
+  input.variants.forEach((variant, index) => {
+    const variantId = finalVariantIds[index];
+    for (const [optionName, valueName] of Object.entries(variant.optionValues)) {
+      const optionValueId = optionValueIdMap[optionName]?.[valueName];
+      if (optionValueId != null) {
+        allJoins.push({ variant_id: variantId, option_value_id: optionValueId });
       }
-      variantId = insertedVariant.id;
     }
+    variant.images.forEach((url, sortOrder) =>
+      allImages.push({ variant_id: variantId, image_url: url, sort_order: sortOrder })
+    );
+  });
 
-    const joinRows = Object.entries(variant.optionValues).map(([optionName, valueName]) => ({
-      variant_id: variantId,
-      option_value_id: optionValueIdMap[optionName]?.[valueName],
-    })).filter(r => r.option_value_id != null);
-
-    if (joinRows.length > 0) {
-      const { error: joinError } = await admin.from("variant_options").insert(joinRows);
-      if (joinError) return { error: joinError.message };
-    }
-
-    // Reconcile this variant's images: simplest safe approach given the
-    // small counts involved — wipe and rewrite, same pattern as the option
-    // tree above. Sibling variants sharing the same has_images sub-combo
-    // each get their own copy of the same URLs.
-    await admin.from("variant_images").delete().eq("variant_id", variantId);
-    if (variant.images.length > 0) {
-      const variantImageRows = variant.images.map((url, i) => ({
-        variant_id: variantId,
-        image_url: url,
-        sort_order: i,
-      }));
-      const { error: variantImgError } = await admin.from("variant_images").insert(variantImageRows);
-      if (variantImgError) return { error: variantImgError.message };
-    }
+  if (finalVariantIds.length > 0) {
+    const { error: clearImgError } = await admin
+      .from("variant_images")
+      .delete()
+      .in("variant_id", finalVariantIds);
+    if (clearImgError) return { error: clearImgError.message };
+  }
+  if (allJoins.length > 0) {
+    const { error: joinError } = await admin.from("variant_options").insert(allJoins);
+    if (joinError) return { error: joinError.message };
+  }
+  if (allImages.length > 0) {
+    const { error: variantImgError } = await admin.from("variant_images").insert(allImages);
+    if (variantImgError) return { error: variantImgError.message };
   }
 
   return { productId: input.productId };
@@ -711,6 +772,9 @@ export async function updateProductVariants(
 
   if (!updates.length) return { success: true };
 
+  // Validate + shape every patch first (no DB), then apply them with bounded
+  // concurrency — each variant has a distinct patch, so there's no bulk form.
+  const patches: { id: number; patch: Record<string, unknown> }[] = [];
   for (const u of updates) {
     if (!Number.isFinite(u.id) || u.id <= 0) return { error: "Invalid variant id" };
     const patch: Record<string, unknown> = {};
@@ -733,13 +797,19 @@ export async function updateProductVariants(
       patch.sku = u.sku?.trim() || null;
     }
     if (Object.keys(patch).length === 0) continue;
+    patches.push({ id: u.id, patch });
+  }
+
+  const errors = await mapWithConcurrency(patches, 8, async ({ id, patch }) => {
     const { error } = await admin
       .from("product_variants")
       .update(patch)
-      .eq("id", u.id)
+      .eq("id", id)
       .eq("product_id", productId);
-    if (error) return { error: error.message };
-  }
+    return error?.message ?? null;
+  });
+  const updateError = errors.find(Boolean);
+  if (updateError) return { error: updateError };
   return { success: true };
 }
 
@@ -763,24 +833,22 @@ export async function bulkUpdatePrices(input: BulkPriceUpdateInput) {
   let updatedProducts = 0;
   let updatedVariants = 0;
 
-  // Update product-level prices
-  for (const id of productIds) {
-    const { data: product, error: fetchErr } = await admin
+  // Update product-level prices: read all rows in one query, then one update
+  // per changed row (each has a distinct new price, so no bulk statement).
+  const { data: productRows } = await admin
+    .from("products")
+    .select("id, price")
+    .in("id", productIds);
+
+  const pricedProducts = (productRows ?? []).filter((p) => p.price != null);
+  const productErrors = await mapWithConcurrency(pricedProducts, 8, async (p) => {
+    const { error } = await admin
       .from("products")
-      .select("price")
-      .eq("id", id)
-      .single();
-
-    if (fetchErr || !product) continue;
-
-    if (product.price != null) {
-      const { error } = await admin
-        .from("products")
-        .update({ price: applyPercentage(product.price, percentage, charmRounding) })
-        .eq("id", id);
-      if (!error) updatedProducts++;
-    }
-  }
+      .update({ price: applyPercentage(p.price as number, percentage, charmRounding) })
+      .eq("id", p.id);
+    return error?.message ?? null;
+  });
+  updatedProducts = productErrors.filter((e) => e == null).length;
 
   // Update variant-level prices
   const { data: variants } = await admin
@@ -788,14 +856,15 @@ export async function bulkUpdatePrices(input: BulkPriceUpdateInput) {
     .select("id, price")
     .in("product_id", productIds);
 
-  for (const v of variants ?? []) {
-    if (v.price == null) continue;
+  const pricedVariants = (variants ?? []).filter((v) => v.price != null);
+  const variantErrors = await mapWithConcurrency(pricedVariants, 8, async (v) => {
     const { error } = await admin
       .from("product_variants")
-      .update({ price: applyPercentage(v.price, percentage, charmRounding) })
+      .update({ price: applyPercentage(v.price as number, percentage, charmRounding) })
       .eq("id", v.id);
-    if (!error) updatedVariants++;
-  }
+    return error?.message ?? null;
+  });
+  updatedVariants = variantErrors.filter((e) => e == null).length;
 
   return { updatedProducts, updatedVariants };
 }

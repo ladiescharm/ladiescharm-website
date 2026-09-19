@@ -10,7 +10,7 @@ export default async function OrdersPage() {
   const { data: orders } = await supabase
     .from("orders")
     .select(
-      "id, order_number, total, subtotal, shipping_cost, status, payment_method, payment_status, shipping_name, shipping_address, shipping_city, tracking_number, postex_status, created_at, order_items(id, product_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url))), returns(id, status)"
+      "id, order_number, total, subtotal, shipping_cost, discount_amount, discount_code, status, payment_method, payment_status, shipping_name, shipping_address, shipping_city, tracking_number, postex_status, created_at, order_items(id, product_id, product_name, product_options, quantity, unit_price, total_price, products(slug, product_images(image_url))), returns(id, status)"
     )
     .eq("customer_id", user?.id ?? "")
     .neq("status", "pending")

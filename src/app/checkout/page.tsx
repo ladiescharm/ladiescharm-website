@@ -5,7 +5,7 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ProductRow } from "@/components/ui/ProductRow";
-import { getItemPricing } from "@/lib/item-pricing";
+import { getItemPricing, getStoreSaleTotals } from "@/lib/item-pricing";
 import { useCart } from "@/components/cart/CartProvider";
 import { createClient } from "@/utils/supabase/client";
 import { User } from "@supabase/supabase-js";
@@ -267,10 +267,18 @@ export default function CheckoutPage() {
   // No stacking: an applied coupon wins over the store-wide sale. Store-wide
   // sale discount applies to the whole subtotal when no coupon is applied.
   const couponDiscount = effectiveCoupon?.valid ? (effectiveCoupon.discountAmount || 0) : 0;
-  const storeSaleDiscount =
-    storeSale && !effectiveCoupon?.valid
-      ? Math.round((subtotal * storeSale.discountPercent) / 100)
-      : 0;
+  const storeSaleActive = Boolean(storeSale) && !effectiveCoupon?.valid;
+  const storeSaleTotals = getStoreSaleTotals(
+    selectedItems.map((item) => ({
+      unitPrice: getItemPricing(item).effectivePrice,
+      quantity: item.quantity,
+    })),
+    storeSaleActive ? (storeSale?.discountPercent ?? 0) : 0
+  );
+  const storeSaleDiscount = storeSaleTotals.discount;
+  const saleUnitByCartItem = new Map(
+    selectedItems.map((item, i) => [item.cartItemId, storeSaleTotals.lines[i].discountedUnit])
+  );
   const discountAmount = couponDiscount + storeSaleDiscount;
   const discountLabel = effectiveCoupon?.valid
     ? effectiveCoupon.code!
@@ -614,6 +622,7 @@ export default function CheckoutPage() {
                       <ProductRow
                         key={item.cartItemId}
                         item={item}
+                        salePrice={saleUnitByCartItem.get(item.cartItemId)}
                         variant="compact"
                         selected={isSelected}
                         onSelectedChange={() => toggleItemSelected(item.cartItemId)}

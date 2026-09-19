@@ -20,12 +20,23 @@ export interface OrderConfirmationParams {
   items: EmailOrderItem[];
   subtotal: number;
   shippingCost: number;
+  /** PKR taken off the goods subtotal (coupon or store-wide sale); 0/omitted hides the row. */
+  discountAmount?: number;
+  /** Coupon code or sale name, shown next to the discount row. */
+  discountLabel?: string;
   total: number;
   shippingAddressHtml: string;
   trackUrl: string;
 }
 
 export function orderConfirmationTemplate(p: OrderConfirmationParams) {
+  const discountRow =
+    (p.discountAmount ?? 0) > 0
+      ? dataRow(
+          p.discountLabel ? `Discount (${p.discountLabel})` : "Discount",
+          `− ${formatPKR(p.discountAmount as number)}`
+        )
+      : "";
   const itemsHtml = p.items.map((i) => lineItem(i.name, i.meta, formatPKR(i.price))).join("");
   const body =
     eyebrow("Order Confirmed") +
@@ -40,6 +51,7 @@ export function orderConfirmationTemplate(p: OrderConfirmationParams) {
     itemsHtml +
     divider() +
     dataRow("Subtotal", formatPKR(p.subtotal)) +
+    discountRow +
     dataRow("Shipping", formatPKR(p.shippingCost)) +
     dataRow("Total", formatPKR(p.total), true, COLORS.velvet) +
     button("Track Your Order", p.trackUrl) +

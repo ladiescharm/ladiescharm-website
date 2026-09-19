@@ -18,6 +18,10 @@ interface ProductRowProps {
   variant?: "default" | "compact";
   /** Cart line: renders the variant price row, customizations and note. */
   item?: CartItem;
+  /** Pre-computed store-wide sale unit price (see getStoreSaleTotals). When
+   *  set and below the regular price, the row shows it with the original
+   *  struck through. */
+  salePrice?: number;
   /** Left-most slot (e.g. selection checkbox). */
   leading?: ReactNode;
   /** When provided, renders a selection checkbox on the image; clicking the image toggles it. */
@@ -49,6 +53,7 @@ export function ProductRow({
   name,
   slug,
   item,
+  salePrice,
   leading,
   actions,
   linkProps,
@@ -120,6 +125,8 @@ export function ProductRow({
 
   if (item) {
     const { effectivePrice } = getItemPricing(item);
+    const discountedUnit =
+      salePrice != null && salePrice < effectivePrice ? salePrice : null;
     const customizations = Object.entries(item.customizations)
       .sort(([a], [b]) => a.localeCompare(b))
       .filter(([, value]) => value);
@@ -129,8 +136,14 @@ export function ProductRow({
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <p className={`font-semibold text-primary tabular-nums ${variant === "compact" ? "text-xs" : "text-sm"
             }`}>
-            {formatPrice(effectivePrice)}
+            {formatPrice(discountedUnit ?? effectivePrice)}
           </p>
+          {discountedUnit != null && (
+            <p className={`text-muted-foreground line-through tabular-nums ${variant === "compact" ? "text-[11px]" : "text-xs"
+              }`}>
+              {formatPrice(effectivePrice)}
+            </p>
+          )}
         </div>
 
         {customizations.length > 0 && (

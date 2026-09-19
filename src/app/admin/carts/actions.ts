@@ -1,6 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/utils/supabase/admin";
+import { getAuthUsersByIds } from "@/lib/admin-users";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "../actions";
 
@@ -61,26 +62,19 @@ export async function getAdminCarts() {
 
   if (error) return { error: error.message, carts: [] };
 
-  // auth.users isn't exposed through PostgREST, so each cart's owner
-  // (email + whether it's an anonymous/guest account) is resolved through
-  // the Supabase Admin Auth API instead of a join.
-  const cartsWithOwners = await Promise.all(
-    (carts ?? []).map(async cart => {
-      const { data: userData } = await admin.auth.admin.getUserById(cart.auth_user_id);
-      return {
-        ...cart,
-        owner: userData?.user
-          ? {
-              email: userData.user.email ?? null,
-              // `is_anonymous` is present on Supabase anonymous sign-in
-              // users; cast defensively in case your @supabase/supabase-js
-              // version hasn't typed it yet.
-              isAnonymous: Boolean((userData.user as { is_anonymous?: boolean }).is_anonymous),
-            }
-          : null,
-      };
-    })
-  );
+  // auth.users isn't exposed through PostgREST, so cart owners (email +
+  // anonymous flag) are resolved through the Supabase Admin Auth API — one
+  // pass for all carts instead of a `getUserById` per cart.
+  const ownerIds = [...new Set((carts ?? []).map((cart) => cart.auth_user_id))];
+  const ownersById = await getAuthUsersByIds(admin, ownerIds);
+
+  const cartsWithOwners = (carts ?? []).map((cart) => {
+    const owner = ownersById.get(cart.auth_user_id);
+    return {
+      ...cart,
+      owner: owner ? { email: owner.email, isAnonymous: owner.isAnonymous } : null,
+    };
+  });
 
   // Assemble each item's variant options (e.g. Color: Red, Size: XL) the same
   // way the storefront loader does — variant_options -> product_option_values

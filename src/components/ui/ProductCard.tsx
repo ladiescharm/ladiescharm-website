@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { formatPrice, cn, applyPercentage, isNewArrival } from "@/lib/utils";
+import { formatPrice, cn, isNewArrival, formatCompactCount } from "@/lib/utils";
+import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
 import type { Product } from "@/lib/types";
@@ -29,9 +30,13 @@ interface ProductCardProps {
 }
 
 export function ProductCard({ product, reviewSummary, href, target, preview, salePercent }: ProductCardProps) {
-  const hasSale = (salePercent ?? 0) > 0;
-  const discountPercent = hasSale ? Math.round(salePercent!) : 0;
-  const salePrice = hasSale ? applyPercentage(product.price, -discountPercent, true) : null;
+  // Same charm-rounded sale price the cart, checkout and server charge.
+  const candidateSalePrice =
+    (salePercent ?? 0) > 0 ? getSaleUnitPrice(product.price, salePercent!) : null;
+  const salePrice =
+    candidateSalePrice != null && candidateSalePrice < product.price ? candidateSalePrice : null;
+  const hasSale = salePrice != null;
+  const discountPercent = hasSale ? formatSalePercent(salePercent!) : "";
 
   // Cards can't offer variant selection, so a multi-variant product routes
   // to the product page (via the pill below) instead of adding to cart blind.
@@ -212,7 +217,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
 
         {(product.salesCount > 0 || product.variants.length > 1) && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-muted-foreground/70">
-            {product.salesCount > 0 && <span>{product.salesCount} sold</span>}
+            {product.salesCount > 0 && <span>{formatCompactCount(product.salesCount)} sold</span>}
             {product.salesCount > 0 && product.variants.length > 1 && (
               <span aria-hidden>·</span>
             )}

@@ -10,6 +10,7 @@ import {
 import { getProductsByCategory, getAllProducts, getSalesCounts } from "@/lib/data/products";
 import { getReviewSummaries } from "@/lib/data/reviews";
 import { getLiveStoreSale } from "@/app/actions/coupons";
+import { getSaleUnitPrice } from "@/lib/item-pricing";
 import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
 import { CategorySearchBar } from "@/components/category/CategorySearchBar";
 import { CategoryPagination } from "@/components/category/CategoryPagination";
@@ -139,13 +140,14 @@ function sortProducts(
   sort: SortKey,
   summaries: Map<number, { average: number; count: number }>,
   salesCounts: Map<number, number>,
+  priceOf: (p: Product) => number,
 ): Product[] {
   const clone = [...products];
   switch (sort) {
     case "price_asc":
-      return clone.sort((a, b) => a.price - b.price);
+      return clone.sort((a, b) => priceOf(a) - priceOf(b));
     case "price_desc":
-      return clone.sort((a, b) => b.price - a.price);
+      return clone.sort((a, b) => priceOf(b) - priceOf(a));
     case "rating_desc":
       return clone.sort((a, b) => (summaries.get(b.id)?.average ?? 0) - (summaries.get(a.id)?.average ?? 0));
     case "reviews_desc":
@@ -234,10 +236,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     const isTopLevel = category.parent_id === null;
     if (isTopLevel) {
       const subcats = await getSubcategories(category.id);
-      const allCategoryIds = [category.id, ...subcats.map((s) => s.id)];
-      const productPromises = allCategoryIds.map((id) => getProductsByCategory(id));
-      const productsArrays = await Promise.all(productPromises);
-      products = productsArrays.flat();
+      products = await getProductsByCategory([category.id, ...subcats.map((s) => s.id)]);
     } else {
       products = await getProductsByCategory(category.id);
     }
@@ -246,12 +245,17 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   // Deduplicate products
   products = Array.from(new Map(products.map((p) => [p.id, p])).values());
 
+  // Price filter, price bounds and price sort all work on the price the
+  // shopper actually sees — the sale price while a store-wide sale is live.
+  const storeSale = await getLiveStoreSale();
+  const shelfPrice = (p: Product) => getSaleUnitPrice(p.price, storeSale?.discountPercent ?? 0);
+
   // Unfiltered product count for this category (drives whether the price
   // filter is shown — independent of any active stock/price/search filters).
   const categoryProductCount = products.length;
 
   // Calculate price bounds for category before price filtering
-  const allCategoryPrices = products.map((p) => p.price);
+  const allCategoryPrices = products.map(shelfPrice);
   const minCategoryPrice =
     allCategoryPrices.length > 0 ? Math.floor(Math.min(...allCategoryPrices)) : 0;
   const maxCategoryPrice =
@@ -270,10 +274,10 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const parsedMaxPrice = maxPrice ? parseFloat(maxPrice) : undefined;
 
   if (parsedMinPrice !== undefined && !isNaN(parsedMinPrice)) {
-    products = products.filter((p) => p.price >= parsedMinPrice);
+    products = products.filter((p) => shelfPrice(p) >= parsedMinPrice);
   }
   if (parsedMaxPrice !== undefined && !isNaN(parsedMaxPrice)) {
-    products = products.filter((p) => p.price <= parsedMaxPrice);
+    products = products.filter((p) => shelfPrice(p) <= parsedMaxPrice);
   }
 
   // /shop ("all" slug) default order: best sellers first, then everything
@@ -292,10 +296,9 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     getReviewSummaries(allIds),
     getSalesCounts(allIds),
   ]);
-  const storeSale = await getLiveStoreSale();
 
   // 4. Apply sort
-  const sortedProducts = sortProducts(filteredProducts, (sort as SortKey) ?? "relevance", reviewSummaries, salesCounts);
+  const sortedProducts = sortProducts(filteredProducts, (sort as SortKey) ?? "relevance", reviewSummaries, salesCounts, shelfPrice);
 
   // 5. Apply pagination (50 items per page)
   const totalProducts = sortedProducts.length;

@@ -1,6 +1,6 @@
 import { notFound } from "next/navigation";
 import { getProductBySlug, getRelatedProducts } from "@/lib/data/products";
-import { getTopCategories, getSubcategories } from "@/lib/data/categories";
+import { getAllCategories } from "@/lib/data/categories";
 import { getApprovedReviews, getMyReviewForProduct, summarizeReviews, hasDeliveredOrderForProduct, getReviewSummaries } from "@/lib/data/reviews";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
@@ -77,17 +77,7 @@ export default async function ProductPage({
   const reviewSummary = summarizeReviews(reviews);
   const storeSale = await getLiveStoreSale();
 
-  // We need categories to resolve breadcrumbs. Let's fetch top categories and their subs just in case.
-  const topCategories = await getTopCategories();
-  const allCategories = [...topCategories];
-
-  // Fetch subcategories for top categories in parallel to have a flat list for finding parent categories
-  await Promise.all(
-    topCategories.map(async (tc) => {
-      const subs = await getSubcategories(tc.id);
-      allCategories.push(...subs);
-    })
-  );
+  const allCategories = await getAllCategories();
 
   const breadcrumbItems = [
     { name: "Home", href: "/" },

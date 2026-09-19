@@ -261,6 +261,27 @@ export async function removeCartItem(
 }
 
 /**
+ * Delete several cart_items rows in one statement.
+ */
+export async function removeCartItems(
+  cartItemDbIds: string[]
+): Promise<{ error: string | null }> {
+  if (cartItemDbIds.length === 0) return { error: null };
+
+  const supabase = await getSupabase();
+  const { error } = await supabase
+    .from("cart_items")
+    .delete()
+    .in("id", cartItemDbIds);
+
+  if (error) {
+    console.error("removeCartItems:", error.message);
+    return { error: error.message };
+  }
+  return { error: null };
+}
+
+/**
  * Remove all items from the current user's cart.
  */
 export async function clearCartItems(): Promise<{ error: string | null }> {

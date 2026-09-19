@@ -44,7 +44,7 @@ export async function sendOrderConfirmationEmail(
     const { data: order, error: orderError } = await admin
       .from("orders")
       .select(
-        "order_number, contact_email, shipping_name, shipping_address, shipping_city, shipping_state, payment_method, subtotal, shipping_cost, total, created_at"
+        "order_number, contact_email, shipping_name, shipping_address, shipping_city, shipping_state, payment_method, subtotal, shipping_cost, discount_amount, discount_code, total, created_at"
       )
       .eq("id", orderId)
       .single();
@@ -90,6 +90,8 @@ export async function sendOrderConfirmationEmail(
       items: emailItems,
       subtotal: order.subtotal,
       shippingCost: order.shipping_cost,
+      discountAmount: order.discount_amount ?? 0,
+      discountLabel: order.discount_code ?? undefined,
       total: order.total,
       shippingAddressHtml,
       trackUrl: `${SITE_URL}/profile/orders`,

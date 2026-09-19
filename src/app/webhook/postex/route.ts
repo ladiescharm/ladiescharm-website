@@ -110,13 +110,16 @@ export async function POST(request: Request) {
 
   const results: Array<{ orderId: number; handled: boolean; reason?: string; patch?: unknown }> = [];
 
+  // One query for every matched order's approved return instead of one per order.
+  const { data: approvedReturns } = await admin
+    .from("returns")
+    .select("id, order_id, status")
+    .in("order_id", orders.map((o) => o.id))
+    .eq("status", "approved");
+  const approvedReturnByOrder = new Map((approvedReturns ?? []).map((r) => [r.order_id, r]));
+
   for (const order of orders) {
-    const { data: approvedReturn } = await admin
-      .from("returns")
-      .select("id, status")
-      .eq("order_id", order.id)
-      .eq("status", "approved")
-      .maybeSingle();
+    const approvedReturn = approvedReturnByOrder.get(order.id) ?? null;
 
     let patch;
     try {

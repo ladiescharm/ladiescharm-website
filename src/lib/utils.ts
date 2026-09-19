@@ -27,6 +27,16 @@ export function formatPrice(price: number): string {
   }).format(price);
 }
 
+/** Compact count: 950 → "950", 1200 → "1.2k", 1500000 → "1.5m". */
+export function formatCompactCount(count: number): string {
+  return new Intl.NumberFormat("en", {
+    notation: "compact",
+    maximumFractionDigits: 1,
+  })
+    .format(count)
+    .toLowerCase();
+}
+
 /**
  * Round a price to the nearest psychologically appealing number ending in 9 or 5.
  * For prices < 10, keeps standard 2-decimal rounding.

@@ -13,10 +13,24 @@ import { Button } from "@/components/ui/button";
 import { ShoppingBag } from "lucide-react";
 import Link from "next/link";
 import { ProductRow } from "@/components/ui/ProductRow";
+import { getItemPricing, getStoreSaleTotals } from "@/lib/item-pricing";
 
-export function CartDrawer() {
-  const { items, isOpen, closeCart, removeItem, updateQuantity, subtotal } =
-    useCart();
+interface CartDrawerProps {
+  storeSale?: { name: string; discountPercent: number } | null;
+}
+
+export function CartDrawer({ storeSale = null }: CartDrawerProps) {
+  const { items, isOpen, closeCart, removeItem, updateQuantity } = useCart();
+
+  // Same allocation the cart page and checkout use, so the drawer never
+  // disagrees with what the shopper is charged.
+  const totals = getStoreSaleTotals(
+    items.map((item) => ({
+      unitPrice: getItemPricing(item).effectivePrice,
+      quantity: item.quantity,
+    })),
+    storeSale?.discountPercent ?? 0
+  );
 
   return (
     <Sheet open={isOpen} onOpenChange={(open) => !open && closeCart()}>
@@ -43,10 +57,11 @@ export function CartDrawer() {
         ) : (
           <>
             <div className="flex-1 min-w-0 overflow-y-auto py-4 space-y-4 px-4 sm:px-6">
-              {items.map((item) => (
+              {items.map((item, index) => (
                 <ProductRow
                   key={item.cartItemId}
                   item={item}
+                  salePrice={totals.lines[index]?.discountedUnit}
                   quantity={item.quantity}
                   maxQuantity={
                     item.variantId !== null
@@ -62,9 +77,23 @@ export function CartDrawer() {
             </div>
 
             <div className="border-t border-border pt-4 space-y-3 px-4 sm:px-6 pb-6">
+              {totals.discount > 0 && (
+                <>
+                  <div className="flex items-center justify-between text-sm text-muted-foreground">
+                    <span>Subtotal</span>
+                    <span>{formatPrice(totals.subtotal)}</span>
+                  </div>
+                  <div className="flex items-center justify-between text-sm text-primary">
+                    <span>
+                      {storeSale?.name ?? "Sale"} ({storeSale?.discountPercent}% off)
+                    </span>
+                    <span className="font-medium">-{formatPrice(totals.discount)}</span>
+                  </div>
+                </>
+              )}
               <div className="flex items-center justify-between text-base font-semibold">
-                <span>Subtotal</span>
-                <span className="text-primary">{formatPrice(subtotal)}</span>
+                <span>{totals.discount > 0 ? "Total" : "Subtotal"}</span>
+                <span className="text-primary">{formatPrice(totals.total)}</span>
               </div>
               <p className="text-xs text-muted-foreground">
                 Shipping calculated at checkout

@@ -49,6 +49,8 @@ export type CustomerOrderRow = {
   total: number;
   subtotal: number | null;
   shipping_cost: number | null;
+  discount_amount: number | null;
+  discount_code: string | null;
   status: OrderStatus;
   payment_method: PaymentMethod;
   payment_status: PaymentStatus;
@@ -328,6 +330,14 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                     <div>
                       <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Subtotal</p>
                       <p className="mt-0.5 text-xs font-medium text-foreground">{formatPrice(order.subtotal)}</p>
+                    </div>
+                  )}
+                  {(order.discount_amount ?? 0) > 0 && (
+                    <div>
+                      <p className="text-[11px] uppercase tracking-wider text-muted-foreground">
+                        Discount{order.discount_code ? ` (${order.discount_code})` : ""}
+                      </p>
+                      <p className="mt-0.5 text-xs font-medium text-primary">-{formatPrice(order.discount_amount as number)}</p>
                     </div>
                   )}
                 </div>

@@ -12,10 +12,17 @@ export type DraftOption = {
 
 export type DraftVariant = Record<string, unknown>;
 
+function toNum(x: unknown): number | null {
+  const n = Number(x);
+  return Number.isFinite(n) ? n : null;
+}
+
 /**
  * Wipes and rebuilds product_options → product_option_values →
  * product_variants (+ variant_options / variant_images) for one product.
  * Throws on the first failed write so callers can surface the message.
+ *
+ * Each table is written in one bulk insert rather than a row at a time.
  */
 export async function writeProductOptionsAndVariants(
   admin: SupabaseClient,
@@ -37,97 +44,125 @@ export async function writeProductOptionsAndVariants(
   await admin.from("product_variants").delete().eq("product_id", productId);
   await admin.from("product_options").delete().eq("product_id", productId);
 
+  // Dedupe option names and values so a bulk insert can't trip the
+  // (product_id, name) unique constraint on a messy draft.
+  const normalized = new Map<string, { has_images: boolean; values: string[] }>();
+  for (const opt of options) {
+    const name = String(opt.name ?? "Variant").trim() || "Variant";
+    const entry = normalized.get(name) ?? { has_images: false, values: [] };
+    if (opt.has_images === true) entry.has_images = true;
+    for (const val of opt.product_option_values ?? []) {
+      const v = String(val.value ?? "").trim();
+      if (v && !entry.values.includes(v)) entry.values.push(v);
+    }
+    normalized.set(name, entry);
+  }
+
   // option value text → option_value_id (value text is unique across the
   // product's options by construction of the draft).
   const valueIdMap: Record<string, number> = {};
-  for (const opt of options) {
-    const optName = String(opt.name ?? "Variant").trim() || "Variant";
-    const row = { product_id: productId, name: optName, has_images: opt.has_images === true };
-    const { data: optRows } = await admin
+
+  if (normalized.size > 0) {
+    const { data: insertedOptions, error: optErr } = await admin
       .from("product_options")
-      .upsert(row, { onConflict: "product_id,name", ignoreDuplicates: true })
-      .select("id");
-    let optRow = optRows?.[0] as { id: number } | undefined;
-    if (!optRow) {
-      const { data: existing } = await admin
-        .from("product_options")
-        .select("id")
-        .eq("product_id", productId)
-        .eq("name", optName)
-        .single<{ id: number }>();
-      optRow = existing ?? undefined;
-    }
-    if (!optRow) throw new Error(`Option insert failed for "${optName}"`);
-    for (const val of opt.product_option_values ?? []) {
-      const v = String(val.value ?? "").trim();
-      if (!v) continue;
-      const { data: valRows } = await admin
+      .insert(
+        [...normalized.entries()].map(([name, entry]) => ({
+          product_id: productId,
+          name,
+          has_images: entry.has_images,
+        }))
+      )
+      .select("id, name");
+    if (optErr || !insertedOptions) throw new Error(`Option insert failed: ${optErr?.message}`);
+
+    const optionIdByName = new Map(
+      (insertedOptions as { id: number; name: string }[]).map((r) => [r.name, r.id])
+    );
+
+    const valueRows = [...normalized.entries()].flatMap(([name, entry]) =>
+      entry.values.map((value) => ({ option_id: optionIdByName.get(name)!, value }))
+    );
+    if (valueRows.length > 0) {
+      const { data: insertedValues, error: valErr } = await admin
         .from("product_option_values")
-        .upsert({ option_id: optRow.id, value: v }, { ignoreDuplicates: true })
-        .select("id");
-      let valRow = valRows?.[0] as { id: number } | undefined;
-      if (!valRow) {
-        const { data: existing } = await admin
-          .from("product_option_values")
-          .select("id")
-          .eq("option_id", optRow.id)
-          .eq("value", v)
-          .single<{ id: number }>();
-        valRow = existing ?? undefined;
+        .insert(valueRows)
+        .select("id, option_id, value");
+      if (valErr || !insertedValues) throw new Error(`Option value insert failed: ${valErr?.message}`);
+
+      const valueIdByKey = new Map(
+        (insertedValues as { id: number; option_id: number; value: string }[]).map((r) => [
+          `${r.option_id}\u0000${r.value}`,
+          r.id,
+        ])
+      );
+      for (const [name, entry] of normalized) {
+        const optionId = optionIdByName.get(name)!;
+        for (const value of entry.values) {
+          valueIdMap[value] = valueIdByKey.get(`${optionId}\u0000${value}`)!;
+        }
       }
-      if (!valRow) throw new Error(`Option value insert failed for "${v}"`);
-      valueIdMap[v] = valRow.id;
     }
   }
 
-  for (const vr of variants) {
-    const num = (x: unknown): number | null => {
-      const n = Number(x);
-      return Number.isFinite(n) ? n : null;
-    };
-    const vStock = num(vr.stock) ?? 0;
-    const vSku = String(vr.sku ?? "").trim() || generateSkuFromTitle(fallbackSkuBase);
-    const { data: vRow, error } = await admin
-      .from("product_variants")
-      .insert({
+  if (variants.length === 0) return;
+
+  const { data: insertedVariants, error: variantErr } = await admin
+    .from("product_variants")
+    .insert(
+      variants.map((vr) => ({
         product_id: productId,
-        price: num(vr.price) ?? 0,
-        weight: num(vr.weight),
-        length: num(vr.length),
-        width: num(vr.width),
-        height: num(vr.height),
-        stock: vStock,
-        sku: vSku,
+        price: toNum(vr.price) ?? 0,
+        weight: toNum(vr.weight),
+        length: toNum(vr.length),
+        width: toNum(vr.width),
+        height: toNum(vr.height),
+        stock: toNum(vr.stock) ?? 0,
+        sku: String(vr.sku ?? "").trim() || generateSkuFromTitle(fallbackSkuBase),
         weight_unit: (vr.weight_unit as string) ?? "kg",
         dimension_unit: (vr.dimension_unit as string) ?? "cm",
-      })
-      .select("id")
-      .single<{ id: number }>();
-    if (error || !vRow) throw new Error(`Variant insert failed: ${error?.message}`);
+      }))
+    )
+    .select("id");
+  if (variantErr || !insertedVariants) throw new Error(`Variant insert failed: ${variantErr?.message}`);
 
-    const joins = Array.isArray(vr.variant_options)
-      ? (vr.variant_options as Array<{ name?: unknown; value?: unknown }>)
-          .map((o) => ({
-            variant_id: vRow.id,
-            option_value_id: valueIdMap[String(o.value ?? "").trim()],
-          }))
-          .filter((j): j is { variant_id: number; option_value_id: number } => j.option_value_id != null)
-      : [];
-    if (joins.length > 0) {
-      const { error: joinErr } = await admin.from("variant_options").insert(joins);
-      if (joinErr) throw new Error(`Variant option join failed: ${joinErr.message}`);
+  // A single multi-row INSERT assigns serial ids in tuple order, so sorting
+  // the returned ids maps them back to the input variants.
+  const variantIds = (insertedVariants as { id: number }[])
+    .map((r) => r.id)
+    .sort((a, b) => a - b);
+  if (variantIds.length !== variants.length) throw new Error("Variant insert count mismatch");
+
+  const allJoins: { variant_id: number; option_value_id: number }[] = [];
+  const allImages: { variant_id: number; image_url: string; sort_order: number }[] = [];
+
+  variants.forEach((vr, i) => {
+    const variantId = variantIds[i];
+
+    if (Array.isArray(vr.variant_options)) {
+      for (const o of vr.variant_options as Array<{ value?: unknown }>) {
+        const optionValueId = valueIdMap[String(o.value ?? "").trim()];
+        if (optionValueId != null) {
+          allJoins.push({ variant_id: variantId, option_value_id: optionValueId });
+        }
+      }
     }
 
-    const variantImages = Array.isArray(vr.variant_images)
-      ? (vr.variant_images as Array<{ image_url?: unknown }>)
-          .map((i) => String(i?.image_url ?? ""))
-          .filter(Boolean)
-      : [];
-    if (variantImages.length > 0) {
-      const { error: imgErr } = await admin
-        .from("variant_images")
-        .insert(variantImages.map((image_url, i) => ({ variant_id: vRow.id, image_url, sort_order: i })));
-      if (imgErr) throw new Error(`Variant images insert failed: ${imgErr.message}`);
+    if (Array.isArray(vr.variant_images)) {
+      (vr.variant_images as Array<{ image_url?: unknown }>)
+        .map((img) => String(img?.image_url ?? ""))
+        .filter(Boolean)
+        .forEach((image_url, sort_order) =>
+          allImages.push({ variant_id: variantId, image_url, sort_order })
+        );
     }
+  });
+
+  if (allJoins.length > 0) {
+    const { error } = await admin.from("variant_options").insert(allJoins);
+    if (error) throw new Error(`Variant option join failed: ${error.message}`);
+  }
+  if (allImages.length > 0) {
+    const { error } = await admin.from("variant_images").insert(allImages);
+    if (error) throw new Error(`Variant images insert failed: ${error.message}`);
   }
 }

@@ -503,7 +503,7 @@ export function Header({
         </SheetContent>
       </Sheet>
       {/* Cart drawer */}
-      <CartDrawer />
+      <CartDrawer storeSale={storeSale ?? null} />
       {/* Mobile bottom nav — takes over Wishlist/Cart/Account from the header
           on small screens, plus a Home shortcut, as a fixed app-style strip. */}
       <nav

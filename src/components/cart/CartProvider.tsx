@@ -15,6 +15,7 @@ import {
   addCartItem,
   updateCartItemQuantity,
   removeCartItem,
+  removeCartItems,
   clearCartItems,
 } from "@/app/actions/cart";
 import { getItemPricing } from "@/lib/item-pricing";
@@ -254,14 +255,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     const dbIds = removedItems.map((i) => i.id).filter(Boolean);
     if (dbIds.length === 0) return;
 
-    const results = await Promise.allSettled(dbIds.map((dbId) => removeCartItem(dbId)));
-    const anyFailed = results.some(
-      (r) => r.status === "rejected" || (r.status === "fulfilled" && r.value?.error)
-    );
-    if (anyFailed) {
-      console.error("removeItems SA failed for one or more items");
-      // Rollback everything we optimistically removed — simplest safe
-      // behavior when we can't tell exactly which ones failed.
+    const { error } = await removeCartItems(dbIds);
+    if (error) {
+      console.error("removeItems SA failed:", error);
+      // Rollback everything we optimistically removed.
       setItems((prev) => [...prev, ...removedItems]);
     }
   }, []);

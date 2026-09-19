@@ -2,37 +2,52 @@ import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { Category, CategoryWithSubs } from "@/lib/types";
 
-export async function getTopCategories(): Promise<Category[]> {
+// The main-page "Shop by Category" cards render these four categories locally
+// from public/categories/ instead of hitting Supabase storage at request
+// time. Only the categories with local files are remapped; the rest keep
+// their DB image (or null).
+const LOCAL_IMAGE = {
+  beads: "/categories/beads.png",
+  jewelry: "/categories/jewelry.png",
+  handmade: "/categories/handmade.png",
+  "jewelry-making-findings": "/categories/jewelry-making-findings.png",
+} as Record<string, string>;
+
+function withLocalImage(cat: Category): Category {
+  return LOCAL_IMAGE[cat.slug] ? { ...cat, image_url: LOCAL_IMAGE[cat.slug] } : cat;
+}
+
+/** Every visible category in one query. The tree, the top-level list and the
+ *  flat list are all derived from this client-side instead of one query per
+ *  node. */
+async function fetchVisibleCategories(): Promise<Category[]> {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
-  
+
   const { data, error } = await supabase
     .from("categories")
     .select("*")
-    .is("parent_id", null)
-    .neq("slug", "uncategorized")
     .eq("hidden", false)
     .order("sort_order", { ascending: true });
 
   if (error) {
-    console.error("Error fetching top categories:", error);
+    console.error("Error fetching categories:", error);
     return [];
   }
+  return (data as Category[]) ?? [];
+}
 
-  // The main-page "Shop by Category" cards render these four categories locally
-  // from public/categories/ instead of hitting Supabase storage at request
-  // time. Only the categories with local files are remapped; the rest keep
-  // their DB image (or null).
-  const LOCAL_IMAGE = {
-    beads: "/categories/beads.png",
-    jewelry: "/categories/jewelry.png",
-    handmade: "/categories/handmade.png",
-    "jewelry-making-findings": "/categories/jewelry-making-findings.png",
-  } as Record<string, string>;
+export async function getTopCategories(): Promise<Category[]> {
+  const cats = await fetchVisibleCategories();
+  return cats
+    .filter((cat) => cat.parent_id === null && cat.slug !== "uncategorized")
+    .map(withLocalImage);
+}
 
-  return (data as Category[]).map((cat) =>
-    LOCAL_IMAGE[cat.slug] ? { ...cat, image_url: LOCAL_IMAGE[cat.slug] } : cat
-  );
+/** Flat list of visible categories (id, name, slug, parent_id) for views that
+ *  only need to look one up, e.g. product breadcrumbs. */
+export async function getAllCategories(): Promise<Category[]> {
+  return (await fetchVisibleCategories()).map(withLocalImage);
 }
 
 export async function getSubcategories(parentId: number): Promise<Category[]> {
@@ -53,17 +68,27 @@ export async function getSubcategories(parentId: number): Promise<Category[]> {
   return data as Category[];
 }
 
-/** Recursively attach children to a category so the header/sidebar can
- *  render nested submenus for any category that is itself a parent. */
-export async function buildCategoryWithSubs(cat: Category): Promise<CategoryWithSubs> {
-  const subs = await getSubcategories(cat.id);
-  const subsWithChildren = await Promise.all(subs.map(buildCategoryWithSubs));
-  return { ...cat, subs: subsWithChildren };
-}
-
+/** Build the full category tree from a single query so the header/sidebar can
+ *  render nested submenus without a round trip per category node. */
 export async function getCategoryTree(): Promise<CategoryWithSubs[]> {
-  const top = await getTopCategories();
-  return Promise.all(top.map(buildCategoryWithSubs));
+  const cats = await fetchVisibleCategories();
+  const byId = new Map<number, CategoryWithSubs>();
+  for (const cat of cats) byId.set(cat.id, { ...cat, subs: [] });
+
+  const roots: CategoryWithSubs[] = [];
+  for (const node of byId.values()) {
+    if (node.parent_id === null) {
+      roots.push(node);
+      continue;
+    }
+    const parent = byId.get(node.parent_id);
+    if (parent) parent.subs.push(node);
+    // else: child of a hidden/missing parent — dropped, same as before.
+  }
+
+  return roots
+    .filter((cat) => cat.slug !== "uncategorized")
+    .map((cat) => ({ ...withLocalImage(cat), subs: cat.subs }));
 }
 
 export async function getCategoryBySlug(slug: string): Promise<Category | undefined> {
