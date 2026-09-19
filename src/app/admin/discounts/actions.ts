@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "../actions";
 import { mergeShippingConfig } from "@/lib/shipping";
+import { getCouponUsage, getCouponUsageByCode } from "@/lib/coupon-usage";
 
 export type DiscountType = "percentage" | "fixed_amount";
 
@@ -15,11 +16,23 @@ export interface DiscountCodeInput {
   startDate: string; // ISO timestamp
   endDate: string | null; // ISO timestamp
   usageLimit: number | null;
+  maxUsesPerUser: number | null;
   isActive: boolean;
 }
 
 function normalizeCode(code: string) {
   return code.trim().toUpperCase();
+}
+
+function validateDiscountValue(
+  type: DiscountType,
+  value: number | null | undefined,
+): string | null {
+  if (value === null || value === undefined || !Number.isFinite(Number(value)) || Number(value) <= 0) {
+    return "Discount value must be greater than 0";
+  }
+  if (type === "percentage" && Number(value) > 100) return "Percentage can't exceed 100";
+  return null;
 }
 
 // ── Create ────────────────────────────────────────────────────────────────
@@ -31,12 +44,18 @@ export async function createDiscountCode(input: DiscountCodeInput) {
   const code = normalizeCode(input.code);
   if (!code) return { error: "Code is required" };
 
-  // discount_codes.code has no unique constraint at the DB level, so
-  // uniqueness (case-insensitive) is enforced here instead.
+  const valueError = validateDiscountValue(input.discountType, input.discountValue);
+  if (valueError) return { error: valueError };
+  if (input.usageLimit != null && input.usageLimit < 1) return { error: "Usage limit must be at least 1" };
+  if (input.maxUsesPerUser != null && input.maxUsesPerUser < 1) return { error: "Max uses per user must be at least 1" };
+
+  // Friendly duplicate check (codes are stored upper-case). The unique index on
+  // lower(code) is the real guarantee — and it also covers the signup reward,
+  // which lives in the same table.
   const { data: existing } = await admin
     .from("discount_codes")
     .select("id")
-    .ilike("code", code)
+    .eq("code", code)
     .maybeSingle();
   if (existing) return { error: "A discount code with this code already exists" };
 
@@ -50,6 +69,8 @@ export async function createDiscountCode(input: DiscountCodeInput) {
       start_date: input.startDate,
       end_date: input.endDate,
       usage_limit: input.usageLimit,
+      max_uses_per_user: input.maxUsesPerUser,
+      requires_account: false,
       is_active: input.isActive,
     })
     .select("id")
@@ -68,10 +89,15 @@ export async function updateDiscountCode(discountId: number, input: DiscountCode
   const code = normalizeCode(input.code);
   if (!code) return { error: "Code is required" };
 
+  const valueError = validateDiscountValue(input.discountType, input.discountValue);
+  if (valueError) return { error: valueError };
+  if (input.usageLimit != null && input.usageLimit < 1) return { error: "Usage limit must be at least 1" };
+  if (input.maxUsesPerUser != null && input.maxUsesPerUser < 1) return { error: "Max uses per user must be at least 1" };
+
   const { data: existing } = await admin
     .from("discount_codes")
     .select("id")
-    .ilike("code", code)
+    .eq("code", code)
     .neq("id", discountId)
     .maybeSingle();
   if (existing) return { error: "A discount code with this code already exists" };
@@ -86,9 +112,11 @@ export async function updateDiscountCode(discountId: number, input: DiscountCode
       start_date: input.startDate,
       end_date: input.endDate,
       usage_limit: input.usageLimit,
+      max_uses_per_user: input.maxUsesPerUser,
       is_active: input.isActive,
     })
-    .eq("id", discountId);
+    .eq("id", discountId)
+    .eq("requires_account", false);
 
   if (error) return { error: error.message };
   return { discountId };
@@ -102,7 +130,12 @@ export async function deleteDiscountCode(discountId: number) {
 
   // orders.discount_code is a snapshot column, so deleting a code never loses
   // a past order's discount attribution.
-  const { error } = await admin.from("discount_codes").delete().eq("id", discountId);
+  // The signup reward (requires_account) can be toggled and edited but never deleted here.
+  const { error } = await admin
+    .from("discount_codes")
+    .delete()
+    .eq("id", discountId)
+    .eq("requires_account", false);
   if (error) return { error: error.message };
   return { success: true };
 }
@@ -113,25 +146,25 @@ export async function getAdminDiscountCodes() {
   await requireAdmin();
   const admin = createAdminClient();
 
-  const [{ data, error }, { data: orders }] = await Promise.all([
-    admin.from("discount_codes").select("*").order("created_at", { ascending: false }),
-    admin.from("orders").select("discount_code").not("discount_code", "is", null),
+  // The signup reward has its own card (DiscountToggles) — keep it out of the
+  // promo-code grid so it can't be deleted or retyped from there.
+  const [{ data, error }, usageCounts] = await Promise.all([
+    admin
+      .from("discount_codes")
+      .select("*")
+      .eq("requires_account", false)
+      .order("created_at", { ascending: false }),
+    getCouponUsageByCode(),
   ]);
 
   if (error) return { error: error.message, discountCodes: [] };
 
-  // Redemption counts come from orders rows (orders.discount_code snapshot),
-  // bucketed case-insensitively by code.
-  const usageCounts: Record<string, number> = {};
-  for (const o of orders ?? []) {
-    const code = (o as { discount_code?: string }).discount_code?.toUpperCase();
-    if (code) usageCounts[code] = (usageCounts[code] ?? 0) + 1;
-  }
-
+  // "Times used" comes from the same SQL definition the limits use
+  // (settled orders + recent pending ones), so the grid and validation agree.
   return {
     discountCodes: (data ?? []).map((d: { id: number; code: string } & Record<string, unknown>) => ({
       ...d,
-      times_used: usageCounts[String(d.code ?? "").toUpperCase()] ?? 0,
+      times_used: usageCounts?.[String(d.code ?? "").toUpperCase()] ?? 0,
     })),
   };
 }
@@ -146,10 +179,13 @@ export async function getAdminDiscountCodeForEdit(discountId: number) {
     .from("discount_codes")
     .select("*")
     .eq("id", discountId)
+    .eq("requires_account", false)
     .single();
 
   if (error || !data) return { error: error?.message ?? "Discount code not found" };
-  return { discountCode: data };
+
+  const usage = await getCouponUsage({ code: data.code });
+  return { discountCode: { ...data, times_used: usage?.total ?? 0 } };
 }
 
 // ── Inline cell updates (data grid) ──────────────────────────────────────────
@@ -160,6 +196,7 @@ export interface DiscountCellPatch {
   discount_value?: number | null;
   min_order_value?: number | null;
   usage_limit?: number | null;
+  max_uses_per_user?: number | null;
   start_date?: string;
   end_date?: string | null;
   is_active?: boolean;
@@ -170,6 +207,24 @@ export async function updateDiscountCells(discountId: number, patch: DiscountCel
   const admin = createAdminClient();
 
   const updates: Record<string, unknown> = {};
+
+  // A value edit is checked against the row's real discount type (a value-only
+  // patch carries no type), and a type edit against the row's real value.
+  if (patch.discount_value !== undefined || patch.discount_type !== undefined) {
+    const { data: current } = await admin
+      .from("discount_codes")
+      .select("discount_type, discount_value")
+      .eq("id", discountId)
+      .eq("requires_account", false)
+      .maybeSingle();
+    if (!current) return { error: "Discount code not found" };
+
+    const effectiveType = (patch.discount_type ?? current.discount_type) as DiscountType;
+    const effectiveValue = patch.discount_value !== undefined ? patch.discount_value : current.discount_value;
+    const valueError = validateDiscountValue(effectiveType, effectiveValue);
+    if (valueError) return { error: valueError };
+  }
+
   if (patch.code !== undefined) {
     const code = normalizeCode(patch.code);
     if (!code) return { error: "Code can't be empty" };
@@ -180,11 +235,7 @@ export async function updateDiscountCells(discountId: number, patch: DiscountCel
     if (!allowed.includes(patch.discount_type)) return { error: "Invalid discount type" };
     updates.discount_type = patch.discount_type;
   }
-  if (patch.discount_value !== undefined) {
-    const v = patch.discount_value;
-    if (v !== null && (!Number.isFinite(Number(v)) || Number(v) < 0)) return { error: "Invalid value" };
-    updates.discount_value = v === null ? null : Number(v);
-  }
+  if (patch.discount_value !== undefined) updates.discount_value = Number(patch.discount_value);
   if (patch.min_order_value !== undefined) {
     const v = patch.min_order_value;
     updates.min_order_value = v === null || Number(v) <= 0 ? null : Number(v);
@@ -192,6 +243,10 @@ export async function updateDiscountCells(discountId: number, patch: DiscountCel
   if (patch.usage_limit !== undefined) {
     const v = patch.usage_limit;
     updates.usage_limit = v === null || Number(v) <= 0 ? null : Math.trunc(Number(v));
+  }
+  if (patch.max_uses_per_user !== undefined) {
+    const v = patch.max_uses_per_user;
+    updates.max_uses_per_user = v === null || Number(v) <= 0 ? null : Math.trunc(Number(v));
   }
   if (patch.start_date !== undefined) {
     const d = new Date(patch.start_date);
@@ -211,7 +266,11 @@ export async function updateDiscountCells(discountId: number, patch: DiscountCel
 
   if (Object.keys(updates).length === 0) return { success: true };
 
-  const { error } = await admin.from("discount_codes").update(updates).eq("id", discountId);
+  const { error } = await admin
+    .from("discount_codes")
+    .update(updates)
+    .eq("id", discountId)
+    .eq("requires_account", false);
   if (error) return { error: error.message };
   return { success: true };
 }
@@ -222,11 +281,12 @@ export async function getDiscountToggles() {
   await requireAdmin();
   const admin = createAdminClient();
 
+  // The signup reward is the discount_codes row flagged requires_account.
   const [signup, sale] = await Promise.all([
     admin
-      .from("signup_rewards")
-      .select("code, discount_percent, is_active, max_uses_per_user")
-      .eq("id", 1)
+      .from("discount_codes")
+      .select("code, discount_value, is_active, max_uses_per_user")
+      .eq("requires_account", true)
       .maybeSingle(),
     admin
       .from("store_sales")
@@ -236,7 +296,15 @@ export async function getDiscountToggles() {
   ]);
 
   return {
-    signupReward: signup.data ?? null,
+    // discount_value holds the percent for the signup row
+    signupReward: signup.data
+      ? {
+          code: signup.data.code,
+          discount_percent: signup.data.discount_value,
+          is_active: signup.data.is_active,
+          max_uses_per_user: signup.data.max_uses_per_user,
+        }
+      : null,
     storeSale: sale.data ?? null,
   };
 }
@@ -244,7 +312,7 @@ export async function getDiscountToggles() {
 export async function setSignupRewardActive(active: boolean) {
   await requireAdmin();
   const admin = createAdminClient();
-  const { error } = await admin.from("signup_rewards").update({ is_active: active }).eq("id", 1);
+  const { error } = await admin.from("discount_codes").update({ is_active: active }).eq("requires_account", true);
   if (error) return { error: error.message };
   return { success: true };
 }
@@ -272,28 +340,31 @@ export async function updateSignupReward(input: SignupRewardInput) {
 
   const code = normalizeCode(input.code);
   if (!code) return { error: "Code is required" };
-  if (input.discountPercent < 0 || input.discountPercent > 100) return { error: "Discount percent must be 0–100" };
+  if (!(input.discountPercent > 0) || input.discountPercent > 100) return { error: "Discount percent must be between 0 and 100" };
   if (input.maxUsesPerUser < 1) return { error: "Max uses per user must be at least 1" };
 
+  // Another (regular) code already using this string?
   const { data: existing } = await admin
-    .from("signup_rewards")
+    .from("discount_codes")
     .select("id")
-    .ilike("code", code)
-    .neq("id", 1)
+    .eq("code", code)
+    .eq("requires_account", false)
     .maybeSingle();
-  if (existing) return { error: "Another signup reward already uses this code" };
+  if (existing) return { error: "Another discount code already uses this code" };
 
-  const { error } = await admin
-    .from("signup_rewards")
+  const { data: updated, error } = await admin
+    .from("discount_codes")
     .update({
       code,
-      discount_percent: input.discountPercent,
+      discount_value: input.discountPercent,
       max_uses_per_user: input.maxUsesPerUser,
       is_active: input.isActive,
     })
-    .eq("id", 1);
+    .eq("requires_account", true)
+    .select("id");
 
   if (error) return { error: error.message };
+  if (!updated?.length) return { error: "No signup reward is configured" };
   return { success: true };
 }
 
@@ -453,11 +524,12 @@ export async function listReferralOptions() {
       .from("discount_codes")
       .select("code, discount_type, discount_value, is_active, end_date")
       .eq("is_active", true)
+      .not("requires_account", "is", true)
       .order("code"),
     admin
-      .from("signup_rewards")
-      .select("code, discount_percent, is_active")
-      .eq("id", 1)
+      .from("discount_codes")
+      .select("code, discount_value, is_active")
+      .eq("requires_account", true)
       .maybeSingle(),
     admin
       .from("store_sales")
@@ -472,7 +544,7 @@ export async function listReferralOptions() {
   if (signup.data?.is_active) {
     options.push({
       value: "signup",
-      label: `Signup Reward — ${signup.data.code} (${signup.data.discount_percent}% off)`,
+      label: `Signup Reward — ${signup.data.code} (${signup.data.discount_value}% off)`,
       group: "Automatic Discounts",
     });
   }
@@ -503,7 +575,6 @@ export async function listReferralOptions() {
     if (p.end_date && new Date(p.end_date) < new Date()) continue;
     const suffix =
       p.discount_type === "percentage" ? `${p.discount_value}% off` :
-      p.discount_type === "free_shipping" ? "free shipping" :
       `Rs. ${p.discount_value} off`;
     options.push({
       value: `promo:${p.code}`,

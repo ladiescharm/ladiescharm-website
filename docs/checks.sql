@@ -132,15 +132,11 @@ ALTER TABLE public.products
     OR (weight IS NULL AND length IS NULL AND width IS NULL AND height IS NULL)
   ) NOT VALID;
 
--- Prices and physical measurements can never be negative. (A strict
--- "special_price < price" discount check is deliberately NOT added: Daraz
--- frequently reports special_price == price for non-sale items, so requiring
--- it to be strictly lower would break the import/sync paths.)
+-- Prices and physical measurements can never be negative.
 ALTER TABLE public.products
   ADD CONSTRAINT products_measurements_nonnegative
   CHECK (
     (price IS NULL OR price >= 0)
-    AND (special_price IS NULL OR special_price >= 0)
     AND (weight IS NULL OR weight >= 0)
     AND (length IS NULL OR length >= 0)
     AND (width IS NULL OR width >= 0)
@@ -154,7 +150,6 @@ ALTER TABLE public.product_variants
   ADD CONSTRAINT product_variants_measurements_nonnegative
   CHECK (
     (price IS NULL OR price >= 0)
-    AND (special_price IS NULL OR special_price >= 0)
     AND (weight IS NULL OR weight >= 0)
     AND (length IS NULL OR length >= 0)
     AND (width IS NULL OR width >= 0)
@@ -217,3 +212,67 @@ alter table public.products
 
 alter table public.product_variants
   add constraint product_variants_cost_nonnegative check (cost is null or cost >= 0);
+
+-- ----------------------------------------------------------------------------
+-- 5) Discount system (discount_codes, order_discounts, order_items)
+-- ----------------------------------------------------------------------------
+
+-- Promo codes: a real, positive value; percentages capped at 100; sane limits.
+-- NOT VALID only — codes created before these rules may break them; new writes
+-- are enforced. To fully validate once the data is clean:
+--   ALTER TABLE public.discount_codes VALIDATE CONSTRAINT <name>;
+-- Find offenders first, e.g.
+--   SELECT id, code, discount_type, discount_value FROM public.discount_codes
+--   WHERE discount_value IS NULL OR discount_value <= 0
+--      OR (discount_type = 'percentage' AND discount_value > 100);
+ALTER TABLE public.discount_codes
+  ADD CONSTRAINT discount_codes_value_required
+  CHECK (discount_value IS NOT NULL AND discount_value > 0) NOT VALID;
+
+ALTER TABLE public.discount_codes
+  ADD CONSTRAINT discount_codes_percentage_at_most_100
+  CHECK (discount_type <> 'percentage' OR discount_value <= 100) NOT VALID;
+
+ALTER TABLE public.discount_codes
+  ADD CONSTRAINT discount_codes_min_order_value_nonnegative
+  CHECK (min_order_value IS NULL OR min_order_value >= 0) NOT VALID;
+
+-- usage_limit = total redemptions by everyone; max_uses_per_user = per customer.
+ALTER TABLE public.discount_codes
+  ADD CONSTRAINT discount_codes_usage_limit_positive
+  CHECK (usage_limit IS NULL OR usage_limit > 0) NOT VALID;
+
+ALTER TABLE public.discount_codes
+  ADD CONSTRAINT discount_codes_max_uses_per_user_positive
+  CHECK (max_uses_per_user IS NULL OR max_uses_per_user > 0) NOT VALID;
+
+-- The signup reward is a single row: the one flagged requires_account.
+CREATE UNIQUE INDEX IF NOT EXISTS discount_codes_single_signup_reward
+  ON public.discount_codes USING btree (requires_account) WHERE requires_account;
+
+-- Ledger: one row per order per kind (coupon | sale | manual), real code, no
+-- negative amounts.
+ALTER TABLE public.order_discounts
+  ADD CONSTRAINT order_discounts_code_nonempty
+  CHECK (length(btrim(code)) > 0) NOT VALID;
+
+ALTER TABLE public.order_discounts
+  VALIDATE CONSTRAINT order_discounts_code_nonempty;
+
+ALTER TABLE public.order_discounts
+  ADD CONSTRAINT order_discounts_amount_nonnegative
+  CHECK (amount >= 0) NOT VALID;
+
+ALTER TABLE public.order_discounts
+  VALIDATE CONSTRAINT order_discounts_amount_nonnegative;
+
+ALTER TABLE public.order_discounts
+  ADD CONSTRAINT order_discounts_order_id_kind_key UNIQUE (order_id, kind);
+
+-- A line's share of the order discount can't be negative or exceed the line.
+ALTER TABLE public.order_items
+  ADD CONSTRAINT order_items_discount_within_total
+  CHECK (discount_amount >= 0 AND discount_amount <= total_price) NOT VALID;
+
+ALTER TABLE public.order_items
+  VALIDATE CONSTRAINT order_items_discount_within_total;

@@ -13,7 +13,22 @@
  * (0.35 = 35%), not percentages.
  */
 
-import type { CartItem } from "@/lib/types";
+/**
+ * The minimal cart-line shape `calculateCartWeightKg` actually reads — lets
+ * server-side callers (checkout route, which rebuilds lines with DB weights)
+ * pass a leaner structure than the full persisted CartItem. Any real
+ * CartItem satisfies it, so nothing else changes.
+ */
+export interface CartWeightLine {
+  product: {
+    id: number;
+    weight?: number | null;
+    weight_unit?: string | null;
+    variants?: { id: number; weight?: number | null; weight_unit?: string | null }[];
+  };
+  variantId: number | null;
+  quantity: number;
+}
 
 // ── Provinces ────────────────────────────────────────────────────────────────
 // Single source of truth for province names used across address forms,
@@ -195,7 +210,7 @@ function toKg(weight: number, unit: "kg" | "g"): number {
  * item missing weight data entirely, so an incomplete product catalog
  * doesn't silently undercharge — admins should still fill in real weights.
  */
-export function calculateCartWeightKg(items: CartItem[], fallbackPerItemKg = 0.5): number {
+export function calculateCartWeightKg(items: CartWeightLine[], fallbackPerItemKg = 0.5): number {
   return items.reduce((total, item) => {
     const variant = item.variantId
       ? item.product.variants?.find((v) => v.id === item.variantId)

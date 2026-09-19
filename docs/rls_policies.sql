@@ -180,11 +180,13 @@ alter table public.daraz_ids enable row level security;
 alter table public.daraz_messages enable row level security;
 alter table public.instagram_tokens enable row level security;
 alter table public.discount_codes enable row level security;
-alter table public.signup_rewards enable row level security;
+alter table public.order_discounts enable row level security;
 alter table public.store_sales enable row level security;
 alter table public.review_images enable row level security;
 
--- Note: discount tables (signup_rewards, store_sales) are admin-only — RLS
--- enabled with no policies. Storefront reads/writes go through the service-role
--- client (see getLiveStoreSale/getSignupDiscount/validateCouponCode). Usage
--- limits are counted from orders.discount_code; there are no ledger tables.
+-- Note: discount tables (discount_codes, order_discounts, store_sales) are
+-- admin-only — RLS enabled with no policies. Storefront reads/writes go through
+-- the service-role client (see getLiveStoreSale/getSignupDiscount/validateCouponCode).
+-- Usage limits are counted by the coupon_use_counts / coupon_usage_by_code SQL
+-- functions, whose EXECUTE is revoked from anon/authenticated (service_role only).
+-- The signup reward is the discount_codes row flagged requires_account.

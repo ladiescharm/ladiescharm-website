@@ -1,6 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/utils/supabase/admin";
+import { allocateDiscount } from "@/lib/discount-math";
 import { requireAdmin } from "@/app/admin/actions";
 import { sendOrderConfirmationEmail } from "@/lib/email/send";
 
@@ -80,7 +81,8 @@ export async function createStallOrder(payload: StallOrderPayload) {
   );
 
   const shippingCost = payload.deliveryPaidByCustomer ? Math.max(0, Number(payload.deliveryCharges || 0)) : 0;
-  const discount = Math.max(0, Number(payload.discountAmount || 0));
+  // Capped at the goods subtotal (orders_discount_within_subtotal).
+  const discount = Math.min(subtotal, Math.max(0, Number(payload.discountAmount || 0)));
   const total = Math.max(0, subtotal + shippingCost - discount);
 
   // Generate unique order number
@@ -117,8 +119,21 @@ export async function createStallOrder(payload: StallOrderPayload) {
     return { error: orderError?.message || "Failed to save stall order." };
   }
 
-  // Insert order items
-  const orderItemsData = validItems.map((item) => ({
+  // Book a manual discount in the ledger. Manual discounts don't feed any usage
+  // limit, so a failed write is logged rather than sinking a live stall sale.
+  if (discount > 0) {
+    const { error: ledgerError } = await admin
+      .from("order_discounts")
+      .insert({ order_id: orderData.id, kind: "manual", code: "MANUAL", amount: discount });
+    if (ledgerError) console.error("[StallOrder] Discount ledger insertion error:", ledgerError);
+  }
+
+  // Insert order items (each line carries its share of the discount)
+  const lineDiscounts = allocateDiscount(
+    validItems.map((item) => Number(item.price || 0) * Math.max(1, Number(item.quantity || 1))),
+    discount
+  );
+  const orderItemsData = validItems.map((item, i) => ({
     order_id: orderData.id,
     product_id: null,
     variant_id: null,
@@ -127,6 +142,7 @@ export async function createStallOrder(payload: StallOrderPayload) {
     quantity: Math.max(1, Number(item.quantity || 1)),
     unit_price: Number(item.price || 0),
     total_price: Number(item.price || 0) * Math.max(1, Number(item.quantity || 1)),
+    discount_amount: lineDiscounts[i] ?? 0,
   }));
 
   const { error: itemsError } = await admin.from("order_items").insert(orderItemsData);

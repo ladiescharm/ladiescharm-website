@@ -66,6 +66,7 @@ export interface ExistingDiscountData {
   startDate: string;
   endDate: string | null;
   usageLimit: number | null;
+  maxUsesPerUser: number | null;
   timesUsed: number;
   isActive: boolean;
 }
@@ -89,6 +90,9 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
   const [endDate, setEndDate] = useState<string>(toDatetimeLocal(existingDiscount?.endDate ?? null));
   const [usageLimit, setUsageLimit] = useState<string>(
     existingDiscount?.usageLimit != null ? String(existingDiscount.usageLimit) : ""
+  );
+  const [maxUsesPerUser, setMaxUsesPerUser] = useState<string>(
+    existingDiscount?.maxUsesPerUser != null ? String(existingDiscount.maxUsesPerUser) : ""
   );
   const [isActive, setIsActive] = useState<boolean>(existingDiscount?.isActive ?? true);
 
@@ -114,6 +118,7 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
         startDate: fromDatetimeLocal(startDate) ?? new Date().toISOString(),
         endDate: fromDatetimeLocal(endDate),
         usageLimit: usageLimit === "" ? null : Number(usageLimit),
+        maxUsesPerUser: maxUsesPerUser === "" ? null : Number(maxUsesPerUser),
         isActive,
       };
 
@@ -174,7 +179,8 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
           >
             <Input
               type="number"
-              min="0"
+              min="0.01"
+              max={discountType === "percentage" ? 100 : undefined}
               step="0.01"
               value={discountValue}
               onChange={e => setDiscountValue(e.target.value)}
@@ -202,10 +208,23 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
           <Field label="Usage Limit" hint="Total redemptions allowed across all customers. Leave blank for unlimited">
             <Input
               type="number"
-              min="0"
+              min="1"
               step="1"
               value={usageLimit}
               onChange={e => setUsageLimit(e.target.value)}
+              className="max-w-xs"
+            />
+          </Field>
+          <Field
+            label="Max Uses Per Customer"
+            hint="How many times one customer (matched by login, email or phone) can use this code. Leave blank for unlimited"
+          >
+            <Input
+              type="number"
+              min="1"
+              step="1"
+              value={maxUsesPerUser}
+              onChange={e => setMaxUsesPerUser(e.target.value)}
               className="max-w-xs"
             />
           </Field>

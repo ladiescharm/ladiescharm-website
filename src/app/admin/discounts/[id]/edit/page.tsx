@@ -24,6 +24,7 @@ export default async function EditDiscountCodePage({
     startDate: row.start_date,
     endDate: row.end_date,
     usageLimit: row.usage_limit,
+    maxUsesPerUser: row.max_uses_per_user,
     timesUsed: row.times_used,
     isActive: row.is_active,
   };

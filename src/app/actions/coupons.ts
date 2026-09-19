@@ -2,6 +2,7 @@
 
 import { createAdminClient } from "@/utils/supabase/admin";
 import type { DiscountType } from "@/app/admin/discounts/actions";
+import { findBreachedLimit, getCouponUsage } from "@/lib/coupon-usage";
 
 export type DiscountKind = "promo_code" | "signup_reward";
 
@@ -24,6 +25,8 @@ export interface CouponValidationResult {
   message?: string;
   usesCount?: number;
   maxUsesPerUser?: number;
+  /** True when the code is invalid because a usage limit was hit. */
+  exhausted?: boolean;
 }
 
 interface ResolvedDiscount {
@@ -36,27 +39,34 @@ interface ResolvedDiscount {
   start_date: string | null;
   end_date: string | null;
   usage_limit: number | null;
+  max_uses_per_user: number | null;
 }
 
 // ── Singleton reads ────────────────────────────────────────────────────────
 
 interface DbSignupReward {
-  id: number;
   code: string;
-  discount_percent: number;
+  discount_percent: number | null;
   is_active: boolean;
-  max_uses_per_user: number;
+  max_uses_per_user: number | null;
 }
 
 async function getSignupRewardRow(): Promise<DbSignupReward | null> {
   const admin = createAdminClient();
   const { data, error } = await admin
-    .from("signup_rewards")
-    .select("id, code, discount_percent, is_active, max_uses_per_user")
-    .eq("id", 1)
+    .from("discount_codes")
+    .select("code, discount_value, is_active, max_uses_per_user")
+    .eq("requires_account", true)
+    .order("id", { ascending: true })
+    .limit(1)
     .maybeSingle();
   if (error || !data) return null;
-  return data as unknown as DbSignupReward;
+  return {
+    code: data.code,
+    discount_percent: data.discount_value,
+    is_active: data.is_active,
+    max_uses_per_user: data.max_uses_per_user,
+  };
 }
 
 interface DbStoreSale {
@@ -83,6 +93,7 @@ async function getStoreSaleRow(): Promise<DbStoreSale | null> {
  * The signup-reward singleton (code + percent + per-user limit). Replaces the
  * old hardcoded CHARM15. Called from client components to render the promo
  * chip, popup, and checkout — so it must be a server action, not a lib fn.
+ * (Lives in discount_codes flagged requires_account.)
  */
 export async function getSignupDiscount(): Promise<{
   code: string;
@@ -94,9 +105,9 @@ export async function getSignupDiscount(): Promise<{
   if (!row) return null;
   return {
     code: row.code,
-    discountPercent: row.discount_percent,
+    discountPercent: row.discount_percent ?? 0,
     isActive: row.is_active,
-    maxUsesPerUser: row.max_uses_per_user,
+    maxUsesPerUser: row.max_uses_per_user ?? 0,
   };
 }
 
@@ -124,31 +135,17 @@ export async function getLiveStoreSale(): Promise<{
 // ── Resolution ─────────────────────────────────────────────────────────────
 
 /**
- * Find a code's canonical definition. Promo codes live in discount_codes;
- * the signup reward lives in the signup_rewards singleton. Run before any
- * validation so both kinds share the same rule pipeline.
+ * Find a code's canonical definition. Promo codes and the signup reward both
+ * live in discount_codes (the signup row is flagged requires_account). Run
+ * before any validation so both kinds share the same rule pipeline.
  */
 export async function resolveDiscountCode(code: string): Promise<ResolvedDiscount | null> {
-  const signup = await getSignupRewardRow();
-  if (signup && code === signup.code.toUpperCase()) {
-    return {
-      kind: "signup_reward",
-      code: signup.code,
-      discount_type: "percentage",
-      discount_value: signup.discount_percent,
-      min_order_value: 0,
-      is_active: signup.is_active,
-      start_date: null,
-      end_date: null,
-      usage_limit: signup.max_uses_per_user,
-    };
-  }
-
   const admin = createAdminClient();
+  const normalized = code.trim().toUpperCase();
   const { data, error } = await admin
     .from("discount_codes")
     .select("*")
-    .ilike("code", code)
+    .eq("code", normalized)
     .maybeSingle();
   if (error) {
     console.warn("[Coupon] Warning querying discount_codes table:", error.message);
@@ -156,10 +153,13 @@ export async function resolveDiscountCode(code: string): Promise<ResolvedDiscoun
   }
   if (!data) return null;
 
-  if (data.discount_type === "free_shipping") return null;
+  // Defence in depth for rows that pre-date the discount_codes CHECKs.
+  const value = Number(data.discount_value);
+  if (!(value > 0)) return null;
+  if (data.discount_type === "percentage" && value > 100) return null;
 
   return {
-    kind: "promo_code",
+    kind: data.requires_account ? "signup_reward" : "promo_code",
     code: data.code,
     discount_type: data.discount_type,
     discount_value: data.discount_value,
@@ -168,6 +168,7 @@ export async function resolveDiscountCode(code: string): Promise<ResolvedDiscoun
     start_date: data.start_date,
     end_date: data.end_date,
     usage_limit: data.usage_limit ?? null,
+    max_uses_per_user: data.max_uses_per_user ?? null,
   };
 }
 
@@ -214,35 +215,47 @@ export async function validateCouponCode(
     };
   }
 
-  // Enforce per-customer usage limit. Historical usage is counted from
-  // orders rows that applied this code/sale (orders.discount_code snapshot).
+  // Enforce usage limits. Counts come from the order_discounts ledger via the
+  // coupon_use_counts SQL function (settled orders + pending ones from the last
+  // hour). If the count can't be read we fail CLOSED — a broken lookup must not
+  // silently switch the limits off.
   let usesCount = 0;
-  if (discount.usage_limit !== null) {
-    let query = adminCountQuery(discount.code);
+  const hasLimit =
+    (discount.usage_limit != null && discount.usage_limit > 0) ||
+    (discount.max_uses_per_user != null && discount.max_uses_per_user > 0);
 
-    const conditions: string[] = [];
-    if (input.userId) conditions.push(`customer_id.eq.${input.userId}`);
-    if (input.email && input.email.trim()) conditions.push(`contact_email.ilike.${input.email.trim()}`);
-    if (input.phone && input.phone.trim()) conditions.push(`contact_phone.eq.${input.phone.trim()}`);
-
-    // Status guard — only settled orders count against the limit, so a
-    // cancelled/failed attempt doesn't burn the shopper's usage.
-    query = query.in("status", ["confirmed", "processing", "shipped", "delivered"]);
-
-    if (conditions.length > 0) {
-      query = query.or(conditions.join(","));
+  if (hasLimit) {
+    const usage = await getCouponUsage({
+      code: discount.code,
+      userId: input.userId,
+      email: input.email,
+      phone: input.phone,
+    });
+    if (!usage) {
+      return { valid: false, message: "We couldn't verify this code right now. Please try again in a moment." };
     }
-    const { count, error: countErr } = await query;
-    if (!countErr && count !== null) {
-      usesCount = count;
-    }
+    usesCount = usage.perUser;
 
-    if (usesCount >= discount.usage_limit) {
+    const breached = findBreachedLimit(usage, {
+      usageLimit: discount.usage_limit,
+      maxUsesPerUser: discount.max_uses_per_user,
+    });
+    if (breached === "global") {
       return {
         valid: false,
-        message: `You have reached the maximum limit of ${discount.usage_limit} uses for code ${code}.`,
-        usesCount,
-        maxUsesPerUser: discount.kind === "signup_reward" ? discount.usage_limit : undefined,
+        exhausted: true,
+        message: `Code ${code} has reached its maximum number of uses.`,
+        usesCount: usage.total,
+        kind: discount.kind,
+      };
+    }
+    if (breached === "per_user") {
+      return {
+        valid: false,
+        exhausted: true,
+        message: `You have reached the maximum limit of ${discount.max_uses_per_user} uses for code ${code}.`,
+        usesCount: usage.perUser,
+        maxUsesPerUser: discount.max_uses_per_user ?? undefined,
         kind: discount.kind,
       };
     }
@@ -258,17 +271,9 @@ export async function validateCouponCode(
     discountValue: discount.discount_value,
     discountAmount,
     usesCount,
-    maxUsesPerUser: discount.kind === "signup_reward" ? discount.usage_limit ?? undefined : undefined,
+    maxUsesPerUser: discount.max_uses_per_user ?? undefined,
     message: `Coupon ${discount.code} applied!`,
   };
-}
-
-function adminCountQuery(code: string) {
-  const admin = createAdminClient();
-  return admin
-    .from("orders")
-    .select("id", { count: "exact" })
-    .ilike("discount_code", code);
 }
 
 function calculateDiscountAmount(discount: ResolvedDiscount, subtotal: number): number {
@@ -290,26 +295,25 @@ export async function isCouponExhausted({
   phone?: string | null;
 }): Promise<boolean> {
   try {
+    // A huge subtotal so the minimum-order rule can't mask a usage-limit hit.
     const res = await validateCouponCode({
       code,
-      subtotal: 1000,
+      subtotal: Number.MAX_SAFE_INTEGER,
       userId,
       email,
       phone,
+      isAnonymous: false,
     });
-    if (res.usesCount !== undefined && res.maxUsesPerUser !== undefined) {
-      return res.usesCount >= res.maxUsesPerUser;
-    }
-    return false;
+    return res.exhausted === true;
   } catch {
     return false;
   }
 }
 
 /**
- * Public lookup — given a code string, find it in discount_codes or
- * signup_rewards and return enough info to render a shareable popup.
- * Returns null if the code doesn't exist or isn't active.
+ * Public lookup — given a code string, find it in discount_codes and return
+ * enough info to render a shareable popup. Returns null if the code doesn't
+ * exist or isn't active.
  */
 export async function lookupDiscountCode(code: string): Promise<{
   code: string;
@@ -323,11 +327,10 @@ export async function lookupDiscountCode(code: string): Promise<{
   const admin = createAdminClient();
   const normalized = code.trim().toUpperCase();
 
-  // Check promo codes first
   const { data: promo } = await admin
     .from("discount_codes")
-    .select("code, discount_type, discount_value, min_order_value, end_date, is_active")
-    .ilike("code", normalized)
+    .select("code, discount_type, discount_value, min_order_value, end_date, is_active, requires_account")
+    .eq("code", normalized)
     .maybeSingle();
 
   if (promo?.is_active) {
@@ -335,7 +338,7 @@ export async function lookupDiscountCode(code: string): Promise<{
     if (!expired) {
       return {
         code: promo.code,
-        type: "promo",
+        type: promo.requires_account ? "signup" : "promo",
         discountType: promo.discount_type,
         discountValue: promo.discount_value,
         discountPercent: promo.discount_type === "percentage" ? promo.discount_value : null,
@@ -343,25 +346,6 @@ export async function lookupDiscountCode(code: string): Promise<{
         endDate: promo.end_date,
       };
     }
-  }
-
-  // Check signup rewards
-  const { data: signup } = await admin
-    .from("signup_rewards")
-    .select("code, discount_percent, is_active")
-    .ilike("code", normalized)
-    .maybeSingle();
-
-  if (signup?.is_active) {
-    return {
-      code: signup.code,
-      type: "signup",
-      discountType: "percentage",
-      discountValue: null,
-      discountPercent: signup.discount_percent,
-      minOrderValue: null,
-      endDate: null,
-    };
   }
 
   return null;
@@ -391,7 +375,7 @@ export async function getReferralLinkConfig(): Promise<{
 
 /**
  * Resolve a referral link config into popup-ready data.
- * For promo/signup: looks up the code in discount_codes/signup_rewards.
+ * For promo/signup: looks up the code in discount_codes.
  * For store_sale: reads the store_sales singleton.
  * For shipping: returns a static shipping discount object.
  */

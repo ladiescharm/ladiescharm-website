@@ -24,7 +24,7 @@ type HeroSlide = {
    *  Its countdown runs to the sale's `ends_at`. */
   isStoreSale?: boolean;
   /** Signup reward slide — rendered only while the signup discount is live
-   *  (is_active in the signup_rewards singleton). */
+   *  (is_active on the signup reward row in discount_codes). */
   isSignup?: boolean;
 };
 
@@ -114,7 +114,7 @@ export type SignupDiscountConfig = {
 };
 
 // Short boolean gate for the signup reward slide — visible while the signup
-// discount is live in the signup_rewards singleton, hidden when it's off/ended.
+// discount is live on the signup reward row in discount_codes, hidden when it's off/ended.
 export function isSignupDiscountLive(sd: SignupDiscountConfig | null): boolean {
   if (!sd) return false;
   if (!sd.isActive) return false;

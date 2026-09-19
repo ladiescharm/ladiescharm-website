@@ -7,10 +7,15 @@ import { createPostExOrder } from '@/lib/postex';
 import { sendOrderConfirmationEmail, sendNewOrderAdminAlert } from '@/lib/email/send';
 import { SITE_URL } from '@/lib/utils';
 import { getStoreSaleTotals } from '@/lib/item-pricing';
+import { allocateDiscount, pickBestDiscount } from '@/lib/discount-math';
+import { findBreachedLimit, getCouponUsage } from '@/lib/coupon-usage';
+import { calculateShippingCost, calculateCartWeightKg, mergeShippingConfig } from '@/lib/shipping';
 
 interface CartVariant {
   id: number;
   price: number;
+  weight?: number;
+  weight_unit?: string;
   options?: unknown;
 }
 
@@ -18,6 +23,8 @@ interface CartProduct {
   id: number;
   name: string;
   price: number;
+  weight?: number;
+  weight_unit?: string;
   variants?: CartVariant[];
 }
 
@@ -77,7 +84,125 @@ async function checkStockSufficiency(
 async function deleteOrder(admin: ReturnType<typeof createAdminClient>, orderDbId: number) {
   await admin.from('order_items').delete().eq('order_id', orderDbId);
   const { error } = await admin.from('orders').delete().eq('id', orderDbId);
-  if (error) console.error('[Checkout] Failed to delete insufficient-stock order:', error);
+  if (error) console.error('[Checkout] Failed to delete discarded order:', error);
+}
+
+type CartLoadResult =
+  | { ok: true; items: CartItem[] }
+  | { ok: false; error: string; status: number };
+
+interface DbProductRow {
+  id: number;
+  name: string;
+  price: number | null;
+  weight: number | null;
+  weight_unit: string | null;
+}
+
+interface DbVariantRow {
+  id: number;
+  product_id: number;
+  price: number | null;
+  weight: number | null;
+  weight_unit: string | null;
+}
+
+const MAX_LINE_QUANTITY = 1000;
+
+/**
+ * Rebuilds the cart from the database so subtotal, shipping and discount math
+ * never depend on client-supplied numbers. From the client snapshot we keep
+ * only product ids, variant ids, quantities and display options — name, price
+ * and weight always come from the DB, a variant must belong to its product, and
+ * quantities must be positive integers. Anything that doesn't check out rejects
+ * the whole order.
+ */
+async function loadServerCartItems(
+  admin: ReturnType<typeof createAdminClient>,
+  items: unknown,
+): Promise<CartLoadResult> {
+  const unavailable: CartLoadResult = {
+    ok: false,
+    status: 409,
+    error: 'Sorry, one of the items you selected is no longer available. Please remove it from your cart and try again.',
+  };
+
+  if (!Array.isArray(items) || items.length === 0) {
+    return { ok: false, status: 400, error: 'Your cart is empty.' };
+  }
+
+  const lines = items as CartItem[];
+  for (const it of lines) {
+    const validShape =
+      it?.product != null &&
+      Number.isInteger(it.product.id) &&
+      Number.isInteger(it.quantity) &&
+      it.quantity >= 1 &&
+      it.quantity <= MAX_LINE_QUANTITY &&
+      (it.variantId == null || Number.isInteger(it.variantId));
+    if (!validShape) {
+      return { ok: false, status: 400, error: 'Your cart contains an invalid item. Please refresh your cart and try again.' };
+    }
+  }
+
+  const productIds = [...new Set(lines.map((it) => it.product.id))];
+  const variantIds = [...new Set(lines.map((it) => it.variantId).filter((v): v is number => v != null))];
+
+  const [productRes, variantRes] = await Promise.all([
+    admin.from('products').select('id, name, price, weight, weight_unit').in('id', productIds),
+    variantIds.length
+      ? admin.from('product_variants').select('id, product_id, price, weight, weight_unit').in('id', variantIds)
+      : Promise.resolve({ data: [] as DbVariantRow[], error: null }),
+  ]);
+
+  if (productRes.error || variantRes.error || !productRes.data || !variantRes.data) {
+    console.error('[Checkout] Could not load cart from DB:', productRes.error ?? variantRes.error);
+    return { ok: false, status: 500, error: 'Could not verify your cart. Please try again.' };
+  }
+
+  const productMap = new Map((productRes.data as DbProductRow[]).map((r) => [r.id, r]));
+  const variantMap = new Map((variantRes.data as DbVariantRow[]).map((r) => [r.id, r]));
+
+  const rebuilt: CartItem[] = [];
+  for (const it of lines) {
+    const dbProduct = productMap.get(it.product.id);
+    if (!dbProduct) return unavailable;
+
+    const base = {
+      id: dbProduct.id,
+      name: dbProduct.name,
+      weight: dbProduct.weight ?? undefined,
+      weight_unit: dbProduct.weight_unit ?? undefined,
+    };
+
+    if (it.variantId != null) {
+      const dbVariant = variantMap.get(it.variantId);
+      if (!dbVariant || dbVariant.product_id !== dbProduct.id || dbVariant.price == null) return unavailable;
+
+      const clientVariant = it.product.variants?.find((v) => v.id === it.variantId);
+      rebuilt.push({
+        ...it,
+        product: {
+          ...base,
+          price: dbProduct.price ?? dbVariant.price,
+          variants: [
+            {
+              id: dbVariant.id,
+              price: dbVariant.price,
+              weight: dbVariant.weight ?? undefined,
+              weight_unit: dbVariant.weight_unit ?? undefined,
+              options: clientVariant?.options,
+            },
+          ],
+        },
+      });
+    } else {
+      // A product that is priced per variant can't be ordered without one.
+      if (dbProduct.price == null) return unavailable;
+      rebuilt.push({ ...it, product: { ...base, price: dbProduct.price } });
+    }
+  }
+  return { ok: true, items: rebuilt };
 }
 
 /**
@@ -105,69 +230,128 @@ export async function POST(req: NextRequest) {
   let paymentMethodForCleanup = 'rapidpay';
 
   try {
-    const { phone, email, orderId, formData, items, subtotal, shippingCost, paymentMethod = 'rapidpay', couponCode, storeSaleDiscount: clientStoreSaleDiscount = 0 } = await req.json();
+    adminClient = createAdminClient();
+    const { phone, email, orderId, formData, items, amount: clientAmount, paymentMethod = 'rapidpay', couponCode } = await req.json();
     paymentMethodForCleanup = paymentMethod;
 
-    // ── Server-side discount revalidation ─────────────────────────────────────
-    // Never trust the client-supplied discountAmount — recompute from DB so
-    // a tampered request can't inflate discounts.
-    const { validateCouponCode, getLiveStoreSale } = await import('@/app/actions/coupons');
-    let discountAmount = 0;
-    let discountLabel: string | undefined;
+    if (!formData?.city || !formData?.state) {
+      return NextResponse.json({ error: 'Please choose a delivery city and province.' }, { status: 400 });
+    }
 
+    // ── Server-side revalidation ─────────────────────────────────────────────
+    // NEVER trust client-supplied prices, weights, subtotal, shipping or
+    // discountAmount — everything is recomputed from the live DB below so a
+    // tampered request can't inflate discounts or underpay shipping.
+    const { validateCouponCode, getLiveStoreSale, resolveDiscountCode } = await import('@/app/actions/coupons');
+    const cookieStore = await cookies();
+    const supabase = createClient(cookieStore);
+    const { data: { user } } = await supabase.auth.getUser();
+
+    const cart = await loadServerCartItems(adminClient, items);
+    if (!cart.ok) {
+      return NextResponse.json({ error: cart.error }, { status: cart.status });
+    }
+    const serverItems = cart.items;
+
+    const lineTotals = serverItems.map((it) => unitPriceOf(it) * it.quantity);
+    const cartSubtotal = lineTotals.reduce((sum, t) => sum + t, 0);
+
+    // Shipping from the admin-configured rates, using DB weights.
+    const shippingConfigRes = await adminClient
+      .from('store_settings')
+      .select('value')
+      .eq('key', 'postex_shipping_config')
+      .maybeSingle();
+    let storedShippingConfig = null;
+    try {
+      storedShippingConfig = shippingConfigRes.data?.value ? JSON.parse(shippingConfigRes.data.value) : null;
+    } catch {
+      console.warn('[Checkout] postex_shipping_config is not valid JSON — using default rates.');
+    }
+    const shippingBreakdown = calculateShippingCost({
+      cartSubtotal,
+      weightKg: calculateCartWeightKg(serverItems),
+      destCity: formData.city,
+      destProvince: formData.state,
+      isFragile: false, // checkout form doesn't collect a fragile flag
+      config: mergeShippingConfig(storedShippingConfig),
+    });
+    const shippingCost = shippingBreakdown.total;
+
+    // Coupon vs store-wide sale: no stacking, whichever takes more off wins
+    // (a tie goes to the sale, so no coupon use is burned for nothing).
+    const storeSale = await getLiveStoreSale();
+    const saleTotals = storeSale
+      ? getStoreSaleTotals(
+          serverItems.map((it) => ({ unitPrice: unitPriceOf(it), quantity: it.quantity })),
+          storeSale.discountPercent
+        )
+      : null;
+    const saleDiscount = saleTotals?.discount ?? 0;
+
+    let couponResult: Awaited<ReturnType<typeof validateCouponCode>> | null = null;
     if (couponCode) {
-      const cookieStore = await cookies();
-      const supabase = createClient(cookieStore);
-      const { data: { user } } = await supabase.auth.getUser();
-      const result = await validateCouponCode({
+      couponResult = await validateCouponCode({
         code: couponCode,
-        subtotal,
+        subtotal: cartSubtotal,
         userId: user?.id ?? null,
         email: email || null,
         phone: phone || null,
         isAnonymous: Boolean(user?.is_anonymous),
       });
-      if (!result.valid) {
-        // Client claimed a coupon but server says no — proceed without discount
-        console.warn('[Checkout] Server rejected coupon:', couponCode, result.message);
-        discountAmount = 0;
-      } else {
-        discountAmount = result.discountAmount || 0;
-        discountLabel = result.code;
-      }
-    } else if (clientStoreSaleDiscount > 0) {
-      const storeSale = await getLiveStoreSale();
-      if (storeSale) {
-        // Same per-unit charm-rounded pricing the shelf, cart and checkout
-        // page use (getStoreSaleTotals), so the charge equals what was shown.
-        const saleTotals = getStoreSaleTotals(
-          (items as CartItem[]).map((it) => ({
-            unitPrice: unitPriceOf(it),
-            quantity: it.quantity,
-          })),
-          storeSale.discountPercent
+      if (!couponResult.valid) {
+        // Reject rather than silently discounting to zero — the customer saw a
+        // discounted total and must not be charged more without knowing.
+        console.warn('[Checkout] Server rejected coupon:', couponCode, couponResult.message);
+        return NextResponse.json(
+          { error: couponResult.message || 'Invalid or expired code.' },
+          { status: 409 },
         );
-        discountAmount = saleTotals.discount;
-        discountLabel = storeSale.name;
       }
     }
+    const couponDiscount = couponResult?.valid ? couponResult.discountAmount || 0 : 0;
 
-    const amount = Math.max(0, subtotal + shippingCost - discountAmount);
+    let discountAmount = 0;
+    let discountLabel: string | undefined;
+    let discountKind: 'coupon' | 'sale' | undefined;
+    let lineDiscounts = lineTotals.map(() => 0);
+
+    const winner = pickBestDiscount(couponDiscount, saleDiscount);
+    if (winner === 'coupon' && couponResult?.code) {
+      discountAmount = couponDiscount;
+      discountLabel = couponResult.code;
+      discountKind = 'coupon';
+      lineDiscounts = allocateDiscount(lineTotals, discountAmount);
+    } else if (winner === 'sale' && storeSale && saleTotals) {
+      discountAmount = saleDiscount;
+      discountLabel = storeSale.name;
+      discountKind = 'sale';
+      lineDiscounts = saleTotals.lines.map((l, i) =>
+        Math.max(0, Math.round((lineTotals[i] - l.discountedTotal) * 100) / 100)
+      );
+    }
+
+    const amount = Math.max(0, cartSubtotal + shippingCost - discountAmount);
+
+    // What the customer saw must be what they're charged. If prices, shipping
+    // or a sale changed since the page loaded, say so instead of charging a
+    // different amount.
+    if (typeof clientAmount === 'number' && Number.isFinite(clientAmount) && Math.abs(clientAmount - amount) > 1) {
+      return NextResponse.json(
+        { error: `Prices or shipping changed since you opened checkout. The new total is Rs. ${amount.toLocaleString('en-PK')} — please review your order and try again.` },
+        { status: 409 },
+      );
+    }
 
     const env = process.env.RG_ENVIRONMENT || 'TEST';
     const isTest = env === 'TEST';
 
     // ── Step 0: Save Order to Database ─────────────────────────────────────────
-    const cookieStore = await cookies();
-    const supabase = createClient(cookieStore);
-    const { data: { user } } = await supabase.auth.getUser();
-    adminClient = createAdminClient();
-
     // Re-check stock against the live DB before creating any order. The
     // customer may have had stock in their cart that another buyer drained —
     // with one unit left, the second order must be rejected, not sold against
     // inventory the seller doesn't have.
-    const stockCheckItems = items.map((it: { product: { id: number }; variantId: number | null; quantity: number }) => ({
+    const stockCheckItems = serverItems.map((it) => ({
       product_id: it.product.id,
       variant_id: it.variantId || null,
       quantity: it.quantity,
@@ -196,7 +380,7 @@ export async function POST(req: NextRequest) {
         notes: '',
         payment_method: paymentMethod,
         payment_status: 'pending',
-        subtotal: subtotal,
+        subtotal: cartSubtotal,
         shipping_cost: shippingCost,
         discount_amount: discountAmount || 0,
         discount_code: discountLabel || null,
@@ -213,8 +397,65 @@ export async function POST(req: NextRequest) {
 
     dbOrderId = orderData.id;
 
-    // Insert order items
-    const orderItems = items.map((item: CartItem) => {
+    // Book the discount in the ledger (one row per order per kind). It is the
+    // only source for usage-limit counts, so a failed write must not slip
+    // through: no ledger row means an uncounted use — discard the order.
+    if (discountKind && discountLabel) {
+      const { error: ledgerError } = await adminClient
+        .from('order_discounts')
+        .insert({
+          order_id: orderData.id,
+          kind: discountKind,
+          code: discountLabel.toUpperCase(),
+          amount: discountAmount,
+        });
+      if (ledgerError) {
+        console.error('[Checkout] Failed to write discount ledger row:', ledgerError);
+        await deleteOrder(adminClient, orderData.id);
+        dbOrderId = null;
+        return NextResponse.json({ error: 'Could not apply your discount. Please try again.' }, { status: 500 });
+      }
+
+      // Validation above and this insert are separate steps, so two checkouts
+      // can both pass validation. Re-count now that this order is on the ledger:
+      // the count includes it, so a cap may be met but not exceeded. If two
+      // orders race, at worst both back out and the customer retries — a limit
+      // is never silently overrun.
+      if (discountKind === 'coupon') {
+        const resolved = await resolveDiscountCode(discountLabel);
+        const usage = await getCouponUsage({
+          code: discountLabel,
+          userId: user?.id ?? null,
+          email,
+          phone,
+        });
+        const breached =
+          resolved && usage
+            ? findBreachedLimit(
+                usage,
+                { usageLimit: resolved.usage_limit, maxUsesPerUser: resolved.max_uses_per_user },
+                true
+              )
+            : 'unverified';
+        if (breached) {
+          console.warn('[Checkout] Coupon limit breached after insert:', discountLabel, breached);
+          await deleteOrder(adminClient, orderData.id);
+          dbOrderId = null;
+          return NextResponse.json(
+            {
+              error:
+                breached === 'unverified'
+                  ? "We couldn't verify your discount code. Please try again."
+                  : 'This code just reached its usage limit. Please remove it and try again.',
+            },
+            { status: 409 },
+          );
+        }
+      }
+    }
+
+    // Insert order items — an order without items must never go on to payment.
+    const orderItems = serverItems.map((item: CartItem, i: number) => {
       const variant = item.variantId
         ? item.product.variants?.find((v: CartVariant) => v.id === item.variantId)
         : null;
@@ -230,6 +471,7 @@ export async function POST(req: NextRequest) {
         quantity: item.quantity,
         unit_price: unitPrice,
         total_price: unitPrice * item.quantity,
+        discount_amount: lineDiscounts[i] ?? 0,
       };
     });
 
@@ -237,26 +479,29 @@ export async function POST(req: NextRequest) {
       .from('order_items')
       .insert(orderItems);
 
+    if (itemsError) {
+      console.error('[Checkout] Failed to create order items:', itemsError);
+      await deleteOrder(adminClient, dbOrderId as number);
+      dbOrderId = null;
+      return NextResponse.json({ error: 'Failed to save your order. Please try again.' }, { status: 500 });
+    }
+
     stockItems = orderItems.map((oi: { product_id: number; variant_id: number | null; quantity: number }) => ({
       product_id: oi.product_id,
       variant_id: oi.variant_id,
       quantity: oi.quantity,
     }));
 
-    if (itemsError) {
-      console.error('[Checkout] Failed to create order items:', itemsError);
-      // Not failing the request, but we should log it.
-    } else {
-      // Order items saved successfully — take the ordered quantities off stock.
-      const stockOk = await adjustStockForOrderItems(adminClient, stockItems, -1);
-      if (!stockOk) {
-        console.warn('[Checkout] Stock became insufficient after pre-check; rejecting order.');
-        await deleteOrder(adminClient, dbOrderId as number);
-        return NextResponse.json(
-          { error: 'Sorry, one of the items you selected just went out of stock. Please remove it and try again.' },
-          { status: 409 },
-        );
-      }
+    // Order items saved successfully — take the ordered quantities off stock.
+    const stockOk = await adjustStockForOrderItems(adminClient, stockItems, -1);
+    if (!stockOk) {
+      console.warn('[Checkout] Stock became insufficient after pre-check; rejecting order.');
+      await deleteOrder(adminClient, dbOrderId as number);
+      dbOrderId = null;
+      return NextResponse.json(
+        { error: 'Sorry, one of the items you selected just went out of stock. Please remove it and try again.' },
+        { status: 409 },
+      );
     }
 
     if (paymentMethod === 'cod') {
@@ -279,7 +524,7 @@ export async function POST(req: NextRequest) {
 
       if (autoBookEnabled) {
         const orderDetail = `Ladies Charm Order ${orderId}`;
-        const totalItemsCount = items.reduce((sum: number, i: CartItem) => sum + (i.quantity || 1), 0);
+        const totalItemsCount = serverItems.reduce((sum: number, i: CartItem) => sum + i.quantity, 0);
 
         const postexRes = await createPostExOrder({
           orderRefNumber: orderId,

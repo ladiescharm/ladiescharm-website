@@ -75,3 +75,67 @@ $$;
 
 revoke all on function public.recalculate_product_sales() from public;
 grant execute on function public.recalculate_product_sales() to service_role;
+
+-- --------------------------------------------------------
+-- COUPON USAGE COUNTING
+-- The single definition of "this order used the coupon": settled orders, plus
+-- pending ones from the last hour (matches clearPendingOrdersOlderThanOneHour,
+-- which deletes older abandoned pending orders). Called only by the service role.
+-- --------------------------------------------------------
+create or replace function public.order_counts_for_coupon(
+  p_status public.order_status,
+  p_created_at timestamp with time zone
+)
+returns boolean
+language sql
+stable
+as $$
+  select p_status in ('confirmed', 'processing', 'shipped', 'delivered')
+      or (p_status = 'pending' and p_created_at > now() - interval '1 hour');
+$$;
+
+-- total = redemptions by anyone, per_user = redemptions by the same customer
+-- (matched on user id, e-mail (case-insensitive) or phone).
+create or replace function public.coupon_use_counts(
+  p_code text,
+  p_user uuid default null,
+  p_email text default null,
+  p_phone text default null
+)
+returns table (total bigint, per_user bigint)
+language sql
+stable
+as $$
+  select
+    count(*)::bigint,
+    (count(*) filter (
+      where (p_user is not null and o.customer_id = p_user)
+         or (nullif(btrim(p_email), '') is not null and lower(o.contact_email) = lower(btrim(p_email)))
+         or (nullif(btrim(p_phone), '') is not null and o.contact_phone = btrim(p_phone))
+    ))::bigint
+  from public.order_discounts od
+  join public.orders o on o.id = od.order_id
+  where od.kind = 'coupon'
+    and od.code = upper(btrim(p_code))
+    and public.order_counts_for_coupon(o.status, o.created_at);
+$$;
+
+create or replace function public.coupon_usage_by_code()
+returns table (code text, uses bigint)
+language sql
+stable
+as $$
+  select od.code, count(*)::bigint
+  from public.order_discounts od
+  join public.orders o on o.id = od.order_id
+  where od.kind = 'coupon'
+    and public.order_counts_for_coupon(o.status, o.created_at)
+  group by od.code;
+$$;
+
+revoke all on function public.order_counts_for_coupon(public.order_status, timestamp with time zone) from public, anon, authenticated;
+revoke all on function public.coupon_use_counts(text, uuid, text, text) from public, anon, authenticated;
+revoke all on function public.coupon_usage_by_code() from public, anon, authenticated;
+grant execute on function public.order_counts_for_coupon(public.order_status, timestamp with time zone) to service_role;
+grant execute on function public.coupon_use_counts(text, uuid, text, text) to service_role;
+grant execute on function public.coupon_usage_by_code() to service_role;

@@ -6,6 +6,7 @@ import Link from "next/link";
 import { useSearchParams, useRouter } from "next/navigation";
 import { ProductRow } from "@/components/ui/ProductRow";
 import { getItemPricing, getStoreSaleTotals } from "@/lib/item-pricing";
+import { pickBestDiscount } from "@/lib/discount-math";
 import { useCart } from "@/components/cart/CartProvider";
 import { createClient } from "@/utils/supabase/client";
 import { User } from "@supabase/supabase-js";
@@ -264,24 +265,27 @@ export default function CheckoutPage() {
 
   const shippingCost = shippingBreakdown?.total ?? 0;
 
-  // No stacking: an applied coupon wins over the store-wide sale. Store-wide
-  // sale discount applies to the whole subtotal when no coupon is applied.
+  // No stacking: a coupon and the store-wide sale never combine — whichever
+  // takes more off wins (a tie goes to the sale). /api/checkout applies the
+  // same rule, so what's shown here is what's charged.
+  const saleLines = selectedItems.map((item) => ({
+    unitPrice: getItemPricing(item).effectivePrice,
+    quantity: item.quantity,
+  }));
   const couponDiscount = effectiveCoupon?.valid ? (effectiveCoupon.discountAmount || 0) : 0;
-  const storeSaleActive = Boolean(storeSale) && !effectiveCoupon?.valid;
-  const storeSaleTotals = getStoreSaleTotals(
-    selectedItems.map((item) => ({
-      unitPrice: getItemPricing(item).effectivePrice,
-      quantity: item.quantity,
-    })),
-    storeSaleActive ? (storeSale?.discountPercent ?? 0) : 0
-  );
+  const fullSaleTotals = getStoreSaleTotals(saleLines, storeSale?.discountPercent ?? 0);
+  const winner = pickBestDiscount(couponDiscount, fullSaleTotals.discount);
+  const couponApplied = winner === "coupon";
+  const couponBeatenBySale = Boolean(effectiveCoupon?.valid) && winner === "sale";
+  const storeSaleTotals = winner === "sale" ? fullSaleTotals : getStoreSaleTotals(saleLines, 0);
   const storeSaleDiscount = storeSaleTotals.discount;
   const saleUnitByCartItem = new Map(
     selectedItems.map((item, i) => [item.cartItemId, storeSaleTotals.lines[i].discountedUnit])
   );
-  const discountAmount = couponDiscount + storeSaleDiscount;
-  const discountLabel = effectiveCoupon?.valid
-    ? effectiveCoupon.code!
+  const appliedCouponDiscount = couponApplied ? couponDiscount : 0;
+  const discountAmount = appliedCouponDiscount + storeSaleDiscount;
+  const discountLabel = couponApplied
+    ? effectiveCoupon!.code!
     : storeSale && storeSaleDiscount > 0
       ? storeSale.name
       : null;
@@ -381,13 +385,8 @@ export default function CheckoutPage() {
           orderId,
           formData: { ...formData, ...shipping },
           items: selectedItems,
-          subtotal,
-          shippingCost,
           paymentMethod,
-          discountAmount,
           couponCode: effectiveCoupon?.valid ? effectiveCoupon.code : undefined,
-          storeSaleDiscount,
-          storeSaleName: storeSale?.name,
         }),
       });
       const data = await res.json();
@@ -654,7 +653,9 @@ export default function CheckoutPage() {
                         <div>
                           <span className="font-mono font-bold text-success uppercase">{effectiveCoupon.code}</span>
                           <span className="text-success ml-1.5 font-medium">
-                            (-{formatPrice(discountAmount)})
+                            {couponBeatenBySale
+                              ? `(not applied — ${storeSale?.name ?? "the store sale"} saves you more)`
+                              : `(-${formatPrice(appliedCouponDiscount)})`}
                           </span>
                         </div>
                       </div>
