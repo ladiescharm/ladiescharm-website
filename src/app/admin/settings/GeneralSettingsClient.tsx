@@ -5,17 +5,20 @@ import { toast } from "sonner";
 import { Zap, Trash2, Loader2, Mail, RefreshCw } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
-import { setAutoBookPostExSetting, setEmailTogglesSetting, clearPendingOrdersOlderThanOneHour, setDarazAskChannelSetting, type DarazAskChannel } from "../actions";
+import { Input } from "@/components/ui/input";
+import { setAutoBookPostExSetting, setEmailTogglesSetting, clearPendingOrdersOlderThanOneHour, setDarazAskChannelSetting, savePackingChargeSetting, type DarazAskChannel } from "../actions";
 import { EMAIL_CATEGORIES, EMAIL_CATEGORY_INFO, type EmailToggles } from "@/lib/email/categories";
 import { Field, SectionHeading } from "@/components/ui/admin-form";
 
-export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles, initialDarazAskChannel }: { initialAutoBook: boolean; initialEmailToggles: EmailToggles; initialDarazAskChannel: DarazAskChannel }) {
+export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles, initialDarazAskChannel, initialPackingCharge }: { initialAutoBook: boolean; initialEmailToggles: EmailToggles; initialDarazAskChannel: DarazAskChannel; initialPackingCharge: number }) {
   const [autoBook, setAutoBook] = useState(initialAutoBook);
   const [emailToggles, setEmailToggles] = useState(initialEmailToggles);
   const [darazAskChannel, setDarazAskChannel] = useState<DarazAskChannel>(initialDarazAskChannel);
+  const [packingCharge, setPackingCharge] = useState(String(initialPackingCharge));
   const [isTogglingSetting, setIsTogglingSetting] = useState(false);
   const [togglingCategory, setTogglingCategory] = useState<string | null>(null);
   const [isClearingPending, setIsClearingPending] = useState(false);
+  const [savingPackingCharge, setSavingPackingCharge] = useState(false);
 
   async function handleAutoBookToggle() {
     const nextVal = !autoBook;
@@ -97,6 +100,25 @@ export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles, in
     }
   }
 
+  async function handleSavePackingCharge() {
+    setSavingPackingCharge(true);
+    try {
+      const n = Number(packingCharge);
+      const res = await savePackingChargeSetting(n);
+      if (res.error) {
+        toast.error(res.error);
+      } else {
+        setPackingCharge(String(res.amount));
+        toast.success(`Packing charge set to Rs ${res.amount}`);
+      }
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to update setting.");
+    } finally {
+      setSavingPackingCharge(false);
+    }
+  }
+
   return (
     <div className="space-y-2">
       <SectionHeading
@@ -117,6 +139,36 @@ export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles, in
           <span className="text-sm text-muted-foreground">
             {autoBook ? "Enabled" : "Disabled"}
           </span>
+        </div>
+      </Field>
+
+      <Field
+        label="Packing Charge (per order)"
+        hint="Flat per-order packing cost deducted from profit in /admin/orders. Saved in store settings; defaults to Rs 20."
+      >
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">Rs</span>
+            <Input
+              type="number"
+              min={0}
+              step={1}
+              value={packingCharge}
+              onChange={(e) => setPackingCharge(e.target.value)}
+              className="max-w-27.5 pl-10"
+              placeholder="20"
+            />
+          </div>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleSavePackingCharge}
+            disabled={savingPackingCharge}
+            className="gap-2 text-xs font-medium"
+          >
+            {savingPackingCharge && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>{savingPackingCharge ? "Saving..." : "Save"}</span>
+          </Button>
         </div>
       </Field>
 

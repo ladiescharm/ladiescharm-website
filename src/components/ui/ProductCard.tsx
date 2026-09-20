@@ -83,17 +83,17 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
         id={`product-card-${product.slug}`}
       >
       {/* Image block — portrait, editorial focal point */}
-      <div className="relative overflow-hidden rounded-xl sm:rounded-2xl bg-secondary ring-1 ring-charcoal/5 aspect-[4/5]">
+      <div className="relative overflow-hidden rounded-xl sm:rounded-2xl bg-secondary ring-1 ring-charcoal/5 aspect-4/5">
         {shownImage ? (
           <ProductImage
             src={shownImage}
             alt={product.name}
             fill
             sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 28vw, (min-width: 640px) 45vw, 50vw"
-            className="object-cover transition-transform duration-[400ms] md:group-hover:scale-105"
+            className="object-cover transition-transform duration-400 md:group-hover:scale-105"
           />
         ) : (
-          <div className="absolute inset-0 bg-linear-to-br from-muted via-secondary to-muted/60 flex items-center justify-center transition-transform duration-[400ms] ease-[cubic-bezier(0.16,1,0.3,1)] md:group-hover:scale-105">
+          <div className="absolute inset-0 bg-linear-to-br from-muted via-secondary to-muted/60 flex items-center justify-center transition-transform duration-400 ease-[cubic-bezier(0.16,1,0.3,1)] md:group-hover:scale-105">
             <span className="text-6xl font-heading text-primary/30 select-none">
               {product.name.charAt(0)}
             </span>

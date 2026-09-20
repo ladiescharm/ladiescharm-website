@@ -5,6 +5,7 @@ import { getAdminCarts, type AdminCart, type AdminCartItem } from "./actions";
 import { EmptyCartButton } from "./EmptyCartButton";
 import { formatPrice } from "@/lib/utils";
 import { getStoreSaleTotals } from "@/lib/item-pricing";
+import type { CartItem, SelectedCustomizations } from "@/lib/types";
 import { getLiveStoreSale } from "@/app/actions/coupons";
 
 function itemUnitPrice(item: AdminCartItem) {
@@ -39,7 +40,6 @@ export default async function AdminCartsPage() {
       discount: totals.discount,
       total: totals.total,
       saleUnitByIndex: totals.lines.map((l) => l.discountedUnit),
-      saleTotalByIndex: totals.lines.map((l) => l.discountedTotal),
     };
   });
 
@@ -133,7 +133,7 @@ export default async function AdminCartsPage() {
               </div>
 
               {/* ── Items ──────────────────────────────────────────────── */}
-              <div className="border-t border-border p-4 sm:p-5 space-y-2">
+              <div className="border-t border-border py-2">
                 {cart.items.map((item, index) => {
                   const variantImages = item.product_variants?.variant_images
                     ?.slice()
@@ -142,41 +142,50 @@ export default async function AdminCartsPage() {
                   const imgUrl = (variantImages && variantImages[0]) || item.products?.product_images?.[0]?.image_url;
                   const unit = itemUnitPrice(item);
                   const saleUnit = cart.saleUnitByIndex[index];
-                  const saleTotal = cart.saleTotalByIndex[index];
                   const discounted = saleUnit != null && saleUnit < unit;
+                  const cartItem: CartItem = {
+                    id: String(item.id),
+                    cartItemId: `cart-${item.id}`,
+                    product: {
+                      id: item.products?.id ?? 0,
+                      name: item.products?.name ?? "Unknown product",
+                      slug: item.products?.slug ?? "",
+                      product_description: null,
+                      highlights: null,
+                      price: unit,
+                      cost: null,
+                      weight: null,
+                      weight_unit: "kg",
+                      length: null,
+                      width: null,
+                      height: null,
+                      dimension_unit: "cm",
+                      daraz_id: null,
+                      category_id: null,
+                      hidden: false,
+                      inStock: true,
+                      stockQuantity: 0,
+                      sku: "",
+                      salesCount: 0,
+                      tags: [],
+                      customizations: [],
+                      variants: [],
+                      images: imgUrl ? [imgUrl] : [],
+                    },
+                    variantId: null,
+                    quantity: item.quantity,
+                    customizations: item.options as SelectedCustomizations,
+                    specialNote: item.special_note ?? "",
+                  };
                   return (
                     <ProductRow
                       key={item.id}
-                      image={imgUrl}
-                      name={item.products?.name ?? "Unknown product"}
-                      slug={item.products?.slug}
+                      item={cartItem}
+                      salePrice={discounted ? saleUnit : undefined}
+                      quantity={item.quantity}
                       variant="compact"
                       linkProps={{ target: "_blank", rel: "noopener noreferrer" }}
-                      actions={
-                        <div className="text-right shrink-0">
-                          <p className="font-medium text-foreground">
-                            {formatPrice(discounted ? saleUnit : unit)} × {item.quantity}
-                            {discounted && (
-                              <span className="ml-1 text-[11px] text-muted-foreground line-through">
-                                {formatPrice(unit)}
-                              </span>
-                            )}
-                          </p>
-                          <p className="text-muted-foreground font-mono">
-                            {formatPrice(discounted ? saleTotal : unit * item.quantity)}
-                          </p>
-                        </div>
-                      }
-                    >
-                      {Object.keys(item.options).length > 0 && (
-                        <p className="text-[11px] text-muted-foreground">
-                          {Object.entries(item.options).map(([k, v]) => `${k}: ${v}`).join(", ")}
-                        </p>
-                      )}
-                      {item.special_note && (
-                        <p className="text-[11px] text-muted-foreground">{item.special_note}</p>
-                      )}
-                    </ProductRow>
+                    />
                   );
                 })}
               </div>

@@ -1,14 +1,15 @@
-import { getPostExShippingConfig, getAutoBookPostExSetting, getEmailTogglesSetting, getAnnouncementConfig, getDarazAskChannelSetting } from "../actions";
+import { getPostExShippingConfig, getAutoBookPostExSetting, getEmailTogglesSetting, getAnnouncementConfig, getDarazAskChannelSetting, getPackingChargeSetting } from "../actions";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { SettingsPageClient } from "./SettingsPageClient";
 
 export default async function AdminSettingsPage() {
-  const [shippingConfig, autoBook, emailToggles, announcementConfig, darazAskChannel] = await Promise.all([
+  const [shippingConfig, autoBook, emailToggles, announcementConfig, darazAskChannel, packingCharge] = await Promise.all([
     getPostExShippingConfig(),
     getAutoBookPostExSetting(),
     getEmailTogglesSetting(),
     getAnnouncementConfig(),
     getDarazAskChannelSetting(),
+    getPackingChargeSetting(),
   ]);
 
   return (
@@ -25,6 +26,7 @@ export default async function AdminSettingsPage() {
         initialShippingConfig={shippingConfig}
         initialAnnouncementConfig={announcementConfig}
         initialDarazAskChannel={darazAskChannel}
+        initialPackingCharge={packingCharge}
       />
       </div>
     </div>

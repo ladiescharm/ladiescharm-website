@@ -17,12 +17,14 @@ export function SettingsPageClient({
   initialShippingConfig,
   initialAnnouncementConfig,
   initialDarazAskChannel,
+  initialPackingCharge,
 }: {
   initialAutoBook: boolean;
   initialEmailToggles: EmailToggles;
   initialShippingConfig: ShippingConfig;
   initialAnnouncementConfig: AnnouncementConfig;
   initialDarazAskChannel: DarazAskChannel;
+  initialPackingCharge: number;
 }) {
   return (
     <Tabs defaultValue="general">
@@ -46,7 +48,7 @@ export function SettingsPageClient({
       </TabsList>
 
       <TabsContent value="general">
-        <GeneralSettingsClient initialAutoBook={initialAutoBook} initialEmailToggles={initialEmailToggles} initialDarazAskChannel={initialDarazAskChannel} />
+        <GeneralSettingsClient initialAutoBook={initialAutoBook} initialEmailToggles={initialEmailToggles} initialDarazAskChannel={initialDarazAskChannel} initialPackingCharge={initialPackingCharge} />
       </TabsContent>
 
       <TabsContent value="shipping">

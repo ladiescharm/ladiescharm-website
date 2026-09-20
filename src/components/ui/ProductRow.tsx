@@ -10,31 +10,25 @@ import type { CartItem } from "@/lib/types";
 import { ProductImage } from "@/components/ui/ProductImage";
 
 interface ProductRowProps {
-  image?: string | null;
-  /** Product label. Optional when `item` is provided (taken from the item). */
-  name?: string;
-  slug?: string | null;
-  /** Borderless, less padded row for dense lists. */
-  variant?: "default" | "compact";
-  /** Cart line: renders the variant price row, customizations and note. */
-  item?: CartItem;
+  /** Cart line: renders the name, image, price row, customizations and note. */
+  item: CartItem;
   /** Pre-computed store-wide sale unit price (see getStoreSaleTotals). When
    *  set and below the regular price, the row shows it with the original
    *  struck through. */
   salePrice?: number;
+  /** Borderless, less padded row for dense lists. */
+  variant?: "default" | "compact";
   /** Left-most slot (e.g. selection checkbox). */
   leading?: ReactNode;
   /** When provided, renders a selection checkbox on the image; clicking the image toggles it. */
   selected?: boolean;
   onSelectedChange?: () => void;
-  /** Right-most slot (e.g. line total). */
-  actions?: ReactNode;
   /** Extra props for the name link (target, onClick, rel…). */
   linkProps?: AnchorHTMLAttributes<HTMLAnchorElement>;
   /** Dims the whole row (used for deselected rows). */
   muted?: boolean;
   className?: string;
-  /** Extra rows below the product info (notes-in-form, …). */
+  /** Extra content below the product info (notes-in-form, review button, …). */
   children?: ReactNode;
   /** Renders the shared quantity stepper when provided. */
   quantity?: number;
@@ -49,13 +43,9 @@ interface ProductRowProps {
 const MIN_IMAGE_SIZE = 80;
 
 export function ProductRow({
-  image,
-  name,
-  slug,
   item,
   salePrice,
   leading,
-  actions,
   linkProps,
   muted,
   variant = "default",
@@ -69,16 +59,36 @@ export function ProductRow({
   selected,
   onSelectedChange,
 }: ProductRowProps) {
-  const productName = item ? item.product.name : (name ?? "");
-  const productSlug = slug ?? (item ? item.product.slug : undefined);
+  const productName = item.product.name;
+  const productSlug = item.product.slug;
   const productImage =
-    image ??
-    (item
-      ? (item.product.variants.find((v) => v.id === item.variantId)?.images[0] ??
-        item.product.images[0])
-      : undefined);
+    item.product.variants.find((v) => v.id === item.variantId)?.images[0] ??
+    item.product.images[0];
 
   const selectable = selected !== undefined && !!onSelectedChange;
+
+  const nameElement = productSlug ? (
+    <Link
+      href={`/product/${productSlug}`}
+      className={`block max-w-full font-heading font-semibold leading-snug text-foreground truncate min-w-0 transition-colors hover:text-primary ${variant === "compact" ? "text-[13px]" : "text-[15px]"
+        }`}
+      {...linkProps}
+    >
+      {productName}
+    </Link>
+  ) : (
+    <span className={`block max-w-full font-heading font-semibold leading-snug text-foreground truncate min-w-0 ${variant === "compact" ? "text-[13px]" : "text-[15px]"
+      }`}>
+      {productName}
+    </span>
+  );
+
+  const { effectivePrice } = getItemPricing(item);
+  const discountedUnit =
+    salePrice != null && salePrice < effectivePrice ? salePrice : null;
+  const customizations = Object.entries(item.customizations)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .filter(([, value]) => value);
 
   // Measure the info column's actual rendered height and size the (square)
   // image to match it. A pure-CSS aspect-ratio + flex-stretch combo can't
@@ -105,34 +115,84 @@ export function ProductRow({
     return () => observer.disconnect();
   }, [item, quantity, children, variant]);
 
-  const nameElement = productSlug ? (
-    <Link
-      href={`/product/${productSlug}`}
-      className={`block max-w-full font-heading font-semibold leading-snug text-foreground truncate min-w-0 transition-colors hover:text-primary ${variant === "compact" ? "text-[13px]" : "text-[15px]"
-        }`}
-      {...linkProps}
+  return (
+    <div
+      className={`flex gap-3 sm:gap-4 min-w-0 items-center ${variant === "compact" ? "px-4 py-2" : "p-2 rounded-2xl border border-border/60"} ${className}`}
     >
-      {productName}
-    </Link>
-  ) : (
-    <span className={`block max-w-full font-heading font-semibold leading-snug text-foreground truncate min-w-0 ${variant === "compact" ? "text-[13px]" : "text-[15px]"
-      }`}>
-      {productName}
-    </span>
-  );
+      {leading}
+      <div
+        className={`relative shrink-0 ${selectable ? "cursor-pointer select-none touch-manipulation" : ""}`}
+        onClick={selectable ? onSelectedChange : undefined}
+        role={selectable ? "checkbox" : undefined}
+        aria-checked={selectable ? selected : undefined}
+        aria-label={selectable ? `Select ${productName}` : undefined}
+        tabIndex={selectable ? 0 : undefined}
+        onKeyDown={
+          selectable
+            ? (e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  onSelectedChange?.();
+                }
+              }
+            : undefined
+        }
+      >
+        <div
+          style={{ width: imageSize, height: imageSize }}
+          className={`relative overflow-hidden ring-1 ring-inset ring-border/50 pointer-events-none select-none ${variant === "compact" ? "rounded-lg bg-secondary" : "rounded-xl bg-secondary"
+            } ${muted ? "opacity-50" : ""}`}
+        >
+          {productImage ? (
+            <ProductImage
+              src={productImage}
+              alt={productName}
+              fill
+              sizes="96px"
+              className="object-cover pointer-events-none select-none"
+              draggable={false}
+            />
+          ) : (
+            <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
+              <span className="font-heading text-2xl font-semibold text-muted-foreground/40">
+                {productName.charAt(0)}
+              </span>
+            </div>
+          )}
+        </div>
+        {selectable && (
+          <div
+            className={`absolute z-10 pointer-events-none rounded-full flex items-center justify-center transition-colors ${
+              variant === "compact" ? "top-1 left-1 size-4" : "top-1.5 left-1.5 size-5"
+            } ${
+              selected
+                ? "bg-primary text-primary-foreground border-2 border-primary"
+                : "bg-background/60 border-2 border-primary/50 text-transparent"
+            }`}
+            aria-hidden="true"
+          >
+            {selected && (
+              <Check
+                className={variant === "compact" ? "size-2.5 stroke-3" : "size-3 stroke-3"}
+              />
+            )}
+          </div>
+        )}
+      </div>
+      <div ref={infoRef} className={`flex-1 min-w-0 flex flex-col gap-1.5 ${muted ? "opacity-50" : ""}`}>
+        <div className="flex items-start justify-between gap-2 min-w-0">
+          {nameElement}
+          {onRemove && (
+            <button
+              onClick={onRemove}
+              className="p-1.5 -mr-1.5 -mt-1 text-muted-foreground/70 hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/30"
+              aria-label="Remove item"
+            >
+              <Trash2 className="w-4 h-4" />
+            </button>
+          )}
+        </div>
 
-  let body: ReactNode = children;
-
-  if (item) {
-    const { effectivePrice } = getItemPricing(item);
-    const discountedUnit =
-      salePrice != null && salePrice < effectivePrice ? salePrice : null;
-    const customizations = Object.entries(item.customizations)
-      .sort(([a], [b]) => a.localeCompare(b))
-      .filter(([, value]) => value);
-
-    body = (
-      <>
         <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
           <p className={`font-semibold text-primary tabular-nums ${variant === "compact" ? "text-xs" : "text-sm"
             }`}>
@@ -193,90 +253,7 @@ export function ProductRow({
         )}
 
         {children}
-      </>
-    );
-  }
-
-  return (
-    <div
-      className={`flex gap-3 sm:gap-4 min-w-0 items-center ${variant === "compact" ? "px-4 py-2" : "p-2 rounded-2xl border border-border/60"} ${className}`}
-    >
-      {leading}
-      <div
-        className={`relative shrink-0 ${selectable ? "cursor-pointer select-none touch-manipulation" : ""}`}
-        onClick={selectable ? onSelectedChange : undefined}
-        role={selectable ? "checkbox" : undefined}
-        aria-checked={selectable ? selected : undefined}
-        aria-label={selectable ? `Select ${productName}` : undefined}
-        tabIndex={selectable ? 0 : undefined}
-        onKeyDown={
-          selectable
-            ? (e) => {
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  onSelectedChange?.();
-                }
-              }
-            : undefined
-        }
-      >
-        <div
-          style={{ width: imageSize, height: imageSize }}
-          className={`relative overflow-hidden ring-1 ring-inset ring-border/50 pointer-events-none select-none ${variant === "compact" ? "rounded-lg bg-secondary" : "rounded-xl bg-secondary"
-            } ${muted ? "opacity-50" : ""}`}
-        >
-          {productImage ? (
-            <ProductImage
-              src={productImage}
-              alt={productName}
-              fill
-              sizes="96px"
-              className="object-cover pointer-events-none select-none"
-              draggable={false}
-            />
-          ) : (
-            <div className="absolute inset-0 flex items-center justify-center pointer-events-none select-none">
-              <span className="font-heading text-2xl font-semibold text-muted-foreground/40">
-                {productName.charAt(0)}
-              </span>
-            </div>
-          )}
-        </div>
-        {selectable && (
-          <div
-            className={`absolute z-10 pointer-events-none rounded-full flex items-center justify-center transition-colors ${
-              variant === "compact" ? "top-1 left-1 size-4" : "top-1.5 left-1.5 size-5"
-            } ${
-              selected
-                ? "bg-primary text-primary-foreground border-2 border-primary"
-                : "bg-background/60 border-2 border-primary/50 text-transparent"
-            }`}
-            aria-hidden="true"
-          >
-            {selected && (
-              <Check
-                className={variant === "compact" ? "size-2.5 stroke-[3]" : "size-3 stroke-[3]"}
-              />
-            )}
-          </div>
-        )}
       </div>
-      <div ref={infoRef} className={`flex-1 min-w-0 flex flex-col gap-1.5 ${muted ? "opacity-50" : ""}`}>
-        <div className="flex items-start justify-between gap-2 min-w-0">
-          {nameElement}
-          {onRemove && (
-            <button
-              onClick={onRemove}
-              className="p-1.5 -mr-1.5 -mt-1 text-muted-foreground/70 hover:text-destructive hover:bg-destructive/10 rounded-lg transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-destructive/30"
-              aria-label="Remove item"
-            >
-              <Trash2 className="w-4 h-4" />
-            </button>
-          )}
-        </div>
-        {body}
-      </div>
-      {actions && <div className={`shrink-0 ${muted ? "opacity-50" : ""}`}>{actions}</div>}
     </div>
   );
 }

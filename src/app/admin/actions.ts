@@ -203,6 +203,54 @@ export async function setAutoBookPostExSetting(enabled: boolean) {
   return { success: true, enabled };
 }
 
+// Packing charge drawn from every order's profit in /admin/orders.
+const PACKING_CHARGE_KEY = "packing_charge";
+
+export async function getPackingChargeSetting(): Promise<number> {
+  const admin = createAdminClient();
+  try {
+    const { data, error } = await admin
+      .from("store_settings")
+      .select("value")
+      .eq("key", PACKING_CHARGE_KEY)
+      .single();
+
+    if (error || !data) return 20;
+    const n = Number(data.value);
+    return Number.isFinite(n) && n >= 0 ? n : 20;
+  } catch {
+    return 20;
+  }
+}
+
+export async function savePackingChargeSetting(amount: number) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const n = Math.round(Number(amount) * 100) / 100;
+  if (!Number.isFinite(n) || n < 0) {
+    return { error: "Packing charge must be a non-negative number." };
+  }
+
+  const { error } = await admin
+    .from("store_settings")
+    .upsert({
+      key: PACKING_CHARGE_KEY,
+      value: String(n),
+      updated_at: new Date().toISOString(),
+    });
+
+  if (error) {
+    console.error("Failed to update packing charge setting:", error);
+    return { error: error.message };
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath("/admin/settings");
+  return { success: true, amount: n };
+}
+
 const EMAIL_TOGGLES_KEY = "email_toggles";
 
 /**
@@ -488,7 +536,7 @@ export async function getAllOrdersAdmin(): Promise<AdminOrderRow[]> {
 
   const { data: orders, error } = await admin
     .from("orders")
-    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, admin_notes, payment_method, payment_status, subtotal, shipping_cost, discount_amount, total, status, tracking_number, postex_status, stock_deducted_at, created_at, order_items(id, product_id, variant_id, product_name, product_options, quantity, unit_price, total_price, products(price, weight, weight_unit, slug, product_images(image_url)), product_variants(id, product_id, price, weight, weight_unit, variant_images(image_url))), returns(id, status, reason, created_at)")
+    .select("id, order_number, customer_id, contact_email, contact_phone, shipping_name, shipping_address, shipping_city, shipping_state, shipping_country, notes, admin_notes, payment_method, payment_status, subtotal, shipping_cost, discount_amount, total, status, tracking_number, postex_status, stock_deducted_at, created_at, order_items(id, product_id, variant_id, product_name, product_options, quantity, unit_price, total_price, discount_amount, products(price, cost, weight, weight_unit, slug, product_images(image_url)), product_variants(id, product_id, price, cost, weight, weight_unit, variant_images(image_url))), returns(id, status, reason, created_at)")
     .neq("status", "pending")
     .order("created_at", { ascending: false });
 

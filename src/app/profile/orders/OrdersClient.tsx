@@ -25,6 +25,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
+import type { CartItem, SelectedCustomizations } from "@/lib/types";
 import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -363,29 +364,49 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                       {isExpanded && (
                         <div className="mt-3 space-y-3">
                           {items.map((item: CustomerOrderItem) => {
-                            const options = item.product_options
-                              ? Object.entries(item.product_options).map(([k, v]) => `${k}: ${v}`).join(", ")
-                              : "";
                             const imageUrl = item.products?.product_images?.[0]?.image_url;
-                            const slug = item.products?.slug;
+                            const cartItem: CartItem = {
+                              id: String(item.id),
+                              cartItemId: `order-${item.id}`,
+                              product: {
+                                id: item.product_id,
+                                name: item.product_name,
+                                slug: item.products?.slug ?? "",
+                                product_description: null,
+                                highlights: null,
+                                price: item.unit_price,
+                                cost: null,
+                                weight: null,
+                                weight_unit: "kg",
+                                length: null,
+                                width: null,
+                                height: null,
+                                dimension_unit: "cm",
+                                daraz_id: null,
+                                category_id: null,
+                                hidden: false,
+                                inStock: true,
+                                stockQuantity: 0,
+                                sku: "",
+                                salesCount: 0,
+                                tags: [],
+                                customizations: [],
+                                variants: [],
+                                images: imageUrl ? [imageUrl] : [],
+                              },
+                              variantId: null,
+                              quantity: item.quantity,
+                              customizations: (item.product_options ?? {}) as SelectedCustomizations,
+                              specialNote: "",
+                            };
 
                             return (
                               <ProductRow
                                 key={item.id}
-                                image={imageUrl}
-                                name={item.product_name}
-                                slug={slug}
+                                item={cartItem}
                                 variant="compact"
-                                actions={
-                                  <p className="shrink-0 text-xs font-medium tabular-nums text-foreground">
-                                    {formatPrice(item.total_price)}
-                                  </p>
-                                }
+                                quantity={item.quantity}
                               >
-                                {options && (
-                                  <p className="text-[11px] text-muted-foreground">{options}</p>
-                                )}
-                                <p className="text-[11px] text-muted-foreground">Qty: {item.quantity}</p>
                                 {(() => {
                                   const existingStatus = reviewsByProductId[item.product_id];
                                   const writeReviewButton = getWriteReviewButton(

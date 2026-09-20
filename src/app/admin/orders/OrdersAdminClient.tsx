@@ -51,6 +51,7 @@ import {
 } from "lucide-react";
 import { ProductRow } from "@/components/ui/ProductRow";
 import { formatPrice, toTitleCase } from "@/lib/utils";
+import type { CartItem, SelectedCustomizations } from "@/lib/types";
 import { calculateShippingCost, DEFAULT_SHIPPING_CONFIG } from "@/lib/shipping";
 import { CreateCustomOrderModal } from "./CreateCustomOrderModal";
 import { DarazSalesImportTab } from "./DarazSalesImportTab";
@@ -65,9 +66,11 @@ export type AdminOrderItem = {
   quantity: number;
   unit_price: number;
   total_price: number;
+  discount_amount?: number | null;
   stock_deducted_at?: string | null;
   products?: {
     price: number | null;
+    cost: number | null;
     weight: number | null;
     weight_unit: string | null;
     slug: string | null;
@@ -75,6 +78,7 @@ export type AdminOrderItem = {
   } | null;
   product_variants?: {
     price: number | null;
+    cost: number | null;
     weight: number | null;
     weight_unit: string | null;
     variant_images?: { image_url: string; sort_order?: number | null }[] | null;
@@ -111,6 +115,8 @@ export type AdminOrderRow = {
 
 interface OrdersAdminClientProps {
   initialOrders: AdminOrderRow[];
+  /** Per-order packing charge deducted from profit (see settings). */
+  packingCharge: number;
 }
 
 const TABS = [
@@ -214,7 +220,7 @@ function checkOrderPricing(order: AdminOrderRow): PricingCheck | null {
   };
 }
 
-export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
+export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminClientProps) {
   const [orders, setOrders] = useState<AdminOrderRow[]>(initialOrders);
   const [isSyncingPostEx, setIsSyncingPostEx] = useState(false);
   const [activeTab, setActiveTab] = useState("confirmed");
@@ -690,6 +696,7 @@ export function OrdersAdminClient({ initialOrders }: OrdersAdminClientProps) {
               onCopy={copyToClipboard}
               onUpdate={(fields) => handleOrderUpdate(order.id, fields)}
               onDelete={() => handleDeleteOrder(order.id)}
+              packingCharge={packingCharge}
             />
           ))}
         </div>
@@ -716,6 +723,7 @@ function OrderRow({
   onCopy,
   onUpdate,
   onDelete,
+  packingCharge,
 }: {
   order: AdminOrderRow;
   isExpanded: boolean;
@@ -727,10 +735,19 @@ function OrderRow({
   onCopy: (text: string, label: string) => void;
   onUpdate: (fields: object) => void;
   onDelete: () => void;
+  packingCharge: number;
 }) {
   const items = order.order_items || [];
   const trackingUrl = order.tracking_number ? getPostExTrackingUrl(order.tracking_number) : null;
   const pricingCheck = useMemo(() => checkOrderPricing(order), [order]);
+  const allCostsKnown = items.every((i) => (i.product_variants?.cost ?? i.products?.cost) != null);
+  const totalCost = allCostsKnown
+    ? items.reduce((sum, i) => sum + (i.product_variants?.cost ?? i.products?.cost ?? 0) * (i.quantity || 0), 0)
+    : null;
+  const orderProfit =
+    totalCost != null
+      ? Math.round((order.subtotal - order.discount_amount - totalCost - packingCharge) * 100) / 100
+      : null;
 
   return (
     <div className="rounded-2xl border border-border bg-card overflow-hidden transition-colors hover:border-foreground/15">
@@ -925,6 +942,19 @@ function OrderRow({
               </p>
               <p className="text-sm font-semibold">Total {formatPrice(order.total)}</p>
 
+              {totalCost != null && orderProfit != null && (
+                <p>
+                  <span className="text-muted-foreground">Cost</span> {formatPrice(totalCost)}
+                  <span className="mx-1.5 text-muted-foreground">·</span>
+                  <span className="text-muted-foreground">Packing</span> {formatPrice(packingCharge)}
+                  <span className="mx-1.5 text-muted-foreground">·</span>
+                  <span className="text-muted-foreground">Profit</span>{" "}
+                  <span className={`font-semibold ${orderProfit >= 0 ? "text-success" : "text-destructive"}`}>
+                    {formatPrice(orderProfit)}
+                  </span>
+                </p>
+              )}
+
               {pricingCheck?.mismatch && (
                 <p className="flex items-center gap-1.5 text-[11px] text-warning bg-warning-soft border border-warning-border rounded-md px-2 py-1 mt-1">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -961,33 +991,54 @@ function OrderRow({
                   ?.sort((a, b) => ((a.sort_order ?? 0) - (b.sort_order ?? 0)))
                   ?.map((vi) => vi.image_url);
                 const imgUrl = (variantImages && variantImages[0]) || item.products?.product_images?.[0]?.image_url;
+                const discountAmount = item.discount_amount ?? 0;
+                const cartItem: CartItem = {
+                  id: String(item.id),
+                  cartItemId: `order-${item.id}`,
+                  product: {
+                    id: item.product_id ?? 0,
+                    name: item.product_name ?? "Unknown product",
+                    slug: item.products?.slug ?? "",
+                    product_description: null,
+                    highlights: null,
+                    price: item.unit_price,
+                    cost: null,
+                    weight: null,
+                    weight_unit: "kg",
+                    length: null,
+                    width: null,
+                    height: null,
+                    dimension_unit: "cm",
+                    daraz_id: null,
+                    category_id: null,
+                    hidden: false,
+                    inStock: true,
+                    stockQuantity: 0,
+                    sku: "",
+                    salesCount: 0,
+                    tags: [],
+                    customizations: [],
+                    variants: [],
+                    images: imgUrl ? [imgUrl] : [],
+                  },
+                  variantId: null,
+                  quantity: item.quantity,
+                  customizations: (item.product_options ?? {}) as SelectedCustomizations,
+                  specialNote: "",
+                };
                 return (
                   <ProductRow
                     key={item.id}
-                    image={imgUrl}
-                    name={item.product_name ?? undefined}
-                    slug={item.products?.slug ?? undefined}
+                    item={cartItem}
+                    salePrice={discountAmount > 0 ? (item.total_price - discountAmount) / item.quantity : undefined}
                     variant="compact"
                     linkProps={{
                       target: "_blank",
                       rel: "noopener noreferrer",
                       onClick: (e) => e.stopPropagation(),
                     }}
-                    actions={
-                      <div className="text-right shrink-0">
-                        <p className="font-medium text-foreground">
-                          {formatPrice(item.unit_price)} × {item.quantity}
-                        </p>
-                        <p className="text-muted-foreground font-mono">{formatPrice(item.total_price)}</p>
-                      </div>
-                    }
-                  >
-                    {item.product_options && (
-                      <p className="text-[11px] text-muted-foreground">
-                        {Object.entries(item.product_options).map(([k, v]) => `${k}: ${v}`).join(", ")}
-                      </p>
-                    )}
-                  </ProductRow>
+                    quantity={item.quantity}
+                  />
                 );
               })}
             </div>
