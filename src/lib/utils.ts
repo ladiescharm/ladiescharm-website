@@ -79,9 +79,9 @@ export function applyPercentage(
 
 export const NEW_ARRIVAL_WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
 
-/** Rainbow gradient swatch for a "Multicolor" value that has no single hex. */
+/** Soft muted multi-tone swatch for a "Multicolor" value that has no single hex. */
 export const MULTICOLOR_SWATCH =
-  "conic-gradient(from 0deg, #e6194b, #f58231, #ffe119, #3cb44b, #42d4f4, #4363d8, #911eb4, #e6194b)";
+  "conic-gradient(from 0deg, #e8735d, #f2a25b, #efcf62, #85b56e, #5f9bd6, #8c7bd4, #e8735d)";
 
 export function isNewArrival(createdAt?: string): boolean {
   if (!createdAt) return false;
