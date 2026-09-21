@@ -13,6 +13,7 @@ import {
   suggestColorNames,
   type ColorNameIndex,
 } from "@/lib/color-name-lookup";
+import { MULTICOLOR_SWATCH } from "@/lib/utils";
 
 const SEARCH_LIMIT = 30;
 const DEFAULT_HEX = "#d4728c"; // Rose Petal, used when the value has no known color
@@ -124,6 +125,7 @@ export function ColorNamePicker({
   const pending = hex !== settledHex;
   // Only the saved color counts: it is exactly what the storefront paints.
   const dot = savedHex;
+  const isMulticolor = /multicolou?r/i.test(value);
 
   const closest = index && !searching ? suggestColorNames(index, settledHex, 6) : [];
   // searching the full list takes a few ms; deferring keeps typing snappy
@@ -131,6 +133,19 @@ export function ColorNamePicker({
   const matches =
     searchIndex && searching ? searchColorNames(searchIndex, deferredQuery, SEARCH_LIMIT) : [];
   const shown = searching ? matches : closest;
+
+  if (isMulticolor) {
+    return (
+      <div
+        className="flex h-9 w-full max-w-xs items-center gap-2 px-2.5 font-normal"
+        aria-label={`Color: ${value}`}
+        title="Multicolor needs no single color"
+      >
+        <span className="size-4 shrink-0 rounded-full" style={{ background: MULTICOLOR_SWATCH }} aria-hidden />
+        <span className="truncate">{value}</span>
+      </div>
+    );
+  }
 
   function pick(name: string, chipHex: string) {
     onPick(name, chipHex);
@@ -163,7 +178,7 @@ export function ColorNamePicker({
         >
           {dot ? (
             <span
-              className="size-4 shrink-0 rounded-full border border-black/15"
+              className="size-4 shrink-0 rounded-full"
               style={{ backgroundColor: dot }}
               aria-hidden
             />
@@ -236,7 +251,7 @@ export function ColorNamePicker({
 
           {/* fixed height (3 rows of 2): the popover never resizes; long
               search results scroll inside the box */}
-          <div className="h-[7.75rem] overflow-y-auto rounded-lg border border-border bg-muted/30 p-2">
+          <div className="h-31 overflow-y-auto rounded-lg border border-border bg-muted/30 p-2">
             {failed ? (
               <p className="text-xs text-destructive">
                 Couldn&apos;t load color names. Close and reopen to retry.

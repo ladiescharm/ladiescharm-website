@@ -1,5 +1,5 @@
 "use client";
-import { formatPrice, isNewArrival, formatCompactCount } from "@/lib/utils";
+import { formatPrice, isNewArrival, formatCompactCount, MULTICOLOR_SWATCH } from "@/lib/utils";
 import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
 import { cn } from "cn";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -953,6 +953,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                           const isDisabled = availability === "no-combo";
                           const isOutOfStock = availability === "out-of-stock";
                           const isSelected = customizations.color === opt.value;
+                          const isMulticolor = /multicolou?r/i.test(opt.value);
 
                           // The admin-picked hex is the swatch color. Values
                           // without one render a plain empty dot — no fallback.
@@ -973,12 +974,14 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                 }`}
                             >
                               <span
-                                className={`w-8 h-8 rounded-full border border-foreground/15 ring-1 ring-inset ring-white shrink-0 bg-cover bg-center ${isOutOfStock ? "opacity-40 grayscale" : ""
+                                className={`w-8 h-8 rounded-full shrink-0 bg-cover bg-center ${isOutOfStock ? "opacity-40 grayscale" : ""
                                   }`}
                                 style={
                                   opt.hex
                                     ? { backgroundColor: opt.hex }
-                                    : undefined
+                                    : isMulticolor
+                                      ? { background: MULTICOLOR_SWATCH }
+                                      : undefined
                                 }
                               />
                               {isOutOfStock && (

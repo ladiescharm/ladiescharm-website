@@ -1518,6 +1518,26 @@ export function ProductFormShared({
                             </div>
 
                             <div className="space-y-2 pl-2">
+                              {/colou?r/i.test(opt.name) && (
+                                <label className="flex items-center gap-2 cursor-pointer px-1 pb-1">
+                                  <Switch
+                                    checked={opt.values.some(v => /multicolou?r/i.test(v.value))}
+                                    onCheckedChange={checked => {
+                                      const o: OptionInput[] = [...options];
+                                      let values: OptionValueInput[] = [...o[oi].values];
+                                      const hasMulti = values.some(v => /multicolou?r/i.test(v.value));
+                                      if (checked && !hasMulti) {
+                                        values = [{ value: "Multicolor" }, ...values];
+                                      } else if (!checked && hasMulti) {
+                                        values = values.filter(v => !/multicolou?r/i.test(v.value));
+                                      }
+                                      o[oi] = { ...o[oi], values };
+                                      setOptions(o);
+                                    }}
+                                  />
+                                  <span className="text-sm text-muted-foreground">Multicolor</span>
+                                </label>
+                              )}
                               {opt.values.map((val, vi) => (
                                 <div key={vi} className="flex items-start gap-3 rounded-md border border-border/50 bg-muted/20 p-3">
                                   <div className="flex-1 space-y-2">

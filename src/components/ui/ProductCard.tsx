@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { cn } from "cn";
 import Link from "next/link";
-import { formatPrice, isNewArrival, formatCompactCount } from "@/lib/utils";
+import { formatPrice, isNewArrival, formatCompactCount, MULTICOLOR_SWATCH } from "@/lib/utils";
 import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
 import { ProductImage } from "@/components/ui/ProductImage";
 import type { Product } from "@/lib/types";
@@ -46,7 +46,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
     ? Object.keys(product.variants[0].options).find((k) => k.toLowerCase() === "color")
     : undefined;
   const colorVariants = (() => {
-    if (!colorKey) return [] as { id: number; name: string; image: string; hex: string }[];
+    if (!colorKey) return [] as { id: number; name: string; image: string; hex?: string; multicolor: boolean }[];
     // Exactly the swatch hexes the admin picked for this product's Color values.
     const hexByValue = new Map(
       (product.customizations.find((c) => c.label === colorKey)?.options ?? []).map((o) => [o.value, o.hex]),
@@ -54,15 +54,19 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
     const seen = new Set<string>();
     return product.variants
       .filter((v) => v.images?.length && v.options[colorKey])
-      .map((v) => ({
-        id: v.id,
-        name: v.options[colorKey],
-        image: v.images[0],
-        hex: hexByValue.get(v.options[colorKey]),
-      }))
+      .map((v) => {
+        const name = v.options[colorKey] as string;
+        return {
+          id: v.id,
+          name,
+          image: v.images[0],
+          hex: hexByValue.get(name),
+          multicolor: /multicolou?r/i.test(name),
+        };
+      })
       .filter((v) => {
-        // Only colors with a picked hex get a swatch — no photo fallback.
-        if (!v.hex) return false;
+        // Only colors with a picked hex or Multicolor get a swatch — no photo fallback.
+        if (!v.hex && !v.multicolor) return false;
         if (seen.has(v.name)) return false;
         seen.add(v.name);
         return true;
@@ -143,12 +147,12 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
                       onMouseEnter={() => setPreviewImage(cv.image)}
                       onClick={(e) => handleSwatch(e, cv.image)}
                       className={cn(
-                        "h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-full border border-foreground/15 ring-1 ring-inset ring-white cursor-pointer",
+                        "h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-full ring-1 ring-inset ring-white cursor-pointer",
                         // Only 3 swatches fit comfortably on narrow phones; the 4th
                         // appears once there's room, from the sm breakpoint up.
                         index === 3 && "hidden sm:block"
                       )}
-                      style={{ backgroundColor: cv.hex }}
+                      style={cv.hex ? { backgroundColor: cv.hex } : { background: MULTICOLOR_SWATCH }}
                     />
                   );
                 })}
