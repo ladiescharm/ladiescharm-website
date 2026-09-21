@@ -7,6 +7,7 @@ import {
   Plus,
   Trash2,
   Upload,
+  Tag,
   Image as ImageIcon,
   Loader2,
   Info,
@@ -17,7 +18,6 @@ import {
   Save,
   Settings2,
   ExternalLink,
-  ScanQrCode,
   CheckCircle2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -63,6 +63,14 @@ import {
   EditVariantInput,
 } from "./actions";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
+import {
+  groupVariantsByImages,
+  tagColumns,
+  type TagPoint,
+  type ImageTags,
+  type VariantTagMap,
+} from "@/lib/variant-tags";
+import { SharedPhotoTagger } from "./SharedPhotoTagger";
 import { ProductFormChat, type Message as ChatMessage } from "./ProductFormChat";
 import { ProductClient } from "@/app/product/[slug]/ProductClient";
 
@@ -191,11 +199,16 @@ export interface ExistingProductData {
   // combination (e.g. {"Color":"Red"} even if Size also exists), so every
   // variant sharing that sub-combo resolves to the same image list.
   variantImagesMap: Record<string, string[]>;
+  // Admin-set differentiation tags, keyed by the variant's full comboKey
+  // (same key variantDataMap uses) → image URL → {x, y} fractions.
+  variantTagMap: VariantTagMap;
   productDefaults: VariantRowData;
   weightUnit: WeightUnit;
   dimensionUnit: DimensionUnit;
   dimensionsAtVariantLevel: boolean;
 }
+
+const getComboKey = (combo: Record<string, string>) => JSON.stringify(combo);
 
 function buildSnapshot(state: {
   name: string;
@@ -211,6 +224,7 @@ function buildSnapshot(state: {
   productDefaults: VariantRowData;
   variantDataMap: Record<string, VariantRowData>;
   variantImagesMap: Record<string, string[]>;
+  variantTagMap: VariantTagMap;
   weightUnit: WeightUnit;
   dimensionUnit: DimensionUnit;
   dimensionsAtVariantLevel: boolean;
@@ -257,46 +271,49 @@ export function ProductFormShared({
   const [variantImagesMap, setVariantImagesMap] = useState<Record<string, string[]>>(
     existingProduct?.variantImagesMap ?? {}
   );
+  const [variantTagMap, setVariantTagMap] = useState<VariantTagMap>(
+    existingProduct?.variantTagMap ?? {}
+  );
   const { pending, pendingCount, uploadImages } = useImageUpload();
   const pendingMain = pending.filter(p => !p.group);
   const [hiddenComboKeys, setHiddenComboKeys] = useState<Record<string, boolean>>({});
   const [bulkVariantValues, setBulkVariantValues] = useState<VariantRowData>({});
   const [view, setView] = useState<"edit" | "preview">(initialView);
   const [chatOpen, setChatOpen] = useState(false);
-const [draftBusy, setDraftBusy] = useState<"list" | "discard" | null>(null);
-const [listedSlug, setListedSlug] = useState<string | null>(null);
-const [discarded, setDiscarded] = useState(false);
+  const [draftBusy, setDraftBusy] = useState<"list" | "discard" | null>(null);
+  const [listedSlug, setListedSlug] = useState<string | null>(null);
+  const [discarded, setDiscarded] = useState(false);
 
-// Draft-only review actions: list the product on the site, or discard the draft.
-const handleDraftReview = async (action: "list" | "discard") => {
-  if (!draftDarazId || draftBusy) return;
-  setDraftBusy(action);
-  const res = await fetch("/api/admin/daraz/review", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ action, darazId: draftDarazId }),
-  }).catch(() => null);
-  const r = res?.ok
-    ? ((await res.json()) as {
-      ok?: boolean;
-      listed?: { id: number; slug: string } | null;
-      discarded?: boolean;
-      error?: string | null;
-    })
-    : null;
-  setDraftBusy(null);
-  if (!r?.ok) {
-    toast.error(r?.error ?? "Review action failed");
-    return;
-  }
-  if (action === "list" && r.listed?.slug) {
-    setListedSlug(r.listed.slug);
-    toast.success("Listed — the draft is now live on the site");
-  } else if (action === "discard" && r.discarded) {
-    setDiscarded(true);
-    toast.success("Discarded — removed from the pipeline");
-  }
-};
+  // Draft-only review actions: list the product on the site, or discard the draft.
+  const handleDraftReview = async (action: "list" | "discard") => {
+    if (!draftDarazId || draftBusy) return;
+    setDraftBusy(action);
+    const res = await fetch("/api/admin/daraz/review", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action, darazId: draftDarazId }),
+    }).catch(() => null);
+    const r = res?.ok
+      ? ((await res.json()) as {
+        ok?: boolean;
+        listed?: { id: number; slug: string } | null;
+        discarded?: boolean;
+        error?: string | null;
+      })
+      : null;
+    setDraftBusy(null);
+    if (!r?.ok) {
+      toast.error(r?.error ?? "Review action failed");
+      return;
+    }
+    if (action === "list" && r.listed?.slug) {
+      setListedSlug(r.listed.slug);
+      toast.success("Listed — the draft is now live on the site");
+    } else if (action === "discard" && r.discarded) {
+      setDiscarded(true);
+      toast.success("Discarded — removed from the pipeline");
+    }
+  };
 
   // Original image URLs at load time, so the update action can tell which
   // ones were removed during this edit session (see keptProductImageUrls).
@@ -376,7 +393,6 @@ const handleDraftReview = async (action: "list" | "discard") => {
   // than one real variant AND the person has opted into per-variant values.
   const dimensionsOnVariantTable = hasRealVariantCombinations && dimensionsAtVariantLevel;
 
-  const getComboKey = (combo: Record<string, string>) => JSON.stringify(combo);
   const visibleCombinations = useMemo(() => {
     return combinations.filter(combo => !hiddenComboKeys[getComboKey(combo)]);
   }, [combinations, hiddenComboKeys]);
@@ -431,6 +447,40 @@ const handleDraftReview = async (action: "list" | "discard") => {
       });
     });
   }, [uniqueImageCombos, combinations, hiddenComboKeys, imageOptionNames]);
+
+  // Shared photos: full variant combos grouped by identical image list.
+  // The differentiate UI below offers a chip per variant on these photos.
+  const sharedTagGroups = useMemo(
+    () =>
+      groupVariantsByImages(
+        visibleCombinations.map((combo) => ({
+          comboKey: getComboKey(combo),
+          combo,
+          images: variantImagesMap[getImageComboKey(combo)] ?? [],
+        }))
+      ),
+    [visibleCombinations, variantImagesMap, getImageComboKey]
+  );
+
+  // Set (or, with no point, remove) one variant's tag on one photo. Empty
+  // entries are dropped so add-then-remove doesn't leave the form dirty.
+  const setVariantTag = (variantKey: string, url: string, point?: TagPoint) =>
+    setVariantTagMap(prev => {
+      const next = { ...(prev[variantKey] ?? {}) };
+      if (point) next[url] = point;
+      else delete next[url];
+      const map = { ...prev, [variantKey]: next };
+      if (Object.keys(next).length === 0) delete map[variantKey];
+      return map;
+    });
+
+  // Tags a variant combo carries on save — only for photos it still uses.
+  const imageTagsFor = (combo: Record<string, string>, images: string[]): ImageTags | undefined => {
+    const tags = variantTagMap[getComboKey(combo)];
+    const out: ImageTags = {};
+    for (const url of images) if (tags?.[url]) out[url] = tags[url];
+    return Object.keys(out).length > 0 ? out : undefined;
+  };
 
   const buildVariantSku = (combo: Record<string, string>, prefix?: string | number | null): string => {
     const suffix = Object.values(combo)
@@ -773,6 +823,7 @@ const handleDraftReview = async (action: "list" | "discard") => {
           sku: data.sku ? String(data.sku) : buildVariantSku(combo, ""),
           options: combo,
           images: variantImagesMap[imageKey] ?? [],
+          imageTags: imageTagsFor(combo, variantImagesMap[imageKey] ?? []),
         };
       })
       : [];
@@ -898,6 +949,7 @@ const handleDraftReview = async (action: "list" | "discard") => {
       productDefaults: existingProduct?.productDefaults ?? {},
       variantDataMap: existingProduct?.variantDataMap ?? {},
       variantImagesMap: existingProduct?.variantImagesMap ?? {},
+      variantTagMap: existingProduct?.variantTagMap ?? {},
       weightUnit: existingProduct?.weightUnit ?? "kg",
       dimensionUnit: existingProduct?.dimensionUnit ?? "cm",
       dimensionsAtVariantLevel: existingProduct?.dimensionsAtVariantLevel ?? false,
@@ -907,7 +959,7 @@ const handleDraftReview = async (action: "list" | "discard") => {
   const currentSnapshot = buildSnapshot({
     name, slug, categoryId, productDescription, highlights, tags,
     isHidden, darazId, options, productImages, productDefaults,
-    variantDataMap, variantImagesMap, weightUnit, dimensionUnit, dimensionsAtVariantLevel,
+    variantDataMap, variantImagesMap, variantTagMap, weightUnit, dimensionUnit, dimensionsAtVariantLevel,
   });
 
   const isDirty = currentSnapshot !== initialSnapshot;
@@ -929,10 +981,10 @@ const handleDraftReview = async (action: "list" | "discard") => {
       // leftover value can't leak in as a false "shared" value.
       const dimsAtProductLevel = !dimensionsOnVariantTable;
 
-const productDefaultsValues = {
-      price: Number(productDefaults.price) || 0,
-      cost: productDefaults.cost == null ? null : Number(productDefaults.cost),
-      weight: dimsAtProductLevel ? (productDefaults.weight == null ? null : Number(productDefaults.weight)) : null,
+      const productDefaultsValues = {
+        price: Number(productDefaults.price) || 0,
+        cost: productDefaults.cost == null ? null : Number(productDefaults.cost),
+        weight: dimsAtProductLevel ? (productDefaults.weight == null ? null : Number(productDefaults.weight)) : null,
         length: dimsAtProductLevel ? (productDefaults.length == null ? null : Number(productDefaults.length)) : null,
         width: dimsAtProductLevel ? (productDefaults.width == null ? null : Number(productDefaults.width)) : null,
         height: dimsAtProductLevel ? (productDefaults.height == null ? null : Number(productDefaults.height)) : null,
@@ -962,6 +1014,7 @@ const productDefaultsValues = {
             stock: data.stock ?? productDefaultsValues.stock,
             sku: data.sku ? String(data.sku) : buildVariantSku(combo, ""),
             images: variantImagesMap[imageKey] ?? [],
+            imageTags: imageTagsFor(combo, variantImagesMap[imageKey] ?? []),
           };
           if (isEditMode && data.id != null) base.id = data.id;
           return base;
@@ -1006,7 +1059,11 @@ const productDefaultsValues = {
             stock: v.stock,
             sku: v.sku,
             variant_options: Object.entries(v.optionValues).map(([name, value]) => ({ name, value })),
-            variant_images: v.images.map((url, i) => ({ image_url: url, sort_order: i })),
+            variant_images: v.images.map((url, i) => ({
+              image_url: url,
+              sort_order: i,
+              ...tagColumns(v.imageTags?.[url]),
+            })),
           })),
         };
         const result = await saveDarazDraftAction(draftDarazId, draftRecord);
@@ -1132,824 +1189,828 @@ const productDefaultsValues = {
   return (
     <>
       <div className="flex min-h-0 flex-1">
-      <div className="min-w-0 flex-1 md:pr-96">
-        <div className="mb-8 flex items-start justify-between gap-4 px-5 pt-6 lg:px-10 lg:pt-8">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground mb-1">
-              {draftDarazId ? "Edit Draft" : isEditMode ? "Edit Product" : "Add Product"}
-            </h1>
-            <p className="text-muted-foreground text-sm">
-              {draftDarazId
-                ? "Update the draft's details — saving returns to the storefront preview."
-                : isEditMode ? "Update this product's details, options, and variants." : "Create a new product with options and variants."}
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            {draftDarazId && (
-              <>
-                {listedSlug && (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-success bg-success/10 border border-success/20 rounded-md px-2.5 py-1.5">
-                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>Live at <span className="font-medium">/product/{listedSlug}</span></span>
-                  </span>
-                )}
-                {discarded && (
-                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/30 border border-border rounded-md px-2.5 py-1.5">
-                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                    <span>Discarded — removed from pipeline</span>
-                  </span>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  disabled={draftBusy !== null || listedSlug !== null || discarded}
-                  onClick={() => handleDraftReview("discard")}
-                  className="text-destructive/80 border-destructive/20 hover:bg-destructive/5 hover:text-destructive hover:border-destructive/40"
-                >
-                  {draftBusy === "discard" ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <Trash2 className="mr-2 h-4 w-4" />
+        <div className="min-w-0 flex-1 md:pr-96">
+          <div className="mb-8 flex items-start justify-between gap-4 px-5 pt-6 lg:px-10 lg:pt-8">
+            <div>
+              <h1 className="text-2xl font-bold text-foreground mb-1">
+                {draftDarazId ? "Edit Draft" : isEditMode ? "Edit Product" : "Add Product"}
+              </h1>
+              <p className="text-muted-foreground text-sm">
+                {draftDarazId
+                  ? "Update the draft's details — saving returns to the storefront preview."
+                  : isEditMode ? "Update this product's details, options, and variants." : "Create a new product with options and variants."}
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              {draftDarazId && (
+                <>
+                  {listedSlug && (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-success bg-success/10 border border-success/20 rounded-md px-2.5 py-1.5">
+                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Live at <span className="font-medium">/product/{listedSlug}</span></span>
+                    </span>
                   )}
-                  Discard
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={draftBusy !== null || listedSlug !== null || discarded}
-                  onClick={() => handleDraftReview("list")}
-                >
-                  {draftBusy === "list" ? (
-                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  ) : (
-                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                  {discarded && (
+                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/30 border border-border rounded-md px-2.5 py-1.5">
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      <span>Discarded — removed from pipeline</span>
+                    </span>
                   )}
-                  List it
-                </Button>
-              </>
-            )}
-            {!draftDarazId && isEditMode && existingProduct && (
-              <Button type="button" variant="outline" size="sm" asChild>
-                <a
-                  href={`/api/admin/products/${existingProduct.productId}/instagram-card`}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  <ScanQrCode className="mr-2 h-4 w-4" />
-                  Instagram Card
-                </a>
-              </Button>
-            )}
-            <Segmented
-              value={view}
-              onChange={setView}
-              options={[{ value: "edit", label: "Edit" }, { value: "preview", label: "Preview" }]}
-            />
-          </div>
-        </div>
-
-        {view === "preview" ? (
-          <ProductClient
-            wide
-            product={buildPreviewProduct()}
-            relatedProducts={[]}
-            reviews={[]}
-            reviewSummary={{ average: 0, count: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }}
-            categories={buildPreviewCategories()}
-            isLoggedIn={false}
-            myReview={null}
-            hasPurchased={false}
-            showReviews={false}
-          />
-        ) : (
-        <form onSubmit={handleSubmit} className="space-y-12 px-5 pb-10 lg:px-10">
-
-        {/* ── Basic Info ─────────────────────────────────────────────────────── */}
-        <div>
-          <SectionHeading title="Basic Information" icon={Info} />
-          <div className="space-y-0">
-            <Field label="Product Name" hint="Required">
-              <Input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Silk Evening Gown" required />
-            </Field>
-            <Field label="Slug" hint="Auto-generated if blank">
-              <Input value={slug} onChange={e => setSlug(e.target.value)} placeholder="silk-evening-gown" />
-            </Field>
-            <Field label="Category">
-              <Combobox
-                items={categoryItems(categories)}
-                value={(() => { const c = categories.find(c => String(c.id) === categoryId); return c ? categoryOptionLabel(c) : null; })()}
-                onValueChange={v => setCategoryId(v === null ? "" : String(categoryLabelToId(categories, v)))}
-              >
-                <ComboboxInput placeholder="Search categories…" className="h-10 w-full" />
-                <ComboboxContent align="start">
-                  <ComboboxEmpty>No matching category</ComboboxEmpty>
-                  <ComboboxList>
-                    {(item) => (
-                      <ComboboxItem key={item} value={item}>
-                        {item}
-                      </ComboboxItem>
-                    )}
-                  </ComboboxList>
-                </ComboboxContent>
-              </Combobox>
-            </Field>
-            <Field label="Tags" hint="Comma separated">
-              <Input value={tags} onChange={e => setTags(e.target.value)} placeholder="summer, dress, elegant" />
-            </Field>
-
-            <Field label="Daraz ID" hint="Optional. E.g. 123456789">
-              <div className="flex items-center gap-2">
-                <Input
-                  value={darazId}
-                  onChange={e => setDarazId(e.target.value)}
-                  placeholder="Paste Daraz ID here"
-                />
-                {darazId && (
                   <Button
                     type="button"
                     variant="outline"
-                    size="icon"
-                    onClick={() => window.open(`https://www.daraz.pk/products/-i${darazId}.html`, "_blank")}
-                    title="Open in Daraz"
+                    size="sm"
+                    disabled={draftBusy !== null || listedSlug !== null || discarded}
+                    onClick={() => handleDraftReview("discard")}
+                    className="text-destructive/80 border-destructive/20 hover:bg-destructive/5 hover:text-destructive hover:border-destructive/40"
                   >
-                    <ExternalLink className="h-4 w-4" />
+                    {draftBusy === "discard" ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Trash2 className="mr-2 h-4 w-4" />
+                    )}
+                    Discard
                   </Button>
-                )}
-              </div>
-            </Field>
-
-            <Field label="Full Description">
-              <Textarea value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Detailed description..." className="min-h-30" />
-            </Field>
-            <Field label="Highlights" hint="HTML bullet points">
-              <Textarea value={highlights} onChange={e => setHighlights(e.target.value)} placeholder="<ul><li>100% Silk</li></ul>" className="min-h-20 font-mono text-xs" />
-            </Field>
-            <Field label="Flags">
-              <div className="flex gap-8">
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <Switch checked={isHidden} onCheckedChange={setIsHidden} />
-                  <span className="text-sm text-foreground">Hidden</span>
-                </label>
-              </div>
-            </Field>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={draftBusy !== null || listedSlug !== null || discarded}
+                    onClick={() => handleDraftReview("list")}
+                  >
+                    {draftBusy === "list" ? (
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                    ) : (
+                      <CheckCircle2 className="mr-2 h-4 w-4" />
+                    )}
+                    List it
+                  </Button>
+                </>
+              )}
+              <Segmented
+                value={view}
+                onChange={setView}
+                options={[{ value: "edit", label: "Edit" }, { value: "preview", label: "Preview" }]}
+              />
+            </div>
           </div>
-        </div>
 
-        {/* ── Product Images ──────────────────────────────────────────────── */}
-        <div>
-          <SectionHeading title="Product Images" icon={ImageIcon} />
-          <div className="space-y-0">
-            <Field label="Images" hint="Stored at the product level and shown first. Ctrl+V an image anywhere here to upload it.">
-              <div className="space-y-3" onPaste={handlePasteImage}>
-                <div className="flex flex-wrap items-center gap-3">
-                  <Input
-                    value={productImages.join(", ")}
-                    onChange={e => setProductImages(e.target.value.split(",").map(url => url.trim()).filter(Boolean))}
-                    placeholder="Paste image URLs (comma separated)"
-                    className="max-w-xl"
-                  />
-                  <div className="relative">
-                    <Button type="button" variant="outline" className="border-border text-foreground hover:bg-muted relative overflow-hidden">
-                      <Upload className="mr-2 h-4 w-4" />
-                      Upload
-                      <input
-                        type="file"
-                        accept="image/*"
-                        multiple
-                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                        onChange={async e => {
-                          await handleProductImageUpload(e.target.files);
-                          e.currentTarget.value = "";
-                        }}
+          {view === "preview" ? (
+            <ProductClient
+              wide
+              product={buildPreviewProduct()}
+              relatedProducts={[]}
+              reviews={[]}
+              reviewSummary={{ average: 0, count: 0, breakdown: { 1: 0, 2: 0, 3: 0, 4: 0, 5: 0 } }}
+              categories={buildPreviewCategories()}
+              isLoggedIn={false}
+              myReview={null}
+              hasPurchased={false}
+              showReviews={false}
+            />
+          ) : (
+            <form onSubmit={handleSubmit} className="space-y-12 px-5 pb-10 lg:px-10">
+
+              {/* ── Basic Info ─────────────────────────────────────────────────────── */}
+              <div>
+                <SectionHeading title="Basic Information" icon={Info} />
+                <div className="space-y-0">
+                  <Field label="Product Name" hint="Required">
+                    <Input value={name} onChange={e => setName(e.target.value)} placeholder="e.g. Silk Evening Gown" required />
+                  </Field>
+                  <Field label="Slug" hint="Auto-generated if blank">
+                    <Input value={slug} onChange={e => setSlug(e.target.value)} placeholder="silk-evening-gown" />
+                  </Field>
+                  <Field label="Category">
+                    <Combobox
+                      items={categoryItems(categories)}
+                      value={(() => { const c = categories.find(c => String(c.id) === categoryId); return c ? categoryOptionLabel(c) : null; })()}
+                      onValueChange={v => setCategoryId(v === null ? "" : String(categoryLabelToId(categories, v)))}
+                    >
+                      <ComboboxInput placeholder="Search categories…" className="h-10 w-full" />
+                      <ComboboxContent align="start">
+                        <ComboboxEmpty>No matching category</ComboboxEmpty>
+                        <ComboboxList>
+                          {(item) => (
+                            <ComboboxItem key={item} value={item}>
+                              {item}
+                            </ComboboxItem>
+                          )}
+                        </ComboboxList>
+                      </ComboboxContent>
+                    </Combobox>
+                  </Field>
+                  <Field label="Tags" hint="Comma separated">
+                    <Input value={tags} onChange={e => setTags(e.target.value)} placeholder="summer, dress, elegant" />
+                  </Field>
+
+                  <Field label="Daraz ID" hint="Optional. E.g. 123456789">
+                    <div className="flex items-center gap-2">
+                      <Input
+                        value={darazId}
+                        onChange={e => setDarazId(e.target.value)}
+                        placeholder="Paste Daraz ID here"
                       />
-                    </Button>
-                  </div>
-                </div>
-                {productImages.length > 0 || pendingMain.length > 0 ? (
-                  <div 
-                    className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
-                    onDragOver={e => e.preventDefault()}
-                    onDrop={e => {
-                      e.preventDefault();
-                      if (e.dataTransfer.files?.length) {
-                        handleProductImageUpload(e.dataTransfer.files);
-                      } else {
-                        handleDropImage('main', productImages.length);
-                      }
-                    }}
-                  >
-                    {productImages.map((imageUrl, index) => (
-                      <div 
-                        key={`${imageUrl}-${index}`} 
-                        className="group relative overflow-hidden rounded-lg border border-border bg-muted/20 pb-8 flex flex-col"
-                        draggable
-                        onDragStart={() => setDraggedItem({ type: 'main', index, url: imageUrl })}
-                        onDragOver={e => e.preventDefault()}
-                        onDrop={e => {
-                          e.stopPropagation();
-                          e.preventDefault();
-                          if (e.dataTransfer.files?.length) {
-                            handleProductImageUpload(e.dataTransfer.files);
-                          } else {
-                            handleDropImage('main', index);
-                          }
-                        }}
-                      >
-                        <img src={imageUrl} alt={`Product image ${index + 1}`} className="h-28 w-full object-cover" />
-                        <button
+                      {darazId && (
+                        <Button
                           type="button"
-                          onClick={() => setProductImages(prev => prev.filter((_, i) => i !== index))}
-                          className="absolute right-2 top-2 rounded-full bg-background/90 p-1 text-muted-foreground shadow-sm transition-colors hover:text-destructive"
-                          aria-label="Remove product image"
+                          variant="outline"
+                          size="icon"
+                          onClick={() => window.open(`https://www.daraz.pk/products/-i${darazId}.html`, "_blank")}
+                          title="Open in Daraz"
                         >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                        <div className="absolute bottom-0 left-0 right-0 p-1 bg-background/95 border-t border-border">
-                          <Input 
-                            value={imageUrl} 
-                            onChange={(e) => {
-                              const val = e.target.value;
-                              setProductImages(prev => prev.map((img, i) => i === index ? val : img));
-                            }}
-                            className="h-6 text-[10px] px-1 font-mono rounded-lg"
-                            title="Edit or copy URL"
-                          />
-                        </div>
-                      </div>
-                    ))}
-                    {pendingMain.map(p => (
-                      <div
-                        key={p.localUrl}
-                        className="relative overflow-hidden rounded-lg border border-primary/40 bg-muted/20 pb-8 flex flex-col"
-                      >
-                        <img src={p.localUrl} alt="Uploading product image" className="h-28 w-full object-cover" />
-                        <div className="absolute inset-0 flex items-center justify-center bg-background/50">
-                          <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
-                        </div>
-                        <div className="absolute bottom-0 left-0 right-0 p-1 bg-background/95 border-t border-border flex items-center gap-1.5">
-                          <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
-                          <span className="text-[10px] font-mono text-muted-foreground">Uploading…</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div
-                    onDragOver={e => e.preventDefault()}
-                    onDrop={e => {
-                      e.preventDefault();
-                      if (e.dataTransfer.files?.length) {
-                        handleProductImageUpload(e.dataTransfer.files);
-                      }
-                    }}
-                  >
-                    <EmptyState icon={ImageIcon} message="No images yet — add a few photos so shoppers can see this product. You can also drag images here." />
-                  </div>
-                )}
+                          <ExternalLink className="h-4 w-4" />
+                        </Button>
+                      )}
+                    </div>
+                  </Field>
+
+                  <Field label="Full Description">
+                    <Textarea value={productDescription} onChange={e => setProductDescription(e.target.value)} placeholder="Detailed description..." className="min-h-30" />
+                  </Field>
+                  <Field label="Highlights" hint="HTML bullet points">
+                    <Textarea value={highlights} onChange={e => setHighlights(e.target.value)} placeholder="<ul><li>100% Silk</li></ul>" className="min-h-20 font-mono text-xs" />
+                  </Field>
+                  <Field label="Flags">
+                    <div className="flex gap-8">
+                      <label className="flex items-center gap-2 cursor-pointer">
+                        <Switch checked={isHidden} onCheckedChange={setIsHidden} />
+                        <span className="text-sm text-foreground">Hidden</span>
+                      </label>
+                    </div>
+                  </Field>
+                </div>
               </div>
-            </Field>
-          </div>
-        </div>
 
-        {/* ── Options ────────────────────────────────────────────────────────── */}
-        <div>
-          <SectionHeading
-            title="Options"
-            icon={Layers}
-            action={
-              <button
-                type="button"
-                onClick={() => setOptions([...options, { name: "", hasImages: false, values: [] }])}
-                className="flex items-center gap-1.5 text-sm text-primary hover:text-primary/80 transition-colors"
-              >
-                <Plus className="w-3.5 h-3.5" /> Add option
-              </button>
-            }
-          />
-
-          <div className="space-y-0">
-            <Field label="Option Groups" hint="Create selectable choices such as color or size" stacked>
-              <div className="space-y-5">
-                {options.length === 0 ? (
-                  <EmptyState
-                    icon={Layers}
-                    message="No options yet — this product will use a single default variant."
-                    actionLabel="Add your first option"
-                    onAction={() => setOptions([...options, { name: "", hasImages: false, values: [] }])}
-                  />
-                ) : (
-                  options.map((opt, oi) => (
-                    <div key={oi} className="space-y-4 rounded-lg border border-border/60 bg-background p-4 transition-colors hover:border-border">
-                      <div className="flex flex-wrap items-center gap-4">
+              {/* ── Product Images ──────────────────────────────────────────────── */}
+              <div>
+                <SectionHeading title="Product Images" icon={ImageIcon} />
+                <div className="space-y-0">
+                  <Field label="Images" hint="Stored at the product level and shown first. Ctrl+V an image anywhere here to upload it.">
+                    <div className="space-y-3" onPaste={handlePasteImage}>
+                      <div className="flex flex-wrap items-center gap-3">
                         <Input
-                          value={opt.name}
-                          onChange={e => {
-                            const o: OptionInput[] = [...options];
-                            o[oi] = { ...o[oi], name: e.target.value };
-                            setOptions(o);
-                          }}
-                          placeholder="Option name (e.g. Color, Size)"
-                          className="max-w-xs"
+                          value={productImages.join(", ")}
+                          onChange={e => setProductImages(e.target.value.split(",").map(url => url.trim()).filter(Boolean))}
+                          placeholder="Paste image URLs (comma separated)"
+                          className="max-w-xl"
                         />
-                        <label className="flex items-center gap-2 cursor-pointer shrink-0">
-                          <Switch
-                            checked={opt.hasImages}
-                            onCheckedChange={checked => {
-                              const o: OptionInput[] = [...options];
-                              o[oi] = { ...o[oi], hasImages: checked };
-                              setOptions(o);
-                            }}
-                          />
-                          <span className="text-sm text-muted-foreground">Has Images</span>
-                        </label>
-                        <button
-                          type="button"
-                          onClick={() => setOptions(options.filter((_, i) => i !== oi))}
-                          className="ml-auto text-muted-foreground hover:text-destructive transition-colors"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-
-                      <div className="space-y-2 pl-2">
-                        {opt.values.map((val, vi) => (
-                          <div key={vi} className="flex items-start gap-3 rounded-md border border-border/50 bg-muted/20 p-3">
-                            <div className="flex-1 space-y-2">
-                              {/colou?r/i.test(opt.name) ? (
-                                <ColorNamePicker
-                                  value={val.value}
-                                  hex={val.hex}
-                                  onPick={(name, hex) =>
-                                    setOptions(
-                                      options.map((o, i) =>
-                                        i !== oi
-                                          ? o
-                                          : { ...o, values: o.values.map((v, k) => (k === vi ? { ...v, value: name, hex } : v)) },
-                                      ),
-                                    )
-                                  }
-                                />
-                              ) : (
-                                <Input
-                                  value={val.value}
-                                  onChange={e => {
-                                    const o: OptionInput[] = [...options];
-                                    const values: OptionValueInput[] = [...o[oi].values];
-                                    values[vi] = { ...values[vi], value: e.target.value };
-                                    o[oi] = { ...o[oi], values };
-                                    setOptions(o);
-                                  }}
-                                  placeholder="Value (e.g. Red, XL)"
-                                  className="h-9 max-w-xs"
-                                />
-                              )}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                const o: OptionInput[] = [...options];
-                                o[oi] = { ...o[oi], values: o[oi].values.filter((_, i) => i !== vi) };
-                                setOptions(o);
-                              }}
-                              className="text-muted-foreground hover:text-destructive transition-colors mt-2"
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const o: OptionInput[] = [...options];
-                            o[oi] = { ...o[oi], values: [...o[oi].values, { value: "" }] };
-                            setOptions(o);
-                          }}
-                          className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mt-1"
-                        >
-                          <Plus className="w-3 h-3" /> Add value
-                        </button>
-                      </div>
-                    </div>
-                  ))
-                )}
-              </div>
-            </Field>
-          </div>
-        </div>
-
-
-
-        {/* ── Package Dimensions & Weight ─────────────────────────────────────────────────── */}
-        <div>
-          <SectionHeading
-            title="Package Dimensions & Weight"
-            icon={Ruler}
-            action={
-              <div className="flex items-center gap-2">
-                <Segmented value={weightUnit} onChange={setWeightUnit} options={[{ value: "kg", label: "kg" }, { value: "g", label: "g" }]} />
-                <Segmented value={dimensionUnit} onChange={setDimensionUnit} options={[{ value: "cm", label: "cm" }, { value: "m", label: "m" }, { value: "mm", label: "mm" }, { value: "in", label: "in" }]} />
-              </div>
-            }
-          />
-          <div className="space-y-0">
-            {hasRealVariantCombinations && (
-              <Field label="Applies to" hint="Use the same weight and size across every variant, or set them individually">
-                <Segmented
-                  value={dimensionsAtVariantLevel ? "variant" : "product"}
-                  onChange={v => setDimensionsAtVariantLevel(v === "variant")}
-                  options={[
-                    { value: "product", label: "Same for all variants" },
-                    { value: "variant", label: "Set per variant" },
-                  ]}
-                />
-              </Field>
-            )}
-            <Field
-              label="Values"
-              hint={dimensionsOnVariantTable ? "Edit these per row in the Variants table below" : "Saved once for the whole product"}
-              stacked
-            >
-              {dimensionsOnVariantTable ? (
-                <p className="text-sm text-muted-foreground">Weight and dimensions are set individually for each variant in the table below.</p>
-              ) : (
-                renderWeightDimensionFields()
-              )}
-            </Field>
-          </div>
-        </div>
-
-        {/* ── Variants ───────────────────────────────────────────────────────── */}
-        <div>
-          <SectionHeading
-            title="Variants"
-            icon={Boxes}
-            action={
-              <div className="flex items-center gap-3">
-                {hasRealVariantCombinations && (
-                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
-                    {visibleCombinations.length} variant{visibleCombinations.length !== 1 ? "s" : ""}
-                  </span>
-                )}
-                <Dialog>
-                  <DialogTrigger asChild>
-                    <Button type="button" variant="outline" size="sm">
-                      <Settings2 className="mr-2 h-3.5 w-3.5" />
-                      Bulk edit
-                    </Button>
-                  </DialogTrigger>
-                  <DialogContent className="sm:max-w-2xl">
-                    <DialogHeader>
-                      <DialogTitle>Apply values to all visible variants</DialogTitle>
-                      <DialogDescription>
-                        Set common values once and push them into every visible variant row.
-                      </DialogDescription>
-                    </DialogHeader>
-                    <div className="grid gap-4 sm:grid-cols-2">
-                      {bulkVariantFieldConfig.map(([field, label, type, step]) => (
-                        <div key={field} className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
-                          <Label className="text-sm">{label}</Label>
-                          <Input
-                            type={type}
-                            min={type === "text" ? undefined : "0"}
-                            step={step}
-                            value={field === "sku" ? (bulkVariantValues.sku ?? "") : ((bulkVariantValues[field] as number | string | null | undefined) ?? "")}
-                            onChange={e => {
-                              if (field === "sku") {
-                                setBulkVariantValues(prev => ({ ...prev, sku: e.target.value }));
-                                return;
-                              }
-                              setBulkVariantValues(prev => ({ ...prev, [field]: e.target.value === "" ? undefined : Number(e.target.value) }));
-                            }}
-                            placeholder={label}
-                          />
-                          <Button type="button" size="sm" className="w-full" onClick={() => handleApplyVariantFieldToAll(field)}>
-                            Apply to all
-                          </Button>
-                        </div>
-                      ))}
-                    </div>
-                    <DialogFooter>
-                      <Button type="button" variant="outline" onClick={() => setBulkVariantValues({})}>
-                        Clear
-                      </Button>
-                    </DialogFooter>
-                  </DialogContent>
-                </Dialog>
-              </div>
-            }
-          />
-
-          <div className="space-y-0">
-            <Field label="Variant Values" hint="Set defaults for single-variant products or edit each combination" stacked>
-              {shouldShowDefaultValues ? (
-                <div className="space-y-4">
-                  <p className="text-sm text-muted-foreground">These values will be saved on the product itself because no variants were created.</p>
-                  {renderPricingStockFields()}
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {hiddenCount > 0 && visibleCombinations.length > 0 && (
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs text-muted-foreground">{hiddenCount} combination{hiddenCount !== 1 ? "s" : ""} hidden</span>
-                      <button
-                        type="button"
-                        onClick={() => setHiddenComboKeys({})}
-                        className="text-xs font-medium text-primary hover:text-primary/80"
-                      >
-                        Show all combinations
-                      </button>
-                    </div>
-                  )}
-
-                  {visibleCombinations.length === 0 ? (
-                    <EmptyState
-                      icon={Boxes}
-                      message="All variant combinations are hidden."
-                      actionLabel="Show all combinations"
-                      onAction={() => setHiddenComboKeys({})}
-                    />
-                  ) : (
-                    <div className="overflow-x-auto rounded-lg border border-border/60">
-                      <table className="w-full min-w-190 text-xs">
-                        <thead>
-                          <tr className="border-b border-border bg-muted/20">
-                            <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Variant</th>
-                            {variantTableFields.map(field => (
-                              <th key={field} className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
-                                {variantFieldLabels[field]}
-                              </th>
-                            ))}
-                            <th className="w-10 px-3 py-2" />
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {visibleCombinations.map((combo, i) => {
-                            const k = getComboKey(combo);
-                            const data = variantDataMap[k] || {};
-                            return (
-                              <tr key={i} className="border-b border-border last:border-0">
-                                <td className="px-3 py-2 font-medium text-foreground">{Object.values(combo).join(" / ")}</td>
-                                {variantTableFields.map(field => (
-                                  <td key={field} className="px-3 py-2">
-                                    <Input
-                                      type={field === "sku" ? "text" : "number"}
-                                      min={field === "sku" ? undefined : "0"}
-                                      step={field === "sku" || field === "stock" ? undefined : "0.01"}
-                                      required={requiredVariantFields.includes(field)}
-                                      value={field === "sku" ? (data.sku ?? "") : ((data[field] as string | number | null | undefined) ?? "")}
-                                      placeholder={field === "sku" ? buildVariantSku(combo, "") : undefined}
-                                      onChange={e => updateVariantField(k, field, e.target.value)}
-                                      className="h-7 w-20"
-                                    />
-                                  </td>
-                                ))}
-                                <td className="px-3 py-2">
-                                  <button
-                                    type="button"
-                                    onClick={() => setHiddenComboKeys(prev => ({ ...prev, [k]: true }))}
-                                    className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
-                                    aria-label={`Remove ${Object.values(combo).join(" / ")}`}
-                                  >
-                                    <Trash2 className="h-3.5 w-3.5" />
-                                  </button>
-                                </td>
-                              </tr>
-                            );
-                          })}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-                </div>
-              )}
-            </Field>
-          </div>
-        </div>
-
-        {/* ── Variant Images ─────────────────────────────────────────────────── */}
-        {visibleImageCombos.length > 0 && (
-          <div>
-            <SectionHeading title="Variant Images" icon={ImageIcon} />
-            <div className="space-y-0">
-              <Field
-                label="Images per combination"
-                hint="Each combination of the 'Has Images' option(s) gets its own image set. Toggle 'Has Images' on an option group to control which dimensions are image-specific."
-                stacked
-              >
-                <div className="grid gap-4 sm:grid-cols-2">
-                  {visibleImageCombos.map(combo => {
-                    const images = variantImagesMap[combo.key] ?? [];
-                    const pendingCombo = pending.filter(p => p.group === combo.key);
-                    return (
-                      <div key={combo.key} className="rounded-lg border border-border/60 bg-background p-3 space-y-2">
-                        <div className="flex items-center justify-between gap-3">
-                          <span className="text-sm font-medium text-foreground truncate">{combo.label}</span>
-                          <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
-                            <Upload className="h-3.5 w-3.5" />
-                            Upload images
+                        <div className="relative">
+                          <Button type="button" variant="outline" className="border-border text-foreground hover:bg-muted relative overflow-hidden">
+                            <Upload className="mr-2 h-4 w-4" />
+                            Upload
                             <input
                               type="file"
                               accept="image/*"
                               multiple
-                              className="hidden"
+                              className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
                               onChange={async e => {
-                                await handleVariantComboImageUpload(e.target.files, combo.key);
+                                await handleProductImageUpload(e.target.files);
                                 e.currentTarget.value = "";
                               }}
                             />
-                          </label>
+                          </Button>
                         </div>
-                        <Input
-                          value={(variantImagesMap[combo.key] ?? []).join(", ")}
-                          onChange={e => setVariantImagesMap(prev => ({
-                            ...prev,
-                            [combo.key]: e.target.value.split(",").map(u => u.trim()).filter(Boolean),
-                          }))}
-                          placeholder="Paste image URLs (comma separated)"
-                          className="h-8 text-xs"
-                        />
-                        <div 
-                          className={`flex flex-wrap gap-2 p-1 min-h-20 rounded-md border border-dashed border-border/50 ${images.length === 0 && pendingCombo.length === 0 ? "items-center justify-center bg-muted/10" : ""}`}
-                          onPaste={handlePasteVariantImage(combo.key)}
+                      </div>
+                      {productImages.length > 0 || pendingMain.length > 0 ? (
+                        <div
+                          className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
                           onDragOver={e => e.preventDefault()}
                           onDrop={e => {
                             e.preventDefault();
                             if (e.dataTransfer.files?.length) {
-                              handleVariantComboImageUpload(e.dataTransfer.files, combo.key);
+                              handleProductImageUpload(e.dataTransfer.files);
                             } else {
-                              handleDropImage('variant', images.length, combo.key);
+                              handleDropImage('main', productImages.length);
                             }
                           }}
                         >
-                          {images.length === 0 && pendingCombo.length === 0 ? (
-                            <span className="text-xs text-muted-foreground">Drag, drop, or Ctrl+V an image here</span>
-                          ) : (
-                            <>
-                            {images.map((url, imgIndex) => (
-                              <div 
-                                key={imgIndex} 
-                                className="relative w-24 overflow-hidden rounded-md border border-border/60 bg-muted/10 flex flex-col"
-                                draggable
-                                onDragStart={() => setDraggedItem({ type: 'variant', index: imgIndex, key: combo.key, url })}
+                          {productImages.map((imageUrl, index) => (
+                            <div
+                              key={`${imageUrl}-${index}`}
+                              className="group relative overflow-hidden rounded-lg border border-border bg-muted/20 pb-8 flex flex-col"
+                              draggable
+                              onDragStart={() => setDraggedItem({ type: 'main', index, url: imageUrl })}
+                              onDragOver={e => e.preventDefault()}
+                              onDrop={e => {
+                                e.stopPropagation();
+                                e.preventDefault();
+                                if (e.dataTransfer.files?.length) {
+                                  handleProductImageUpload(e.dataTransfer.files);
+                                } else {
+                                  handleDropImage('main', index);
+                                }
+                              }}
+                            >
+                              <img src={imageUrl} alt={`Product image ${index + 1}`} className="h-28 w-full object-cover" />
+                              <button
+                                type="button"
+                                onClick={() => setProductImages(prev => prev.filter((_, i) => i !== index))}
+                                className="absolute right-2 top-2 rounded-full bg-background/90 p-1 text-muted-foreground shadow-sm transition-colors hover:text-destructive"
+                                aria-label="Remove product image"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                              <div className="absolute bottom-0 left-0 right-0 p-1 bg-background/95 border-t border-border">
+                                <Input
+                                  value={imageUrl}
+                                  onChange={(e) => {
+                                    const val = e.target.value;
+                                    setProductImages(prev => prev.map((img, i) => i === index ? val : img));
+                                  }}
+                                  className="h-6 text-[10px] px-1 font-mono rounded-lg"
+                                  title="Edit or copy URL"
+                                />
+                              </div>
+                            </div>
+                          ))}
+                          {pendingMain.map(p => (
+                            <div
+                              key={p.localUrl}
+                              className="relative overflow-hidden rounded-lg border border-primary/40 bg-muted/20 pb-8 flex flex-col"
+                            >
+                              <img src={p.localUrl} alt="Uploading product image" className="h-28 w-full object-cover" />
+                              <div className="absolute inset-0 flex items-center justify-center bg-background/50">
+                                <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
+                              </div>
+                              <div className="absolute bottom-0 left-0 right-0 p-1 bg-background/95 border-t border-border flex items-center gap-1.5">
+                                <Loader2 className="h-3 w-3 animate-spin text-muted-foreground" />
+                                <span className="text-[10px] font-mono text-muted-foreground">Uploading…</span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      ) : (
+                        <div
+                          onDragOver={e => e.preventDefault()}
+                          onDrop={e => {
+                            e.preventDefault();
+                            if (e.dataTransfer.files?.length) {
+                              handleProductImageUpload(e.dataTransfer.files);
+                            }
+                          }}
+                        >
+                          <EmptyState icon={ImageIcon} message="No images yet — add a few photos so shoppers can see this product. You can also drag images here." />
+                        </div>
+                      )}
+                    </div>
+                  </Field>
+                </div>
+              </div>
+
+              {/* ── Options ────────────────────────────────────────────────────────── */}
+              <div>
+                <SectionHeading
+                  title="Options"
+                  icon={Layers}
+                  action={
+                    <button
+                      type="button"
+                      onClick={() => setOptions([...options, { name: "", hasImages: false, values: [] }])}
+                      className="flex items-center gap-1.5 text-sm text-primary hover:text-primary/80 transition-colors"
+                    >
+                      <Plus className="w-3.5 h-3.5" /> Add option
+                    </button>
+                  }
+                />
+
+                <div className="space-y-0">
+                  <Field label="Option Groups" hint="Create selectable choices such as color or size" stacked>
+                    <div className="space-y-5">
+                      {options.length === 0 ? (
+                        <EmptyState
+                          icon={Layers}
+                          message="No options yet — this product will use a single default variant."
+                          actionLabel="Add your first option"
+                          onAction={() => setOptions([...options, { name: "", hasImages: false, values: [] }])}
+                        />
+                      ) : (
+                        options.map((opt, oi) => (
+                          <div key={oi} className="space-y-4 rounded-lg border border-border/60 bg-background p-4 transition-colors hover:border-border">
+                            <div className="flex flex-wrap items-center gap-4">
+                              <Input
+                                value={opt.name}
+                                onChange={e => {
+                                  const o: OptionInput[] = [...options];
+                                  o[oi] = { ...o[oi], name: e.target.value };
+                                  setOptions(o);
+                                }}
+                                placeholder="Option name (e.g. Color, Size)"
+                                className="max-w-xs"
+                              />
+                              <label className="flex items-center gap-2 cursor-pointer shrink-0">
+                                <Switch
+                                  checked={opt.hasImages}
+                                  onCheckedChange={checked => {
+                                    const o: OptionInput[] = [...options];
+                                    o[oi] = { ...o[oi], hasImages: checked };
+                                    setOptions(o);
+                                  }}
+                                />
+                                <span className="text-sm text-muted-foreground">Has Images</span>
+                              </label>
+                              <button
+                                type="button"
+                                onClick={() => setOptions(options.filter((_, i) => i !== oi))}
+                                className="ml-auto text-muted-foreground hover:text-destructive transition-colors"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+
+                            <div className="space-y-2 pl-2">
+                              {opt.values.map((val, vi) => (
+                                <div key={vi} className="flex items-start gap-3 rounded-md border border-border/50 bg-muted/20 p-3">
+                                  <div className="flex-1 space-y-2">
+                                    {/colou?r/i.test(opt.name) ? (
+                                      <ColorNamePicker
+                                        value={val.value}
+                                        hex={val.hex}
+                                        onPick={(name, hex) =>
+                                          setOptions(
+                                            options.map((o, i) =>
+                                              i !== oi
+                                                ? o
+                                                : { ...o, values: o.values.map((v, k) => (k === vi ? { ...v, value: name, hex } : v)) },
+                                            ),
+                                          )
+                                        }
+                                      />
+                                    ) : (
+                                      <Input
+                                        value={val.value}
+                                        onChange={e => {
+                                          const o: OptionInput[] = [...options];
+                                          const values: OptionValueInput[] = [...o[oi].values];
+                                          values[vi] = { ...values[vi], value: e.target.value };
+                                          o[oi] = { ...o[oi], values };
+                                          setOptions(o);
+                                        }}
+                                        placeholder="Value (e.g. Red, XL)"
+                                        className="h-9 max-w-xs"
+                                      />
+                                    )}
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const o: OptionInput[] = [...options];
+                                      o[oi] = { ...o[oi], values: o[oi].values.filter((_, i) => i !== vi) };
+                                      setOptions(o);
+                                    }}
+                                    className="text-muted-foreground hover:text-destructive transition-colors mt-2"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                </div>
+                              ))}
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  const o: OptionInput[] = [...options];
+                                  o[oi] = { ...o[oi], values: [...o[oi].values, { value: "" }] };
+                                  setOptions(o);
+                                }}
+                                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mt-1"
+                              >
+                                <Plus className="w-3 h-3" /> Add value
+                              </button>
+                            </div>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  </Field>
+                </div>
+              </div>
+
+
+
+              {/* ── Package Dimensions & Weight ─────────────────────────────────────────────────── */}
+              <div>
+                <SectionHeading
+                  title="Package Dimensions & Weight"
+                  icon={Ruler}
+                  action={
+                    <div className="flex items-center gap-2">
+                      <Segmented value={weightUnit} onChange={setWeightUnit} options={[{ value: "kg", label: "kg" }, { value: "g", label: "g" }]} />
+                      <Segmented value={dimensionUnit} onChange={setDimensionUnit} options={[{ value: "cm", label: "cm" }, { value: "m", label: "m" }, { value: "mm", label: "mm" }, { value: "in", label: "in" }]} />
+                    </div>
+                  }
+                />
+                <div className="space-y-0">
+                  {hasRealVariantCombinations && (
+                    <Field label="Applies to" hint="Use the same weight and size across every variant, or set them individually">
+                      <Segmented
+                        value={dimensionsAtVariantLevel ? "variant" : "product"}
+                        onChange={v => setDimensionsAtVariantLevel(v === "variant")}
+                        options={[
+                          { value: "product", label: "Same for all variants" },
+                          { value: "variant", label: "Set per variant" },
+                        ]}
+                      />
+                    </Field>
+                  )}
+                  <Field
+                    label="Values"
+                    hint={dimensionsOnVariantTable ? "Edit these per row in the Variants table below" : "Saved once for the whole product"}
+                    stacked
+                  >
+                    {dimensionsOnVariantTable ? (
+                      <p className="text-sm text-muted-foreground">Weight and dimensions are set individually for each variant in the table below.</p>
+                    ) : (
+                      renderWeightDimensionFields()
+                    )}
+                  </Field>
+                </div>
+              </div>
+
+              {/* ── Variants ───────────────────────────────────────────────────────── */}
+              <div>
+                <SectionHeading
+                  title="Variants"
+                  icon={Boxes}
+                  action={
+                    <div className="flex items-center gap-3">
+                      {hasRealVariantCombinations && (
+                        <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-medium text-primary">
+                          {visibleCombinations.length} variant{visibleCombinations.length !== 1 ? "s" : ""}
+                        </span>
+                      )}
+                      <Dialog>
+                        <DialogTrigger asChild>
+                          <Button type="button" variant="outline" size="sm">
+                            <Settings2 className="mr-2 h-3.5 w-3.5" />
+                            Bulk edit
+                          </Button>
+                        </DialogTrigger>
+                        <DialogContent className="sm:max-w-2xl">
+                          <DialogHeader>
+                            <DialogTitle>Apply values to all visible variants</DialogTitle>
+                            <DialogDescription>
+                              Set common values once and push them into every visible variant row.
+                            </DialogDescription>
+                          </DialogHeader>
+                          <div className="grid gap-4 sm:grid-cols-2">
+                            {bulkVariantFieldConfig.map(([field, label, type, step]) => (
+                              <div key={field} className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-3">
+                                <Label className="text-sm">{label}</Label>
+                                <Input
+                                  type={type}
+                                  min={type === "text" ? undefined : "0"}
+                                  step={step}
+                                  value={field === "sku" ? (bulkVariantValues.sku ?? "") : ((bulkVariantValues[field] as number | string | null | undefined) ?? "")}
+                                  onChange={e => {
+                                    if (field === "sku") {
+                                      setBulkVariantValues(prev => ({ ...prev, sku: e.target.value }));
+                                      return;
+                                    }
+                                    setBulkVariantValues(prev => ({ ...prev, [field]: e.target.value === "" ? undefined : Number(e.target.value) }));
+                                  }}
+                                  placeholder={label}
+                                />
+                                <Button type="button" size="sm" className="w-full" onClick={() => handleApplyVariantFieldToAll(field)}>
+                                  Apply to all
+                                </Button>
+                              </div>
+                            ))}
+                          </div>
+                          <DialogFooter>
+                            <Button type="button" variant="outline" onClick={() => setBulkVariantValues({})}>
+                              Clear
+                            </Button>
+                          </DialogFooter>
+                        </DialogContent>
+                      </Dialog>
+                    </div>
+                  }
+                />
+
+                <div className="space-y-0">
+                  <Field label="Variant Values" hint="Set defaults for single-variant products or edit each combination" stacked>
+                    {shouldShowDefaultValues ? (
+                      <div className="space-y-4">
+                        <p className="text-sm text-muted-foreground">These values will be saved on the product itself because no variants were created.</p>
+                        {renderPricingStockFields()}
+                      </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {hiddenCount > 0 && visibleCombinations.length > 0 && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-xs text-muted-foreground">{hiddenCount} combination{hiddenCount !== 1 ? "s" : ""} hidden</span>
+                            <button
+                              type="button"
+                              onClick={() => setHiddenComboKeys({})}
+                              className="text-xs font-medium text-primary hover:text-primary/80"
+                            >
+                              Show all combinations
+                            </button>
+                          </div>
+                        )}
+
+                        {visibleCombinations.length === 0 ? (
+                          <EmptyState
+                            icon={Boxes}
+                            message="All variant combinations are hidden."
+                            actionLabel="Show all combinations"
+                            onAction={() => setHiddenComboKeys({})}
+                          />
+                        ) : (
+                          <div className="overflow-x-auto rounded-lg border border-border/60">
+                            <table className="w-full min-w-190 text-xs">
+                              <thead>
+                                <tr className="border-b border-border bg-muted/20">
+                                  <th className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Variant</th>
+                                  {variantTableFields.map(field => (
+                                    <th key={field} className="text-left px-3 py-2 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+                                      {variantFieldLabels[field]}
+                                    </th>
+                                  ))}
+                                  <th className="w-10 px-3 py-2" />
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {visibleCombinations.map((combo, i) => {
+                                  const k = getComboKey(combo);
+                                  const data = variantDataMap[k] || {};
+                                  return (
+                                    <tr key={i} className="border-b border-border last:border-0">
+                                      <td className="px-3 py-2 font-medium text-foreground">{Object.values(combo).join(" / ")}</td>
+                                      {variantTableFields.map(field => (
+                                        <td key={field} className="px-3 py-2">
+                                          <Input
+                                            type={field === "sku" ? "text" : "number"}
+                                            min={field === "sku" ? undefined : "0"}
+                                            step={field === "sku" || field === "stock" ? undefined : "0.01"}
+                                            required={requiredVariantFields.includes(field)}
+                                            value={field === "sku" ? (data.sku ?? "") : ((data[field] as string | number | null | undefined) ?? "")}
+                                            placeholder={field === "sku" ? buildVariantSku(combo, "") : undefined}
+                                            onChange={e => updateVariantField(k, field, e.target.value)}
+                                            className="h-7 w-20"
+                                          />
+                                        </td>
+                                      ))}
+                                      <td className="px-3 py-2">
+                                        <button
+                                          type="button"
+                                          onClick={() => setHiddenComboKeys(prev => ({ ...prev, [k]: true }))}
+                                          className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                                          aria-label={`Remove ${Object.values(combo).join(" / ")}`}
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                      </td>
+                                    </tr>
+                                  );
+                                })}
+                              </tbody>
+                            </table>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </Field>
+                </div>
+              </div>
+
+              {/* ── Variant Images ─────────────────────────────────────────────────── */}
+              {visibleImageCombos.length > 0 && (
+                <div>
+                  <SectionHeading title="Variant Images" icon={ImageIcon} />
+                  <div className="space-y-0">
+                    <Field
+                      label="Images per combination"
+                      hint="Each combination of the 'Has Images' option(s) gets its own image set. Toggle 'Has Images' on an option group to control which dimensions are image-specific."
+                      stacked
+                    >
+                      <div className="grid gap-4 sm:grid-cols-2">
+                        {visibleImageCombos.map(combo => {
+                          const images = variantImagesMap[combo.key] ?? [];
+                          const pendingCombo = pending.filter(p => p.group === combo.key);
+                          return (
+                            <div key={combo.key} className="rounded-lg border border-border/60 bg-background p-3 space-y-2">
+                              <div className="flex items-center justify-between gap-3">
+                                <span className="text-sm font-medium text-foreground truncate">{combo.label}</span>
+                                <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground">
+                                  <Upload className="h-3.5 w-3.5" />
+                                  Upload images
+                                  <input
+                                    type="file"
+                                    accept="image/*"
+                                    multiple
+                                    className="hidden"
+                                    onChange={async e => {
+                                      await handleVariantComboImageUpload(e.target.files, combo.key);
+                                      e.currentTarget.value = "";
+                                    }}
+                                  />
+                                </label>
+                              </div>
+                              <Input
+                                value={(variantImagesMap[combo.key] ?? []).join(", ")}
+                                onChange={e => setVariantImagesMap(prev => ({
+                                  ...prev,
+                                  [combo.key]: e.target.value.split(",").map(u => u.trim()).filter(Boolean),
+                                }))}
+                                placeholder="Paste image URLs (comma separated)"
+                                className="h-8 text-xs"
+                              />
+                              <div
+                                className={`flex flex-wrap gap-2 p-1 min-h-20 rounded-md border border-dashed border-border/50 ${images.length === 0 && pendingCombo.length === 0 ? "items-center justify-center bg-muted/10" : ""}`}
+                                onPaste={handlePasteVariantImage(combo.key)}
                                 onDragOver={e => e.preventDefault()}
                                 onDrop={e => {
-                                  e.stopPropagation();
                                   e.preventDefault();
                                   if (e.dataTransfer.files?.length) {
                                     handleVariantComboImageUpload(e.dataTransfer.files, combo.key);
                                   } else {
-                                    handleDropImage('variant', imgIndex, combo.key);
+                                    handleDropImage('variant', images.length, combo.key);
                                   }
                                 }}
                               >
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={url} alt={combo.label} className="h-24 w-full object-cover" />
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setVariantImagesMap(prev => ({
-                                      ...prev,
-                                      [combo.key]: (prev[combo.key] ?? []).filter((_, i) => i !== imgIndex),
-                                    }));
-                                  }}
-                                  className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground hover:text-destructive shadow-sm"
-                                  aria-label={`Remove image ${imgIndex + 1} from ${combo.label}`}
-                                >
-                                  <Trash2 className="h-3 w-3" />
-                                </button>
-                                <div className="p-0.5 border-t border-border bg-background">
-                                  <Input 
-                                    value={url} 
-                                    onChange={(e) => {
-                                      const val = e.target.value;
-                                      setVariantImagesMap(prev => ({ 
-                                        ...prev, 
-                                        [combo.key]: (prev[combo.key] ?? []).map((img, i) => i === imgIndex ? val : img) 
-                                      }));
-                                    }}
-                                    className="h-5 text-[9px] px-1 font-mono rounded-sm"
-                                    title="Edit or copy URL"
-                                  />
-                                </div>
+                                {images.length === 0 && pendingCombo.length === 0 ? (
+                                  <span className="text-xs text-muted-foreground">Drag, drop, or Ctrl+V an image here</span>
+                                ) : (
+                                  <>
+                                    {images.map((url, imgIndex) => (
+                                      <div
+                                        key={imgIndex}
+                                        className="relative w-24 overflow-hidden rounded-md border border-border/60 bg-muted/10 flex flex-col"
+                                        draggable
+                                        onDragStart={() => setDraggedItem({ type: 'variant', index: imgIndex, key: combo.key, url })}
+                                        onDragOver={e => e.preventDefault()}
+                                        onDrop={e => {
+                                          e.stopPropagation();
+                                          e.preventDefault();
+                                          if (e.dataTransfer.files?.length) {
+                                            handleVariantComboImageUpload(e.dataTransfer.files, combo.key);
+                                          } else {
+                                            handleDropImage('variant', imgIndex, combo.key);
+                                          }
+                                        }}
+                                      >
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src={url} alt={combo.label} className="h-24 w-full object-cover" />
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setVariantImagesMap(prev => ({
+                                              ...prev,
+                                              [combo.key]: (prev[combo.key] ?? []).filter((_, i) => i !== imgIndex),
+                                            }));
+                                          }}
+                                          className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-background/90 text-muted-foreground hover:text-destructive shadow-sm"
+                                          aria-label={`Remove image ${imgIndex + 1} from ${combo.label}`}
+                                        >
+                                          <Trash2 className="h-3 w-3" />
+                                        </button>
+                                        <div className="p-0.5 border-t border-border bg-background">
+                                          <Input
+                                            value={url}
+                                            onChange={(e) => {
+                                              const val = e.target.value;
+                                              setVariantImagesMap(prev => ({
+                                                ...prev,
+                                                [combo.key]: (prev[combo.key] ?? []).map((img, i) => i === imgIndex ? val : img)
+                                              }));
+                                            }}
+                                            className="h-5 text-[9px] px-1 font-mono rounded-sm"
+                                            title="Edit or copy URL"
+                                          />
+                                        </div>
+                                      </div>
+                                    ))}
+                                    {pendingCombo.map(p => (
+                                      <div key={p.localUrl} className="relative w-24 overflow-hidden rounded-md border border-primary/40 bg-muted/10 flex flex-col">
+                                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                                        <img src={p.localUrl} alt="Uploading image" className="h-24 w-full object-cover" />
+                                        <div className="absolute inset-0 flex items-center justify-center bg-background/50">
+                                          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                                        </div>
+                                        <div className="p-0.5 border-t border-border bg-background flex items-center gap-1">
+                                          <Loader2 className="h-2.5 w-2.5 animate-spin text-muted-foreground" />
+                                          <span className="text-[9px] font-mono text-muted-foreground truncate">Uploading…</span>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </>
+                                )}
                               </div>
-                            ))}
-                            {pendingCombo.map(p => (
-                              <div key={p.localUrl} className="relative w-24 overflow-hidden rounded-md border border-primary/40 bg-muted/10 flex flex-col">
-                                {/* eslint-disable-next-line @next/next/no-img-element */}
-                                <img src={p.localUrl} alt="Uploading image" className="h-24 w-full object-cover" />
-                                <div className="absolute inset-0 flex items-center justify-center bg-background/50">
-                                  <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-                                </div>
-                                <div className="p-0.5 border-t border-border bg-background flex items-center gap-1">
-                                  <Loader2 className="h-2.5 w-2.5 animate-spin text-muted-foreground" />
-                                  <span className="text-[9px] font-mono text-muted-foreground truncate">Uploading…</span>
-                                </div>
-                              </div>
-                            ))}
-                            </>
-                          )}
-                        </div>
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })}
-                </div>
 
-                {/* Upload images to a specific combination ───────────────── */}
-                {visibleImageCombos.length > 1 && (
-                  <div className="mt-4 rounded-lg border border-border/60 bg-muted/10 p-4 space-y-3">
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Upload to a specific combination</p>
-                    <p className="text-xs text-muted-foreground">
-                      Use this to upload a set of images and assign them directly to a chosen combination — for example, assign one set of photos to &quot;Silver + Floral&quot; shared across all sizes.
-                    </p>
-                    <div className="flex flex-wrap items-center gap-3">
-                      <select
-                        id="image-combo-selector"
-                        className="flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                        defaultValue=""
-                        onChange={e => {
-                          const combo = visibleImageCombos.find(c => c.key === e.target.value);
-                          if (combo) {
-                            const input = document.getElementById(`specific-combo-upload-${combo.key.replace(/[^a-zA-Z0-9]/g, "_")}`) as HTMLInputElement | null;
-                            if (input) input.click();
-                            // reset select after picking
-                            setTimeout(() => { e.target.value = ""; }, 100);
-                          }
-                        }}
-                      >
-                        <option value="" disabled>Select combination…</option>
-                        {visibleImageCombos.map(c => (
-                          <option key={c.key} value={c.key}>{c.label}</option>
-                        ))}
-                      </select>
-                      {/* Hidden file inputs — one per combo so onChange fires independently */}
-                      {visibleImageCombos.map(c => (
-                        <input
-                          key={c.key}
-                          id={`specific-combo-upload-${c.key.replace(/[^a-zA-Z0-9]/g, "_")}`}
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          className="hidden"
-                          onChange={async e => {
-                            await handleVariantComboImageUpload(e.target.files, c.key);
-                            e.currentTarget.value = "";
-                          }}
-                        />
-                      ))}
-                    </div>
+                      {/* Upload images to a specific combination ───────────────── */}
+                      {visibleImageCombos.length > 1 && (
+                        <div className="mt-4 rounded-lg border border-border/60 bg-muted/10 p-4 space-y-3">
+                          <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Upload to a specific combination</p>
+                          <p className="text-xs text-muted-foreground">
+                            Use this to upload a set of images and assign them directly to a chosen combination — for example, assign one set of photos to &quot;Silver + Floral&quot; shared across all sizes.
+                          </p>
+                          <div className="flex flex-wrap items-center gap-3">
+                            <select
+                              id="image-combo-selector"
+                              className="flex h-9 rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                              defaultValue=""
+                              onChange={e => {
+                                const combo = visibleImageCombos.find(c => c.key === e.target.value);
+                                if (combo) {
+                                  const input = document.getElementById(`specific-combo-upload-${combo.key.replace(/[^a-zA-Z0-9]/g, "_")}`) as HTMLInputElement | null;
+                                  if (input) input.click();
+                                  // reset select after picking
+                                  setTimeout(() => { e.target.value = ""; }, 100);
+                                }
+                              }}
+                            >
+                              <option value="" disabled>Select combination…</option>
+                              {visibleImageCombos.map(c => (
+                                <option key={c.key} value={c.key}>{c.label}</option>
+                              ))}
+                            </select>
+                            {/* Hidden file inputs — one per combo so onChange fires independently */}
+                            {visibleImageCombos.map(c => (
+                              <input
+                                key={c.key}
+                                id={`specific-combo-upload-${c.key.replace(/[^a-zA-Z0-9]/g, "_")}`}
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                className="hidden"
+                                onChange={async e => {
+                                  await handleVariantComboImageUpload(e.target.files, c.key);
+                                  e.currentTarget.value = "";
+                                }}
+                              />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </Field>
                   </div>
+                </div>
+              )}
+
+              {/* ── Differentiate Shared Photos ───────────────────────────────────── */}
+              {sharedTagGroups.length > 0 && (
+                <div>
+                  <SectionHeading
+                    title="Differentiate Shared Photos"
+                    icon={Tag}
+                    hint="Optional. Only for photos that visibly show the difference between variants, like a circle and a square in one picture."
+                  />
+                  <div className="mt-4 space-y-4">
+                    {sharedTagGroups.map(group => (
+                      <SharedPhotoTagger key={group.sig} group={group} tags={variantTagMap} onTag={setVariantTag} />
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {/* ── Actions ────────────────────────────────────────────────────────── */}
+              <div className="flex items-center justify-end gap-4 pt-4 border-t border-border">
+                {pendingCount > 0 && (
+                  <span className="text-xs text-muted-foreground flex items-center gap-1.5 mr-auto">
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    Uploading {pendingCount} image{pendingCount === 1 ? "" : "s"}…
+                  </span>
                 )}
-              </Field>
-            </div>
-          </div>
-        )}
-
-        {/* ── Actions ────────────────────────────────────────────────────────── */}
-        <div className="flex items-center justify-end gap-4 pt-4 border-t border-border">
-          {pendingCount > 0 && (
-            <span className="text-xs text-muted-foreground flex items-center gap-1.5 mr-auto">
-              <Loader2 className="h-3.5 w-3.5 animate-spin" />
-              Uploading {pendingCount} image{pendingCount === 1 ? "" : "s"}…
-            </span>
+                <button
+                  type="button"
+                  onClick={() => router.back()}
+                  disabled={isSubmitting || pendingCount > 0}
+                  className="text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <Button type="submit" disabled={isSubmitting || pendingCount > 0} size="sm">
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                      Saving…
+                    </>
+                  ) : (
+                    <>
+                      <Save className="mr-2 h-4 w-4" />
+                      {isEditMode ? "Save Changes" : "Save Product"}
+                    </>
+                  )}
+                </Button>
+              </div>
+            </form>
           )}
-          <button
-            type="button"
-            onClick={() => router.back()}
-            disabled={isSubmitting || pendingCount > 0}
-            className="text-sm text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <Button type="submit" disabled={isSubmitting || pendingCount > 0} size="sm">
-            {isSubmitting ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Saving…
-              </>
-            ) : (
-              <>
-                <Save className="mr-2 h-4 w-4" />
-                {isEditMode ? "Save Changes" : "Save Product"}
-              </>
-            )}
-          </Button>
         </div>
-        </form>
-        )}
-      </div>
 
-      {/* Desktop chat — fixed right rail, pins like the left side nav. Main has
+        {/* Desktop chat — fixed right rail, pins like the left side nav. Main has
           overflow-x-auto so `sticky` here pins to <main>, not the window; fixed
           matches how the left sidebar behaves (it's a sibling of main). */}
-      <aside className="fixed top-0 right-0 z-30 hidden h-screen w-96 shrink-0 flex-col border-l border-border bg-background md:flex">
-        <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} />
-      </aside>
+        <aside className="fixed top-0 right-0 z-30 hidden h-screen w-96 shrink-0 flex-col border-l border-border bg-background md:flex">
+          <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} />
+        </aside>
       </div>
 
       <Sheet open={chatOpen} onOpenChange={setChatOpen}>
         <SheetTrigger asChild>
-          <Button type="button" variant="outline" size="sm" className="fixed bottom-5 right-5 z-40 shadow-lg md:hidden">
+          <Button type="button" variant="outline" size="sm" className="fixed top-[0.65rem] right-3 z-50 shadow-md md:hidden">
             <MessageCircle className="mr-1.5 h-4 w-4" />
             AI Assistant
           </Button>
@@ -1963,7 +2024,7 @@ const productDefaultsValues = {
             <SheetTitle>AI Assistant</SheetTitle>
             <SheetDescription>Chat with the AI to fill or edit this product.</SheetDescription>
           </SheetHeader>
-<ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} hasCloseButton />
+          <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} hasCloseButton />
         </SheetContent>
       </Sheet>
     </>

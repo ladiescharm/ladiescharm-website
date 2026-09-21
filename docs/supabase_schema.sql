@@ -148,8 +148,16 @@ create table public.variant_images (
   variant_id bigint not null,
   image_url text not null,
   sort_order integer not null default 0,
+  tag_x double precision null,
+  tag_y double precision null,
   constraint variant_images_pkey primary key (id),
-  constraint variant_images_variant_id_fkey foreign KEY (variant_id) references product_variants (id) on update CASCADE on delete CASCADE
+  constraint variant_images_variant_id_fkey foreign KEY (variant_id) references product_variants (id) on update CASCADE on delete CASCADE,
+  constraint variant_images_sort_order_nonnegative check ((sort_order >= 0)),
+  constraint variant_images_tag_range check (
+    (num_nonnulls(tag_x, tag_y) <> 1)
+    and (tag_x between 0 and 1)
+    and (tag_y between 0 and 1)
+  )
 ) TABLESPACE pg_default;
 
 create index IF not exists variant_images_variant_id_idx on public.variant_images using btree (variant_id) TABLESPACE pg_default;

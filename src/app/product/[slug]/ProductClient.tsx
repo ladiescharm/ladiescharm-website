@@ -1,7 +1,7 @@
 "use client";
 import { formatPrice, isNewArrival, formatCompactCount } from "@/lib/utils";
 import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
@@ -12,6 +12,8 @@ import { ProductCard } from "@/components/ui/ProductCard";
 import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
 import { AdminInstagramCardLink } from "@/components/ui/AdminInstagramCardLink";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
+import { TagChip } from "@/components/ui/TagChip";
+import { differentiatingLabel } from "@/lib/variant-tags";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -47,7 +49,6 @@ import {
   Heart,
   Ruler,
   Weight,
-  Check,
   Share2,
   ExternalLink,
 } from "lucide-react";
@@ -143,14 +144,14 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   const matchingVariant =
     defaultVariant && product.variants?.length
       ? product.variants.find((v) =>
-          Object.entries(v.options).every(([key, value]) => {
-            const typeKey = key.toLowerCase();
-            if (customizations[typeKey as keyof SelectedCustomizations]) {
-              return customizations[typeKey as keyof SelectedCustomizations] === value;
-            }
-            return true;
-          })
-        )
+        Object.entries(v.options).every(([key, value]) => {
+          const typeKey = key.toLowerCase();
+          if (customizations[typeKey as keyof SelectedCustomizations]) {
+            return customizations[typeKey as keyof SelectedCustomizations] === value;
+          }
+          return true;
+        })
+      )
       : null;
   const activeVariant = matchingVariant ?? defaultVariant;
 
@@ -336,13 +337,31 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   // otherwise the first member.
   const isActiveBlockOutOfStock = activeBlock
     ? Object.entries(activeBlock.allValues).some(([type, values]) => {
-        const selected = customizations[type as keyof SelectedCustomizations];
-        const value = selected && values.includes(selected) ? selected : values[0];
-        return getOptionAvailability(type, value) === "out-of-stock";
-      })
+      const selected = customizations[type as keyof SelectedCustomizations];
+      const value = selected && values.includes(selected) ? selected : values[0];
+      return getOptionAvailability(type, value) === "out-of-stock";
+    })
     : false;
 
   const heroImage = galleryImages[heroIndex] ?? galleryImages[0];
+
+  // Differentiation markers: every variant tagged on the current photo shows
+  // its own marker, so all the options sharing this picture are visible at
+  // once. Only the variant-image part of the gallery (after the product-level
+  // photos) is tagged. Labels are the value(s) that distinguish each variant
+  // from the others using the photo.
+  const heroTags = useMemo(() => {
+    if (!heroImage || heroIndex < baseImages.length) return [];
+    const photoVariants = product.variants.filter((v) => v.images.includes(heroImage));
+    const siblings = photoVariants.map((v) => v.options);
+    return photoVariants
+      .filter((v) => v.imageTags?.[heroImage])
+      .map((v) => ({
+        key: v.id,
+        label: differentiatingLabel(v.options, siblings),
+        point: v.imageTags![heroImage],
+      }));
+  }, [heroImage, heroIndex, baseImages.length, product.variants]);
 
   // Dynamic aspect ratio: read the natural dimensions of whichever image
   // is currently showing so the container never crops non-square photos.
@@ -607,6 +626,22 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 </div>
               )}
 
+              {/* Differentiation markers: the admin tagged this photo to show
+                  where each variant appears. heroAspect matches the natural
+                  image ratio, so tag fractions map 1:1 to pixels. */}
+              {heroTags.map((tag) => (
+                <TagChip
+                  key={tag.key}
+                  label={tag.label}
+                  className="z-5 pointer-events-none"
+                  style={{
+                    left: `${tag.point.x * 100}%`,
+                    top: `${tag.point.y * 100}%`,
+                    transform: "translate(-50%, -50%)",
+                  }}
+                />
+              ))}
+
               {/* Variant info badge, bottom-right of the hero image — shown
                   whenever the current hero image belongs to a variant's block.
                   This fires both while autoplay is cycling through blocks on
@@ -698,11 +733,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   aria-pressed={isWishlisted}
                 >
                   <Heart
-                    className={`w-4 h-4 sm:w-5 sm:h-5 ${
-                      isWishlisted
+                    className={`w-4 h-4 sm:w-5 sm:h-5 ${isWishlisted
                         ? "fill-primary text-primary"
                         : "text-foreground/50"
-                    }`}
+                      }`}
                   />
                 </button>
               </div>
@@ -715,11 +749,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   <button
                     key={`base-${idx}`}
                     onClick={() => handleThumbnailClick(idx)}
-                    className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg mt-1.5 overflow-hidden border-2 transition-colors ${
-                      heroIndex === idx
+                    className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg mt-1.5 overflow-hidden border-2 transition-colors ${heroIndex === idx
                         ? "border-primary"
                         : "border-border/50 hover:border-primary/50"
-                    }`}
+                      }`}
                     aria-label={`Product image ${idx + 1}`}
                     aria-current={heroIndex === idx}
                   >
@@ -753,11 +786,13 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                       return (
                         <div
                           key={blockItem.key}
-                          className={`flex flex-col gap-1 shrink-0 rounded-xl pt-1.5 px-1.5 pb-1.5 transition-colors ${
-                            isSelectedBlock
+                          style={{
+                            width: `calc(${blockItem.images.length} * var(--thumb-w) + ${blockItem.images.length - 1} * 0.375rem + 0.75rem)`,
+                          }}
+                          className={`[--thumb-w:3.5rem] sm:[--thumb-w:4rem] flex flex-col gap-1 shrink-0 rounded-xl pt-1.5 px-1.5 pb-1.5 transition-colors ${isSelectedBlock
                               ? "bg-primary/5 ring-1 ring-inset ring-border"
                               : "ring-0"
-                          }`}
+                            }`}
                         >
                           <div
                             ref={isFirstBlockInView ? variantImagesRef : undefined}
@@ -769,15 +804,14 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                 <button
                                   key={`${blockItem.key}-${imgIdx}`}
                                   onClick={() => handleThumbnailClick(galleryIdx)}
-                                  className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden border-2 transition-colors ${
-                                    heroIndex === galleryIdx
+                                  className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden border-2 transition-colors ${heroIndex === galleryIdx
                                       ? "border-primary"
                                       : isSelectedBlock
                                         ? "border-primary/50 hover:border-primary"
                                         : isCurrentlyViewedBlock
                                           ? "border-primary/30 hover:border-primary/60"
                                           : "border-border/50 hover:border-primary/50"
-                                  }`}
+                                    }`}
                                   aria-label={`${blockItem.label} image ${imgIdx + 1}`}
                                   aria-current={heroIndex === galleryIdx}
                                 >
@@ -790,11 +824,9 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                               Gets a checkmark + stronger colour once it's the
                               variant the user actually has selected. */}
                           <span
-                            className={`text-[10px] font-medium px-0.5 truncate max-w-full flex items-center gap-1 ${
-                              isSelectedBlock ? "text-primary" : "text-primary/80"
-                            }`}
+                            className={`block min-w-0 w-full truncate text-[10px] font-medium px-0.5 ${isSelectedBlock ? "text-primary" : "text-primary/80"
+                              }`}
                           >
-                            {isSelectedBlock && <Check className="w-2.5 h-2.5 shrink-0" />}
                             {blockItem.label}
                           </span>
                         </div>
@@ -857,9 +889,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               {product.product_description && (
                 <div className="mt-4">
                   <p
-                    className={`text-sm text-foreground/70 leading-relaxed whitespace-pre-line ${
-                      isDescriptionExpanded ? "" : "line-clamp-4"
-                    }`}
+                    className={`text-sm text-foreground/70 leading-relaxed whitespace-pre-line ${isDescriptionExpanded ? "" : "line-clamp-4"
+                      }`}
                   >
                     {product.product_description}
                   </p>
@@ -912,11 +943,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
                     {custom.type === "color" ? (
                       <div
-                        className={`flex flex-wrap gap-2 mt-2 ${
-                          custom.options.length > MANY_OPTIONS_THRESHOLD
+                        className={`flex flex-wrap gap-2 mt-2 ${custom.options.length > MANY_OPTIONS_THRESHOLD
                             ? "max-h-44 overflow-y-auto content-start rounded-xl border border-border/50 p-2"
                             : ""
-                        }`}
+                          }`}
                       >
                         {custom.options.map((opt) => {
                           const availability = getOptionAvailability(custom.type, opt.value);
@@ -935,18 +965,16 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                               title={`${opt.label}${isOutOfStock ? " (Out of stock)" : ""}`}
                               aria-label={opt.label}
                               aria-pressed={isSelected}
-                              className={`relative shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all ${
-                                isDisabled
+                              className={`relative shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all ${isDisabled
                                   ? "cursor-not-allowed"
                                   : isSelected
-                                    ? "ring-2 ring-primary ring-offset-2 cursor-pointer"
-                                    : "hover:ring-2 hover:ring-primary/40 hover:ring-offset-2 cursor-pointer"
-                              }`}
+                                    ? "ring-2 ring-primary cursor-pointer"
+                                    : "hover:ring-2 hover:ring-primary/40 cursor-pointer"
+                                }`}
                             >
                               <span
-                                className={`w-8 h-8 rounded-full border border-foreground/15 ring-1 ring-inset ring-white shadow-sm shrink-0 bg-cover bg-center ${
-                                  isOutOfStock ? "opacity-40 grayscale" : ""
-                                }`}
+                                className={`w-8 h-8 rounded-full border border-foreground/15 ring-1 ring-inset ring-white shrink-0 bg-cover bg-center ${isOutOfStock ? "opacity-40 grayscale" : ""
+                                  }`}
                                 style={
                                   opt.hex
                                     ? { backgroundColor: opt.hex }
@@ -969,11 +997,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                       </div>
                     ) : (
                       <div
-                        className={`flex flex-wrap gap-2 mt-2 ${
-                          custom.options.length > MANY_OPTIONS_THRESHOLD
+                        className={`flex flex-wrap gap-2 mt-2 ${custom.options.length > MANY_OPTIONS_THRESHOLD
                             ? "max-h-44 overflow-y-auto content-start rounded-xl border border-border/50 p-2"
                             : ""
-                        }`}
+                          }`}
                       >
                         {custom.options.map((opt) => {
                           const availability = getOptionAvailability(custom.type, opt.value);
@@ -987,15 +1014,14 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                               key={opt.value}
                               disabled={isDisabled}
                               onClick={() => handleSelectCustomization(custom.type, opt.value)}
-                              className={`px-4 py-2 rounded-lg border text-sm transition-all ${
-                                isDisabled
+                              className={`px-4 py-2 rounded-lg border text-sm transition-all ${isDisabled
                                   ? "border-border/50 text-foreground/30 cursor-not-allowed opacity-50"
                                   : isSelected
                                     ? "border-primary bg-primary/5 text-foreground font-medium"
                                     : isOutOfStock
                                       ? "border-border/50 text-foreground/40 cursor-pointer hover:border-primary/40"
                                       : "border-border hover:border-primary/50 text-foreground/70"
-                              }`}
+                                }`}
                               title={isOutOfStock ? "Out of stock" : undefined}
                             >
                               {opt.label}
@@ -1151,31 +1177,31 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
         {/* Reviews */}
         {showReviews && (
           <div style={{ contentVisibility: "auto", containIntrinsicSize: "0 400px" }}>
-          <ProductReviews
-            productId={product.id}
-            productName={product.name}
-            reviews={reviews}
-            summary={reviewSummary}
-            isLoggedIn={isLoggedIn}
-            myReview={myReview}
-            hasPurchased={hasPurchased}
-          />
+            <ProductReviews
+              productId={product.id}
+              productName={product.name}
+              reviews={reviews}
+              summary={reviewSummary}
+              isLoggedIn={isLoggedIn}
+              myReview={myReview}
+              hasPurchased={hasPurchased}
+            />
           </div>
         )}
 
         {/* Related Products */}
         {relatedProducts.length > 0 && (
           <div style={{ contentVisibility: "auto", containIntrinsicSize: "0 500px" }}>
-          <div className="mt-16">
-            <h2 className="font-heading text-2xl font-bold text-foreground mb-8">
-              You May Also Like
-            </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
-              {relatedProducts.map((p) => (
-                <ProductCard key={p.id} product={p} salePercent={salePercent} reviewSummary={relatedReviewSummaries?.get(p.id)} />
-              ))}
+            <div className="mt-16">
+              <h2 className="font-heading text-2xl font-bold text-foreground mb-8">
+                You May Also Like
+              </h2>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
+                {relatedProducts.map((p) => (
+                  <ProductCard key={p.id} product={p} salePercent={salePercent} reviewSummary={relatedReviewSummaries?.get(p.id)} />
+                ))}
+              </div>
             </div>
-          </div>
           </div>
         )}
       </div>
@@ -1272,13 +1298,12 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           </div>
 
           <div
-            className={`rounded-lg px-3 py-2 text-xs font-medium ${
-              isOutOfStock
+            className={`rounded-lg px-3 py-2 text-xs font-medium ${isOutOfStock
                 ? "bg-primary/10 text-primary"
                 : isLowStock
                   ? "bg-warning-soft text-warning"
                   : "bg-success-soft text-success"
-            }`}
+              }`}
           >
             {isOutOfStock
               ? "Out of stock — this selection is no longer available."
@@ -1320,37 +1345,37 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 label: "Facebook",
                 href: `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(getShareUrl())}`,
                 bg: "bg-[#1877F2]",
-                icon: <svg className="w-5 h-5 fill-white" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>,
+                icon: <svg className="w-5 h-5 fill-white" viewBox="0 0 24 24"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" /></svg>,
               },
               {
                 label: "WhatsApp",
                 href: `https://api.whatsapp.com/send?text=${encodeURIComponent(`${getShareText()} ${getShareUrl()}`)}`,
                 bg: "bg-[#22b761]",
-                icon: <svg className="w-5 h-5 fill-black dark:fill-white" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>,
+                icon: <svg className="w-5 h-5 fill-black dark:fill-white" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z" /></svg>,
               },
               {
                 label: "X",
                 href: `https://twitter.com/intent/tweet?text=${encodeURIComponent(getShareText())}&url=${encodeURIComponent(getShareUrl())}`,
                 bg: "bg-charcoal",
-                icon: <svg className="w-5 h-5 fill-secondary-foreground" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>,
+                icon: <svg className="w-5 h-5 fill-secondary-foreground" viewBox="0 0 24 24"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" /></svg>,
               },
               {
                 label: "Pinterest",
                 href: `https://pinterest.com/pin/create/button/?url=${encodeURIComponent(getShareUrl())}&description=${encodeURIComponent(product.name)}`,
                 bg: "bg-[#E60023]",
-                icon: <svg className="w-5 h-5 fill-white" viewBox="0 0 24 24"><path d="M12.017 0C5.396 0 .029 5.367.029 11.987c0 5.079 3.158 9.417 7.618 11.162-.105-.949-.199-2.403.041-3.439.219-.937 1.406-5.957 1.406-5.957s-.359-.72-.359-1.781c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738a.36.36 0 01.083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.631-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12.017 24c6.624 0 11.99-5.367 11.99-11.893A11.821 11.821 0 0012.017 0z"/></svg>,
+                icon: <svg className="w-5 h-5 fill-white" viewBox="0 0 24 24"><path d="M12.017 0C5.396 0 .029 5.367.029 11.987c0 5.079 3.158 9.417 7.618 11.162-.105-.949-.199-2.403.041-3.439.219-.937 1.406-5.957 1.406-5.957s-.359-.72-.359-1.781c0-1.668.967-2.914 2.171-2.914 1.023 0 1.518.769 1.518 1.69 0 1.029-.655 2.568-.994 3.995-.283 1.194.599 2.169 1.777 2.169 2.133 0 3.772-2.249 3.772-5.495 0-2.873-2.064-4.882-5.012-4.882-3.414 0-5.418 2.561-5.418 5.207 0 1.031.397 2.138.893 2.738a.36.36 0 01.083.345l-.333 1.36c-.053.22-.174.267-.402.161-1.499-.698-2.436-2.889-2.436-4.649 0-3.785 2.75-7.262 7.929-7.262 4.163 0 7.398 2.967 7.398 6.931 0 4.136-2.607 7.464-6.227 7.464-1.216 0-2.359-.631-2.75-1.378l-.748 2.853c-.271 1.043-1.002 2.35-1.492 3.146C9.57 23.812 10.763 24 12.017 24c6.624 0 11.99-5.367 11.99-11.893A11.821 11.821 0 0012.017 0z" /></svg>,
               },
               {
                 label: "Email",
                 href: `mailto:?subject=${encodeURIComponent(product.name)}&body=${encodeURIComponent(`${getShareText()}\n\n${getShareUrl()}`)}`,
                 bg: "bg-primary",
-                icon: <svg className="w-5 h-5 fill-white" viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z"/></svg>,
+                icon: <svg className="w-5 h-5 fill-white" viewBox="0 0 24 24"><path d="M20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 4l-8 5-8-5V6l8 5 8-5v2z" /></svg>,
               },
               {
                 label: "Copy Link",
                 onClick: handleCopyLink,
                 bg: "bg-charcoal/60",
-                icon: <svg className="w-5 h-5 fill-white" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>,
+                icon: <svg className="w-5 h-5 fill-white" viewBox="0 0 24 24"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z" /></svg>,
               },
             ].map(({ label, href, onClick, bg, icon }) => (
               <a

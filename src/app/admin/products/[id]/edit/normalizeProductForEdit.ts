@@ -1,6 +1,7 @@
 import type { DimensionUnit, WeightUnit } from "@/lib/types";
 import type { OptionInput } from "../../actions";
 import type { ExistingProductData } from "../../ProductFormShared";
+import { imageTagsFromRows } from "@/lib/variant-tags";
 
 // Loose shape matching the nested select() in getAdminProductForEdit — kept
 // intentionally permissive (any-ish) since Supabase's generated types for
@@ -56,7 +57,7 @@ export interface RawProductRow {
         product_options: { name: string } | { name: string }[] | null;
       } | null;
     }[];
-    variant_images: { image_url: string; sort_order: number }[];
+    variant_images: { image_url: string; sort_order: number; tag_x: number | null; tag_y: number | null }[];
   }[];
 }
 
@@ -86,6 +87,7 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
 
   const variantDataMap: ExistingProductData["variantDataMap"] = {};
   const variantImagesMap: ExistingProductData["variantImagesMap"] = {};
+  const variantTagMap: ExistingProductData["variantTagMap"] = {};
   for (const variant of row.product_variants ?? []) {
     // Variant keys must be serialized in the SAME property order the form's
     // combos come in (row.product_options order). variant_options come back in
@@ -117,6 +119,11 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
       stock: variant.stock,
       sku: variant.sku ?? "",
     };
+
+    // Differentiation tags live on this variant's own DB row, keyed by its
+    // comboKey — no image-list grouping needed to round-trip them.
+    const tags = imageTagsFromRows(variant.variant_images ?? []);
+    if (tags) variantTagMap[comboKey] = tags;
 
     if (imageOptionNames.length > 0) {
       const imageCombo: Record<string, string> = {};
@@ -179,6 +186,7 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
     options,
     variantDataMap,
     variantImagesMap,
+    variantTagMap,
     productDefaults,
     weightUnit: row.weight_unit ?? "kg",
     dimensionUnit: row.dimension_unit ?? "cm",

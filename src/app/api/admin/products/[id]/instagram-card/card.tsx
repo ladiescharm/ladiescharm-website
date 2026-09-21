@@ -40,7 +40,7 @@ export function InstagramCard({
     <div
       style={{
         position: "relative",
-        width: 1080, height: 1350, display: "flex", flexDirection: "column", alignItems: "center",
+        width: 1080, height: 1440, display: "flex", flexDirection: "column", alignItems: "center",
         paddingTop: 22,
         background: `linear-gradient(165deg, ${BLUSH}, ${CHAMPAGNE} 55%, ${IVORY})`,
       }}
@@ -62,20 +62,20 @@ export function InstagramCard({
       {/* photo with the product QR code centered on it */}
       <div
         style={{
-          position: "relative", display: "flex", width: 1032, height: 460, borderRadius: 44,
+          position: "relative", display: "flex", width: 1032, height: 504, borderRadius: 44,
         }}
       >
         {imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={imageUrl}
-            style={{ width: 1032, height: 460, objectFit: "cover", borderRadius: 44 }}
+            style={{ width: 1032, height: 504, objectFit: "cover", borderRadius: 44 }}
             alt=""
           />
         ) : (
           <div
             style={{
-              width: 1032, height: 460, display: "flex", alignItems: "center", justifyContent: "center",
+              width: 1032, height: 504, display: "flex", alignItems: "center", justifyContent: "center",
               borderRadius: 44,
               background: `linear-gradient(135deg, ${ROSE}, ${CHARCOAL})`,
             }}
@@ -102,7 +102,7 @@ export function InstagramCard({
       <div
         style={{
           display: "flex", flexDirection: "column", alignItems: "center",
-          marginTop: 180, paddingLeft: 64, paddingRight: 64,
+          marginTop: 226, paddingLeft: 64, paddingRight: 64,
         }}
       >
         {/* brand lockup — logo mark sits directly above the "LADIES CHARM" wordmark, on a

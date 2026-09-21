@@ -2,6 +2,7 @@ import type { DarazProductSummary } from "@/lib/daraz";
 import type { DimensionUnit, WeightUnit } from "@/lib/types";
 import type { DraftOption } from "@/lib/product-variants";
 import { normalizeHex } from "@/lib/colors";
+import { imageTagsFromRows } from "@/lib/variant-tags";
 import type { OptionInput } from "../../../actions";
 import type { ExistingProductData } from "../../../ProductFormShared";
 
@@ -14,7 +15,7 @@ interface DraftVariantRow {
   stock?: unknown;
   sku?: unknown;
   variant_options?: { name?: unknown; value?: unknown }[];
-  variant_images?: { image_url?: unknown; sort_order?: unknown }[];
+  variant_images?: { image_url?: unknown; sort_order?: unknown; tag_x?: unknown; tag_y?: unknown }[];
 }
 
 const num = (x: unknown): number | null => {
@@ -47,6 +48,7 @@ export function normalizeDraftForEdit(
 
   const variantDataMap: ExistingProductData["variantDataMap"] = {};
   const variantImagesMap: ExistingProductData["variantImagesMap"] = {};
+  const variantTagMap: ExistingProductData["variantTagMap"] = {};
   for (const variant of variants) {
     const combo: Record<string, string> = {};
     for (const vo of (variant.variant_options ?? []).filter((v): v is { name?: unknown; value?: unknown } => v != null)) {
@@ -78,6 +80,16 @@ export function normalizeDraftForEdit(
         variantImagesMap[imageComboKey] = images;
       }
     }
+
+    // Differentiation tags live on this variant's own row, keyed by comboKey.
+    const tags = imageTagsFromRows(
+      (variant.variant_images ?? []).map((img) => ({
+        image_url: str(img.image_url),
+        tag_x: num(img.tag_x),
+        tag_y: num(img.tag_y),
+      }))
+    );
+    if (tags) variantTagMap[comboKey] = tags;
   }
 
   const productImages = Array.isArray(draft.product_images)
@@ -122,6 +134,7 @@ export function normalizeDraftForEdit(
     options,
     variantDataMap,
     variantImagesMap,
+    variantTagMap,
     productDefaults,
     weightUnit: (draft.weight_unit as WeightUnit) ?? "kg",
     dimensionUnit: (draft.dimension_unit as DimensionUnit) ?? "cm",

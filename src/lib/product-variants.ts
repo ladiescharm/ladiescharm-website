@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateSkuFromTitle } from "@/lib/sku";
 import { normalizeHex } from "@/lib/colors";
+import { variantImageRow, type VariantImageRow } from "@/lib/variant-tags";
 
 // Rebuilds a product's option/variant tree from a website-shaped draft
 // (the shape buildWebsiteDraft produces and the WhatsApp assistant edits).
@@ -140,7 +141,7 @@ export async function writeProductOptionsAndVariants(
   if (variantIds.length !== variants.length) throw new Error("Variant insert count mismatch");
 
   const allJoins: { variant_id: number; option_value_id: number }[] = [];
-  const allImages: { variant_id: number; image_url: string; sort_order: number }[] = [];
+  const allImages: VariantImageRow[] = [];
 
   variants.forEach((vr, i) => {
     const variantId = variantIds[i];
@@ -155,12 +156,14 @@ export async function writeProductOptionsAndVariants(
     }
 
     if (Array.isArray(vr.variant_images)) {
-      (vr.variant_images as Array<{ image_url?: unknown }>)
-        .map((img) => String(img?.image_url ?? ""))
-        .filter(Boolean)
-        .forEach((image_url, sort_order) =>
-          allImages.push({ variant_id: variantId, image_url, sort_order })
-        );
+      let sortOrder = 0;
+      for (const raw of vr.variant_images as Array<{ image_url?: unknown; tag_x?: unknown; tag_y?: unknown }>) {
+        const url = String(raw?.image_url ?? "");
+        if (!url) continue;
+        const x = toNum(raw?.tag_x);
+        const y = toNum(raw?.tag_y);
+        allImages.push(variantImageRow(variantId, url, sortOrder++, x != null && y != null ? { x, y } : null));
+      }
     }
   });
 

@@ -34,7 +34,7 @@ export function InstagramPostDialog({
 }) {
   const router = useRouter();
   const [failed, setFailed] = useState(false);
-  const [images, setImages] = useState<string[]>([]);
+  const [images, setImages] = useState<{ url: string; label: string }[]>([]);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [includeCard, setIncludeCard] = useState(true);
   const [caption, setCaption] = useState("");
@@ -52,7 +52,7 @@ export function InstagramPostDialog({
         return;
       }
       setImages(draft.images);
-      setSelected(new Set(draft.images));
+      setSelected(new Set(draft.images.map((img) => img.url)));
       setCaption(draft.caption);
     });
     return () => {
@@ -92,7 +92,7 @@ export function InstagramPostDialog({
     setPosting(true);
     try {
       // Preserve original image order for the selected set.
-      const ordered = images.filter((u) => selected.has(u));
+      const ordered = images.filter((img) => selected.has(img.url)).map((img) => img.url);
       const result = await postToInstagram(productId, { caption, imageUrls: ordered, includeCard });
       if (result?.error) throw new Error(result.error);
       toast.success(`Posted "${productName}" to Instagram`);
@@ -152,7 +152,7 @@ export function InstagramPostDialog({
         ) : (
           <>
             <div className="grid grid-cols-3 gap-2">
-              {images.map((url, i) => tile(url, `Photo ${i + 1}`, selectedOrder(url)))}
+              {images.map((img) => tile(img.url, img.label, selectedOrder(img.url)))}
             </div>
 
             <label className="flex items-center gap-2.5 rounded-lg border border-input px-3 py-2.5 text-sm">

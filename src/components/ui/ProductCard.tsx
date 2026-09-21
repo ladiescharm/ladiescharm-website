@@ -89,7 +89,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
         href={href ?? `/product/${product.slug}`}
         target={target}
         {...(target ? { rel: "noopener noreferrer" } : {})}
-        className="block outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 rounded-xl"
+        className="block outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
         id={`product-card-${product.slug}`}
       >
       {/* Image block — portrait, editorial focal point */}

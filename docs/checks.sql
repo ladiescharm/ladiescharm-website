@@ -174,13 +174,6 @@ ALTER TABLE public.product_images
 ALTER TABLE public.product_images
   VALIDATE CONSTRAINT product_images_sort_order_nonnegative;
 
-ALTER TABLE public.variant_images
-  ADD CONSTRAINT variant_images_sort_order_nonnegative
-  CHECK (sort_order >= 0) NOT VALID;
-
-ALTER TABLE public.variant_images
-  VALIDATE CONSTRAINT variant_images_sort_order_nonnegative;
-
 ALTER TABLE public.review_images
   ADD CONSTRAINT review_images_sort_order_nonnegative
   CHECK (sort_order >= 0) NOT VALID;

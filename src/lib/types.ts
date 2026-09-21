@@ -1,3 +1,5 @@
+import type { ImageTags } from '@/lib/variant-tags';
+
 export type WeightUnit = 'kg' | 'g';
 
 export type DimensionUnit = 'cm' | 'm' | 'mm' | 'in';
@@ -62,6 +64,10 @@ export interface ProductVariant {
   // sibling variant sharing that same sub-combination carries an identical
   // list, since the admin only uploads once per image-relevant combo.
   images: string[];
+  // Admin-tagged differentiation points for shared photos (variant_images
+  // tag_x/tag_y). Keyed by image URL; values are fractions (0..1) of that
+  // image's own width/height. Only present for images this variant tagged.
+  imageTags?: ImageTags;
 }
 
 export interface Product {

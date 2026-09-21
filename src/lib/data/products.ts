@@ -3,6 +3,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { cookies } from "next/headers";
 import { Product, ProductVariant, CustomizationOption } from "@/lib/types";
 import { NEW_ARRIVAL_WINDOW_MS } from "../utils";
+import { imageTagsFromRows } from "@/lib/variant-tags";
 
 // ─── Exact DB row shapes (mirrors supabase_schema.sql) ──────────────────────
 
@@ -11,6 +12,8 @@ interface DbVariantImage {
   variant_id: number;
   image_url: string;
   sort_order: number;
+  tag_x: number | null;
+  tag_y: number | null;
 }
 
 interface DbProductOptionValue {
@@ -120,7 +123,7 @@ export const PRODUCT_SELECT = [
   "tags",
   "categories ( name, slug )",
   "product_images ( id, product_id, image_url, sort_order )",
-  "product_variants ( id, product_id, price, cost, weight, length, width, height, weight_unit, dimension_unit, stock, sku, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
+  "product_variants ( id, product_id, price, cost, weight, length, width, height, weight_unit, dimension_unit, stock, sku, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order, tag_x, tag_y ) )",
   "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value, hex ) )",
 ].join(", ");
 
@@ -167,8 +170,7 @@ export function mapProduct(row: DbProduct): Product {
 
     const variantImages = (v.variant_images ?? [])
       .slice()
-      .sort((a, b) => a.sort_order - b.sort_order)
-      .map((img) => img.image_url);
+      .sort((a, b) => a.sort_order - b.sort_order);
 
     variants.push({
       id: v.id,
@@ -184,7 +186,8 @@ export function mapProduct(row: DbProduct): Product {
       stock: v.stock,
       sku: v.sku,
       options: optionsMap,
-      images: variantImages,
+      images: variantImages.map((img) => img.image_url),
+      imageTags: imageTagsFromRows(variantImages),
     });
   }
 

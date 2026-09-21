@@ -10,6 +10,7 @@ import { saveDarazDraft } from "@/lib/daraz-sync";
 import { applyPercentage } from "@/lib/utils";
 import { mapWithConcurrency } from "@/lib/concurrency";
 import { normalizeHex } from "@/lib/colors";
+import { variantImageRow, groupVariantsByImages, type ImageTags, type VariantImageRow } from "@/lib/variant-tags";
 
 // Admin saving 0 for a price means "unpriced" → store null, not a literal 0.
 const nullablePrice = (v: number | null | undefined): number | null =>
@@ -45,6 +46,9 @@ export interface VariantInput {
   // groups flagged has_images = true (e.g. Color + Design, ignoring Size).
   // Every variant sharing that sub-combination is written with the same list.
   images: string[];
+  // Admin-tagged differentiation points per image URL (fractions 0..1).
+  // Written to variant_images.tag_x/tag_y — only set for shared photos.
+  imageTags?: ImageTags;
 }
 
 export interface ProductFieldsInput {
@@ -242,7 +246,7 @@ export async function createProduct(input: CreateProductInput) {
     if (variantIds.length !== input.variants.length) return { error: "Failed to create variants" };
 
     const allJoins: { variant_id: number; option_value_id: number }[] = [];
-    const allImages: { variant_id: number; image_url: string; sort_order: number }[] = [];
+    const allImages: VariantImageRow[] = [];
 
     input.variants.forEach((variant, i) => {
       const variantId = variantIds[i];
@@ -255,7 +259,7 @@ export async function createProduct(input: CreateProductInput) {
       // Images are already scoped to the has_images option groups by the
       // form, so sibling variants sharing that sub-combo get the same list.
       variant.images.forEach((url, sortOrder) =>
-        allImages.push({ variant_id: variantId, image_url: url, sort_order: sortOrder })
+        allImages.push(variantImageRow(variantId, url, sortOrder, variant.imageTags?.[url]))
       );
     });
 
@@ -531,7 +535,7 @@ export async function updateProduct(input: UpdateProductInput) {
   // Rebuild variant_options joins and variant_images for every variant in the
   // draft in bulk — the option-tree wipe above already removed stale joins.
   const allJoins: { variant_id: number; option_value_id: number }[] = [];
-  const allImages: { variant_id: number; image_url: string; sort_order: number }[] = [];
+  const allImages: VariantImageRow[] = [];
   input.variants.forEach((variant, index) => {
     const variantId = finalVariantIds[index];
     for (const [optionName, valueName] of Object.entries(variant.optionValues)) {
@@ -541,7 +545,7 @@ export async function updateProduct(input: UpdateProductInput) {
       }
     }
     variant.images.forEach((url, sortOrder) =>
-      allImages.push({ variant_id: variantId, image_url: url, sort_order: sortOrder })
+      allImages.push(variantImageRow(variantId, url, sortOrder, variant.imageTags?.[url]))
     );
   });
 
@@ -635,7 +639,7 @@ export async function getAdminProductForEdit(productId: number) {
         variant_options(
           product_option_values(value, product_options(name))
         ),
-        variant_images(image_url, sort_order)
+        variant_images(image_url, sort_order, tag_x, tag_y)
       )
     `)
     .eq("id", productId)
@@ -884,21 +888,80 @@ export async function bulkUpdatePrices(input: BulkPriceUpdateInput) {
  * pre-filled caption. */
 export async function getInstagramPostDraft(
   productId: number
-): Promise<{ error: string } | { images: string[]; caption: string }> {
+): Promise<{ error: string } | { images: { url: string; label: string }[]; caption: string }> {
   await requireAdmin();
   const admin = createAdminClient();
   const { data: product, error } = await admin
     .from("products")
-    .select("id, name, slug, price, product_description, tags, product_images ( image_url )")
+    .select(`id, name, slug, price, product_description, tags,
+      product_images ( image_url ),
+      product_variants ( id, variant_options ( product_option_values ( value ) ), variant_images ( image_url, sort_order ) )`)
     .eq("id", productId)
     .order("sort_order", { foreignTable: "product_images" })
     .single();
   if (error || !product) return { error: "Product not found" };
 
   const { buildInstagramCaption } = await import("@/lib/instagram-card");
-  const images = ((product.product_images ?? []) as { image_url: string | null }[])
-    .map((i) => i.image_url)
-    .filter((u): u is string => Boolean(u));
+
+  const images: { url: string; label: string }[] = [];
+  const seen = new Set<string>();
+  const push = (url: string | null | undefined, label: string) => {
+    if (!url || seen.has(url)) return;
+    seen.add(url);
+    images.push({ url, label });
+  };
+  const productImages = ((product.product_images ?? []) as { image_url: string | null }[]).map((i) => i.image_url);
+  // Product-level photos first, then each variant's own photos in order.
+  for (const url of productImages) push(url, "Photo");
+  const variants = (product.product_variants ?? []) as Array<{
+    variant_options?: Array<{ product_option_values?: { value?: string } | { value?: string }[] | null }> | null;
+    variant_images?: { image_url: string | null; sort_order: number | null }[] | null;
+  }>;
+  // Collect each variant's option values + photos, then hand to the shared-photo
+  // detector: when several variants live in the SAME photo, suggest it once,
+  // labeled with every variant it shows.
+  const variantItems: { comboKey: string; combo: Record<string, string>; images: string[] }[] = [];
+  for (const variant of variants.slice(0, 60)) {
+    const labelValues: string[] = [];
+    for (const vo of variant.variant_options ?? []) {
+      const pov = vo.product_option_values;
+      if (Array.isArray(pov)) {
+        for (const p of pov) if (p?.value) labelValues.push(p.value);
+      } else if (pov?.value) {
+        labelValues.push(pov.value);
+      }
+    }
+    const combo: Record<string, string> = {};
+    labelValues.forEach((v, i) => {
+      combo[`o${i}`] = v;
+    });
+    const variantImages = (variant.variant_images ?? [])
+      .slice()
+      .sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+      .map((img) => img.image_url)
+      .filter((u): u is string => Boolean(u));
+    if (variantImages.length === 0) continue;
+    variantItems.push({
+      comboKey: JSON.stringify(combo),
+      combo,
+      images: variantImages,
+    });
+  }
+  const sharedGroups = groupVariantsByImages(variantItems);
+  const groupByMember = new Map(sharedGroups.flatMap((g) => g.members.map((m) => [m.comboKey, g] as const)));
+  const groupLabel = (g: { members: { label: string }[] }) =>
+    Array.from(new Set(g.members.map((m) => m.label))).join(", ");
+  const pushedGroups = new Set<string>();
+  for (const item of variantItems) {
+    const g = groupByMember.get(item.comboKey);
+    if (g) {
+      if (pushedGroups.has(g.sig)) continue;
+      pushedGroups.add(g.sig);
+      for (const url of g.images) push(url, groupLabel(g));
+    } else {
+      for (const url of item.images) push(url, Object.values(item.combo).filter(Boolean).join(", ") || "Variant");
+    }
+  }
 
   return {
     images,

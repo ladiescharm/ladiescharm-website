@@ -48,7 +48,7 @@ const PRODUCT_SELECT = `
   product_images ( image_url, sort_order )
 `;
 
-/** Renders the 1080×1350 Instagram card for a product to a PNG buffer, and
+/** Renders the 1080×1440 (3:4) Instagram card for a product to a PNG buffer, and
  * returns the product data too so callers can build a caption without a
  * second query. Shared by the download route and the publish action. */
 export async function renderInstagramCardPng(
@@ -126,7 +126,7 @@ export async function renderInstagramCardPng(
     sansSemi: "DM Sans",
   });
 
-  const res = new ImageResponse(card, { width: 1080, height: 1350, fonts });
+  const res = new ImageResponse(card, { width: 1080, height: 1440, fonts });
   const png = Buffer.from(await res.arrayBuffer());
 
   return {

@@ -29,7 +29,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           <span className="font-logo font-semibold text-foreground">
             Ladies<span className="text-primary"> Charm</span>
           </span>
-          <span className="ml-auto text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Admin</span>
+          <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Admin</span>
+          <div id="admin-mobile-assistant-slot" className="ml-auto flex items-center" />
         </div>
 
         {/* Main content — pt-14 clears the fixed mobile bar */}

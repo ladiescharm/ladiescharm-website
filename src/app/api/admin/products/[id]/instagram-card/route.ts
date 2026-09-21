@@ -4,7 +4,7 @@ import { createClient } from "@/utils/supabase/server";
 import { renderInstagramCardPng } from "@/lib/instagram-card";
 
 // GET /api/admin/products/[id]/instagram-card
-// Renders a 1080×1350 (4:5) Instagram card for a product: photo on top with
+// Renders a 1080×1440 (3:4) Instagram card for a product: photo on top with
 // the product QR code in the center, then variants + description below.
 // Admin only (same gate as the other /api/admin/** routes).
 
