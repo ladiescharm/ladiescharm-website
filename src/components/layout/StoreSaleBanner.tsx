@@ -14,16 +14,15 @@ interface StoreSaleBannerProps {
  * tick-down to its ends_at. Hidden entirely when no sale is active.
  */
 export function StoreSaleBanner({ storeSale }: StoreSaleBannerProps) {
-  const [now, setNow] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   useEffect(() => {
     if (!storeSale) return;
-    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, [storeSale]);
 
-  if (!storeSale || now === null) return null;
+  if (!storeSale) return null;
 
   const remaining = Math.max(0, new Date(storeSale.endsAt).getTime() - now);
   const totalSeconds = Math.floor(remaining / 1000);

@@ -114,7 +114,7 @@ export interface PostExOrderListItem {
   invoicePayment?: number;
 }
 
-interface PostExOrderItemResponse extends Partial<PostExOrderListItem> {}
+type PostExOrderItemResponse = Partial<PostExOrderListItem>;
 
 interface PostExOrderItem {
   trackingNumber?: string;

@@ -1,5 +1,5 @@
 import type { ComponentType, ReactNode } from "react";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 /** Section header for admin forms — optional icon, hint, and right-aligned action. */
 function SectionHeading({

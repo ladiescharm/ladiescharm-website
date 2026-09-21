@@ -7,7 +7,7 @@ import type {
 } from "@tanstack/react-table";
 import * as React from "react";
 import { Checkbox } from "@/components/ui/checkbox";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 type HitboxSize = "default" | "sm" | "lg";
 

@@ -13,6 +13,18 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  // These files intentionally reset dialog form state / kick a loading flag
+  // synchronously inside effects (reset-on-open, pre-fetch kick patterns the
+  // React Compiler heuristic flags). Accepted; kept visible as warnings.
+  {
+    files: [
+      "src/app/admin/discounts/DiscountToggles.tsx",
+      "src/components/layout/AnnouncementPopup.tsx",
+    ],
+    rules: {
+      "react-hooks/set-state-in-effect": "warn",
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:

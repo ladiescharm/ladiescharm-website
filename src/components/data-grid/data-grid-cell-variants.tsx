@@ -44,7 +44,7 @@ import {
   getUrlHref,
   parseLocalDate,
 } from "@/lib/data-grid";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import type { DataGridCellProps, FileCellData } from "@/types/data-grid";
 
 export function ShortTextCell<TData>({

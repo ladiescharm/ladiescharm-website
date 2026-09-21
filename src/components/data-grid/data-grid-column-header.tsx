@@ -33,7 +33,7 @@ import {
 import {
   getColumnVariant,
 } from "@/lib/data-grid";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 interface DataGridColumnHeaderProps<TData, TValue>
   extends React.ComponentProps<typeof DropdownMenuTrigger> {
