@@ -1,9 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import { formatPrice, cn, isNewArrival, formatCompactCount } from "@/lib/utils";
-import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
+import { cn } from "cn";
 import Link from "next/link";
+import { formatPrice, isNewArrival, formatCompactCount } from "@/lib/utils";
+import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
 import { ProductImage } from "@/components/ui/ProductImage";
 import type { Product } from "@/lib/types";
 import { Badge } from "@/components/ui/badge";
@@ -142,7 +143,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
                       onMouseEnter={() => setPreviewImage(cv.image)}
                       onClick={(e) => handleSwatch(e, cv.image)}
                       className={cn(
-                        "h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-full border border-foreground/15 ring-1 ring-inset ring-white shadow-sm cursor-pointer",
+                        "h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-full border border-foreground/15 ring-1 ring-inset ring-white cursor-pointer",
                         // Only 3 swatches fit comfortably on narrow phones; the 4th
                         // appears once there's room, from the sm breakpoint up.
                         index === 3 && "hidden sm:block"
