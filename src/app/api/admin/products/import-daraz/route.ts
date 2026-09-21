@@ -8,11 +8,14 @@ import { fetchAllDarazProducts, type DarazProductSummary, type DarazSkuSummary }
 import { buildWebsiteDraft } from "@/lib/daraz-sync";
 import { writeProductOptionsAndVariants } from "@/lib/product-variants";
 
+const STRIP_DIMENSION_LINE = (s: string) =>
+  s.split("\n").filter((l) => !/^\s*Dimensions:/i.test(l)).join("\n");
+
 const FIELD_BY_SOURCE: Record<string, (s: DarazProductSummary) => string | null> = {
   sku: (s) => s.sku,
   name: (s) => s.name_en,
   product_description: (s) => s.description_en,
-  highlights: (s) => s.short_description_en,
+  highlights: (s) => (s.short_description_en ? STRIP_DIMENSION_LINE(s.short_description_en) : null),
 };
 
 /** Fields that need more than a one-cell string update. */
