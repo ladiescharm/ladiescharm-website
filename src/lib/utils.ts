@@ -1,10 +1,3 @@
-import { clsx, type ClassValue } from "clsx"
-import { twMerge } from "tailwind-merge"
-
-export function cn(...inputs: ClassValue[]) {
-  return twMerge(clsx(inputs))
-}
-
 /**
  * Display-only title-casing, e.g. for PostEx operational city names which
  * come back inconsistently cased ("LAHORE", "rawalpindi", etc). Only meant

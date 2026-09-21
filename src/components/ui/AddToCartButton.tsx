@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, Check, ArrowUpRight } from "lucide-react";
 import type { Product, SelectedCustomizations } from "@/lib/types";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { useCart } from "@/components/cart/CartProvider";
 
 interface AddToCartButtonProps {
@@ -26,8 +26,8 @@ export function AddToCartButton({ product, className }: AddToCartButtonProps) {
   const defaultCustomizations: SelectedCustomizations =
     variant?.options
       ? Object.fromEntries(
-          Object.entries(variant.options).map(([k, v]) => [k.toLowerCase(), v])
-        )
+        Object.entries(variant.options).map(([k, v]) => [k.toLowerCase(), v])
+      )
       : {};
 
   function handleClick(e: React.MouseEvent) {

@@ -12,7 +12,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { useAsRef } from "@/hooks/use-as-ref";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import type { PasteDialogState } from "@/types/data-grid";
 
 interface DataGridPasteDialogProps<TData> {
@@ -40,7 +40,7 @@ export function DataGridPasteDialog<TData>({
 
 interface PasteDialogProps
   extends Pick<TableMeta<unknown>, "onPasteDialogOpenChange" | "onCellsPaste">,
-    Required<Pick<TableMeta<unknown>, "pasteDialog">> {}
+  Required<Pick<TableMeta<unknown>, "pasteDialog">> { }
 
 const PasteDialog = React.memo(PasteDialogImpl, (prev, next) => {
   if (prev.pasteDialog.open !== next.pasteDialog.open) return false;

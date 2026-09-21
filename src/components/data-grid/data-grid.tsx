@@ -14,14 +14,14 @@ import {
   getColumnBorderVisibility,
   getColumnPinningStyle,
 } from "@/lib/data-grid";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import type { Direction } from "@/types/data-grid";
 
 const EMPTY_CELL_SELECTION_SET = new Set<string>();
 
 interface DataGridProps<TData>
   extends Omit<ReturnType<typeof useDataGrid<TData>>, "dir">,
-    Omit<React.ComponentProps<"div">, "contextMenu"> {
+  Omit<React.ComponentProps<"div">, "contextMenu"> {
   dir?: Direction;
   height?: number;
   stretchColumns?: boolean;
@@ -180,7 +180,7 @@ export function DataGrid<TData>({
                     }}
                   >
                     {header.isPlaceholder ? null : typeof header.column
-                        .columnDef.header === "function" ? (
+                      .columnDef.header === "function" ? (
                       <div className="size-full px-3 py-1.5">
                         {flexRender(
                           header.column.columnDef.header,

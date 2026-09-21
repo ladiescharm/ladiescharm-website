@@ -40,7 +40,7 @@ import { Slot as SlotPrimitive } from "radix-ui";
 import * as React from "react";
 import * as ReactDOM from "react-dom";
 import { useComposedRefs } from "@/lib/compose-refs";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 
 const orientationConfig = {
   vertical: {
@@ -532,8 +532,8 @@ interface SortableOverlayProps
   extends Omit<React.ComponentProps<typeof DragOverlay>, "children"> {
   container?: Element | DocumentFragment | null;
   children?:
-    | ((params: { value: UniqueIdentifier }) => React.ReactNode)
-    | React.ReactNode;
+  | ((params: { value: UniqueIdentifier }) => React.ReactNode)
+  | React.ReactNode;
 }
 
 function SortableOverlay(props: SortableOverlayProps) {

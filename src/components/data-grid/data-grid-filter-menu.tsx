@@ -49,7 +49,7 @@ import {
   getOperatorsForVariant,
 } from "@/lib/data-grid-filters";
 import { formatDate } from "@/lib/format";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import type { FilterOperator, FilterValue } from "@/types/data-grid";
 
 const FILTER_SHORTCUT_KEY = "f";
@@ -458,12 +458,12 @@ function DataGridFilterItem<TData>({
                           prevFilters.map((f) =>
                             f.id === filter.id
                               ? {
-                                  id: value,
-                                  value: {
-                                    operator: newOperator,
-                                    value: "",
-                                  },
-                                }
+                                id: value,
+                                value: {
+                                  operator: newOperator,
+                                  value: "",
+                                },
+                              }
                               : f,
                           ),
                         );
