@@ -9,6 +9,7 @@ import { PRODUCT_SELECT, mapProduct, type DbProduct } from "@/lib/data/products"
 import { saveDarazDraft } from "@/lib/daraz-sync";
 import { applyPercentage } from "@/lib/utils";
 import { mapWithConcurrency } from "@/lib/concurrency";
+import { normalizeHex } from "@/lib/colors";
 
 // Admin saving 0 for a price means "unpriced" → store null, not a literal 0.
 const nullablePrice = (v: number | null | undefined): number | null =>
@@ -24,6 +25,8 @@ export interface OptionInput {
 
 export interface OptionValueInput {
   value: string;
+  /** exact swatch color picked in the admin form, "#rrggbb" */
+  hex?: string | null;
 }
 
 export interface VariantInput {
@@ -173,7 +176,11 @@ export async function createProduct(input: CreateProductInput) {
     );
 
     const valueRows = input.options.flatMap((opt) =>
-      opt.values.map((val) => ({ option_id: optionIdByName.get(opt.name)!, value: val.value }))
+      opt.values.map((val) => ({
+        option_id: optionIdByName.get(opt.name)!,
+        value: val.value,
+        hex: normalizeHex(val.hex),
+      }))
     );
     if (valueRows.length > 0) {
       const { data: insertedValues, error: valueError } = await admin
@@ -402,7 +409,11 @@ export async function updateProduct(input: UpdateProductInput) {
     );
 
     const valueRows = input.options.flatMap((opt) =>
-      opt.values.map((val) => ({ option_id: optionIdByName.get(opt.name)!, value: val.value }))
+      opt.values.map((val) => ({
+        option_id: optionIdByName.get(opt.name)!,
+        value: val.value,
+        hex: normalizeHex(val.hex),
+      }))
     );
     if (valueRows.length > 0) {
       const { data: valRows, error: valError } = await admin
@@ -616,7 +627,7 @@ export async function getAdminProductForEdit(productId: number) {
       product_images(image_url, sort_order),
       product_options(
         id, name, has_images,
-        product_option_values(id, value)
+        product_option_values(id, value, hex)
       ),
       product_variants(
         id, price, cost, weight, length, width, height, stock, sku,

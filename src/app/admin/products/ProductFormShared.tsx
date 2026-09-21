@@ -50,6 +50,7 @@ import {
 } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { ColorNamePicker } from "@/components/admin/ColorNamePicker";
 import { Field, SectionHeading } from "@/components/ui/admin-form";
 import { useImageUpload } from "@/hooks/useImageUpload";
 import type { DimensionUnit, ProductVariant, WeightUnit, CustomizationOption, Category, Product as ProductType } from "@/lib/types";
@@ -792,7 +793,7 @@ const handleDraftReview = async (action: "list" | "discard") => {
         label: o.name,
         isRequired: true,
         hasImages: o.hasImages,
-        options: (o.values ?? []).filter(v => v.value).map(v => ({ value: v.value, label: v.value })),
+        options: (o.values ?? []).filter(v => v.value).map(v => ({ value: v.value, label: v.value, ...(v.hex ? { hex: v.hex } : {}) })),
       }));
 
     let minPrice = productDefaultsValues.price;
@@ -994,7 +995,7 @@ const productDefaultsValues = {
             .map((o) => ({
               name: o.name,
               has_images: o.hasImages,
-              product_option_values: (o.values ?? []).map((v) => ({ value: v.value })),
+              product_option_values: (o.values ?? []).map((v) => ({ value: v.value, hex: v.hex ?? null })),
             })),
           product_variants: variants.map((v) => ({
             price: v.price,
@@ -1475,18 +1476,34 @@ const productDefaultsValues = {
                         {opt.values.map((val, vi) => (
                           <div key={vi} className="flex items-start gap-3 rounded-md border border-border/50 bg-muted/20 p-3">
                             <div className="flex-1 space-y-2">
-                              <Input
-                                value={val.value}
-                                onChange={e => {
-                                  const o: OptionInput[] = [...options];
-                                  const values: OptionValueInput[] = [...o[oi].values];
-                                  values[vi] = { ...values[vi], value: e.target.value };
-                                  o[oi] = { ...o[oi], values };
-                                  setOptions(o);
-                                }}
-                                placeholder="Value (e.g. Red, XL)"
-                                className="h-9 max-w-xs"
-                              />
+                              {/colou?r/i.test(opt.name) ? (
+                                <ColorNamePicker
+                                  value={val.value}
+                                  hex={val.hex}
+                                  onPick={(name, hex) =>
+                                    setOptions(
+                                      options.map((o, i) =>
+                                        i !== oi
+                                          ? o
+                                          : { ...o, values: o.values.map((v, k) => (k === vi ? { ...v, value: name, hex } : v)) },
+                                      ),
+                                    )
+                                  }
+                                />
+                              ) : (
+                                <Input
+                                  value={val.value}
+                                  onChange={e => {
+                                    const o: OptionInput[] = [...options];
+                                    const values: OptionValueInput[] = [...o[oi].values];
+                                    values[vi] = { ...values[vi], value: e.target.value };
+                                    o[oi] = { ...o[oi], values };
+                                    setOptions(o);
+                                  }}
+                                  placeholder="Value (e.g. Red, XL)"
+                                  className="h-9 max-w-xs"
+                                />
+                              )}
                             </div>
                             <button
                               type="button"

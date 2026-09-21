@@ -13,8 +13,6 @@ import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
 import { AdminInstagramCardLink } from "@/components/ui/AdminInstagramCardLink";
 import { RatingStars } from "@/components/ui/RatingStars";
 import { Shapes, ArrowUpRight } from "lucide-react";
-import { resolveColorName, toPastel } from "@/lib/colors";
-import { getProxiedImageUrl } from "@/lib/image-loader";
 
 interface ProductCardProps {
   product: Product;
@@ -47,12 +45,23 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
     ? Object.keys(product.variants[0].options).find((k) => k.toLowerCase() === "color")
     : undefined;
   const colorVariants = (() => {
-    if (!colorKey) return [] as { id: number; name: string; image: string }[];
+    if (!colorKey) return [] as { id: number; name: string; image: string; hex: string }[];
+    // Exactly the swatch hexes the admin picked for this product's Color values.
+    const hexByValue = new Map(
+      (product.customizations.find((c) => c.label === colorKey)?.options ?? []).map((o) => [o.value, o.hex]),
+    );
     const seen = new Set<string>();
     return product.variants
       .filter((v) => v.images?.length && v.options[colorKey])
-      .map((v) => ({ id: v.id, name: v.options[colorKey], image: v.images[0] }))
+      .map((v) => ({
+        id: v.id,
+        name: v.options[colorKey],
+        image: v.images[0],
+        hex: hexByValue.get(v.options[colorKey]),
+      }))
       .filter((v) => {
+        // Only colors with a picked hex get a swatch — no photo fallback.
+        if (!v.hex) return false;
         if (seen.has(v.name)) return false;
         seen.add(v.name);
         return true;
@@ -124,7 +133,6 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
             {colorVariants.length > 0 && (
               <div className="flex items-center gap-1 sm:gap-1.5">
                 {colorVariants.slice(0, 4).map((cv, index) => {
-                  const css = resolveColorName(cv.name);
                   return (
                     <button
                       key={cv.id}
@@ -139,17 +147,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
                         // appears once there's room, from the sm breakpoint up.
                         index === 3 && "hidden sm:block"
                       )}
-                      style={
-                        css
-                          ? { backgroundColor: toPastel(css) }
-                          : {
-                              // Swatch dots are 28–36 px — load a 72 px WebP
-                              // thumbnail (≈3 KB) instead of the raw source.
-                              backgroundImage: `url(${getProxiedImageUrl(cv.image, 72, 70)})`,
-                              backgroundSize: "cover",
-                              backgroundPosition: "center",
-                            }
-                      }
+                      style={{ backgroundColor: cv.hex }}
                     />
                   );
                 })}

@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateSkuFromTitle } from "@/lib/sku";
+import { normalizeHex } from "@/lib/colors";
 
 // Rebuilds a product's option/variant tree from a website-shaped draft
 // (the shape buildWebsiteDraft produces and the WhatsApp assistant edits).
@@ -7,7 +8,7 @@ import { generateSkuFromTitle } from "@/lib/sku";
 export type DraftOption = {
   name?: unknown;
   has_images?: unknown;
-  product_option_values?: Array<{ value?: unknown }>;
+  product_option_values?: Array<{ value?: unknown; hex?: unknown }>;
 };
 
 export type DraftVariant = Record<string, unknown>;
@@ -46,14 +47,16 @@ export async function writeProductOptionsAndVariants(
 
   // Dedupe option names and values so a bulk insert can't trip the
   // (product_id, name) unique constraint on a messy draft.
-  const normalized = new Map<string, { has_images: boolean; values: string[] }>();
+  const normalized = new Map<string, { has_images: boolean; values: string[]; hexes: Record<string, string> }>();
   for (const opt of options) {
     const name = String(opt.name ?? "Variant").trim() || "Variant";
-    const entry = normalized.get(name) ?? { has_images: false, values: [] };
+    const entry = normalized.get(name) ?? { has_images: false, values: [], hexes: {} };
     if (opt.has_images === true) entry.has_images = true;
     for (const val of opt.product_option_values ?? []) {
       const v = String(val.value ?? "").trim();
       if (v && !entry.values.includes(v)) entry.values.push(v);
+      const hex = normalizeHex(val.hex);
+      if (v && hex) entry.hexes[v] = hex;
     }
     normalized.set(name, entry);
   }
@@ -80,7 +83,11 @@ export async function writeProductOptionsAndVariants(
     );
 
     const valueRows = [...normalized.entries()].flatMap(([name, entry]) =>
-      entry.values.map((value) => ({ option_id: optionIdByName.get(name)!, value }))
+      entry.values.map((value) => ({
+        option_id: optionIdByName.get(name)!,
+        value,
+        hex: entry.hexes[value] ?? null,
+      }))
     );
     if (valueRows.length > 0) {
       const { data: insertedValues, error: valErr } = await admin

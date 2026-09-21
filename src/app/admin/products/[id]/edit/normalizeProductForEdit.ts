@@ -35,6 +35,7 @@ export interface RawProductRow {
     product_option_values: {
       id: number;
       value: string;
+      hex: string | null;
     }[];
   }[];
   product_variants: {
@@ -74,6 +75,7 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
     hasImages: opt.has_images,
     values: (opt.product_option_values ?? []).map(val => ({
       value: val.value,
+      hex: val.hex,
     })),
   }));
 

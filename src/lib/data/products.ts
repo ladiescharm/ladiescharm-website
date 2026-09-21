@@ -17,6 +17,7 @@ interface DbProductOptionValue {
   id: number;
   option_id: number;
   value: string;
+  hex: string | null;
 }
 
 interface DbProductOption {
@@ -120,7 +121,7 @@ export const PRODUCT_SELECT = [
   "categories ( name, slug )",
   "product_images ( id, product_id, image_url, sort_order )",
   "product_variants ( id, product_id, price, cost, weight, length, width, height, weight_unit, dimension_unit, stock, sku, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order ) )",
-  "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value ) )",
+  "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value, hex ) )",
 ].join(", ");
 
 // ─── Mapper: typed DB row → UI Product ──────────────────────────────────────
@@ -205,7 +206,11 @@ export function mapProduct(row: DbProduct): Product {
     };
 
     for (const val of opt.product_option_values) {
-      custOpt.options.push({ value: val.value, label: val.value });
+      custOpt.options.push({
+        value: val.value,
+        label: val.value,
+        ...(val.hex ? { hex: val.hex } : {}),
+      });
     }
     customizations.push(custOpt);
   }

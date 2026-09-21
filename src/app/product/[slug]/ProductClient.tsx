@@ -2,8 +2,6 @@
 import { formatPrice, isNewArrival, formatCompactCount } from "@/lib/utils";
 import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
 import { cn } from "@/lib/utils";
-import { resolveColorName, toPastel } from "@/lib/colors";
-import { getProxiedImageUrl } from "@/lib/image-loader";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
@@ -242,29 +240,6 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     () => product.customizations.filter((c) => c.hasImages).map((c) => c.type as string),
     [product.customizations]
   );
-
-  // Same fallback ProductCard uses for its swatch bar: when a color option
-  // value has no admin-set hex, look up the first variant carrying that
-  // color that has an image, so the swatch can show the real product photo
-  // instead of a blank dot.
-  const colorOptionKey = useMemo(
-    () =>
-      product.variants.length
-        ? Object.keys(product.variants[0].options).find((k) => k.toLowerCase() === "color")
-        : undefined,
-    [product.variants]
-  );
-  const colorSwatchImages = useMemo(() => {
-    const map: Record<string, string> = {};
-    if (!colorOptionKey) return map;
-    for (const v of product.variants) {
-      const value = v.options[colorOptionKey];
-      if (value && v.images?.length && !map[value]) {
-        map[value] = v.images[0];
-      }
-    }
-    return map;
-  }, [product.variants, colorOptionKey]);
 
   // Option-value buttons read in alphabetical order, regardless of DB
   // insertion order.
@@ -949,12 +924,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                           const isOutOfStock = availability === "out-of-stock";
                           const isSelected = customizations.color === opt.value;
 
-                          // Same priority ProductCard's swatch bar uses: an
-                          // explicit admin hex wins, then a recognized CSS
-                          // color name (softened to pastel), then the actual
-                          // product photo for that color as a last resort.
-                          const resolvedCss = !opt.hex ? resolveColorName(opt.label) : null;
-                          const swatchImage = !opt.hex && !resolvedCss ? colorSwatchImages[opt.value] : undefined;
+                          // The admin-picked hex is the swatch color. Values
+                          // without one render a plain empty dot — no fallback.
 
                           return (
                             <button
@@ -979,13 +950,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                 style={
                                   opt.hex
                                     ? { backgroundColor: opt.hex }
-                                    : resolvedCss
-                                      ? { backgroundColor: toPastel(resolvedCss) }
-                                      : swatchImage
-                                        // Swatch circles are 32 px — serve a 72 px WebP (≈3 KB)
-                                        // instead of the full-res source image.
-                                        ? { backgroundImage: `url(${getProxiedImageUrl(swatchImage, 72, 70)})` }
-                                        : undefined
+                                    : undefined
                                 }
                               />
                               {isOutOfStock && (

@@ -42,7 +42,6 @@ import {
   X,
   Plus,
   Download,
-  AlertTriangle,
   Loader2,
   Trash2,
   BarChart3,
@@ -952,13 +951,6 @@ function OrderRow({
                   <span className={`font-semibold ${orderProfit >= 0 ? "text-success" : "text-destructive"}`}>
                     {formatPrice(orderProfit)}
                   </span>
-                </p>
-              )}
-
-              {pricingCheck?.mismatch && (
-                <p className="flex items-center gap-1.5 text-[11px] text-warning bg-warning-soft border border-warning-border rounded-md px-2 py-1 mt-1">
-                  <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                  Recalculated total is ~{formatPrice(pricingCheck.estimatedTotal)} — worth a second look.
                 </p>
               )}
 

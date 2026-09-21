@@ -1,6 +1,7 @@
 import type { DarazProductSummary } from "@/lib/daraz";
 import type { DimensionUnit, WeightUnit } from "@/lib/types";
 import type { DraftOption } from "@/lib/product-variants";
+import { normalizeHex } from "@/lib/colors";
 import type { OptionInput } from "../../../actions";
 import type { ExistingProductData } from "../../../ProductFormShared";
 
@@ -34,7 +35,10 @@ export function normalizeDraftForEdit(
     ? (draft.product_options as DraftOption[]).map((opt) => ({
         name: str(opt.name),
         hasImages: opt.has_images === true || opt.has_images === "true",
-        values: (opt.product_option_values ?? []).map((val) => ({ value: str(val.value) })),
+        values: (opt.product_option_values ?? []).map((val) => ({
+          value: str(val.value),
+          hex: normalizeHex(val.hex),
+        })),
       }))
     : [];
 

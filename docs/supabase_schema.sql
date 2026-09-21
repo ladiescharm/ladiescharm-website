@@ -110,7 +110,9 @@ create table public.product_option_values (
   created_at timestamp with time zone not null default now(),
   option_id bigint not null,
   value text not null,
+  hex text null, -- exact swatch color, "#rrggbb" (see supabase/migrations/20260921000000_product_option_values_hex.sql)
   constraint product_option_values_pkey primary key (id),
+  constraint product_option_values_hex_format check (hex is null or hex ~* '^#[0-9a-f]{6}$'),
   constraint product_option_values_option_id_fkey foreign KEY (option_id) references product_options (id) on update CASCADE on delete CASCADE
 ) TABLESPACE pg_default;
 
