@@ -110,9 +110,9 @@ create table public.product_option_values (
   created_at timestamp with time zone not null default now(),
   option_id bigint not null,
   value text not null,
-  hex text null, -- exact swatch color, "#rrggbb" (see supabase/migrations/20260921000000_product_option_values_hex.sql)
+  hex text null, -- swatch color "#rrggbb", or the literal "multicolor" (see supabase/migrations/20260922000000_multicolor_hex.sql)
   constraint product_option_values_pkey primary key (id),
-  constraint product_option_values_hex_format check (hex is null or hex ~* '^#[0-9a-f]{6}$'),
+  constraint product_option_values_hex_format check (hex is null or hex ~* '^(#[0-9a-f]{6}|multicolor)$'),
   constraint product_option_values_option_id_fkey foreign KEY (option_id) references product_options (id) on update CASCADE on delete CASCADE
 ) TABLESPACE pg_default;
 
@@ -255,8 +255,7 @@ create table public.profiles (
   created_at timestamp with time zone not null default now(),
   updated_at timestamp with time zone not null default now(),
   email_notifications boolean not null default true,
-  sms_notifications boolean not null default false,
-  marketing_notifications boolean not null default false,
+  marketing_notifications boolean not null default true,
   constraint profiles_pkey primary key (id),
   constraint profiles_id_fkey foreign KEY (id) references auth.users (id) on delete CASCADE
 ) TABLESPACE pg_default;

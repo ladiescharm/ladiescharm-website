@@ -14,6 +14,7 @@ import {
   type ColorNameIndex,
 } from "@/lib/color-name-lookup";
 import { MULTICOLOR_SWATCH } from "@/lib/utils";
+import { isMulticolorHex } from "@/lib/colors";
 
 const SEARCH_LIMIT = 30;
 const DEFAULT_HEX = "#d4728c"; // Rose Petal, used when the value has no known color
@@ -125,7 +126,7 @@ export function ColorNamePicker({
   const pending = hex !== settledHex;
   // Only the saved color counts: it is exactly what the storefront paints.
   const dot = savedHex;
-  const isMulticolor = /multicolou?r/i.test(value);
+  const isMulticolor = isMulticolorHex(savedHex);
 
   const closest = index && !searching ? suggestColorNames(index, settledHex, 6) : [];
   // searching the full list takes a few ms; deferring keeps typing snappy

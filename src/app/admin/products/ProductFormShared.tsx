@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type ClipboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import {
@@ -20,6 +20,7 @@ import {
   ExternalLink,
   CheckCircle2,
   XIcon,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,6 +53,8 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { ColorNamePicker } from "@/components/admin/ColorNamePicker";
+import { MULTICOLOR_HEX, isMulticolorHex } from "@/lib/colors";
+import { MULTICOLOR_SWATCH } from "@/lib/utils";
 import { Field, SectionHeading } from "@/components/ui/admin-form";
 import { useImageUpload } from "@/hooks/useImageUpload";
 import type { DimensionUnit, ProductVariant, WeightUnit, CustomizationOption, Category, Product as ProductType } from "@/lib/types";
@@ -395,9 +398,39 @@ export function ProductFormShared({
   // than one real variant AND the person has opted into per-variant values.
   const dimensionsOnVariantTable = hasRealVariantCombinations && dimensionsAtVariantLevel;
 
+  // Per-option filters for variant values table
+  const [variantFilters, setVariantFilters] = useState<Record<string, string>>({});
+
+  const clearVariantFilters = useCallback(() => setVariantFilters({}), []);
+
+  useEffect(() => {
+    // Clear filter values when option values change to avoid stale selections
+    const activeOptionNames = new Set(options.map(o => o.name).filter(Boolean) as string[]);
+    let shouldUpdate = false;
+    const next: Record<string, string> = {};
+    for (const [k, v] of Object.entries(variantFilters)) {
+      if (activeOptionNames.has(k) && v) {
+        next[k] = v;
+      } else {
+        shouldUpdate = true;
+      }
+    }
+    if (shouldUpdate) {
+      setVariantFilters(next);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [options]);
+
   const visibleCombinations = useMemo(() => {
-    return combinations.filter(combo => !hiddenComboKeys[getComboKey(combo)]);
-  }, [combinations, hiddenComboKeys]);
+    return combinations.filter(combo => {
+      if (hiddenComboKeys[getComboKey(combo)]) return false;
+      for (const [optionName, filterValue] of Object.entries(variantFilters)) {
+        if (!filterValue) continue;
+        if (combo[optionName] !== filterValue) return false;
+      }
+      return true;
+    });
+  }, [combinations, hiddenComboKeys, variantFilters]);
   const hiddenCount = Object.values(hiddenComboKeys).filter(Boolean).length;
 
   // Which option groups are flagged "Has Images" — only those groups (e.g.
@@ -450,18 +483,20 @@ export function ProductFormShared({
     });
   }, [uniqueImageCombos, combinations, hiddenComboKeys, imageOptionNames]);
 
-  // Shared photos: full variant combos grouped by identical image list.
-  // The differentiate UI below offers a chip per variant on these photos.
+  // Shared photos: image sub-combos (only the has_images option values) that
+  // share an identical image list, grouped. A group like has_images=false
+  // (e.g. Size/Child/Adult) never changes what a variant's photos look like,
+  // so it stays out of both the grouping and the differentiation labels.
   const sharedTagGroups = useMemo(
     () =>
       groupVariantsByImages(
-        visibleCombinations.map((combo) => ({
-          comboKey: getComboKey(combo),
-          combo,
-          images: variantImagesMap[getImageComboKey(combo)] ?? [],
+        visibleImageCombos.map((ic) => ({
+          comboKey: ic.key,
+          combo: ic.values,
+          images: variantImagesMap[ic.key] ?? [],
         }))
       ),
-    [visibleCombinations, variantImagesMap, getImageComboKey]
+    [visibleImageCombos, variantImagesMap]
   );
 
   // Set (or, with no point, remove) one variant's tag on one photo. Empty
@@ -477,8 +512,13 @@ export function ProductFormShared({
     });
 
   // Tags a variant combo carries on save — only for photos it still uses.
+  // The tag lives on the image sub-combo (has_images values) when such groups
+  // exist; without them it falls back to the full combo key for legacy rows.
   const imageTagsFor = (combo: Record<string, string>, images: string[]): ImageTags | undefined => {
-    const tags = variantTagMap[getComboKey(combo)];
+    const tags =
+      imageOptionNames.length > 0
+        ? variantTagMap[getImageComboKey(combo)]
+        : variantTagMap[getComboKey(combo)];
     const out: ImageTags = {};
     for (const url of images) if (tags?.[url]) out[url] = tags[url];
     return Object.keys(out).length > 0 ? out : undefined;
@@ -1521,26 +1561,67 @@ export function ProductFormShared({
 
                             <div className="space-y-2 pl-2">
                               {/colou?r/i.test(opt.name) && (
-                                <label className="flex items-center gap-2 cursor-pointer px-1 pb-1">
-                                  <Switch
-                                    checked={opt.values.some(v => /multicolou?r/i.test(v.value))}
-                                    onCheckedChange={checked => {
-                                      const o: OptionInput[] = [...options];
-                                      let values: OptionValueInput[] = [...o[oi].values];
-                                      const hasMulti = values.some(v => /multicolou?r/i.test(v.value));
-                                      if (checked && !hasMulti) {
-                                        values = [{ value: "Multicolor" }, ...values];
-                                      } else if (!checked && hasMulti) {
-                                        values = values.filter(v => !/multicolou?r/i.test(v.value));
-                                      }
-                                      o[oi] = { ...o[oi], values };
-                                      setOptions(o);
-                                    }}
-                                  />
-                                  <span className="text-sm text-muted-foreground">Multicolor</span>
-                                </label>
+                                <div className="space-y-2 px-1 pb-1">
+                                  <div className="flex items-center justify-between gap-2">
+                                    <span className="text-sm font-medium text-foreground">Multicolor variants</span>
+                                    <Button
+                                      type="button"
+                                      variant="outline"
+                                      size="sm"
+                                      onClick={() => {
+                                        const o: OptionInput[] = [...options];
+                                        o[oi] = {
+                                          ...o[oi],
+                                          values: [{ value: "Multicolor", hex: MULTICOLOR_HEX }, ...o[oi].values],
+                                        };
+                                        setOptions(o);
+                                      }}
+                                    >
+                                      <Plus className="w-3 h-3" /> Add multicolor
+                                    </Button>
+                                  </div>
+                                  {opt.values
+                                    .map((v, i) => ({ v, i }))
+                                    .filter(({ v }) => isMulticolorHex(v.hex))
+                                    .map(({ v, i }, mi) => (
+                                      <div key={`multi-${mi}`} className="flex items-center gap-2">
+                                        <span
+                                          className="size-4 shrink-0 rounded-full"
+                                          style={{ background: MULTICOLOR_SWATCH }}
+                                          aria-hidden
+                                        />
+                                        <Input
+                                          value={v.value}
+                                          onChange={e => {
+                                            const o: OptionInput[] = [...options];
+                                            o[oi] = {
+                                              ...o[oi],
+                                              values: o[oi].values.map((vv, k) =>
+                                                k === i ? { ...vv, value: e.target.value, hex: MULTICOLOR_HEX } : vv,
+                                              ),
+                                            };
+                                            setOptions(o);
+                                          }}
+                                          placeholder="Multicolor name (e.g. Multicolor, Rainbow)"
+                                          className="h-9 max-w-xs"
+                                        />
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            const o: OptionInput[] = [...options];
+                                            o[oi] = { ...o[oi], values: o[oi].values.filter((_, k) => k !== i) };
+                                            setOptions(o);
+                                          }}
+                                          aria-label={`Remove ${v.value || "multicolor"}`}
+                                          className="shrink-0 text-muted-foreground hover:text-destructive transition-colors"
+                                        >
+                                          <Trash2 className="w-4 h-4" />
+                                        </button>
+                                      </div>
+                                    ))}
+                                </div>
                               )}
-                              {opt.values.map((val, vi) => (
+                              {opt.values.filter((v) => !isMulticolorHex(v.hex)).map((val, vi) => (
                                 <div key={vi} className="flex items-start gap-3 rounded-md border border-border/50 bg-muted/20 p-3">
                                   <div className="flex-1 space-y-2">
                                     {/colou?r/i.test(opt.name) ? (
@@ -1729,12 +1810,54 @@ export function ProductFormShared({
                           </div>
                         )}
 
+                        {/* Variant filters */}
+                        {hasRealVariantCombinations && combinations.length > 0 && (
+                          <div className="flex flex-wrap items-end gap-2">
+                            {options
+                              .filter(o => o.name && o.values.some(v => v.value))
+                              .map(option => {
+                                const optionName = option.name!;
+                                const values = Array.from(new Set(option.values.map(v => v.value).filter(Boolean)));
+                                const selected = variantFilters[optionName] ?? "";
+                                return (
+                                  <div key={optionName} className="space-y-1.5">
+                                    <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">{optionName}</Label>
+                                    <select
+                                      value={selected}
+                                      onChange={e => setVariantFilters(prev => ({ ...prev, [optionName]: e.target.value }))}
+                                      className="h-8 rounded-md border border-input bg-background px-2.5 text-xs text-foreground shadow-sm ring-offset-background transition-colors placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
+                                    >
+                                      <option value="">All {optionName}</option>
+                                      {values.map(v => (
+                                        <option key={v} value={v}>
+                                          {v}
+                                        </option>
+                                      ))}
+                                    </select>
+                                  </div>
+                                );
+                              })}
+                            {Object.values(variantFilters).some(Boolean) && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                onClick={clearVariantFilters}
+                                className="mb-0.5 h-8 gap-1 px-2 text-xs"
+                              >
+                                <X className="h-3.5 w-3.5" />
+                                Clear filters
+                              </Button>
+                            )}
+                          </div>
+                        )}
+
                         {visibleCombinations.length === 0 ? (
                           <EmptyState
                             icon={Boxes}
-                            message="All variant combinations are hidden."
-                            actionLabel="Show all combinations"
-                            onAction={() => setHiddenComboKeys({})}
+                            message={Object.values(variantFilters).some(Boolean) ? "No variant combinations match the filters." : "All variant combinations are hidden."}
+                            actionLabel={Object.values(variantFilters).some(Boolean) ? "Clear filters" : "Show all combinations"}
+                            onAction={Object.values(variantFilters).some(Boolean) ? clearVariantFilters : () => setHiddenComboKeys({})}
                           />
                         ) : (
                           <div className="overflow-x-auto rounded-lg border border-border/60">

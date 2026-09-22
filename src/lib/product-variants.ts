@@ -1,6 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { generateSkuFromTitle } from "@/lib/sku";
-import { normalizeHex } from "@/lib/colors";
+import { normalizeHex, MULTICOLOR_HEX } from "@/lib/colors";
 import { variantImageRow, type VariantImageRow } from "@/lib/variant-tags";
 
 // Rebuilds a product's option/variant tree from a website-shaped draft
@@ -56,7 +56,7 @@ export async function writeProductOptionsAndVariants(
     for (const val of opt.product_option_values ?? []) {
       const v = String(val.value ?? "").trim();
       if (v && !entry.values.includes(v)) entry.values.push(v);
-      const hex = normalizeHex(val.hex);
+      const hex = /^multicolou?r$/i.test(v) ? MULTICOLOR_HEX : normalizeHex(val.hex);
       if (v && hex) entry.hexes[v] = hex;
     }
     normalized.set(name, entry);

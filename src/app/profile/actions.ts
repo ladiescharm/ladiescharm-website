@@ -44,7 +44,6 @@ export async function updatePassword(formData: FormData) {
 
 export async function updateNotifications(formData: FormData) {
   const email = formData.get("email") === "on";
-  const sms = formData.get("sms") === "on";
   const marketing = formData.get("marketing") === "on";
 
   const cookieStore = await cookies();
@@ -59,7 +58,6 @@ export async function updateNotifications(formData: FormData) {
     .upsert({
       id: user.id,
       email_notifications: email,
-      sms_notifications: sms,
       marketing_notifications: marketing,
       updated_at: new Date().toISOString()
     });
@@ -68,7 +66,7 @@ export async function updateNotifications(formData: FormData) {
     console.error("Notifications update error", error);
     // fallback to metadata just in case
     await supabase.auth.updateUser({
-      data: { notifications: { email, sms, marketing } }
+      data: { notifications: { email, marketing } }
     });
   }
 

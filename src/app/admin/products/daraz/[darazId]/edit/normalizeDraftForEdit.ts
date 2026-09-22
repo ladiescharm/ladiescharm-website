@@ -66,12 +66,13 @@ export function normalizeDraftForEdit(
       sku: str(variant.sku),
     };
 
+    let imageComboKey: string | undefined;
     if (imageOptionNames.length > 0) {
       const imageCombo: Record<string, string> = {};
       imageOptionNames.forEach((n) => {
         if (combo[n] !== undefined) imageCombo[n] = combo[n];
       });
-      const imageComboKey = JSON.stringify(imageCombo);
+      imageComboKey = JSON.stringify(imageCombo);
       const images = (variant.variant_images ?? [])
         .slice()
         .sort((a, b) => Number(a.sort_order ?? 0) - Number(b.sort_order ?? 0))
@@ -81,7 +82,10 @@ export function normalizeDraftForEdit(
       }
     }
 
-    // Differentiation tags live on this variant's own row, keyed by comboKey.
+    // Differentiation tags live on this variant's own DB row. When image
+    // option groups exist they're keyed by the image sub-combo — every
+    // variant sharing the same has_images values views the same photo, so the
+    // tag is the sub-combo's, not the full variant combo's.
     const tags = imageTagsFromRows(
       (variant.variant_images ?? []).map((img) => ({
         image_url: str(img.image_url),
@@ -89,7 +93,7 @@ export function normalizeDraftForEdit(
         tag_y: num(img.tag_y),
       }))
     );
-    if (tags) variantTagMap[comboKey] = tags;
+    if (tags) variantTagMap[imageComboKey ?? comboKey] = tags;
   }
 
   const productImages = Array.isArray(draft.product_images)

@@ -120,17 +120,13 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
       sku: variant.sku ?? "",
     };
 
-    // Differentiation tags live on this variant's own DB row, keyed by its
-    // comboKey — no image-list grouping needed to round-trip them.
-    const tags = imageTagsFromRows(variant.variant_images ?? []);
-    if (tags) variantTagMap[comboKey] = tags;
-
+    let imageComboKey: string | undefined;
     if (imageOptionNames.length > 0) {
       const imageCombo: Record<string, string> = {};
       imageOptionNames.forEach(name => {
         if (combo[name] !== undefined) imageCombo[name] = combo[name];
       });
-      const imageComboKey = JSON.stringify(imageCombo);
+      imageComboKey = JSON.stringify(imageCombo);
       const images = (variant.variant_images ?? [])
         .slice()
         .sort((a, b) => a.sort_order - b.sort_order)
@@ -141,6 +137,13 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
         variantImagesMap[imageComboKey] = images;
       }
     }
+
+    // Differentiation tags live on this variant's own DB row. When image
+    // option groups exist they're keyed by the image sub-combo — every
+    // variant sharing the same has_images values views the same photo, so the
+    // tag is the sub-combo's, not the full variant combo's.
+    const tags = imageTagsFromRows(variant.variant_images ?? []);
+    if (tags) variantTagMap[imageComboKey ?? comboKey] = tags;
   }
 
   // Single-variant products (no real option combinations) store price, stock

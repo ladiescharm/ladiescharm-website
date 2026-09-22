@@ -15,8 +15,7 @@ export default function NotificationsPage() {
   const [user, setUser] = useState<User | null>(null);
   const [prefs, setPrefs] = useState({
     email: true,
-    sms: false,
-    marketing: false
+    marketing: true
   });
   
   const supabase = createClient();
@@ -31,7 +30,6 @@ export default function NotificationsPage() {
             if (profileData) {
               setPrefs({
                 email: profileData.email_notifications,
-                sms: profileData.sms_notifications,
                 marketing: profileData.marketing_notifications,
               });
             } else if (data.user?.user_metadata?.notifications) {
@@ -80,18 +78,6 @@ export default function NotificationsPage() {
               </p>
             </div>
           </div>
-
-          {/* <div className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-border/50 p-4">
-            <Checkbox id="sms" name="sms" defaultChecked={prefs.sms} />
-            <div className="space-y-1 leading-none">
-              <Label htmlFor="sms" className="font-semibold text-foreground cursor-pointer">
-                SMS Notifications
-              </Label>
-              <p className="text-sm text-muted-foreground">
-                Get text messages for important order updates (like Out for Delivery).
-              </p>
-            </div>
-          </div> */}
 
           <div className="flex flex-row items-start space-x-3 space-y-0 rounded-md border border-border/50 p-4">
             <Checkbox id="marketing" name="marketing" defaultChecked={prefs.marketing} />
