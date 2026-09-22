@@ -227,7 +227,8 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
                 title="View product"
                 className="flex-1 h-7 sm:h-9 flex items-center justify-center min-w-7 sm:min-w-9 gap-1 text-[11px] sm:text-xs font-medium text-foreground bg-card sm:bg-card/90 sm:backdrop-blur shadow-sm ring-1 ring-charcoal/5 rounded-full"
               >
-                <span className="hidden md:inline">More</span>
+                {colorVariants.length - 3 > 0 && <span className="sm:hidden">+{colorVariants.length - 3}</span>}
+{colorVariants.length - 4 > 0 && <span className="hidden sm:inline">+{colorVariants.length - 4}</span>}
                 <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>
             ) : (

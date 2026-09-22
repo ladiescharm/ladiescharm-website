@@ -11,44 +11,44 @@ export function CategoryCard({ category }: CategoryCardProps) {
   return (
     <Link
       href={`/category/${category.slug}`}
-      className="group block relative overflow-hidden rounded-2xl aspect-3/4 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="group relative block aspect-3/4 overflow-hidden rounded-2xl outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
       id={`category-card-${category.slug}`}
     >
-      {/* Background Image or Gradient */}
+      {/* Background image or gradient */}
       {category.image_url ? (
         <ProductImage
           src={category.image_url}
           alt={category.name}
           fill
           sizes="(min-width: 1024px) 25vw, (min-width: 640px) 33vw, 50vw"
-          className="object-cover transition-transform duration-500 group-hover:scale-105"
+          className="object-cover transition-transform duration-700 ease-out group-hover:scale-[1.05]"
         />
       ) : (
         <>
-          {/* Gradient background */}
-          <div className="absolute inset-0 bg-linear-to-b from-secondary via-muted to-rose-petal/40 transition-all duration-500 group-hover:scale-105" />
-          
-          {/* Decorative pattern */}
-          <div className="absolute inset-0 opacity-10">
-            <div className="absolute top-6 right-6 w-24 h-24 border-2 border-velvet/30 rounded-full" />
-            <div className="absolute top-10 right-10 w-16 h-16 border border-velvet/20 rounded-full" />
-            <div className="absolute bottom-16 left-6 w-12 h-12 border border-velvet/20 rounded-full" />
-          </div>
+          <div className="absolute inset-0 bg-linear-to-br from-secondary via-muted to-rose-petal/50 transition-transform duration-700 ease-out group-hover:scale-[1.05]" />
+          {/* Single anchored motif instead of scattered rings */}
+          <div className="absolute -right-8 -top-8 h-36 w-36 rounded-full border border-velvet/20" />
+          <div className="absolute -right-2 top-16 h-16 w-16 rounded-full border border-velvet/15" />
         </>
       )}
 
-      {/* Content overlay */}
-      <div className="absolute inset-0 flex flex-col justify-end p-6">
-        <div className="bg-card sm:bg-card/80 sm:backdrop-blur-sm rounded-xl p-4 transform translate-y-2 group-hover:translate-y-0 transition-all duration-300 group-hover:bg-card/90 group-hover:shadow-lg">
-          <h3 className="font-heading text-sm text-foreground font-semibold sm:text-lg">
+      {/* Caption plate — flush to the bottom edge, not a floating inset card */}
+      <div className="absolute inset-x-0 bottom-0 bg-card/95 px-5 py-4 sm:bg-card/85 sm:backdrop-blur-sm">
+        <div className="flex items-baseline justify-between gap-3">
+          <h3 className="font-heading text-base font-semibold text-foreground sm:text-lg">
             {category.name}
           </h3>
-          <p className="text-xs text-muted-foreground mt-1 line-clamp-2">
-            {category.description}
-          </p>
-          <span className="inline-flex items-center gap-1 mt-2 text-xs font-medium text-primary group-hover:text-accent-foreground transition-colors">
-            Explore <ArrowRight className="w-3 h-3" />
-          </span>
+          <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground transition-all duration-300 group-hover:translate-x-1 group-hover:text-primary" />
+        </div>
+
+        {/* Always visible on mobile (no hover to reveal it); collapsed at
+            rest on pointer devices, where hover/focus expands it open */}
+        <div className="grid grid-rows-[1fr] transition-[grid-template-rows] duration-300 ease-out sm:grid-rows-[0fr] sm:group-hover:grid-rows-[1fr] sm:group-focus-visible:grid-rows-[1fr]">
+          <div className="overflow-hidden">
+            <p className="line-clamp-2 pt-2 text-xs text-muted-foreground">
+              {category.description}
+            </p>
+          </div>
         </div>
       </div>
     </Link>

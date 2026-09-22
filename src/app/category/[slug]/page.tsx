@@ -11,6 +11,7 @@ import { getProductsByCategory, getAllProducts, getSalesCounts } from "@/lib/dat
 import { getReviewSummaries } from "@/lib/data/reviews";
 import { getLiveStoreSale } from "@/app/actions/coupons";
 import { getSaleUnitPrice } from "@/lib/item-pricing";
+import { isNewArrival } from "@/lib/utils";
 import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
 import { CategorySearchBar } from "@/components/category/CategorySearchBar";
 import { CategoryPagination } from "@/components/category/CategoryPagination";
@@ -187,14 +188,31 @@ function shuffle<T>(arr: T[]): T[] {
   return a;
 }
 
-// /shop ("all" slug) default order: best sellers (products.sales_count) first,
-// then everything else in random order. Each product appears exactly once.
+// /shop ("all" slug) relevance order — a continuous rail with no headings:
+// 8 best sellers → 20 newest → 6 new arrivals → everything else shuffled.
+// Each product appears exactly once.
 function curatedOrder(products: Product[]): Product[] {
-  const sorted = [...products].sort((a, b) => b.salesCount - a.salesCount);
-  const cut = sorted.findIndex((p) => p.salesCount <= 0);
-  const top = cut < 0 ? sorted : sorted.slice(0, cut);
-  const rest = shuffle(cut < 0 ? [] : sorted.slice(cut));
-  return [...top, ...rest];
+  const used = new Set<number>();
+
+  const bestSellers = [...products]
+    .sort((a, b) => b.salesCount - a.salesCount)
+    .slice(0, 8);
+  bestSellers.forEach((p) => used.add(p.id));
+
+  const newest = products
+    .filter((p) => !used.has(p.id))
+    .sort((a, b) => new Date(b.created_at ?? 0).getTime() - new Date(a.created_at ?? 0).getTime())
+    .slice(0, 20);
+  newest.forEach((p) => used.add(p.id));
+
+  const newArrivals = products
+    .filter((p) => !used.has(p.id) && isNewArrival(p.created_at))
+    .slice(0, 6);
+  newArrivals.forEach((p) => used.add(p.id));
+
+  const rest = shuffle(products.filter((p) => !used.has(p.id)));
+
+  return [...bestSellers, ...newest, ...newArrivals, ...rest];
 }
 
 export default async function CategoryPage({ params, searchParams }: CategoryPageProps) {
