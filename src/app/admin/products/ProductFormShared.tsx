@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
+import { cn } from "cn";
 import {
   Plus,
   Trash2,
@@ -77,6 +78,8 @@ import {
 import { SharedPhotoTagger } from "./SharedPhotoTagger";
 import { ProductFormChat, type Message as ChatMessage } from "./ProductFormChat";
 import { ProductClient } from "@/app/product/[slug]/ProductClient";
+import { AdminPageHeader } from "@/components/admin/page-header";
+import { ProductCard } from "@/components/ui/ProductCard";
 
 
 function generateCombinations(options: OptionInput[]): Record<string, string>[] {
@@ -282,9 +285,9 @@ export function ProductFormShared({
   const pendingMain = pending.filter(p => !p.group);
   const [hiddenComboKeys, setHiddenComboKeys] = useState<Record<string, boolean>>({});
   const [bulkVariantValues, setBulkVariantValues] = useState<VariantRowData>({});
-  const [view, setView] = useState<"edit" | "preview">(initialView);
+  const [view, setView] = useState<"edit" | "card" | "preview">(initialView);
   const [chatOpen, setChatOpen] = useState(false);
-  const [railOpen, setRailOpen] = useState(true);
+  const [railOpen, setRailOpen] = useState(false);
   const [draftBusy, setDraftBusy] = useState<"list" | "discard" | null>(null);
   const [listedSlug, setListedSlug] = useState<string | null>(null);
   const [discarded, setDiscarded] = useState(false);
@@ -889,25 +892,34 @@ export function ProductFormShared({
         options: (o.values ?? []).filter(v => v.value).map(v => ({ value: v.value, label: v.value, ...(v.hex ? { hex: v.hex } : {}) })),
       }));
 
-    let minPrice = productDefaultsValues.price;
+    let minPrice = Infinity;
     let totalStock = 0;
     let inStock = false;
     let baseSku = "";
 
     if (variants.length === 0) {
+      // Same unpriced-0 handling as the storefront's mapProduct: a 0 price
+      // means "unpriced" and never wins as the displayed minimum.
+      minPrice = productDefaultsValues.price > 0 ? productDefaultsValues.price : 0;
       totalStock = productDefaultsValues.stock;
       if (totalStock > 0) inStock = true;
       baseSku = productDefaultsValues.sku;
     }
 
     for (const v of variants) {
-      if (v.price < minPrice) {
-        minPrice = v.price;
+      // Mirror mapProduct: an unpriced variant (0/undefined) is skipped when
+      // computing the min, so the preview card matches the real storefront
+      // instead of collapsing to ₨0 when any variant row is empty.
+      const vPrice = v.price != null && v.price > 0 ? v.price : null;
+      if (vPrice !== null && vPrice < minPrice) {
+        minPrice = vPrice;
       }
       totalStock += v.stock;
       if (v.stock > 0) inStock = true;
       if (!baseSku) baseSku = v.sku;
     }
+
+    if (minPrice === Infinity) minPrice = 0;
 
     const matchedCategory = categories.find(c => String(c.id) === categoryId);
 
@@ -1229,76 +1241,97 @@ export function ProductFormShared({
   );
 
   return (
-    <>
+    <Sheet open={chatOpen} onOpenChange={setChatOpen}>
+    <div className="flex min-h-dvh flex-col">
+      <div className={cn("transition-[padding] duration-300", railOpen && "md:pr-96")}>
+      <AdminPageHeader
+        title={draftDarazId ? "Edit Draft" : isEditMode ? "Edit Product" : "Add Product"}
+        subtitle={
+          draftDarazId
+            ? "Update the draft's details — saving returns to the storefront preview."
+            : isEditMode
+              ? "Update this product's details, options, and variants."
+              : "Create a new product with options and variants."
+        }
+        actions={
+          <>
+            {draftDarazId && (
+              <>
+                {listedSlug && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-success bg-success/10 border border-success/20 rounded-md px-2.5 py-1.5">
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Live at <span className="font-medium">/product/{listedSlug}</span></span>
+                  </span>
+                )}
+                {discarded && (
+                  <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/30 border border-border rounded-md px-2.5 py-1.5">
+                    <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                    <span>Discarded — removed from pipeline</span>
+                  </span>
+                )}
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={draftBusy !== null || listedSlug !== null || discarded}
+                  onClick={() => handleDraftReview("discard")}
+                  className="text-destructive/80 border-destructive/20 hover:bg-destructive/5 hover:text-destructive hover:border-destructive/40"
+                >
+                  {draftBusy === "discard" ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="mr-2 h-4 w-4" />
+                  )}
+                  Discard
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={draftBusy !== null || listedSlug !== null || discarded}
+                  onClick={() => handleDraftReview("list")}
+                >
+                  {draftBusy === "list" ? (
+                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  ) : (
+                    <CheckCircle2 className="mr-2 h-4 w-4" />
+                  )}
+                  List it
+                </Button>
+              </>
+            )}
+            <Segmented
+              value={view}
+              onChange={setView}
+              options={[
+                { value: "edit", label: "Edit" },
+                { value: "card", label: "Card" },
+                { value: "preview", label: "Storefront" },
+              ]}
+            />
+            {!railOpen && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setRailOpen(true)} className="hidden md:flex">
+                <MessageCircle className="mr-1.5 h-4 w-4" />
+                AI Assistant
+              </Button>
+            )}
+            <SheetTrigger asChild>
+              <Button type="button" variant="outline" size="sm" className="md:hidden">
+                <MessageCircle className="mr-1.5 h-4 w-4" />
+                AI Assistant
+              </Button>
+            </SheetTrigger>
+          </>
+        }
+      />
+      </div>
       <div className="flex min-h-0 flex-1">
-        <div className="min-w-0 flex-1 md:pr-96">
-          <div className="mb-8 flex items-start justify-between gap-4 px-5 pt-6 lg:px-10 lg:pt-8">
-            <div>
-              <h1 className="text-2xl font-bold text-foreground mb-1">
-                {draftDarazId ? "Edit Draft" : isEditMode ? "Edit Product" : "Add Product"}
-              </h1>
-              <p className="text-muted-foreground text-sm">
-                {draftDarazId
-                  ? "Update the draft's details — saving returns to the storefront preview."
-                  : isEditMode ? "Update this product's details, options, and variants." : "Create a new product with options and variants."}
-              </p>
+        <div className={cn("min-w-0 flex-1", railOpen && "md:pr-96")}>
+          {view === "card" ? (
+            <div className="mx-auto w-full max-w-80 py-6">
+              <ProductCard product={buildPreviewProduct()} preview />
             </div>
-            <div className="flex items-center gap-2">
-              {draftDarazId && (
-                <>
-                  {listedSlug && (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-success bg-success/10 border border-success/20 rounded-md px-2.5 py-1.5">
-                      <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>Live at <span className="font-medium">/product/{listedSlug}</span></span>
-                    </span>
-                  )}
-                  {discarded && (
-                    <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground bg-muted/30 border border-border rounded-md px-2.5 py-1.5">
-                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
-                      <span>Discarded — removed from pipeline</span>
-                    </span>
-                  )}
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    disabled={draftBusy !== null || listedSlug !== null || discarded}
-                    onClick={() => handleDraftReview("discard")}
-                    className="text-destructive/80 border-destructive/20 hover:bg-destructive/5 hover:text-destructive hover:border-destructive/40"
-                  >
-                    {draftBusy === "discard" ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <Trash2 className="mr-2 h-4 w-4" />
-                    )}
-                    Discard
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    disabled={draftBusy !== null || listedSlug !== null || discarded}
-                    onClick={() => handleDraftReview("list")}
-                  >
-                    {draftBusy === "list" ? (
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                    ) : (
-                      <CheckCircle2 className="mr-2 h-4 w-4" />
-                    )}
-                    List it
-                  </Button>
-                </>
-              )}
-              <Segmented
-                value={view}
-                onChange={setView}
-                options={[{ value: "edit", label: "Edit" }, { value: "preview", label: "Preview" }]}
-              />
-            </div>
-          </div>
-
-          {view === "preview" ? (
+          ) : view === "preview" ? (
             <ProductClient
-              wide
               product={buildPreviewProduct()}
               relatedProducts={[]}
               reviews={[]}
@@ -2145,13 +2178,6 @@ export function ProductFormShared({
           )}
         </div>
 
-        {!railOpen && (
-          <Button type="button" variant="outline" size="sm" onClick={() => setRailOpen(true)} className="fixed top-[0.65rem] right-3 z-50 shadow-md hidden md:flex">
-            <MessageCircle className="mr-1.5 h-4 w-4" />
-            AI Assistant
-          </Button>
-        )}
-
         {/* Desktop chat — fixed right rail, pins like the left side nav. Main has
           overflow-x-auto so `sticky` here pins to <main>, not the window; fixed
           matches how the left sidebar behaves (it's a sibling of main). */}
@@ -2169,26 +2195,19 @@ export function ProductFormShared({
           <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} hasCloseButton />
         </aside>
       </div>
+    </div>
 
-      <Sheet open={chatOpen} onOpenChange={setChatOpen}>
-        <SheetTrigger asChild>
-          <Button type="button" variant="outline" size="sm" className="fixed top-[0.65rem] right-3 z-50 shadow-md md:hidden">
-            <MessageCircle className="mr-1.5 h-4 w-4" />
-            AI Assistant
-          </Button>
-        </SheetTrigger>
-        <SheetContent
-          side="right"
-          className="w-full p-0 sm:max-w-sm"
-          showCloseButton
-        >
-          <SheetHeader className="sr-only">
-            <SheetTitle>AI Assistant</SheetTitle>
-            <SheetDescription>Chat with the AI to fill or edit this product.</SheetDescription>
-          </SheetHeader>
-          <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} hasCloseButton />
-        </SheetContent>
-      </Sheet>
-    </>
+    <SheetContent
+      side="right"
+      className="w-full p-0 sm:max-w-sm"
+      showCloseButton
+    >
+      <SheetHeader className="sr-only">
+        <SheetTitle>AI Assistant</SheetTitle>
+        <SheetDescription>Chat with the AI to fill or edit this product.</SheetDescription>
+      </SheetHeader>
+      <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} hasCloseButton />
+    </SheetContent>
+    </Sheet>
   );
 }

@@ -9,6 +9,7 @@ import { DarazSyncModalButton } from "./DarazSyncModal";
 import { ProductsGridClient, type ProductRow } from "./ProductsGridClient";
 import { deriveStatus } from "@/lib/product-status";
 import { formatPrice } from "@/lib/utils";
+import { AdminPageHeader } from "@/components/admin/page-header";
 
 // 0 (or negative) DB prices mean "unpriced" — null them app-side only.
 // Cost is a real value at 0, so it's never normalized.
@@ -90,14 +91,10 @@ export default async function AdminProductsPage() {
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh flex-col">
-      <div className="flex items-center justify-between shrink-0 border-b border-border bg-background px-6 h-20">
-        <div>
-          <h1 className="text-xl font-semibold text-foreground mb-1">Products</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage your store&apos;s catalog — click any cell to edit inline.
-          </p>
-        </div>
-      </div>
+      <AdminPageHeader
+        title="Products"
+        subtitle="Manage your store&apos;s catalog — click any cell to edit inline."
+      />
 
       <ProductsGridClient
         initialRows={rows}

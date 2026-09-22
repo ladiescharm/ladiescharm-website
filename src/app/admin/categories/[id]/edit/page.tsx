@@ -33,12 +33,10 @@ export default async function EditCategoryPage({
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className="px-6 py-8 md:px-8">
-        <CategoryForm
-          parentCategories={parentCategories}
-          existingCategory={category}
-        />
-      </div>
+      <CategoryForm
+        parentCategories={parentCategories}
+        existingCategory={category}
+      />
     </div>
   );
 }

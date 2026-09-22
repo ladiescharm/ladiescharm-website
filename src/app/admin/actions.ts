@@ -89,8 +89,6 @@ export async function getDashboardData() {
     { count: totalVarients },
     { data: stockRows },
     { data: allOrders },
-    { data: thisMonthOrders },
-    { data: lastMonthOrders },
     { data: recentOrders },
     { data: ordersByStatus },
   ] = await Promise.all([
@@ -98,9 +96,9 @@ export async function getDashboardData() {
     admin.from("categories").select("id", { count: "exact", head: true }),
     admin.from("product_variants").select("id", { count: "exact", head: true }),
     admin.from("product_variants").select("stock"),
-    admin.from("orders").select("total, status, payment_status, created_at").neq("status", "pending"),
-    admin.from("orders").select("total, status").gte("created_at", startOfThisMonth).neq("status", "pending"),
-    admin.from("orders").select("total, status").gte("created_at", startOfLastMonth).lt("created_at", startOfThisMonth).neq("status", "pending"),
+    admin.from("orders")
+      .select("total, status, created_at, order_items(quantity, product_variants(cost), products(cost))")
+      .neq("status", "pending"),
     admin.from("orders")
       .select("id, order_number, shipping_name, total, status, payment_method, payment_status, created_at, tracking_number, postex_status")
       .neq("status", "pending")
@@ -109,9 +107,30 @@ export async function getDashboardData() {
     admin.from("orders").select("status").neq("status", "pending"),
   ]);
 
-  const totalRevenue = (allOrders ?? []).filter(o => o.status === "delivered").reduce((sum, o) => sum + o.total, 0);
-  const thisMonthRevenue = (thisMonthOrders ?? []).filter(o => o.status === "delivered").reduce((sum, o) => sum + o.total, 0);
-  const lastMonthRevenue = (lastMonthOrders ?? []).filter(o => o.status === "delivered").reduce((sum, o) => sum + o.total, 0);
+  // Net revenue: delivered order total minus product cost (COGS). Cost source
+  // matches per-order profit in OrdersAdminClient (variant cost wins over product).
+  const netRevenue = (o: { total: number; order_items?: unknown }): number => {
+    const items = (o.order_items ?? []) as {
+      quantity: number | null;
+      product_variants: { cost: number | null } | null;
+      products: { cost: number | null } | null;
+    }[];
+    return (
+      o.total -
+      items.reduce(
+        (sum, i) => sum + (i.product_variants?.cost ?? i.products?.cost ?? 0) * (i.quantity || 0),
+        0
+      )
+    );
+  };
+  const delivered = (allOrders ?? []).filter((o) => o.status === "delivered");
+  const totalRevenue = delivered.reduce((sum, o) => sum + netRevenue(o), 0);
+  const thisMonthRevenue = delivered
+    .filter((o) => o.created_at >= startOfThisMonth)
+    .reduce((sum, o) => sum + netRevenue(o), 0);
+  const lastMonthRevenue = delivered
+    .filter((o) => o.created_at >= startOfLastMonth && o.created_at < startOfThisMonth)
+    .reduce((sum, o) => sum + netRevenue(o), 0);
   const revenueGrowth = lastMonthRevenue > 0
     ? ((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100
     : null;

@@ -10,7 +10,6 @@ import {
   Trash2,
   Download,
   Send,
-  Keyboard,
   Receipt,
   User,
   MapPin,
@@ -430,16 +429,6 @@ export function StallOrderClient() {
       />
 
       <div className="px-6 py-8 md:px-8 space-y-8">
-
-      {/* Keyboard Shortcuts Hint Bar */}
-      <div className="flex items-center gap-4 px-4 py-2.5 rounded-lg bg-muted/50 border border-border/60 text-xs text-muted-foreground">
-        <span className="flex items-center gap-1.5 font-medium text-foreground">
-          <Keyboard className="w-4 h-4 text-primary" /> Shortcuts:
-        </span>
-        <span><kbd className="px-1.5 py-0.5 rounded bg-background border text-[10px] font-mono">Enter</kbd> Next cell / row</span>
-        <span><kbd className="px-1.5 py-0.5 rounded bg-background border text-[10px] font-mono">↑ ↓ ← →</kbd> Navigate grid</span>
-        <span><kbd className="px-1.5 py-0.5 rounded bg-background border text-[10px] font-mono">Shift + Enter</kbd> Submit order</span>
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
         {/* Left Column: Customer & Delivery Details */}

@@ -22,6 +22,7 @@ import { Upload, Image as ImageIcon, Trash2, Sparkles, Loader2, FolderTree, Save
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { useImageUpload } from "@/hooks/useImageUpload";
 import { Field, SectionHeading } from "@/components/ui/admin-form";
+import { AdminPageHeader } from "@/components/admin/page-header";
 
 // ── Empty state ──────────────────────────────────────────────────────────────
 
@@ -194,16 +195,10 @@ export function CategoryForm({
 
   return (
     <>
-      <form onSubmit={handleSubmit} className="space-y-12">
-        <div className="mb-8 flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-2xl font-bold text-foreground mb-1">
-              {isEditMode ? `Edit Category: ${existingCategory!.name}` : "Add Category"}
-            </h1>
-            <p className="text-muted-foreground text-sm">
-              {isEditMode ? "Update the details for this category." : "Create a new product category."}
-            </p>
-          </div>
+      <AdminPageHeader
+        title={isEditMode ? `Edit Category: ${existingCategory!.name}` : "Add Category"}
+        subtitle={isEditMode ? "Update the details for this category." : "Create a new product category."}
+        actions={
           <Dialog open={isAiDialogOpen} onOpenChange={setIsAiDialogOpen}>
             <DialogTrigger asChild>
               <Button type="button" variant="outline" size="sm" disabled={isAiGenerating}>
@@ -234,7 +229,10 @@ export function CategoryForm({
               </DialogFooter>
             </DialogContent>
           </Dialog>
-        </div>
+        }
+      />
+      <div className="px-6 py-8 md:px-8">
+      <form onSubmit={handleSubmit} className="space-y-12">
 
         <div>
           <SectionHeading title="Category Details" icon={FolderTree} />
@@ -365,6 +363,7 @@ export function CategoryForm({
           </Button>
         </div>
       </form>
+      </div>
     </>
   );
 }

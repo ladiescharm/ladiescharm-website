@@ -6,9 +6,7 @@ export default async function NewCategoryPage() {
 
   return (
     <div className="flex min-h-dvh flex-col">
-      <div className="px-6 py-8 md:px-8">
-        <CategoryForm parentCategories={categories} />
-      </div>
+      <CategoryForm parentCategories={categories} />
     </div>
   );
 }

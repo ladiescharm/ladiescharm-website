@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { getAdminDiscountCodes, getDiscountToggles, getShippingDiscounts, getReferralLinkConfig, listReferralOptions } from "./actions";
 import { DiscountsGridClient, type DiscountRow } from "./DiscountsGridClient";
 import { DiscountToggles } from "./DiscountToggles";
+import { AdminPageHeader } from "@/components/admin/page-header";
 
 function toDateOnly(value: string | null): string {
   if (!value) return "";
@@ -50,14 +51,10 @@ export default async function AdminDiscountsPage() {
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh flex-col">
-      <div className="flex items-center justify-between shrink-0 border-b border-border bg-background px-6 h-20">
-        <div>
-          <h1 className="text-xl font-semibold text-foreground mb-1">Discounts</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage promo codes shoppers can apply at checkout — click any cell to edit inline.
-          </p>
-        </div>
-      </div>
+      <AdminPageHeader
+        title="Discounts"
+        subtitle="Manage promo codes shoppers can apply at checkout — click any cell to edit inline."
+      />
 
       <DiscountToggles
         signupReward={toggles.signupReward}

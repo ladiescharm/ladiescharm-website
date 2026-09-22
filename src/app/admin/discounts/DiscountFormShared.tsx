@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Field, SectionHeading } from "@/components/ui/admin-form";
+import { AdminPageHeader } from "@/components/admin/page-header";
 import {
   createDiscountCode,
   updateDiscountCode,
@@ -140,15 +141,13 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
   };
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-12">
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-foreground mb-1">
-          {isEditMode ? "Edit Discount Code" : "Add Discount Code"}
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          {isEditMode ? "Update this discount code's rules." : "Create a new discount code for checkout."}
-        </p>
-      </div>
+    <>
+      <AdminPageHeader
+        title={isEditMode ? "Edit Discount Code" : "Add Discount Code"}
+        subtitle={isEditMode ? "Update this discount code's rules." : "Create a new discount code for checkout."}
+      />
+      <div className="px-6 py-8 md:px-8">
+      <form onSubmit={handleSubmit} className="space-y-12">
 
       {/* ── Code & Type ──────────────────────────────────────────────────── */}
       <div>
@@ -286,5 +285,7 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
         </Button>
       </div>
     </form>
+      </div>
+    </>
   );
 }

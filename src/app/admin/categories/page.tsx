@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { CategoriesGridClient } from "./CategoriesGridClient";
+import { AdminPageHeader } from "@/components/admin/page-header";
 
 export default async function AdminCategoriesPage() {
   const { categories, error } = await getAdminCategoriesDetailed();
@@ -13,14 +14,10 @@ export default async function AdminCategoriesPage() {
 
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh flex-col">
-      <div className="flex items-center justify-between shrink-0 border-b border-border bg-background px-6 h-20">
-        <div>
-          <h1 className="text-xl font-semibold text-foreground mb-1">Categories Hierarchy</h1>
-          <p className="text-sm text-muted-foreground">
-            Manage your store&apos;s root categories and nested subcategories — click any cell to edit inline.
-          </p>
-        </div>
-      </div>
+      <AdminPageHeader
+        title="Categories Hierarchy"
+        subtitle="Manage your store&apos;s root categories and nested subcategories — click any cell to edit inline."
+      />
 
       <CategoriesGridClient
         categories={categories || []}
