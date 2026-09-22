@@ -194,7 +194,7 @@ export function HeroCarousel({
 
           {/* 1. TEXT CONTENT */}
           <div className="relative z-20 w-full lg:col-span-5 lg:col-start-1 lg:row-start-1 flex flex-col justify-center text-center lg:text-left py-10 lg:py-0">
-            <div className="relative h-96 sm:h-84 lg:min-h-80">
+            <div className="relative h-96 sm:h-84 lg:min-h-84">
               {effectiveSlides.map((slide, i) => (
                 <div
                   key={i}
