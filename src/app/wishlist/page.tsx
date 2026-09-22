@@ -43,7 +43,7 @@ export default async function WishlistPage() {
           My Wishlist
         </h1>
 
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
           {items.map((product) => (
             <ProductCard key={product.id} product={product} salePercent={storeSale?.discountPercent} reviewSummary={reviewSummaries.get(product.id)} />
           ))}

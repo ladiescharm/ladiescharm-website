@@ -37,6 +37,7 @@ export function AdminProductEditLink({
       target="_blank"
       rel="noopener noreferrer"
       aria-label="Edit product in admin dashboard"
+      onClick={(e) => e.stopPropagation()}
       className={
         className ??
         "w-8 h-8 sm:w-9 sm:h-9 rounded-full bg-card sm:bg-card/80 sm:backdrop-blur-sm flex items-center justify-center hover:bg-card transition-colors shadow-sm"

@@ -23,7 +23,10 @@ export function AdminInstagramCardLink({
     <>
       <button
         type="button"
-        onClick={() => setOpen(true)}
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen(true);
+        }}
         aria-label={`Post ${productName} to Instagram`}
         title="Post to Instagram"
         className={

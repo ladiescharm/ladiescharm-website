@@ -12,16 +12,11 @@ import { createClient } from "@/utils/supabase/client";
 export default function EditProfilePage() {
   const [isPending, startTransition] = useTransition();
   const [user, setUser] = useState<User | null>(null);
-  const [phone, setPhone] = useState("");
   const supabase = createClient();
 
   useEffect(() => {
     supabase.auth.getUser().then(({ data }) => {
       setUser(data.user);
-      if (data.user) {
-        supabase.from("profiles").select("phone_number").eq("id", data.user.id).single()
-          .then(({ data: p }) => { if (p?.phone_number) setPhone(p.phone_number); });
-      }
     });
   }, [supabase]);
 
@@ -60,14 +55,6 @@ export default function EditProfilePage() {
             <p className="text-xs text-muted-foreground mt-0.5">Cannot be changed</p>
           </div>
           <Input id="email" name="email" defaultValue={user.email || ""} disabled className="text-muted-foreground" />
-        </div>
-
-        {/* Phone */}
-        <div className="grid grid-cols-1 gap-1.5 py-5 border-b border-border sm:grid-cols-[160px_1fr] sm:gap-6 sm:items-start">
-          <div>
-            <Label htmlFor="phone" className="text-sm font-medium text-foreground">Phone</Label>
-          </div>
-          <Input id="phone" name="phone" value={phone} onChange={e => setPhone(e.target.value)} placeholder="03XX-XXXXXXX" disabled={isPending} />
         </div>
 
         {/* Submit */}

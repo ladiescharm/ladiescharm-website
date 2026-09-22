@@ -19,6 +19,7 @@ import {
   Settings2,
   ExternalLink,
   CheckCircle2,
+  XIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -280,6 +281,7 @@ export function ProductFormShared({
   const [bulkVariantValues, setBulkVariantValues] = useState<VariantRowData>({});
   const [view, setView] = useState<"edit" | "preview">(initialView);
   const [chatOpen, setChatOpen] = useState(false);
+  const [railOpen, setRailOpen] = useState(true);
   const [draftBusy, setDraftBusy] = useState<"list" | "discard" | null>(null);
   const [listedSlug, setListedSlug] = useState<string | null>(null);
   const [discarded, setDiscarded] = useState(false);
@@ -2020,11 +2022,28 @@ export function ProductFormShared({
           )}
         </div>
 
+        {!railOpen && (
+          <Button type="button" variant="outline" size="sm" onClick={() => setRailOpen(true)} className="fixed top-[0.65rem] right-3 z-50 shadow-md hidden md:flex">
+            <MessageCircle className="mr-1.5 h-4 w-4" />
+            AI Assistant
+          </Button>
+        )}
+
         {/* Desktop chat — fixed right rail, pins like the left side nav. Main has
           overflow-x-auto so `sticky` here pins to <main>, not the window; fixed
           matches how the left sidebar behaves (it's a sibling of main). */}
-        <aside className="fixed top-0 right-0 z-30 hidden h-screen w-96 shrink-0 flex-col border-l border-border bg-background md:flex">
-          <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} />
+        <aside className={`fixed top-0 right-0 z-30 hidden h-screen w-96 shrink-0 flex-col border-l border-border bg-background ${railOpen ? "md:flex" : ""}`}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon-sm"
+            aria-label="Close AI Assistant"
+            className="absolute top-3 right-3 z-10"
+            onClick={() => setRailOpen(false)}
+          >
+            <XIcon />
+          </Button>
+          <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} hasCloseButton />
         </aside>
       </div>
 

@@ -299,9 +299,12 @@ export function HeroCarousel({
 // ── Sale countdown (DD : HH : MM : SS to the sale's end) ────────────────
 
 function SaleCountdown({ endsAt }: { endsAt: string }) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
+    setNow(Date.now());
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
   }, []);
@@ -328,7 +331,7 @@ function SaleCountdown({ endsAt }: { endsAt: string }) {
         <span key={u.label} className="flex items-center gap-3">
           <span className="flex flex-col items-center">
             <span className="font-heading text-3xl sm:text-4xl text-primary leading-none tabular-nums">
-              {u.value}
+              {mounted ? u.value : "00"}
             </span>
             <span className="mt-1 text-[10px] font-medium tracking-[0.25em] uppercase text-foreground/50">
               {u.label}

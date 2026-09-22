@@ -72,20 +72,14 @@ export function ContactShippingDetails({
     if (!canPersist) return;
     let cancelled = false;
 
-    supabase
-      .from("profiles")
-      .select("phone_number")
-      .eq("id", user!.id)
-      .single()
-      .then(({ data }) => {
-        if (cancelled) return;
-        setContact((prev) => ({
-          ...prev,
-          name: user!.user_metadata?.full_name || prev.name,
-          email: user!.email || prev.email,
-          phone: data?.phone_number || prev.phone,
-        }));
-      });
+    supabase.auth.getUser().then(() => {
+      if (cancelled) return;
+      setContact((prev) => ({
+        ...prev,
+        name: user!.user_metadata?.full_name || prev.name,
+        email: user!.email || prev.email,
+      }));
+    });
 
     getAddresses()
       .then((data) => {

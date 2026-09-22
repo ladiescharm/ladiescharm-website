@@ -137,7 +137,14 @@ export function InstagramPostDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      {/* Dialogs render in a portal, but React still bubbles portal events up
+          the component tree — stop them here so clicking inside the popup
+          can't reach the hero gallery's onClick and open the lightbox. */}
+      <DialogContent
+        className="sm:max-w-lg"
+        onClick={(e) => e.stopPropagation()}
+        onPointerDown={(e) => e.stopPropagation()}
+      >
         <DialogHeader>
           <DialogTitle>Post &quot;{productName}&quot; to Instagram</DialogTitle>
           <DialogDescription>
@@ -151,8 +158,10 @@ export function InstagramPostDialog({
           </div>
         ) : (
           <>
-            <div className="grid grid-cols-3 gap-2">
-              {images.map((img) => tile(img.url, img.label, selectedOrder(img.url)))}
+            <div className="max-h-72 overflow-y-auto">
+              <div className="grid grid-cols-3 gap-2 p-0.5">
+                {images.map((img) => tile(img.url, img.label, selectedOrder(img.url)))}
+              </div>
             </div>
 
             <label className="flex items-center gap-2.5 rounded-lg border border-input px-3 py-2.5 text-sm">

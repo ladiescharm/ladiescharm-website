@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { cn } from "cn";
 import { Separator } from "@/components/ui/separator";
 import {
   Truck,
@@ -81,7 +82,7 @@ const paymentMethods = [
 
 const shippingPartners = ["PostEx"];
 
-export function Footer() {
+export function Footer({ bottomClassName }: { bottomClassName?: string }) {
   return (
     <footer className="bg-charcoal dark:bg-card text-white/80 pb-16 lg:pb-0">
       {/* Trust badges section */}
@@ -260,7 +261,7 @@ export function Footer() {
 
         <Separator className="my-8 bg-white/10" />
 
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/40">
+        <div className={cn("flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/40", bottomClassName)}>
           <p>© 2026. All Rights reserved by Ladies Charm.</p>
           <div className="flex flex-col items-center gap-4 sm:gap-6 lg:flex-row">
             <div className="flex items-center gap-4">

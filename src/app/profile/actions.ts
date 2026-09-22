@@ -6,7 +6,6 @@ import { revalidatePath } from "next/cache";
 
 export async function updateProfile(formData: FormData) {
   const name = formData.get("name") as string;
-  const phone = formData.get("phone") as string;
 
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
@@ -20,17 +19,6 @@ export async function updateProfile(formData: FormData) {
   });
 
   if (authError) return { error: authError.message };
-
-  // Update profiles table for phone
-  const { error: profileError } = await supabase
-    .from('profiles')
-    .update({ phone_number: phone })
-    .eq('id', user.id);
-
-  if (profileError) {
-    // If table doesn't exist yet, we silently ignore to not break the UI while the user hasn't run the SQL
-    console.error("Profile update error", profileError);
-  }
 
   revalidatePath("/profile");
   return { success: true };

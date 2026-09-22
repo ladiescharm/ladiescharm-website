@@ -193,20 +193,13 @@ export async function lookupCustomerByEmail(email: string) {
   const user = usersData?.users?.find(u => u.email?.toLowerCase() === cleanEmail);
 
   if (user) {
-    // Lookup profile for phone number
-    const { data: profile } = await admin
-      .from("profiles")
-      .select("phone_number")
-      .eq("id", user.id)
-      .maybeSingle();
-
     return {
       found: true,
       source: "user_profile",
       customerId: user.id,
       name: user.user_metadata?.full_name || "",
       email: user.email || cleanEmail,
-      phone: profile?.phone_number || "",
+      phone: "",
       address: "",
       city: "",
       state: "",

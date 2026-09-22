@@ -14,9 +14,12 @@ interface StoreSaleBannerProps {
  * tick-down to its ends_at. Hidden entirely when no sale is active.
  */
 export function StoreSaleBanner({ storeSale }: StoreSaleBannerProps) {
-  const [now, setNow] = useState(() => Date.now());
+  const [now, setNow] = useState(0);
+  const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
+    setMounted(true);
+    setNow(Date.now());
     if (!storeSale) return;
     const id = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(id);
@@ -45,8 +48,12 @@ export function StoreSaleBanner({ storeSale }: StoreSaleBannerProps) {
         <span className="inline-flex items-center gap-1.5">
           <Clock className="h-3 w-3" />
           <span className="font-mono tabular-nums font-medium">
-            {days > 0 && <>{pad(days)}d </>}
-            {pad(hours)}:{pad(minutes)}:{pad(seconds)}
+            {mounted && (
+              <>
+                {days > 0 && <>{pad(days)}d </>}
+                {pad(hours)}:{pad(minutes)}:{pad(seconds)}
+              </>
+            )}
           </span>
         </span>
         <Link

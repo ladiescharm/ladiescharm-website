@@ -538,7 +538,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
               </div>
             ) : (
               <>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6 stagger-children">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6">
                   {paginatedProducts.map((product) => (
                     <div key={product.id} style={{ contentVisibility: "auto", containIntrinsicSize: "0 420px" }}>
                       <ProductCard product={product} salePercent={storeSale?.discountPercent} reviewSummary={reviewSummaries.get(product.id)} />

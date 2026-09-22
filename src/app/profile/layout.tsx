@@ -1,19 +1,10 @@
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import Link from "next/link";
-import { User, Settings, Lock, Bell, LogOut, ShoppingBag, MapPin, LogIn, UserPlus } from "lucide-react";
+import { User, LogIn, UserPlus } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { LogoutButton } from "@/components/auth/LogoutButton";
 import { Button } from "@/components/ui/button";
-
-const navLinks = [
-  { href: "/profile", label: "Overview", icon: User },
-  { href: "/profile/orders", label: "Orders", icon: ShoppingBag },
-  { href: "/profile/addresses", label: "Addresses", icon: MapPin },
-  { href: "/profile/edit", label: "Edit Profile", icon: Settings },
-  { href: "/profile/security", label: "Password", icon: Lock },
-  { href: "/profile/notifications", label: "Notifications", icon: Bell },
-];
+import ProfileTabs from "./ProfileTabs";
 
 export default async function ProfileLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
@@ -83,24 +74,7 @@ export default async function ProfileLayout({ children }: { children: React.Reac
           </div>
 
           {/* Nav */}
-          <nav className="-mx-4 flex gap-1 overflow-x-auto px-4 pb-2 scrollbar-none sm:-mx-6 sm:px-6 lg:mx-0 lg:flex-col lg:gap-0.5 lg:space-y-0.5 lg:overflow-visible lg:px-0 lg:pb-0">
-            {navLinks.map(({ href, label, icon: Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className="flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground lg:shrink lg:px-2"
-              >
-                <Icon className="w-3.5 h-3.5 shrink-0" />
-                {label}
-              </Link>
-            ))}
-            <div className="shrink-0 lg:pt-2">
-              <LogoutButton className="flex w-full shrink-0 items-center gap-2.5 whitespace-nowrap rounded-md px-3 py-2 text-left text-sm text-muted-foreground transition-colors hover:bg-destructive/5 hover:text-destructive lg:px-2">
-                <LogOut className="w-3.5 h-3.5 shrink-0" />
-                Sign out
-              </LogoutButton>
-            </div>
-          </nav>
+          <ProfileTabs />
         </aside>
 
         {/* Main Content */}

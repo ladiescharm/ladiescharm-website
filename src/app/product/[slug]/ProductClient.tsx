@@ -628,19 +628,23 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
               {/* Differentiation markers: the admin tagged this photo to show
                   where each variant appears. heroAspect matches the natural
-                  image ratio, so tag fractions map 1:1 to pixels. */}
-              {heroTags.map((tag) => (
-                <TagChip
-                  key={tag.key}
-                  label={tag.label}
-                  className="z-5 pointer-events-none"
-                  style={{
-                    left: `${tag.point.x * 100}%`,
-                    top: `${tag.point.y * 100}%`,
-                    transform: "translate(-50%, -50%)",
-                  }}
-                />
-              ))}
+                  image ratio, so tag fractions map 1:1 to pixels. Fade the
+                  wrapper once on page load, not per slide — otherwise the
+                  tags replay their animation on every autoplay/thumb swipe. */}
+              <div className="absolute inset-0 animate-fade-in">
+                {heroTags.map((tag) => (
+                  <TagChip
+                    key={tag.key}
+                    label={tag.label}
+                    className="z-5 pointer-events-none"
+                    style={{
+                      left: `${tag.point.x * 100}%`,
+                      top: `${tag.point.y * 100}%`,
+                      transform: "translate(-50%, -50%)",
+                    }}
+                  />
+                ))}
+              </div>
 
               {/* Variant info badge, bottom-right of the hero image — shown
                   whenever the current hero image belongs to a variant's block.
@@ -959,42 +963,46 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                           // without one render a plain empty dot — no fallback.
 
                           return (
-                            <button
-                              key={opt.value}
-                              disabled={isDisabled}
-                              onClick={() => handleSelectCustomization(custom.type, opt.value)}
-                              title={`${opt.label}${isOutOfStock ? " (Out of stock)" : ""}`}
-                              aria-label={opt.label}
-                              aria-pressed={isSelected}
-                              className={`relative shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all ${isDisabled
-                                  ? "cursor-not-allowed"
-                                  : isSelected
-                                    ? "ring-2 ring-primary cursor-pointer"
-                                    : "hover:ring-2 hover:ring-primary/40 cursor-pointer"
-                                }`}
-                            >
-                              <span
-                                className={`w-8 h-8 rounded-full shrink-0 bg-cover bg-center ${isOutOfStock ? "opacity-40 grayscale" : ""
+                            <div key={opt.value} className="flex flex-col items-center gap-1">
+                              <button
+                                disabled={isDisabled}
+                                onClick={() => handleSelectCustomization(custom.type, opt.value)}
+                                title={`${opt.label}${isOutOfStock ? " (Out of stock)" : ""}`}
+                                aria-label={opt.label}
+                                aria-pressed={isSelected}
+                                className={`relative shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all ${isDisabled
+                                    ? "cursor-not-allowed"
+                                    : isSelected
+                                      ? "ring-2 ring-primary cursor-pointer"
+                                      : "hover:ring-2 hover:ring-primary/40 cursor-pointer"
                                   }`}
-                                style={
-                                  opt.hex
-                                    ? { backgroundColor: opt.hex }
-                                    : isMulticolor
-                                      ? { background: MULTICOLOR_SWATCH }
-                                      : undefined
-                                }
-                              />
-                              {isOutOfStock && (
-                                <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                  <span className="w-[130%] h-px bg-charcoal/50 rotate-45" />
-                                </span>
-                              )}
-                              {isSelected && isOutOfStock && (
-                                <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-[9px] font-semibold whitespace-nowrap text-foreground/50">
-                                  Out of stock
-                                </span>
-                              )}
-                            </button>
+                              >
+                                <span
+                                  className={`w-8 h-8 rounded-full shrink-0 bg-cover bg-center ${isOutOfStock ? "opacity-40 grayscale" : ""
+                                    }`}
+                                  style={
+                                    opt.hex
+                                      ? { backgroundColor: opt.hex }
+                                      : isMulticolor
+                                        ? { background: MULTICOLOR_SWATCH }
+                                        : undefined
+                                  }
+                                />
+                                {isOutOfStock && (
+                                  <span className="absolute inset-0 flex items-center justify-center pointer-events-none">
+                                    <span className="w-[130%] h-px bg-charcoal/50 rotate-45" />
+                                  </span>
+                                )}
+                                {isSelected && isOutOfStock && (
+                                  <span className="absolute -bottom-4 left-1/2 -translate-x-1/2 text-[9px] font-semibold whitespace-nowrap text-foreground/50">
+                                    Out of stock
+                                  </span>
+                                )}
+                              </button>
+                              <span className="max-w-14 truncate text-center text-[10px] leading-tight text-foreground/80">
+                                {opt.label}
+                              </span>
+                            </div>
                           );
                         })}
                       </div>
@@ -1199,7 +1207,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               <h2 className="font-heading text-2xl font-bold text-foreground mb-8">
                 You May Also Like
               </h2>
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6 stagger-children">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
                 {relatedProducts.map((p) => (
                   <ProductCard key={p.id} product={p} salePercent={salePercent} reviewSummary={relatedReviewSummaries?.get(p.id)} />
                 ))}

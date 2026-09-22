@@ -251,14 +251,15 @@ create index IF not exists cancellations_order_id_idx on public.cancellations us
 -- PROFILES
 -- --------------------------------------------------------
 create table public.profiles (
-  id uuid not null references auth.users(id) on delete cascade,
+  id uuid not null,
   created_at timestamp with time zone not null default now(),
   updated_at timestamp with time zone not null default now(),
   email_notifications boolean not null default true,
   sms_notifications boolean not null default false,
   marketing_notifications boolean not null default false,
-  primary key (id)
-);
+  constraint profiles_pkey primary key (id),
+  constraint profiles_id_fkey foreign KEY (id) references auth.users (id) on delete CASCADE
+) TABLESPACE pg_default;
 
 -- --------------------------------------------------------
 -- PRODUCT REVIEWS

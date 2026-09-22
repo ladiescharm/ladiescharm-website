@@ -277,20 +277,16 @@
   animation: fadeInUp 0.6s ease-out forwards;
 }
 
-/* ─── Stagger children ─── */
-.stagger-children > * {
-  opacity: 0;
-  animation: fadeInUp 0.5s ease-out forwards;
+/* Pure opacity fade-in — for elements that already carry their own
+   transform (e.g. product image tag chips) and can't use fadeInUp. */
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
 }
 
-.stagger-children > *:nth-child(1) { animation-delay: 0.1s; }
-.stagger-children > *:nth-child(2) { animation-delay: 0.2s; }
-.stagger-children > *:nth-child(3) { animation-delay: 0.3s; }
-.stagger-children > *:nth-child(4) { animation-delay: 0.4s; }
-.stagger-children > *:nth-child(5) { animation-delay: 0.5s; }
-.stagger-children > *:nth-child(6) { animation-delay: 0.6s; }
-.stagger-children > *:nth-child(7) { animation-delay: 0.7s; }
-.stagger-children > *:nth-child(8) { animation-delay: 0.8s; }
+.animate-fade-in {
+  animation: fadeIn 0.5s ease-out forwards;
+}
 
 /* Admin data grids run edge-to-edge: square corners, no side borders.
    The native top border (--border) stays as the toolbar/table divider. */
