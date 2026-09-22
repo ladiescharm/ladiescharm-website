@@ -53,9 +53,9 @@ import {
 } from "@/components/ui/combobox";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ColorNamePicker } from "@/components/admin/ColorNamePicker";
 import { MULTICOLOR_HEX, isMulticolorHex } from "@/lib/colors";
-import { MULTICOLOR_SWATCH } from "@/lib/utils";
 import { Field, SectionHeading } from "@/components/ui/admin-form";
 import { useImageUpload } from "@/hooks/useImageUpload";
 import type { DimensionUnit, ProductVariant, WeightUnit, CustomizationOption, Category, Product as ProductType } from "@/lib/types";
@@ -405,6 +405,27 @@ export function ProductFormShared({
   const [variantFilters, setVariantFilters] = useState<Record<string, string>>({});
 
   const clearVariantFilters = useCallback(() => setVariantFilters({}), []);
+
+  // Duplicate option-group names (across groups) and duplicate values
+  // (within a group) would collide on the same variant combo, so flag them.
+  const optionErrors = useMemo(() => {
+    const nameCount = new Map<string, number>();
+    options.forEach(o => {
+      const n = o.name.trim();
+      if (n) nameCount.set(n, (nameCount.get(n) ?? 0) + 1);
+    });
+    return options.map(opt => {
+      const valueCount = new Map<string, number>();
+      opt.values.forEach(v => {
+        const t = v.value.trim();
+        if (t) valueCount.set(t, (valueCount.get(t) ?? 0) + 1);
+      });
+      return {
+        dupName: (nameCount.get(opt.name.trim()) ?? 0) > 1,
+        dupValues: Array.from(new Set(opt.values.map(v => v.value.trim()).filter(t => t && (valueCount.get(t) ?? 0) > 1))),
+      };
+    });
+  }, [options]);
 
   useEffect(() => {
     // Clear filter values when option values change to avoid stale selections
@@ -1572,6 +1593,9 @@ export function ProductFormShared({
                                 placeholder="Option name (e.g. Color, Size)"
                                 className="max-w-xs"
                               />
+                              {optionErrors[oi].dupName && (
+                                <p className="text-xs text-destructive">Another option group already uses &quot;{opt.name.trim()}&quot;</p>
+                              )}
                               <label className="flex items-center gap-2 cursor-pointer shrink-0">
                                 <Switch
                                   checked={opt.hasImages}
@@ -1593,84 +1617,60 @@ export function ProductFormShared({
                             </div>
 
                             <div className="space-y-2 pl-2">
-                              {/colou?r/i.test(opt.name) && (
-                                <div className="space-y-2 px-1 pb-1">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="text-sm font-medium text-foreground">Multicolor variants</span>
-                                    <Button
-                                      type="button"
-                                      variant="outline"
-                                      size="sm"
-                                      onClick={() => {
-                                        const o: OptionInput[] = [...options];
-                                        o[oi] = {
-                                          ...o[oi],
-                                          values: [{ value: "Multicolor", hex: MULTICOLOR_HEX }, ...o[oi].values],
-                                        };
-                                        setOptions(o);
-                                      }}
-                                    >
-                                      <Plus className="w-3 h-3" /> Add multicolor
-                                    </Button>
-                                  </div>
-                                  {opt.values
-                                    .map((v, i) => ({ v, i }))
-                                    .filter(({ v }) => isMulticolorHex(v.hex))
-                                    .map(({ v, i }, mi) => (
-                                      <div key={`multi-${mi}`} className="flex items-center gap-2">
-                                        <span
-                                          className="size-4 shrink-0 rounded-full"
-                                          style={{ background: MULTICOLOR_SWATCH }}
-                                          aria-hidden
+                              {opt.values.map((val, vi) => (
+                                <div key={vi} className="flex items-start gap-3 rounded-md border border-border/50 bg-muted/20 p-3">
+                                  <div className="flex-1 space-y-2">
+                                    {/colou?r/i.test(opt.name) ? (
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <ColorNamePicker
+                                          value={val.value}
+                                          hex={val.hex}
+                                          disabled={isMulticolorHex(val.hex)}
+                                          onPick={(name, hex) =>
+                                            setOptions(
+                                              options.map((o, i) =>
+                                                i !== oi
+                                                  ? o
+                                                  : { ...o, values: o.values.map((v, k) => (k === vi ? { ...v, value: name, hex } : v)) },
+                                              ),
+                                            )
+                                          }
                                         />
                                         <Input
-                                          value={v.value}
+                                          value={val.value}
                                           onChange={e => {
                                             const o: OptionInput[] = [...options];
                                             o[oi] = {
                                               ...o[oi],
-                                              values: o[oi].values.map((vv, k) =>
-                                                k === i ? { ...vv, value: e.target.value, hex: MULTICOLOR_HEX } : vv,
-                                              ),
+                                              values: o[oi].values.map((vv, k) => (k === vi ? { ...vv, value: e.target.value } : vv)),
                                             };
                                             setOptions(o);
                                           }}
-                                          placeholder="Multicolor name (e.g. Multicolor, Rainbow)"
+                                          placeholder="Color name"
                                           className="h-9 max-w-xs"
                                         />
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            const o: OptionInput[] = [...options];
-                                            o[oi] = { ...o[oi], values: o[oi].values.filter((_, k) => k !== i) };
-                                            setOptions(o);
-                                          }}
-                                          aria-label={`Remove ${v.value || "multicolor"}`}
-                                          className="shrink-0 text-muted-foreground hover:text-destructive transition-colors"
-                                        >
-                                          <Trash2 className="w-4 h-4" />
-                                        </button>
+                                        <div className="flex items-center gap-1.5">
+                                          <label className="inline-flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+                                            <Checkbox
+                                              checked={isMulticolorHex(val.hex)}
+                                              onCheckedChange={c => {
+                                                const o: OptionInput[] = [...options];
+                                                o[oi] = {
+                                                  ...o[oi],
+                                                  values: o[oi].values.map((vv, k) =>
+                                                    k === vi
+                                                      ? { ...vv, hex: c ? MULTICOLOR_HEX : "", value: vv.value || "Multicolor" }
+                                                      : vv,
+                                                  ),
+                                                };
+                                                setOptions(o);
+                                              }}
+                                              aria-label={val.value ? `Make ${val.value} multicolor` : "Make value multicolor"}
+                                            />
+                                            Multicolor
+                                          </label>
+                                        </div>
                                       </div>
-                                    ))}
-                                </div>
-                              )}
-                              {opt.values.filter((v) => !isMulticolorHex(v.hex)).map((val, vi) => (
-                                <div key={vi} className="flex items-start gap-3 rounded-md border border-border/50 bg-muted/20 p-3">
-                                  <div className="flex-1 space-y-2">
-                                    {/colou?r/i.test(opt.name) ? (
-                                      <ColorNamePicker
-                                        value={val.value}
-                                        hex={val.hex}
-                                        onPick={(name, hex) =>
-                                          setOptions(
-                                            options.map((o, i) =>
-                                              i !== oi
-                                                ? o
-                                                : { ...o, values: o.values.map((v, k) => (k === vi ? { ...v, value: name, hex } : v)) },
-                                            ),
-                                          )
-                                        }
-                                      />
                                     ) : (
                                       <Input
                                         value={val.value}
@@ -1699,17 +1699,24 @@ export function ProductFormShared({
                                   </button>
                                 </div>
                               ))}
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  const o: OptionInput[] = [...options];
-                                  o[oi] = { ...o[oi], values: [...o[oi].values, { value: "" }] };
-                                  setOptions(o);
-                                }}
-                                className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors mt-1"
-                              >
-                                <Plus className="w-3 h-3" /> Add value
+                              {optionErrors[oi].dupValues.length > 0 && (
+                                <p className="text-xs text-destructive px-1">
+                                  Duplicate values: {optionErrors[oi].dupValues.join(", ")}
+                                </p>
+                              )}
+                              <div className="flex flex-wrap items-center gap-3 mt-1">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    const o: OptionInput[] = [...options];
+                                    o[oi] = { ...o[oi], values: [...o[oi].values, { value: "" }] };
+                                    setOptions(o);
+                                  }}
+                                  className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground transition-colors"
+                                >
+<Plus className="w-3 h-3" /> Add value
                               </button>
+                            </div>
                             </div>
                           </div>
                         ))

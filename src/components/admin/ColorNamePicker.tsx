@@ -2,8 +2,7 @@
 
 import { useDeferredValue, useEffect, useState } from "react";
 import { HexColorInput, HexColorPicker } from "react-colorful";
-import { ChevronsUpDown, Palette, Search, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Palette, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
@@ -55,12 +54,15 @@ export function ColorNamePicker({
   value,
   hex: savedHex,
   onPick,
+  disabled,
 }: {
   value: string;
   /** the exact color saved for this value, if any */
   hex?: string | null;
   /** called with the chosen name and its color, which the storefront paints */
   onPick: (name: string, hex: string) => void;
+  /** disables the swatch trigger (e.g. while the value is multicolor) */
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   // What the user has dragged to since opening (null = still on the value's own color)
@@ -111,22 +113,24 @@ export function ColorNamePicker({
 
   const searching = query.trim() !== "";
   const searchIndex = fullIndex ?? index;
+  const isMulticolor = isMulticolorHex(savedHex);
 
   // The spectrum always starts on the color of the current value: the name
-  // just picked, or otherwise that name's color from the list.
-  const known =
-    savedHex ??
-    (picked?.name === value
-      ? picked.hex
-      : value && searchIndex
-        ? findColorHex(searchIndex, value)
-        : null);
+  // just picked, or otherwise that name's color from the list. Multicolor has
+  // no single color, so the picker opens on the store default instead.
+  const known = isMulticolor
+    ? DEFAULT_HEX
+    : savedHex ??
+      (picked?.name === value
+        ? picked.hex
+        : value && searchIndex
+          ? findColorHex(searchIndex, value)
+          : null);
   const hex = dragHex ?? known ?? DEFAULT_HEX;
   const settledHex = settledDrag ?? hex;
   const pending = hex !== settledHex;
   // Only the saved color counts: it is exactly what the storefront paints.
   const dot = savedHex;
-  const isMulticolor = isMulticolorHex(savedHex);
 
   const closest = index && !searching ? suggestColorNames(index, settledHex, 6) : [];
   // searching the full list takes a few ms; deferring keeps typing snappy
@@ -134,19 +138,6 @@ export function ColorNamePicker({
   const matches =
     searchIndex && searching ? searchColorNames(searchIndex, deferredQuery, SEARCH_LIMIT) : [];
   const shown = searching ? matches : closest;
-
-  if (isMulticolor) {
-    return (
-      <div
-        className="flex h-9 w-full max-w-xs items-center gap-2 px-2.5 font-normal"
-        aria-label={`Color: ${value}`}
-        title="Multicolor needs no single color"
-      >
-        <span className="size-4 shrink-0 rounded-full" style={{ background: MULTICOLOR_SWATCH }} aria-hidden />
-        <span className="truncate">{value}</span>
-      </div>
-    );
-  }
 
   function pick(name: string, chipHex: string) {
     onPick(name, chipHex);
@@ -171,26 +162,21 @@ export function ColorNamePicker({
       }}
     >
       <PopoverTrigger asChild>
-        <Button
+        <button
           type="button"
-          variant="outline"
-          className="h-9 w-full max-w-xs justify-start gap-2 px-2.5 font-normal"
-          aria-label={value ? `Color: ${value}. Change color` : "Pick a color"}
+          disabled={disabled}
+          className="flex size-9 shrink-0 items-center justify-center rounded-full border border-border bg-background transition-colors hover:bg-muted disabled:pointer-events-none disabled:opacity-60 focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          title={`${value || "Pick a color"}${isMulticolor ? " (multicolor)" : ""}`}
+          aria-label={isMulticolor ? `Color: ${value}. Multicolor. Change color` : value ? `Color: ${value}. Change color` : "Pick a color"}
         >
-          {dot ? (
-            <span
-              className="size-4 shrink-0 rounded-full"
-              style={{ backgroundColor: dot }}
-              aria-hidden
-            />
+          {isMulticolor ? (
+            <span className="size-5 rounded-full" style={{ background: MULTICOLOR_SWATCH }} aria-hidden />
+          ) : dot ? (
+            <span className="size-5 rounded-full" style={{ backgroundColor: dot }} aria-hidden />
           ) : (
-            <Palette className="text-muted-foreground" />
+            <Palette className="size-4 text-muted-foreground" />
           )}
-          <span className={`truncate ${value ? "" : "text-muted-foreground"}`}>
-            {value || "Pick a color"}
-          </span>
-          <ChevronsUpDown className="ml-auto text-muted-foreground" />
-        </Button>
+        </button>
       </PopoverTrigger>
 
       <PopoverContent align="start" className="color-name-picker w-64 gap-3 p-3 ring-0">
