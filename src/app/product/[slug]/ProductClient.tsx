@@ -573,7 +573,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       </div>
 
       <div className={cn("px-4 sm:px-6 lg:px-8 py-6 sm:py-8 lg:py-12", !wide && "max-w-7xl mx-auto")}>
-        <div className="grid gap-6 sm:gap-8 lg:grid-cols-2 lg:gap-16">
+        <div className="grid gap-6 sm:gap-8 lg:grid-cols-[minmax(0,34rem)_minmax(0,1fr)] lg:gap-12">
           {/* Left: Product Image Gallery — product images first, variant images appended */}
           <div className="min-w-0">
             <div
@@ -739,8 +739,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 >
                   <Heart
                     className={`w-4 h-4 sm:w-5 sm:h-5 ${isWishlisted
-                        ? "fill-primary text-primary"
-                        : "text-foreground/50"
+                      ? "fill-primary text-primary"
+                      : "text-foreground/50"
                       }`}
                   />
                 </button>
@@ -755,8 +755,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                     key={`base-${idx}`}
                     onClick={() => handleThumbnailClick(idx)}
                     className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg mt-1.5 overflow-hidden border-2 transition-colors ${heroIndex === idx
-                        ? "border-primary"
-                        : "border-border/50 hover:border-primary/50"
+                      ? "border-primary"
+                      : "border-border/50 hover:border-primary/50"
                       }`}
                     aria-label={`Product image ${idx + 1}`}
                     aria-current={heroIndex === idx}
@@ -795,8 +795,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                             width: `calc(${blockItem.images.length} * var(--thumb-w) + ${blockItem.images.length - 1} * 0.375rem + 0.75rem)`,
                           }}
                           className={`[--thumb-w:3.5rem] sm:[--thumb-w:4rem] flex flex-col gap-1 shrink-0 rounded-xl pt-1.5 px-1.5 pb-1.5 transition-colors ${isSelectedBlock
-                              ? "bg-primary/5 ring-1 ring-inset ring-border"
-                              : "ring-0"
+                            ? "bg-primary/5 ring-1 ring-inset ring-border"
+                            : "ring-0"
                             }`}
                         >
                           <div
@@ -810,12 +810,12 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                   key={`${blockItem.key}-${imgIdx}`}
                                   onClick={() => handleThumbnailClick(galleryIdx)}
                                   className={`group relative shrink-0 w-14 h-14 sm:w-16 sm:h-16 rounded-lg overflow-hidden border-2 transition-colors ${heroIndex === galleryIdx
-                                      ? "border-primary"
-                                      : isSelectedBlock
-                                        ? "border-primary/50 hover:border-primary"
-                                        : isCurrentlyViewedBlock
-                                          ? "border-primary/30 hover:border-primary/60"
-                                          : "border-border/50 hover:border-primary/50"
+                                    ? "border-primary"
+                                    : isSelectedBlock
+                                      ? "border-primary/50 hover:border-primary"
+                                      : isCurrentlyViewedBlock
+                                        ? "border-primary/30 hover:border-primary/60"
+                                        : "border-border/50 hover:border-primary/50"
                                     }`}
                                   aria-label={`${blockItem.label} image ${imgIdx + 1}`}
                                   aria-current={heroIndex === galleryIdx}
@@ -890,7 +890,6 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   {formatCompactCount(product.salesCount)} sold
                 </p>
               )}
-
               {product.product_description && (
                 <div className="mt-4">
                   <p
@@ -949,8 +948,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                     {custom.type === "color" ? (
                       <div
                         className={`flex flex-wrap gap-2 mt-2 ${custom.options.length > MANY_OPTIONS_THRESHOLD
-                            ? "max-h-44 overflow-y-auto content-start rounded-xl border border-border/50 p-2"
-                            : ""
+                          ? "max-h-44 overflow-y-auto content-start rounded-xl border border-border/50 p-2"
+                          : ""
                           }`}
                       >
                         {custom.options.map((opt) => {
@@ -964,7 +963,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                           // without one render a plain empty dot — no fallback.
 
                           return (
-                            <div key={opt.value} className="flex flex-col items-center gap-1">
+                            <div key={opt.value} className="flex w-14 flex-col items-center gap-1">
                               <button
                                 disabled={isDisabled}
                                 onClick={() => handleSelectCustomization(custom.type, opt.value)}
@@ -972,10 +971,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                 aria-label={opt.label}
                                 aria-pressed={isSelected}
                                 className={`relative shrink-0 w-10 h-10 rounded-full flex items-center justify-center transition-all ${isDisabled
-                                    ? "cursor-not-allowed"
-                                    : isSelected
-                                      ? "ring-2 ring-primary cursor-pointer"
-                                      : "hover:ring-2 hover:ring-primary/40 cursor-pointer"
+                                  ? "cursor-not-allowed"
+                                  : isSelected
+                                    ? "ring-2 ring-primary cursor-pointer"
+                                    : "hover:ring-2 hover:ring-primary/40 cursor-pointer"
                                   }`}
                               >
                                 <span
@@ -1010,8 +1009,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                     ) : (
                       <div
                         className={`flex flex-wrap gap-2 mt-2 ${custom.options.length > MANY_OPTIONS_THRESHOLD
-                            ? "max-h-44 overflow-y-auto content-start rounded-xl border border-border/50 p-2"
-                            : ""
+                          ? "max-h-44 overflow-y-auto content-start rounded-xl border border-border/50 p-2"
+                          : ""
                           }`}
                       >
                         {custom.options.map((opt) => {
@@ -1027,12 +1026,12 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                               disabled={isDisabled}
                               onClick={() => handleSelectCustomization(custom.type, opt.value)}
                               className={`px-4 py-2 rounded-lg border text-sm transition-all ${isDisabled
-                                  ? "border-border/50 text-foreground/30 cursor-not-allowed opacity-50"
-                                  : isSelected
-                                    ? "border-primary bg-primary/5 text-foreground font-medium"
-                                    : isOutOfStock
-                                      ? "border-border/50 text-foreground/40 cursor-pointer hover:border-primary/40"
-                                      : "border-border hover:border-primary/50 text-foreground/70"
+                                ? "border-border/50 text-foreground/30 cursor-not-allowed opacity-50"
+                                : isSelected
+                                  ? "border-primary bg-primary/5 text-foreground font-medium"
+                                  : isOutOfStock
+                                    ? "border-border/50 text-foreground/40 cursor-pointer hover:border-primary/40"
+                                    : "border-border hover:border-primary/50 text-foreground/70"
                                 }`}
                               title={isOutOfStock ? "Out of stock" : undefined}
                             >
@@ -1311,10 +1310,10 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
           <div
             className={`rounded-lg px-3 py-2 text-xs font-medium ${isOutOfStock
-                ? "bg-primary/10 text-primary"
-                : isLowStock
-                  ? "bg-warning-soft text-warning"
-                  : "bg-success-soft text-success"
+              ? "bg-primary/10 text-primary"
+              : isLowStock
+                ? "bg-warning-soft text-warning"
+                : "bg-success-soft text-success"
               }`}
           >
             {isOutOfStock

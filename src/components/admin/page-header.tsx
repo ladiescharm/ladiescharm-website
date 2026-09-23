@@ -32,7 +32,7 @@ export function AdminHeaderProvider({ children }: { children: ReactNode }) {
 
   return (
     <HeaderContext.Provider value={{ header, setHeader }}>
-      <div className="hidden md:flex sticky top-0 z-30 flex shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-6 h-20">
+      <div className="hidden md:flex sticky top-0 z-30 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-6 h-20">
         <div>
           <h1 className="text-xl font-semibold text-foreground mb-1">
             {header?.title ?? ""}
