@@ -1,6 +1,31 @@
 import type { ComponentType, ReactNode } from "react";
 import { cn } from "cn";
 
+/** Empty/placeholder state for admin forms — icon, message, optional action. */
+function EmptyState({
+  icon: Icon,
+  message,
+  actionLabel,
+  onAction,
+}: {
+  icon: ComponentType<{ className?: string }>;
+  message: string;
+  actionLabel?: string;
+  onAction?: () => void;
+}) {
+  return (
+    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/10 py-8 text-center">
+      <Icon className="h-5 w-5 text-muted-foreground/60" />
+      <p className="max-w-xs text-sm text-muted-foreground">{message}</p>
+      {actionLabel && onAction && (
+        <button type="button" onClick={onAction} className="text-xs font-medium text-primary hover:text-primary/80">
+          {actionLabel}
+        </button>
+      )}
+    </div>
+  );
+}
+
 /** Section header for admin forms — optional icon, hint, and right-aligned action. */
 function SectionHeading({
   title,
@@ -68,4 +93,4 @@ function Field({
   );
 }
 
-export { Field, SectionHeading };
+export { EmptyState, Field, SectionHeading };

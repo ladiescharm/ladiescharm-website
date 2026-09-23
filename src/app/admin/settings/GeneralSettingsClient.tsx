@@ -2,10 +2,23 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Zap, Trash2, Loader2, Mail, RefreshCw } from "lucide-react";
+import { Zap, Trash2, Loader2, Mail, RefreshCw, ImageIcon } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { cn } from "cn";
 import { setAutoBookPostExSetting, setEmailTogglesSetting, clearPendingOrdersOlderThanOneHour, setDarazAskChannelSetting, savePackingChargeSetting, type DarazAskChannel } from "../actions";
 import { EMAIL_CATEGORIES, EMAIL_CATEGORY_INFO, type EmailToggles } from "@/lib/email/categories";
 import { Field, SectionHeading } from "@/components/ui/admin-form";
@@ -19,6 +32,15 @@ export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles, in
   const [togglingCategory, setTogglingCategory] = useState<string | null>(null);
   const [isClearingPending, setIsClearingPending] = useState(false);
   const [savingPackingCharge, setSavingPackingCharge] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [scan, setScan] = useState<{ bucketFiles: number; referenced: number; unused: string[] } | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+
+  function toggleSelect(f: string) {
+    setSelected((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]));
+  }
 
   async function handleAutoBookToggle() {
     const nextVal = !autoBook;
@@ -119,6 +141,44 @@ export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles, in
     }
   }
 
+  async function handleScanUnusedImages() {
+    setScanning(true);
+    try {
+      const res = await fetch("/api/admin/unused-images", { method: "POST" });
+      if (!res.ok) throw new Error();
+      const data = await res.json();
+      setScan(data);
+      setSelected(data.unused);
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to scan for unused images.");
+    } finally {
+      setScanning(false);
+    }
+  }
+
+  async function handleDeleteUnusedImages() {
+    if (selected.length === 0) return;
+    setDeleting(true);
+    try {
+      const res = await fetch("/api/admin/unused-images", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ delete: true, files: selected }),
+      });
+      if (!res.ok) throw new Error();
+      await res.json();
+      toast.success("Selected unused images deleted.");
+      setIsDeleteOpen(false);
+      await handleScanUnusedImages();
+    } catch (err) {
+      console.error(err);
+      toast.error("Failed to delete unused images.");
+    } finally {
+      setDeleting(false);
+    }
+  }
+
   return (
     <div className="space-y-2">
       <SectionHeading
@@ -191,6 +251,117 @@ export function GeneralSettingsClient({ initialAutoBook, initialEmailToggles, in
           <span>{isClearingPending ? "Clearing..." : "Clear Orders Older Than 1 Hour"}</span>
         </Button>
       </Field>
+
+      <SectionHeading
+        title="Image Storage"
+        icon={ImageIcon}
+        hint="Scans the images bucket for files referenced by no table column, then optionally deletes them."
+      />
+      <Field
+        label="Find unused images"
+        hint="Lists images in storage that no product, variant, category, or other record points to."
+      >
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleScanUnusedImages}
+            disabled={scanning || deleting}
+            className="gap-2 text-xs font-medium"
+          >
+            {scanning ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <ImageIcon className="w-3.5 h-3.5" />
+            )}
+            <span>{scanning ? "Scanning..." : "Find Unused Images"}</span>
+          </Button>
+          {selected.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsDeleteOpen(true)}
+              disabled={scanning || deleting}
+              className="gap-2 text-xs font-medium text-destructive border-destructive/30 hover:bg-destructive/10"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{deleting ? "Deleting..." : `Delete Selected (${selected.length})`}</span>
+            </Button>
+          )}
+        </div>
+        {scan && (
+          <div className="mt-2 space-y-1 text-xs text-muted-foreground">
+            <p>
+              {scan.unused.length} unused. Uncheck any file you want to keep.
+            </p>
+            {scan.unused.length > 0 && (
+              <div className="max-h-56 overflow-y-auto rounded-md border border-border">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="w-10">
+                        <Checkbox
+                          checked={
+                            scan.unused.length > 0 && selected.length === scan.unused.length
+                              ? true
+                              : selected.length > 0 && selected.length < scan.unused.length
+                                ? "indeterminate"
+                                : false
+                          }
+                          onCheckedChange={(checked) =>
+                            setSelected(checked ? scan.unused : [])
+                          }
+                          aria-label="Select all unused images"
+                        />
+                      </TableHead>
+                      <TableHead>File</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {scan.unused.map((f) => (
+                      <TableRow
+                        key={f}
+                        className={cn(selected.includes(f) && "bg-muted/60")}
+                      >
+                        <TableCell>
+                          <Checkbox
+                            checked={selected.includes(f)}
+                            onCheckedChange={() => toggleSelect(f)}
+                            aria-label={`Select ${f}`}
+                          />
+                        </TableCell>
+                        <TableCell className="font-mono text-xs">{f}</TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            )}
+          </div>
+        )}
+      </Field>
+
+      <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete {selected.length} unused image(s)?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the selected files from storage. This can&apos;t be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={deleting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleDeleteUnusedImages}
+              disabled={deleting}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              {deleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <SectionHeading
         title="Daraz Sync"

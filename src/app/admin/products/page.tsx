@@ -90,7 +90,7 @@ export default async function AdminProductsPage() {
     .sort((a, b) => a.name.localeCompare(b.name));
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh flex-col">
+    <div className="flex h-[calc(100dvh-3.5rem)] md:h-[calc(100dvh-5rem)] flex-col">
       <AdminPageHeader
         title="Products"
         subtitle="Manage your store&apos;s catalog — click any cell to edit inline."

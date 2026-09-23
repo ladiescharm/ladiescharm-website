@@ -50,7 +50,7 @@ export default async function AdminDiscountsPage() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh flex-col">
+    <div className="flex h-[calc(100dvh-3.5rem)] md:h-[calc(100dvh-5rem)] flex-col">
       <AdminPageHeader
         title="Discounts"
         subtitle="Manage promo codes shoppers can apply at checkout — click any cell to edit inline."

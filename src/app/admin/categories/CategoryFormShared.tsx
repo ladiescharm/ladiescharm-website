@@ -21,25 +21,8 @@ import { createCategory, updateCategory, CreateCategoryInput, UpdateCategoryInpu
 import { Upload, Image as ImageIcon, Trash2, Sparkles, Loader2, FolderTree, Save } from "lucide-react";
 import { useUnsavedChangesGuard } from "@/hooks/useUnsavedChangesGuard";
 import { useImageUpload } from "@/hooks/useImageUpload";
-import { Field, SectionHeading } from "@/components/ui/admin-form";
+import { EmptyState, Field, SectionHeading } from "@/components/ui/admin-form";
 import { AdminPageHeader } from "@/components/admin/page-header";
-
-// ── Empty state ──────────────────────────────────────────────────────────────
-
-function EmptyState({
-  icon: Icon,
-  message,
-}: {
-  icon: React.ComponentType<{ className?: string }>;
-  message: string;
-}) {
-  return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/10 py-8 text-center">
-      <Icon className="h-5 w-5 text-muted-foreground/60" />
-      <p className="max-w-xs text-sm text-muted-foreground">{message}</p>
-    </div>
-  );
-}
 
 type ParentCategoryOption = {
   id: number;

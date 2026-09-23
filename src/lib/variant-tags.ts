@@ -63,6 +63,9 @@ export interface TagGroupInput {
   comboKey: string;
   combo: Record<string, string>;
   images: string[];
+  /** Manually flagged "this photo contains multiple items" — keep the group
+   *  even when only one combo references the photo. */
+  force?: boolean;
 }
 
 export interface TagGroup {
@@ -84,8 +87,18 @@ export function groupVariantsByImages(items: TagGroupInput[]): TagGroup[] {
     else byImages.set(sig, [it]);
   }
   const groups: TagGroup[] = [];
-  for (const [sig, members] of byImages) {
-    if (members.length < 2) continue;
+  for (const [sig, allMembers] of byImages) {
+    // A combo can be listed twice for the same photo (its full entry plus a
+    // force entry for the same flagged image). Keep one member per comboKey
+    // so group keys stay unique, carrying force forward.
+    const members = Array.from(
+      allMembers.reduce((m, it) => {
+        const prev = m.get(it.comboKey);
+        m.set(it.comboKey, prev ? { ...prev, force: prev.force || it.force } : it);
+        return m;
+      }, new Map<string, TagGroupInput>()).values()
+    );
+    if (members.length < 2 && !members.some(m => m.force)) continue;
     const combos = members.map((m) => m.combo);
     groups.push({
       sig,

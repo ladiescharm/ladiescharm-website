@@ -13,7 +13,7 @@ export default async function AdminCategoriesPage() {
   }
 
   return (
-    <div className="flex h-[calc(100dvh-3.5rem)] md:h-dvh flex-col">
+    <div className="flex h-[calc(100dvh-3.5rem)] md:h-[calc(100dvh-5rem)] flex-col">
       <AdminPageHeader
         title="Categories Hierarchy"
         subtitle="Manage your store&apos;s root categories and nested subcategories — click any cell to edit inline."

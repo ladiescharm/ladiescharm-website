@@ -4,6 +4,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AdminSidebarContent } from "./AdminSidebarContent";
 import { MobileAdminNav } from "./MobileAdminNav";
 import { notFound } from "next/navigation";
+import { AdminHeaderProvider } from "@/components/admin/page-header";
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
@@ -17,9 +18,9 @@ export default async function AdminLayout({ children }: { children: React.ReactN
 
   return (
     <TooltipProvider>
-      <div className="flex min-h-screen bg-background">
+      <div className="flex h-dvh overflow-hidden bg-background">
         {/* Desktop sidebar */}
-        <aside className="hidden md:flex sticky top-0 h-screen w-56 shrink-0 flex-col border-r border-border bg-background">
+        <aside className="hidden md:flex h-full w-56 shrink-0 flex-col overflow-hidden border-r border-border bg-background">
           <AdminSidebarContent userEmail={user.email!} />
         </aside>
 
@@ -34,8 +35,8 @@ export default async function AdminLayout({ children }: { children: React.ReactN
         </div>
 
         {/* Main content — pt-14 clears the fixed mobile bar */}
-        <main className="flex-1 min-w-0 overflow-x-auto bg-muted/15 pt-14 md:pt-0">
-          {children}
+        <main className="flex-1 min-w-0 h-full overflow-y-auto overflow-x-clip bg-muted/15 pt-14 md:pt-0">
+          <AdminHeaderProvider>{children}</AdminHeaderProvider>
         </main>
       </div>
     </TooltipProvider>

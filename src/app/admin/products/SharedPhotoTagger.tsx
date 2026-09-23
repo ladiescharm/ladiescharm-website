@@ -32,7 +32,7 @@ export function SharedPhotoTagger({
         </p>
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
+      <div className="space-y-4">
         {group.images.map((url, i) => {
           const remaining = members.find(m => !tagAt(m.comboKey, url));
           return (
