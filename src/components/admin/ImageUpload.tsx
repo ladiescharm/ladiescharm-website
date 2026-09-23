@@ -14,9 +14,9 @@ import {
   GripVertical,
   Image as ImageIcon,
   ImagePlus,
+  ClipboardPaste,
   Link2,
   Loader2,
-  Maximize2,
   Pencil,
   Plus,
   Star,
@@ -93,15 +93,29 @@ function MediaToolbar({
 }) {
   const [value, setValue] = useState("");
 
-  const submit = () => {
-    const urls = value
-      .split(",")
+  const submit = (text = value) => {
+    const urls = text
+      .split(/[,，\n]+/)
       .map((url) => url.trim())
       .filter(Boolean);
 
     if (urls.length) onAddLink(urls);
 
     setValue("");
+  };
+
+  const pasteFromClipboard = async () => {
+    try {
+      const text = await navigator.clipboard.readText();
+      if (text.trim()) {
+        submit(text);
+        return;
+      }
+    } catch {
+      // Clipboard read denied/insecure context — fall through to manual prompt.
+    }
+    const manual = window.prompt("Paste image URL(s), comma-separated");
+    if (manual) submit(manual);
   };
 
   return (
@@ -127,6 +141,17 @@ function MediaToolbar({
         />
       </Button>
 
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="gap-2"
+        onClick={pasteFromClipboard}
+      >
+        <ClipboardPaste className="size-3.5" />
+        Paste URL
+      </Button>
+
       <div
         className="flex min-w-64 flex-1 items-center gap-2"
         onKeyDown={(event) => {
@@ -150,6 +175,7 @@ function MediaToolbar({
           size="sm"
           className="gap-2"
           disabled={!value.trim()}
+          onClick={() => submit()}
         >
           <Link2 className="size-3.5" />
           Add URL
@@ -312,12 +338,6 @@ function ImageCard({
 
         <div className="absolute inset-0 bg-linear-to-t from-black/40 via-transparent to-black/10" />
 
-        <div className="absolute inset-0 flex items-center justify-center group-hover:opacity-100">
-          <span className="flex size-9 items-center justify-center rounded-full bg-background/95 backdrop-blur">
-            <Maximize2 className="size-4" />
-          </span>
-        </div>
-
         <div className="absolute left-2 top-2 flex items-center gap-1.5">
           {isCover ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-background/95 px-2 py-1 text-[10px] font-semibold backdrop-blur">
@@ -331,7 +351,7 @@ function ImageCard({
           )}
         </div>
 
-        <div className="absolute right-2 top-2 flex gap-1">
+        <div className="absolute right-2 top-2 flex flex-col gap-1">
           <SortableItemHandle asChild>
             <button
               type="button"
