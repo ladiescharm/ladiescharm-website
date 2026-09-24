@@ -64,7 +64,7 @@ export function rankPercentile(value: number, sorted: number[]): number {
 }
 
 /**
- * Boost formula: `fake_sales_count`. `rank01` is the product's percentile rank
+ * Boost formula: `physical_sales_count`. `rank01` is the product's percentile rank
  * of real sales (0 = lowest, 1 = highest), used only by head/underdog.
  * Returns a clamped integer ≥ 0.
  */
@@ -104,12 +104,12 @@ export function boostFormulaHint(params: BoostParams): string {
   const base = `${params.minBase}–${params.maxBase}`;
   switch (params.pattern) {
     case "pure":
-      return `fake ≈ random ${base}`;
+      return `physical ≈ random ${base}`;
     case "head":
-      return `fake ≈ base(${base}, × rank up to 2×) + ${params.multiplier}× real`;
+      return `physical ≈ base(${base}, × rank up to 2×) + ${params.multiplier}× real`;
     case "underdog":
-      return `fake ≈ base(${base}, × rank down to 0.6×) + ${params.multiplier}× real`;
+      return `physical ≈ base(${base}, × rank down to 0.6×) + ${params.multiplier}× real`;
     default:
-      return `fake ≈ random ${base} + ${params.multiplier}× real sales`;
+      return `physical ≈ random ${base} + ${params.multiplier}× real sales`;
   }
 }

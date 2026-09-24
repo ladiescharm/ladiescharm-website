@@ -143,5 +143,6 @@ export function normalizeDraftForEdit(
     weightUnit: (draft.weight_unit as WeightUnit) ?? "kg",
     dimensionUnit: (draft.dimension_unit as DimensionUnit) ?? "cm",
     dimensionsAtVariantLevel: draft.dimensions_at_variant_level === true,
+    physicalSaleCount: 0,
   };
 }

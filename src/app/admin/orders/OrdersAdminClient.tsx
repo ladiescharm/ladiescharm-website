@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { AdminOrderCourierControls, AdminReturnControls, AdminPaymentControls, AdminOrderNotes } from "./OrderActionControls";
-import { syncPostExOrdersStatus, getAllOrdersAdmin, trackOrderWithPostex, deleteOrder, recalculateProductSales, boostProductSales, resetFakeSales } from "../actions";
+import { syncPostExOrdersStatus, getAllOrdersAdmin, trackOrderWithPostex, deleteOrder, recalculateProductSales, boostProductSales, resetPhysicalSales } from "../actions";
 import { getPostExTrackingUrl, POSTEX_MAX_AWB_TRACKING_NUMBERS } from "@/lib/postex";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -249,15 +249,15 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
           toast.error(`${res.errors.length} product(s) failed — ${res.errors[0]}`);
         } else {
           toast.success(
-            `Boosted ${res.imported} product(s) — +${res.totalFake.toLocaleString()} fake units (avg ${res.avgFake.toLocaleString()}, seed ${res.seed})`
+            `Boosted ${res.imported} product(s) — +${res.totalPhysical.toLocaleString()} physical units (avg ${res.avgPhysical.toLocaleString()}, seed ${res.seed})`
           );
         }
       } else if (kind === "reset") {
-        const res = await resetFakeSales();
+        const res = await resetPhysicalSales();
         if (res.errors.length > 0) {
           toast.error(`${res.errors.length} product(s) failed — ${res.errors[0]}`);
         } else {
-          toast.success(`Fake sales removed from ${res.imported} product(s)`);
+          toast.success(`Physical sales removed from ${res.imported} product(s)`);
         }
       } else {
         const res = await recalculateProductSales();
@@ -269,7 +269,7 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
       }
     } catch {
       toast.error(
-        kind === "recalc" ? "Failed to recalculate product sales." : kind === "reset" ? "Failed to reset fake sales." : "Failed to boost product sales."
+        kind === "recalc" ? "Failed to recalculate product sales." : kind === "reset" ? "Failed to reset physical sales." : "Failed to boost product sales."
       );
     } finally {
       setPendingSalesAction(null);
@@ -475,7 +475,7 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
           disabled={pendingSalesAction !== null}
         >
           <Eraser className="w-3.5 h-3.5 text-primary" />
-          Remove Fake Sales
+          Remove Physical Sales
         </Button>
       </div>
 
@@ -485,15 +485,15 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
             <AlertDialogTitle>
               {salesAction === "recalc" && "Recalculate product sales?"}
               {salesAction === "boost" && "Boost product sales?"}
-              {salesAction === "reset" && "Remove fake sales?"}
+              {salesAction === "reset" && "Remove physical sales?"}
             </AlertDialogTitle>
             <AlertDialogDescription>
               {salesAction === "recalc" &&
-                "Overwrites sales_count for every product with units sold in delivered web orders. Daraz and fake sales counts are left untouched."}
+                "Overwrites sales_count for every product with units sold in delivered web orders. Daraz and physical sales counts are left untouched."}
               {salesAction === "boost" &&
-                "Overwrites fake_sales_count for every product. Seed it for reproducible runs — same seed and settings give identical numbers."}
+                "Overwrites physical_sales_count for every product. Seed it for reproducible runs — same seed and settings give identical numbers."}
               {salesAction === "reset" &&
-                "Sets fake_sales_count to 0 for every product, removing the visual boost. Real web and Daraz sales stay untouched, and you can re-boost anytime."}
+                "Sets physical_sales_count to 0 for every product, removing the visual boost. Real web and Daraz sales stay untouched, and you can re-boost anytime."}
             </AlertDialogDescription>
           </AlertDialogHeader>
 
@@ -1007,6 +1007,7 @@ function OrderRow({
                     inStock: true,
                     stockQuantity: 0,
                     sku: "",
+                    physicalSalesCount: 0,
                     salesCount: 0,
                     tags: [],
                     customizations: [],

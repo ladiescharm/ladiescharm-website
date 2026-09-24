@@ -84,6 +84,9 @@ function IconButton({
   );
 }
 
+// URLs never contain whitespace, so newlines/spaces from a pasted list split too.
+const splitUrls = (text: string) => text.split(/[\s,，]+/).filter(Boolean);
+
 function MediaToolbar({
   onUpload,
   onAddLink,
@@ -94,28 +97,27 @@ function MediaToolbar({
   const [value, setValue] = useState("");
 
   const submit = (text = value) => {
-    const urls = text
-      .split(/[,，\n]+/)
-      .map((url) => url.trim())
-      .filter(Boolean);
+    const urls = [...new Set(splitUrls(text))];
 
     if (urls.length) onAddLink(urls);
 
     setValue("");
   };
 
+  // One-click paste skips the input box, so only trust clipboard text that is
+  // entirely http(s) URLs; anything else falls back to a manual prompt.
   const pasteFromClipboard = async () => {
+    let text = "";
     try {
-      const text = await navigator.clipboard.readText();
-      if (text.trim()) {
-        submit(text);
-        return;
-      }
+      text = await navigator.clipboard.readText();
     } catch {
-      // Clipboard read denied/insecure context — fall through to manual prompt.
+      // Clipboard read denied / insecure context.
     }
-    const manual = window.prompt("Paste image URL(s), comma-separated");
-    if (manual) submit(manual);
+    const parts = splitUrls(text);
+    if (!parts.length || !parts.every((url) => /^https?:\/\//i.test(url))) {
+      text = window.prompt("Paste image URL(s), comma-separated") ?? "";
+    }
+    if (text.trim()) submit(text);
   };
 
   return (

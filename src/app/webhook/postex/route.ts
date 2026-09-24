@@ -8,6 +8,7 @@ import {
 } from "@/lib/order-state-machine";
 import { sendWhatsApp, whatsappConfigured } from "@/lib/daraz-sync";
 import { sendOrderDeliveredEmail, sendOrderShippedEmail } from "@/lib/email/send";
+import { syncSalesCountForOrder } from "@/lib/sales-count";
 
 /** Notifies the admin's WhatsApp (ADMIN_NUMBERS) about an incoming PostEx
  * webhook. Fire-and-forget so a slow WhatsApp bridge never delays the ack. */
@@ -136,6 +137,9 @@ export async function POST(request: Request) {
 
     const { return_status, ...orderPatch } = patch;
     await admin.from("orders").update(orderPatch).eq("id", order.id);
+    if (orderPatch.status && (orderPatch.status === "delivered" || order.status === "delivered")) {
+      await syncSalesCountForOrder(admin, order.id);
+    }
     if (return_status && approvedReturn) {
       await admin.from("returns").update({ status: return_status }).eq("id", approvedReturn.id);
     }

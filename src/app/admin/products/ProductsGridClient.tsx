@@ -58,6 +58,7 @@ export interface ProductRow {
   priceRange: string | null; // server-formatted "Rs X – Y" for variant rows
   costRange: string | null; // same, for cost
   cost: number | null;
+  physicalSaleCount: number; // products.physical_sales_count — the boosted physical "sold" bump
   description: string;
   highlights: string;
   tagsString: string;
@@ -285,6 +286,7 @@ export function ProductsGridClient({
         if (row.stock !== before.stock) patch.stock = row.stock;
         if (row.price !== before.price) patch.price = row.price ?? undefined;
         if (row.cost !== before.cost) patch.cost = row.cost ?? null;
+        if (row.physicalSaleCount !== before.physicalSaleCount) patch.physical_sales_count = row.physicalSaleCount;
         if ((row.daraz_id ?? null) !== (before.daraz_id ?? null))
           patch.daraz_id = row.daraz_id ?? null;
         if (row.description !== before.description) patch.product_description = row.description;
@@ -393,6 +395,13 @@ export function ProductsGridClient({
         meta: { label: "Cost", cell: { variant: "variant-number", min: 0, step: 0.01 } },
         filterFn,
         size: 110,
+      },
+      {
+        accessorKey: "physicalSaleCount",
+        header: "Physical Sale",
+        meta: { label: "Physical Sale", cell: { variant: "number", min: 0, step: 1 } },
+        filterFn,
+        size: 100,
       },
       {
         accessorKey: "description",

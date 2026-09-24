@@ -564,6 +564,7 @@ export function buildDraftProduct(
     inStock: totalStock > 0,
     stockQuantity: totalStock,
     sku: baseSku || detail.sku || "",
+    physicalSalesCount: 0,
     salesCount: 0,
     tags: Array.isArray(draft.tags) ? (draft.tags as unknown[]).map(String).filter(Boolean) : [],
     customizations,

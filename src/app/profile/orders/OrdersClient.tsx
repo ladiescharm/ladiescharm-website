@@ -388,6 +388,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                                 inStock: true,
                                 stockQuantity: 0,
                                 sku: "",
+                                physicalSalesCount: 0,
                                 salesCount: 0,
                                 tags: [],
                                 customizations: [],

@@ -5,6 +5,7 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { cookies } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { adjustStockForOrderItems } from "@/lib/stock";
+import { syncSalesCountForOrder } from "@/lib/sales-count";
 import { addCartItem } from "@/app/actions/cart";
 import {
   guardCustomerCancelOrder,
@@ -135,6 +136,7 @@ export async function initiateReturn(orderId: number, reason: string) {
   }
 
   await supabase.from("orders").update({ status: "return_requested" }).eq("id", orderId);
+  await syncSalesCountForOrder(createAdminClient(), orderId); // no longer counts as delivered
 
   revalidatePath("/profile/orders");
   revalidatePath("/admin");

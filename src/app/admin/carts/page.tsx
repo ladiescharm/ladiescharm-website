@@ -166,6 +166,7 @@ export default async function AdminCartsPage() {
                       inStock: true,
                       stockQuantity: 0,
                       sku: "",
+                      physicalSalesCount: 0,
                       salesCount: 0,
                       tags: [],
                       customizations: [],

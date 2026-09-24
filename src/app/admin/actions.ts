@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { adjustStockForOrderItems } from "@/lib/stock";
+import { syncSalesCountForOrder } from "@/lib/sales-count";
 import { mapWithConcurrency } from "@/lib/concurrency";
 import type { DarazChannel } from "@/lib/types";
 import { sendOrderDeliveredEmail, sendOrderShippedEmail } from "@/lib/email/send";
@@ -986,6 +987,7 @@ export async function adminRejectReturn(returnId: number) {
   if (error) return { error: error.message };
 
   await admin.from("orders").update(orderPatch).eq("id", ret.order_id);
+  await syncSalesCountForOrder(admin, ret.order_id); // back to delivered
 
   revalidatePath("/admin");
   revalidatePath("/admin/orders");
@@ -1102,6 +1104,9 @@ export async function syncPostExOrdersStatus() {
 
       const { return_status, ...orderPatch } = patch;
       await admin.from('orders').update(orderPatch).eq('id', order.id);
+      if (orderPatch.status && (orderPatch.status === "delivered" || order.status === "delivered")) {
+        await syncSalesCountForOrder(admin, order.id);
+      }
       if (return_status && approvedReturn) {
         await admin.from('returns').update({ status: return_status }).eq('id', approvedReturn.id);
       }
@@ -1140,7 +1145,7 @@ type DarazSalesRow = {
 /** Import Daraz units-sold into products.daraz_sales_count (matched by
  * daraz_id). Web channel sales live in sales_count (recalculated from orders),
  * so this import never touches sales_count — the display total is
- * sales_count + daraz_sales_count + fake_sales_count. */
+ * sales_count + daraz_sales_count + physical_sales_count. */
 export async function importDarazSales(rows: DarazSalesRow[]): Promise<SalesImportResult> {
   await requireAdmin();
   const admin = createAdminClient();
@@ -1187,7 +1192,7 @@ export async function importDarazSales(rows: DarazSalesRow[]): Promise<SalesImpo
 // ─── Recalculate product sales from web orders ──────────────────────────────
 
 /** Recompute products.sales_count from DELIVERED web orders (units per product),
- * overwriting whatever is stored. Daraz/fake sales live in their own columns and
+ * overwriting whatever is stored. Daraz/physical sales live in their own columns and
  * add on to this total for display, so they're left untouched here. Runs fully
  * server-side in Postgres — one RPC instead of one query per product. */
 export async function recalculateProductSales(): Promise<SalesImportResult> {
@@ -1203,21 +1208,21 @@ export async function recalculateProductSales(): Promise<SalesImportResult> {
   return { imported: Number(data ?? 0), unmatched: 0, errors: [] };
 }
 
-// ─── Fake sales boost ────────────────────────────────────────────────────────
+// ─── Physical sales boost ────────────────────────────────────────────────────────
 
 export type BoostSalesResult = {
   imported: number;
   errors: string[];
-  totalFake: number;
-  avgFake: number;
+  totalPhysical: number;
+  avgPhysical: number;
   seed: number;
   pattern: BoostPattern;
 };
 
-/** Assign a boosted fake_sales_count to every product using the params from the
+/** Assign a boosted physical_sales_count to every product using the params from the
  * Boost Sales dialog. Same seed + same params → identical output. Seed omitted
  * → random seed chosen per run. Re-runs re-randomize against the same real
- * base — the fake never feeds back into itself. */
+ * base — the physical count never feeds back into itself. */
 export async function boostProductSales(params: BoostParams): Promise<BoostSalesResult> {
   await requireAdmin();
   const invalid = validateBoostParams(params);
@@ -1230,18 +1235,18 @@ export async function boostProductSales(params: BoostParams): Promise<BoostSales
     .from("products")
     .select("id, sales_count, daraz_sales_count");
 
-  if (error) return { imported: 0, errors: [error.message], totalFake: 0, avgFake: 0, seed, pattern: params.pattern };
+  if (error) return { imported: 0, errors: [error.message], totalPhysical: 0, avgPhysical: 0, seed, pattern: params.pattern };
 
   const realSales = (products ?? []).map((p) => (p.sales_count ?? 0) + (p.daraz_sales_count ?? 0));
   const sortedReal = [...realSales].sort((a, b) => a - b);
 
-  const result: BoostSalesResult = { imported: 0, errors: [], totalFake: 0, avgFake: 0, seed, pattern: params.pattern };
+  const result: BoostSalesResult = { imported: 0, errors: [], totalPhysical: 0, avgPhysical: 0, seed, pattern: params.pattern };
 
   // computeBoost consumes `random` in order, so compute every value first,
   // then apply the updates with bounded concurrency.
   const boosted = (products ?? []).map((p, i) => ({
     id: p.id,
-    fake: computeBoost({
+    physical: computeBoost({
       realSales: realSales[i],
       rank01: rankPercentile(realSales[i], sortedReal),
       params,
@@ -1249,31 +1254,31 @@ export async function boostProductSales(params: BoostParams): Promise<BoostSales
     }),
   }));
 
-  const errors = await mapWithConcurrency(boosted, 8, async ({ id, fake }) => {
+  const errors = await mapWithConcurrency(boosted, 8, async ({ id, physical }) => {
     const { error: upErr } = await admin
       .from("products")
-      .update({ fake_sales_count: fake })
+      .update({ physical_sales_count: physical })
       .eq("id", id);
     return upErr ? `Failed for product id=${id}: ${upErr.message}` : null;
   });
 
-  boosted.forEach(({ fake }, i) => {
+  boosted.forEach(({ physical }, i) => {
     if (errors[i]) result.errors.push(errors[i]!);
     else {
       result.imported++;
-      result.totalFake += fake;
+      result.totalPhysical += physical;
     }
   });
 
-  result.avgFake = result.imported > 0 ? Math.round(result.totalFake / result.imported) : 0;
+  result.avgPhysical = result.imported > 0 ? Math.round(result.totalPhysical / result.imported) : 0;
   revalidatePath("/admin/products");
   revalidatePath("/admin/orders");
   return result;
 }
 
-/** Set fake_sales_count to 0 for every product — removes the visual boost.
+/** Set physical_sales_count to 0 for every product — removes the visual boost.
  * Real web and Daraz sales are left untouched. Re-applyable anytime. */
-export async function resetFakeSales(): Promise<SalesImportResult> {
+export async function resetPhysicalSales(): Promise<SalesImportResult> {
   await requireAdmin();
   const admin = createAdminClient();
 
@@ -1285,7 +1290,7 @@ export async function resetFakeSales(): Promise<SalesImportResult> {
   if (ids.length > 0) {
     const { data: updated, error: upErr } = await admin
       .from("products")
-      .update({ fake_sales_count: 0 })
+      .update({ physical_sales_count: 0 })
       .in("id", ids)
       .select("id");
     if (upErr) result.errors.push(upErr.message);

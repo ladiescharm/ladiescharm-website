@@ -25,6 +25,7 @@ export interface RawProductRow {
   height: number | null;
   stock: number;
   sku: string | null;
+  physical_sales_count: number | null;
   weight_unit: WeightUnit;
   dimension_unit: DimensionUnit;
   dimensions_at_variant_level: boolean;
@@ -191,6 +192,7 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
     variantImagesMap,
     variantTagMap,
     productDefaults,
+    physicalSaleCount: row.physical_sales_count ?? 0,
     weightUnit: row.weight_unit ?? "kg",
     dimensionUnit: row.dimension_unit ?? "cm",
     dimensionsAtVariantLevel: row.dimensions_at_variant_level ?? false,

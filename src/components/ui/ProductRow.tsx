@@ -193,7 +193,7 @@ export function ProductRow({
           )}
         </div>
 
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+        <div className="flex items-baseline gap-x-2 gap-y-0.5">
           <p className={`font-semibold text-primary tabular-nums ${variant === "compact" ? "text-xs" : "text-sm"
             }`}>
             {formatPrice(discountedUnit ?? effectivePrice)}
@@ -226,11 +226,11 @@ export function ProductRow({
 
         {quantity !== undefined && onQuantityChange && (
 
-          <div className="inline-flex items-center gap-0.5 rounded-full border border-border bg-muted/40 p-0.5 w-fit">
+          <div className="inline-flex items-center sm:gap-0.5 rounded-full border border-border bg-muted/40 p-0.5 w-fit">
             <button
               onClick={() => onQuantityChange?.(quantity - 1)}
               disabled={!onQuantityChange || quantity <= minQuantity}
-              className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-full text-foreground hover:bg-card transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="w-6 h-6 sm:w-8 sm:h-8 flex items-center justify-center rounded-full text-foreground hover:bg-card transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               aria-label="Decrease quantity"
             >
               <Minus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
@@ -244,7 +244,7 @@ export function ProductRow({
                 !onQuantityChange ||
                 (maxQuantity !== undefined && quantity >= maxQuantity)
               }
-              className="w-7 h-7 sm:w-8 sm:h-8 flex items-center justify-center rounded-full text-foreground hover:bg-card transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
+              className="w-6 h-6 sm:w-8 sm:h-8 flex items-center justify-center rounded-full text-foreground hover:bg-card transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
               aria-label="Increase quantity"
             >
               <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />

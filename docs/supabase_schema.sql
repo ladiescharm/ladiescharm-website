@@ -77,7 +77,7 @@ create table public.products (
   hidden boolean not null default false,
   sales_count integer not null default 0,
   daraz_sales_count integer not null default 0,
-  fake_sales_count integer not null default 0,
+  physical_sales_count integer not null default 0,
   tags text[] null,
   daraz_id integer null,
   constraint products_pkey primary key (id),

@@ -304,7 +304,7 @@ export function CategorySidebar({
 
       {/* ── 1. Categories Section (Seamless & Expandable) ───────────────────── */}
       <div className="pb-6 border-b border-border/40 space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-border/30">
+        <div className="flex items-center justify-between pb-2">
           <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5">
             <Grid className="w-3.5 h-3.5 text-primary" />
             Categories
@@ -331,7 +331,7 @@ export function CategorySidebar({
       {/* ── 2. Price Range Filter Section ───────────────────────────────────── */}
       {productCount !== 1 && (
       <div className="pb-6 border-b border-border/40 space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5 pb-2 border-b border-border/30">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5 pb-2">
           <SlidersHorizontal className="w-3.5 h-3.5 text-primary" />
           Price Range (PKR)
         </h3>
@@ -484,7 +484,7 @@ export function CategorySidebar({
 
       {/* ── 3. Stock Availability Filter Section ────────────────────────────── */}
       <div className="space-y-3">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5 pb-2 border-b border-border/30">
+        <h3 className="text-xs font-semibold uppercase tracking-wider text-foreground flex items-center gap-1.5 pb-2">
           <PackageCheck className="w-3.5 h-3.5 text-primary" />
           Availability
         </h3>

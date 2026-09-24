@@ -31,7 +31,7 @@ $$ language plpgsql;
 
 -- One-shot recompute of products.sales_count from DELIVERED web orders,
 -- resetting every product to its derived value (0 for products with no
--- delivered sales). Daraz/fake sales live in their own columns and are
+-- delivered sales). Daraz/physical sales live in their own columns and are
 -- untouched here. Single-call replacement for the N+2 client loop.
 
 create or replace function public.recalculate_product_sales()

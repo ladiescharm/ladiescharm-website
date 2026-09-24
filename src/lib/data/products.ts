@@ -86,7 +86,7 @@ export interface DbProduct {
   hidden: boolean;
   sales_count: number | null;
   daraz_sales_count: number | null;
-  fake_sales_count: number | null;
+  physical_sales_count: number | null;
   tags: string[] | null;
   categories: { name: string; slug: string } | null;
   product_images: DbProductImage[];
@@ -119,7 +119,7 @@ export const PRODUCT_SELECT = [
   "hidden",
   "sales_count",
   "daraz_sales_count",
-  "fake_sales_count",
+  "physical_sales_count",
   "tags",
   "categories ( name, slug )",
   "product_images ( id, product_id, image_url, sort_order )",
@@ -247,7 +247,8 @@ export function mapProduct(row: DbProduct): Product {
     stockQuantity: totalStock,
     sku: baseSku,
     tags: row.tags ?? [],
-    salesCount: (row.sales_count ?? 0) + (row.daraz_sales_count ?? 0) + (row.fake_sales_count ?? 0),
+    physicalSalesCount: row.physical_sales_count ?? 0,
+    salesCount: (row.sales_count ?? 0) + (row.daraz_sales_count ?? 0) + (row.physical_sales_count ?? 0),
     customizations,
     variants,
   };
@@ -290,17 +291,17 @@ export async function getProductsByIds(ids: number[]): Promise<Product[]> {
 export async function getFeaturedProducts(limit = 8): Promise<Product[]> {
   const supabase = await getClient();
 
-  // Rank by the TOTAL sold (web + daraz + fake), not the raw sales_count
+  // Rank by the TOTAL sold (web + daraz + physical), not the raw sales_count
   // column — otherwise boosted/Daraz popularity never surfaces here.
   const { data: counts, error: countErr } = await supabase
     .from("products")
-    .select("id, sales_count, daraz_sales_count, fake_sales_count")
+    .select("id, sales_count, daraz_sales_count, physical_sales_count")
     .eq("hidden", false);
 
   if (countErr) { console.error("getFeaturedProducts:", countErr.message); return []; }
 
   const ranked = (counts ?? [])
-    .map((r) => ({ id: r.id, total: (r.sales_count ?? 0) + (r.daraz_sales_count ?? 0) + (r.fake_sales_count ?? 0) }))
+    .map((r) => ({ id: r.id, total: (r.sales_count ?? 0) + (r.daraz_sales_count ?? 0) + (r.physical_sales_count ?? 0) }))
     .sort((a, b) => b.total - a.total)
     .slice(0, limit)
     .map((r) => r.id);
@@ -385,14 +386,14 @@ export async function getSalesCounts(productIds: number[]): Promise<Map<number, 
 
   const { data, error } = await admin
     .from("products")
-    .select("id, sales_count, daraz_sales_count, fake_sales_count")
+    .select("id, sales_count, daraz_sales_count, physical_sales_count")
     .in("id", productIds);
 
   if (error || !data) return new Map();
 
   const counts = new Map<number, number>();
   for (const row of data) {
-    counts.set(row.id, (row.sales_count ?? 0) + (row.daraz_sales_count ?? 0) + (row.fake_sales_count ?? 0));
+    counts.set(row.id, (row.sales_count ?? 0) + (row.daraz_sales_count ?? 0) + (row.physical_sales_count ?? 0));
   }
   return counts;
 }

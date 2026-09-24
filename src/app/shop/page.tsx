@@ -18,6 +18,7 @@ export default async function ShopPage(props: {
     minPrice?: string;
     maxPrice?: string;
     stock?: string;
+    new?: string;
   }>;
 }) {
   return (

@@ -39,6 +39,7 @@ interface CategoryPageProps {
     minPrice?: string;
     maxPrice?: string;
     stock?: string;
+    new?: string;
   }>;
 }
 
@@ -224,6 +225,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     minPrice,
     maxPrice,
     stock,
+    new: showNewOnly,
   } = await searchParams;
   const isAllProducts = slug === "all";
 
@@ -262,6 +264,12 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
   // Deduplicate products
   products = Array.from(new Map(products.map((p) => [p.id, p])).values());
+
+  // New Arrivals filter (?new=1) — restricts to products added recently.
+  const newArrivalsOnly = showNewOnly === "1";
+  if (newArrivalsOnly) {
+    products = products.filter((p) => isNewArrival(p.created_at));
+  }
 
   // Price filter, price bounds and price sort all work on the price the
   // shopper actually sees — the sale price while a store-wide sale is live.
@@ -393,6 +401,15 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     { name: category.name, href: listingPath },
   ];
 
+  // Filter chips shown under the search bar.
+  const chipLinks = [
+    { href: "/shop", label: "All Products", active: isAllProducts && !newArrivalsOnly },
+    { href: `${listingPath}?new=1`, label: "New Arrivals", active: newArrivalsOnly },
+    ...ancestorChips.map((anc) => ({ href: `/category/${anc.slug}`, label: anc.name, active: false })),
+    ...(!isAllProducts ? [{ href: `/category/${slug}`, label: category.name, active: true }] : []),
+    ...badgeCategories.map((sub) => ({ href: `/category/${sub.slug}`, label: sub.name, active: false })),
+  ];
+
   return (
     <div className="min-h-screen bg-background">
       <BreadcrumbJsonLd items={breadcrumbItems} />
@@ -485,42 +502,20 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                 </div>
               </div>
 
-              {/* Category badges directly under the search bar */}
-              <div className="flex flex-wrap gap-1.5 mt-3">
-                <Link
-                  href="/shop"
-                  className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
-                    isAllProducts
-                      ? "bg-primary text-primary-foreground border-primary"
-                      : "border-border/60 bg-card text-foreground/70 hover:border-primary/40 hover:text-primary"
-                  }`}
-                >
-                  All Products
-                </Link>
-                {ancestorChips.map((anc) => (
+              {/* Filter chips — one row: scrolls sideways with an edge fade below lg, wraps on lg+ */}
+              <div className="mt-3 flex gap-1.5 overflow-x-auto scrollbar-none -mx-4 px-4 sm:-mx-6 sm:px-6 mask-[linear-gradient(to_right,transparent,black_24px,black_calc(100%-24px),transparent)] lg:mx-0 lg:px-0 lg:flex-wrap lg:overflow-visible lg:mask-none">
+                {chipLinks.map((chip) => (
                   <Link
-                    key={anc.id}
-                    href={`/category/${anc.slug}`}
-                    className="inline-flex items-center rounded-full border border-border/60 bg-card px-3 py-1 text-xs font-medium text-foreground/70 hover:border-primary/40 hover:text-primary transition-colors"
+                    key={`${chip.href}-${chip.label}`}
+                    href={chip.href}
+                    className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      chip.active
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "border-border/60 bg-card text-foreground/70 hover:border-primary/40 hover:text-primary"
+                    }`}
+                    aria-current={chip.active ? "page" : undefined}
                   >
-                    {anc.name}
-                  </Link>
-                ))}
-                {!isAllProducts && (
-                  <Link
-                    href={`/category/${slug}`}
-                    className="inline-flex items-center rounded-full border bg-primary text-primary-foreground border-primary px-3 py-1 text-xs font-medium transition-colors"
-                  >
-                    {category.name}
-                  </Link>
-                )}
-                {badgeCategories.map((sub) => (
-                  <Link
-                    key={sub.id}
-                    href={`/category/${sub.slug}`}
-                    className="inline-flex items-center rounded-full border border-border/60 bg-card px-3 py-1 text-xs font-medium text-foreground/70 hover:border-primary/40 hover:text-primary transition-colors"
-                  >
-                    {sub.name}
+                    {chip.label}
                   </Link>
                 ))}
               </div>

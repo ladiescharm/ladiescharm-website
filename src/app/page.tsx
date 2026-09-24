@@ -223,10 +223,10 @@ export default async function Home() {
               </h2>
             </div>
             <Link
-              href="/shop"
+              href="/shop?new=1"
               className="hidden sm:flex items-center gap-1 text-sm font-medium text-primary hover:text-accent-foreground transition-colors"
             >
-              View all
+              See more
               <ArrowRight className="w-4 h-4" />
             </Link>
           </div>
@@ -235,6 +235,16 @@ export default async function Home() {
             {newArrivals.map((product) => (
               <ProductCard key={product.id} product={product} salePercent={storeSale?.discountPercent} reviewSummary={reviewSummaries.get(product.id)} />
             ))}
+          </div>
+
+          <div className="sm:hidden mt-8 text-center">
+            <Link
+              href="/shop?new=1"
+              className="inline-flex items-center gap-1 text-sm font-medium text-primary hover:text-accent-foreground transition-colors"
+            >
+              See more new arrivals
+              <ArrowRight className="w-4 h-4" />
+            </Link>
           </div>
         </div>
       </section>

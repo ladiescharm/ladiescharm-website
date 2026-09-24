@@ -177,6 +177,7 @@ export interface ExistingProductData {
   // (same key variantDataMap uses) → image URL → {x, y} fractions.
   variantTagMap: VariantTagMap;
   productDefaults: VariantRowData;
+  physicalSaleCount: number; // products.physical_sales_count (boosted physical "sold")
   weightUnit: WeightUnit;
   dimensionUnit: DimensionUnit;
   dimensionsAtVariantLevel: boolean;
@@ -239,6 +240,7 @@ export function ProductFormShared({
   const [options, setOptions] = useState<OptionInput[]>(existingProduct?.options ?? []);
   const [productImages, setProductImages] = useState<string[]>(existingProduct?.productImages ?? []);
   const [productDefaults, setProductDefaults] = useState<VariantRowData>(existingProduct?.productDefaults ?? {});
+  const [physicalSaleCount, setPhysicalSaleCount] = useState<number>(existingProduct?.physicalSaleCount ?? 0);
   const [variantDataMap, setVariantDataMap] = useState<Record<string, VariantRowData & { id?: number }>>(
     existingProduct?.variantDataMap ?? {}
   );
@@ -879,6 +881,7 @@ export function ProductFormShared({
       inStock,
       stockQuantity: totalStock,
       sku: baseSku,
+      physicalSalesCount: physicalSaleCount,
       salesCount: 0,
       tags: tags.split(",").map(t => t.trim()).filter(Boolean),
       dimensions_at_variant_level: dimensionsOnVariantTable,
@@ -1085,6 +1088,7 @@ export function ProductFormShared({
           weightUnit,
           dimensionUnit,
           dimensionsAtVariantLevel: dimensionsOnVariantTable,
+          physicalSaleCount,
         });
         if (result.error) throw new Error(result.error);
         toast.success("Product updated successfully!");
@@ -1112,6 +1116,7 @@ export function ProductFormShared({
           weightUnit,
           dimensionUnit,
           dimensionsAtVariantLevel: dimensionsOnVariantTable,
+          physicalSaleCount,
         });
         if (result.error) throw new Error(result.error);
         toast.success("Product created successfully!");
@@ -1307,6 +1312,17 @@ export function ProductFormShared({
                   </Field>
                   <Field label="Tags" hint="Comma separated">
                     <Input value={tags} onChange={e => setTags(e.target.value)} placeholder="summer, dress, elegant" />
+                  </Field>
+
+                  <Field label="Physical Sale" hint="Extra physical &quot;sold&quot; units shown to shoppers (boost).">
+                    <Input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={String(physicalSaleCount)}
+                      onChange={e => setPhysicalSaleCount(e.target.value === "" ? 0 : Math.max(0, Math.trunc(Number(e.target.value) || 0)))}
+                      placeholder="0"
+                    />
                   </Field>
 
                   <Field label="Daraz ID" hint="Optional. E.g. 123456789">

@@ -73,6 +73,7 @@ export default async function AdminProductsPage() {
           )
         : null,
       cost: hasVariants ? null : p.cost,
+      physicalSaleCount: p.physicalSalesCount,
       description: p.product_description ?? "",
       highlights: p.highlights ?? "",
       tagsString: p.tags.join(", "),

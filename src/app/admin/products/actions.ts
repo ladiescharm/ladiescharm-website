@@ -71,6 +71,7 @@ export interface ProductFieldsInput {
   height: number | null;
   stock: number;
   sku: string;
+  physicalSaleCount: number; // products.physical_sales_count — boosted physical "sold" bump
   // Shared unit for every weight/dimension value on this product.
   weightUnit: 'kg' | 'g';
   dimensionUnit: 'cm' | 'm' | 'mm' | 'in';
@@ -128,6 +129,7 @@ export async function createProduct(input: CreateProductInput) {
       height: input.height ?? null,
       stock: input.variants.length > 0 ? null : (input.stock ?? 0),
       sku: input.sku?.trim() || generateSkuFromTitle(input.name),
+      physical_sales_count: Math.max(0, Math.trunc(input.physicalSaleCount) || 0),
       weight_unit: input.weightUnit,
       dimension_unit: input.dimensionUnit,
       dimensions_at_variant_level: input.dimensionsAtVariantLevel,
@@ -304,6 +306,7 @@ export async function updateProduct(input: UpdateProductInput) {
       height: input.height ?? null,
       stock: input.variants.length > 0 ? null : (input.stock ?? 0),
       sku: input.sku?.trim() || generateSkuFromTitle(input.name),
+      physical_sales_count: Math.max(0, Math.trunc(input.physicalSaleCount) || 0),
       weight_unit: input.weightUnit,
       dimension_unit: input.dimensionUnit,
       dimensions_at_variant_level: input.dimensionsAtVariantLevel,
@@ -627,7 +630,7 @@ export async function getAdminProductForEdit(productId: number) {
     .select(`
       id, name, slug, category_id, product_description, highlights, tags,
       hidden, daraz_id, price, cost, weight, length, width, height,
-      stock, sku, weight_unit, dimension_unit, dimensions_at_variant_level,
+      stock, sku, physical_sales_count, weight_unit, dimension_unit, dimensions_at_variant_level,
       product_images(image_url, sort_order),
       product_options(
         id, name, has_images,
@@ -677,6 +680,7 @@ export interface ProductCellPatch {
   category_id?: string | null;
   price?: number;
   cost?: number | null;
+  physical_sales_count?: number;
   daraz_id?: number | null;
   stock?: number;
   product_description?: string;
@@ -728,6 +732,11 @@ export async function updateProductCells(productId: number, patch: ProductCellPa
     const cost = nullablePrice(patch.cost);
     if (cost !== null && (!Number.isFinite(cost) || cost < 0)) return { error: "Invalid cost" };
     updates.cost = cost;
+  }
+  if (patch.physical_sales_count !== undefined) {
+    const physical = Math.trunc(Number(patch.physical_sales_count));
+    if (!Number.isFinite(physical) || physical < 0) return { error: "Invalid physical sale count" };
+    updates.physical_sales_count = physical;
   }
   if (patch.product_description !== undefined) {
     updates.product_description = patch.product_description || null;
