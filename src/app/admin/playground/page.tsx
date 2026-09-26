@@ -1,11 +1,15 @@
 import { TestNewProductAsk } from "./TestNewProductAsk";
 import { FetchDarazReviews } from "./FetchDarazReviews";
 import { CategoryAttributesExplorer } from "./CategoryAttributesExplorer";
+import { DeliveryChargeCalculator } from "./DeliveryChargeCalculator";
+import { getPostExShippingConfig } from "@/app/admin/actions";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { SectionHeading } from "@/components/ui/admin-form";
-import { MessageSquare, Star, Tags } from "lucide-react";
+import { MessageSquare, Star, Tags, Truck } from "lucide-react";
 
-export default function AdminPlaygroundPage() {
+export default async function AdminPlaygroundPage() {
+  // Live PostEx rates, so the probe shows what checkout would actually charge.
+  const shippingConfig = await getPostExShippingConfig();
   return (
     <div className="flex min-h-dvh flex-col">
       <AdminPageHeader
@@ -39,6 +43,15 @@ export default function AdminPlaygroundPage() {
           hint="Enter keywords from a product, or hit 'From product names' to auto-extract the most frequent keywords across all store product names. Matches every Daraz leaf category related to them, fetches each category's attribute schema, and writes docs/daraz-category-attributes.json so you can see which category expects which attributes before posting."
         />
         <CategoryAttributesExplorer />
+      </section>
+
+      <section>
+        <SectionHeading
+          title="PostEx — delivery charges calculator"
+          icon={Truck}
+          hint="Enter a parcel weight and destination city to see the exact delivery charge the checkout engine would quote, broken down into base rate, fuel surcharge, packaging and tax. Uses the live saved shipping config; nothing is written."
+        />
+        <DeliveryChargeCalculator config={shippingConfig} />
       </section>
       </div>
     </div>

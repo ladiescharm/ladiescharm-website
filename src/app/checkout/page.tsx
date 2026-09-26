@@ -98,6 +98,23 @@ export default function CheckoutPage() {
   };
 
   const selectedItems = items.filter((i) => selectedItemIds.has(i.cartItemId));
+
+  // Edge fade (same trick as the /shop filter chips) only while the item list
+  // actually overflows — masking a short list would fade a row that isn't cut
+  // off. Content height changes as selections/quantities change, so observe it.
+  const itemsListRef = useRef<HTMLDivElement>(null);
+  const [itemsOverflow, setItemsOverflow] = useState(false);
+  useEffect(() => {
+    const el = itemsListRef.current;
+    if (!el) return;
+    const check = () => setItemsOverflow(el.scrollHeight > el.clientHeight + 1);
+    check();
+    const observer = new ResizeObserver(check);
+    observer.observe(el);
+    for (const child of Array.from(el.children)) observer.observe(child);
+    return () => observer.disconnect();
+  }, [items]);
+
   const subtotal = selectedItems.reduce(
     (sum, item) => sum + getItemPricing(item).effectivePrice * item.quantity,
     0
@@ -614,7 +631,12 @@ export default function CheckoutPage() {
                 </h2>
 
                 {/* Items */}
-                <div className="space-y-3 max-h-60 overflow-y-auto mb-4">
+                <div
+                  ref={itemsListRef}
+                  className={`space-y-3 max-h-60 overflow-y-auto mb-4 ${itemsOverflow
+                    ? "mask-[linear-gradient(to_bottom,transparent,black_16px,black_calc(100%-16px),transparent)]"
+                    : ""}`}
+                >
                   {items.map((item) => {
                     const isSelected = selectedItemIds.has(item.cartItemId);
                     return (

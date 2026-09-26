@@ -5,9 +5,10 @@ import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
 import { cn } from "cn";
 import { useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ProductImage } from "@/components/ui/ProductImage";
 import Autoplay from "embla-carousel-autoplay";
-import { useCart } from "@/components/cart/CartProvider";
+import { makeCartItemId, useCart } from "@/components/cart/CartProvider";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
@@ -52,6 +53,7 @@ import {
   Weight,
   Share2,
   ExternalLink,
+  Zap,
 } from "lucide-react";
 
 // Natural sort: "10" sorts before "2", plain text stays alphabetical.
@@ -94,6 +96,7 @@ type OptionAvailability = "available" | "out-of-stock" | "no-combo";
 const MANY_OPTIONS_THRESHOLD = 8;
 
 export function ProductClient({ product, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased, showReviews = true, wide = false, salePercent }: ProductClientProps) {
+  const router = useRouter();
   const { addItem } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const [quantity, setQuantity] = useState(1);
@@ -134,6 +137,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [shareOpen, setShareOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  // True when the confirm dialog was opened by Buy Now rather than Add to Cart.
+  const [buyNow, setBuyNow] = useState(false);
 
   const galleryRef = useRef<HTMLDivElement>(null);
   const variantImagesRef = useRef<HTMLDivElement>(null);
@@ -492,8 +497,9 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   // Add-to-cart now pauses on a confirmation popup showing exactly which
   // variant is about to be added and its stock, with a way back to change
   // the selection before committing. Validation stays up front so the dialog
-  // only ever opens with a valid pick.
-  const openCartConfirm = () => {
+  // only ever opens with a valid pick. `directCheckout` = the shopper pressed
+  // Buy Now, so confirming adds and jumps straight to checkout.
+  const openCartConfirm = (directCheckout = false) => {
     const missingRequired = product.customizations
       .filter((c) => c.isRequired)
       .find((c) => !customizations[c.type as keyof SelectedCustomizations]);
@@ -508,12 +514,24 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       return;
     }
 
+    setBuyNow(directCheckout);
     setConfirmOpen(true);
   };
 
   const confirmAddToCart = () => {
     setConfirmOpen(false);
-    addItem(product, activeVariant?.id ?? null, effectiveQuantity, specialNote, customizations);
+    const variantId = activeVariant?.id ?? null;
+    // Buy Now goes straight to checkout, so the drawer stays closed and only
+    // this line is forwarded as selected — everything else stays in the cart
+    // but unchecked.
+    addItem(product, variantId, effectiveQuantity, specialNote, customizations, {
+      openDrawer: !buyNow,
+    });
+    if (buyNow) {
+      router.push(
+        `/checkout?items=${encodeURIComponent(makeCartItemId(product.id, variantId))}`
+      );
+    }
   };
 
   const selectedCustomizationsForDisplay = product.customizations.filter((c) =>
@@ -1093,13 +1111,25 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               <ShimmerButton
                 size="lg"
                 className="flex-1"
-                onClick={openCartConfirm}
+                onClick={() => openCartConfirm()}
                 disabled={isOutOfStock}
               >
                 <ShoppingBag className="w-4 h-4 mr-2" />
                 {isOutOfStock
                   ? "Out of Stock"
                   : `Add to Cart — ${formatPrice(displayPrice * quantity)}`}
+              </ShimmerButton>
+
+              {/* Buy Now — same shimmer as Add to Cart, but jumps to checkout
+                  after the confirmation instead of stopping there. */}
+              <ShimmerButton
+                size="lg"
+                className="shrink-0 bg-charcoal hover:bg-velvet"
+                onClick={() => openCartConfirm(true)}
+                disabled={isOutOfStock}
+              >
+                <Zap className="w-4 h-4 mr-2" />
+                Buy Now
               </ShimmerButton>
             </div>
 
@@ -1249,14 +1279,30 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
 
           <ShimmerButton
             size="lg"
-            className="flex-1 px-5 py-2 text-sm sm:px-9 sm:py-4 sm:text-base"
-            onClick={openCartConfirm}
+            className="flex-1 min-w-0 px-3 py-2 text-sm sm:px-9 sm:py-4 sm:text-base"
+            onClick={() => openCartConfirm()}
             disabled={isOutOfStock}
           >
             <ShoppingBag className="w-3.5 h-3.5 mr-1.5 sm:w-4 sm:h-4 sm:mr-2" />
-            {isOutOfStock
-              ? "Out of Stock"
-              : `Add — ${formatPrice(displayPrice * quantity)}`}
+            {isOutOfStock ? (
+              "Out of Stock"
+            ) : (
+              <>
+                Add
+                {/* Price needs room next to Buy Now — it comes back at sm+. */}
+                <span className="hidden sm:inline"> — {formatPrice(displayPrice * quantity)}</span>
+              </>
+            )}
+          </ShimmerButton>
+
+          <ShimmerButton
+            size="lg"
+            className="shrink-0 bg-charcoal hover:bg-velvet px-3 py-2 text-sm sm:px-9 sm:py-4 sm:text-base"
+            onClick={() => openCartConfirm(true)}
+            disabled={isOutOfStock}
+          >
+            <Zap className="w-3.5 h-3.5 mr-1.5 sm:w-4 sm:h-4 sm:mr-2" />
+            Buy Now
           </ShimmerButton>
         </div>
 
@@ -1283,9 +1329,11 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <DialogContent className="sm:max-w-sm">
           <DialogHeader>
-            <DialogTitle>Confirm your selection</DialogTitle>
+            <DialogTitle>{buyNow ? "Confirm and buy now" : "Confirm your selection"}</DialogTitle>
             <DialogDescription>
-              Review the variant before adding it to your cart.
+              {buyNow
+                ? "Review the variant — we'll take you straight to checkout."
+                : "Review the variant before adding it to your cart."}
             </DialogDescription>
           </DialogHeader>
 
@@ -1336,8 +1384,12 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               variant="default"
               onClick={confirmAddToCart}
             >
-              <ShoppingBag className="w-4 h-4 mr-2" />
-              Confirm
+              {buyNow ? (
+                <Zap className="w-4 h-4 mr-2" />
+              ) : (
+                <ShoppingBag className="w-4 h-4 mr-2" />
+              )}
+              {buyNow ? "Buy Now" : "Confirm"}
             </Button>
           </DialogFooter>
         </DialogContent>

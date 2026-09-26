@@ -32,7 +32,10 @@ interface CartContextType {
     quantity: number,
     specialNote: string,
     /** Derived from variant.options — passed for immediate optimistic display */
-    customizations: SelectedCustomizations
+    customizations: SelectedCustomizations,
+    /** `openDrawer: false` for callers that navigate away right after (Buy
+     *  Now → checkout), so the drawer never flashes open over the navigation. */
+    options?: { openDrawer?: boolean }
   ) => void;
   removeItem: (cartItemId: string) => void;
   /** Removes several items at once and, unlike removeItem, awaits the DB
@@ -49,8 +52,9 @@ interface CartContextType {
 
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
-/** Stable deduplication key per product+variant combo */
-function makeCartItemId(productId: number, variantId: number | null): string {
+/** Stable deduplication key per product+variant combo. Exported so callers that
+ *  navigate straight to checkout (Buy Now) can forward exactly this line id. */
+export function makeCartItemId(productId: number, variantId: number | null): string {
   return `${productId}__v${variantId ?? 0}`;
 }
 
@@ -141,7 +145,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       variantId: number | null,
       quantity: number,
       specialNote: string,
-      customizations: SelectedCustomizations
+      customizations: SelectedCustomizations,
+      options?: { openDrawer?: boolean }
     ) => {
       const cartItemId = makeCartItemId(product.id, variantId);
 
@@ -177,7 +182,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
         ];
       });
 
-      setIsOpen(true);
+      if (options?.openDrawer !== false) setIsOpen(true);
 
       // Fire the server action in the background
       startTransition(async () => {
