@@ -1,13 +1,8 @@
-"use client";
-
-import { useState } from "react";
+import Link from "next/link";
 import { Sparkles, ArrowRight, ShieldCheck, HeartHandshake, Gem } from "lucide-react";
-import { CustomOrderModal } from "./CustomOrderModal";
 import { Button } from "@/components/ui/button";
 
 export function CustomOrderBanner() {
-  const [modalOpen, setModalOpen] = useState(false);
-
   return (
     <>
       <div className="relative overflow-hidden rounded-2xl bg-linear-to-r from-muted/90 via-secondary/80 to-muted/90 border border-primary/25 p-6 sm:p-8 lg:p-9 mb-3 shadow-none">
@@ -30,6 +25,9 @@ export function CustomOrderBanner() {
             <p className="text-sm text-foreground/80 leading-relaxed">
               Have a specific name, word, or custom design in mind? We craft bespoke handmade bracelets, necklaces, and personalized accessories tailored precisely to your style.
             </p>
+            <p className="text-sm font-medium text-primary">
+              Not listed on our website yet? Ask anyway.
+            </p>
             <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-foreground/70 pt-1">
               <span className="flex items-center gap-1.5">
                 <Gem className="w-4 h-4 text-primary" /> Handcrafted with Precision
@@ -45,22 +43,19 @@ export function CustomOrderBanner() {
 
           <div className="shrink-0 pt-2 lg:pt-0">
             <Button
-              onClick={() => setModalOpen(true)}
+              asChild
               size="lg"
               className="bg-primary hover:bg-velvet text-white rounded-xl shadow-none hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 gap-2.5 font-medium px-6 py-5 cursor-pointer text-sm"
             >
-              <Sparkles className="w-4 h-4 text-white/90" />
-              <span>Place Custom Order</span>
-              <ArrowRight className="w-4 h-4 text-white/80" />
+              <Link href="/custom-order">
+                <Sparkles className="w-4 h-4 text-white/90" />
+                <span>Place Custom Order</span>
+                <ArrowRight className="w-4 h-4 text-white/80" />
+              </Link>
             </Button>
           </div>
         </div>
       </div>
-
-      <CustomOrderModal
-        isOpen={modalOpen}
-        onClose={() => setModalOpen(false)}
-      />
     </>
   );
 }

@@ -16,7 +16,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield, ChevronDown } from "lucide-react";
+import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield, ChevronDown, Sparkles, LayoutGrid } from "lucide-react";
 import type { CategoryWithSubs } from "@/lib/types";
 import { User } from "@supabase/supabase-js";
 import {
@@ -313,6 +313,14 @@ export function Header({
                 </div>
               );
             })}
+            {/* Custom order — a CTA, so it wears a pill instead of plain nav text */}
+            <Link
+              href="/custom-order"
+              className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-primary hover:bg-velvet text-white whitespace-nowrap transition-colors duration-200"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Custom Order
+            </Link>
           </nav>
         </div>
         {/* Search bar (expandable) */}
@@ -470,6 +478,14 @@ export function Header({
               </Accordion>
               <div className="my-3 border-t border-border/60" />
               <Link
+                href="/custom-order"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center gap-3 rounded-xl bg-primary text-white font-semibold transition-colors hover:bg-velvet mt-3 px-3 py-3 text-sm"
+              >
+                <Sparkles className="h-4 w-4" />
+                Place a Custom Order
+              </Link>
+              <Link
                 href="/about"
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 hover:text-primary"
@@ -510,7 +526,7 @@ export function Header({
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-background backdrop-blur-none sm:bg-background/95 sm:backdrop-blur-md border-t border-border/50"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
-        <div className="grid grid-cols-4 h-16">
+        <div className="grid grid-cols-5 h-16">
           <Link
             href="/"
             className="flex flex-col items-center justify-center gap-0.5 text-foreground hover:text-primary transition-colors"
@@ -518,6 +534,14 @@ export function Header({
           >
             <Home className="w-5 h-5" />
             <span className="text-[10px] font-medium">Home</span>
+          </Link>
+          <Link
+            href="/shop"
+            className="flex flex-col items-center justify-center gap-0.5 text-foreground hover:text-primary transition-colors"
+            aria-label="Catalog"
+          >
+            <LayoutGrid className="w-5 h-5" />
+            <span className="text-[10px] font-medium">Catalog</span>
           </Link>
           <Link
             href="/wishlist"
