@@ -226,7 +226,7 @@ export function ProductReviews({
             {reviews.some((r) => r.review_images.length > 0) && (
               <div
                 className={
-                  "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
+                  "inline-flex items-center rounded-full border transition-colors " +
                   (withImages
                     ? "border-primary bg-primary text-white"
                     : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground")
@@ -240,11 +240,15 @@ export function ProductReviews({
                     setPage(0);
                   }}
                   aria-label="Only show reviews with photos"
-                  className="size-3.5 data-checked:border-white data-checked:bg-white data-checked:text-primary"
+                  className="ml-3 size-3.5 rounded-none border-0 bg-transparent p-0 shadow-none data-checked:border-transparent data-checked:bg-transparent data-checked:text-white dark:data-checked:bg-transparent"
                 />
-                {/* Label by id, not wrapping the checkbox — nesting a button in a
-                    label toggles twice and reads as broken. */}
-                <label htmlFor="reviews-with-photos" className="cursor-pointer">
+                {/* Sibling of the checkbox, not its parent — the label spans the
+                    rest of the pill so the whole chip is a hit target, and
+                    nesting a button inside a label toggles twice. */}
+                <label
+                  htmlFor="reviews-with-photos"
+                  className="cursor-pointer select-none px-3 py-1 text-xs font-medium"
+                >
                   With Photos
                 </label>
               </div>
