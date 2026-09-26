@@ -15,13 +15,13 @@ import {
 import { Slider } from "@/components/ui/slider";
 import type { CategoryWithSubs } from "@/lib/types";
 
-/** Expand any category that is an ancestor of the currently active slug. */
+/** Expand the active category itself, plus every ancestor of it, so navigating
+ *  anywhere in the tree reveals the subcategories leading to that page. */
 function collectExpandedIds(nodes: CategoryWithSubs[], slug: string): Set<number> {
   const set = new Set<number>();
   const walk = (n: CategoryWithSubs): boolean => {
-    let active = false;
+    let active = n.slug === slug;
     for (const s of n.subs || []) {
-      if (s.slug === slug) active = true;
       if (walk(s)) active = true;
     }
     if (active) set.add(n.id);

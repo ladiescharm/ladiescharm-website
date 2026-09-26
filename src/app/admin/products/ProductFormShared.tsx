@@ -1242,12 +1242,19 @@ export function ProductFormShared({
                 { value: "preview", label: "Storefront" },
               ]}
             />
-            {!railOpen && (
-              <Button type="button" variant="outline" size="sm" onClick={() => setRailOpen(true)} className="hidden md:flex">
-                <MessageCircle className="mr-1.5 h-4 w-4" />
-                AI Assistant
-              </Button>
-            )}
+            {/* Single trigger: opens the rail, and closes it again once open
+                (the rail has no separate X — this button is the close affordance). */}
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setRailOpen(o => !o)}
+              aria-expanded={railOpen}
+              className="hidden md:flex"
+            >
+              {railOpen ? <XIcon className="mr-1.5 h-4 w-4" /> : <MessageCircle className="mr-1.5 h-4 w-4" />}
+              AI Assistant
+            </Button>
             <Button type="button" variant="outline" size="sm" className="md:hidden" onClick={() => setChatOpen(true)}>
               <MessageCircle className="mr-1.5 h-4 w-4" />
               AI Assistant
@@ -1830,16 +1837,6 @@ export function ProductFormShared({
           so the header's right side — title and the Edit/Card/Storefront tabs —
           stays visible instead of being covered by the rail. */}
         <aside className={`fixed top-20 right-0 z-20 hidden h-[calc(100dvh-5rem)] w-96 shrink-0 flex-col border-l border-border bg-background ${railOpen ? "md:flex" : ""}`}>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            aria-label="Close AI Assistant"
-            className="absolute top-3 right-3 z-10"
-            onClick={() => setRailOpen(false)}
-          >
-            <XIcon />
-          </Button>
           <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} />
         </aside>
       </div>
