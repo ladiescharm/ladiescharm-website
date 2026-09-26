@@ -3,6 +3,8 @@
 import * as React from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
+import { Message, MessageAvatar, MessageContent } from "@/components/ui/message";
+import { cn } from "cn";
 import {
   Loader2,
   MessageCircle,
@@ -10,7 +12,7 @@ import {
   Sparkles,
 } from "lucide-react";
 
-export type Message = { role: "ai" | "admin"; text: string };
+export type ChatMessage = { role: "ai" | "admin"; text: string };
 
 /** Chat panel that fills a shadcn Sheet. Owns the message thread + input; the parent supplies the actual AI call via onSend. */
 export function ProductFormChat({
@@ -22,14 +24,14 @@ export function ProductFormChat({
 }: {
   productName: string;
   /** history is the transcript BEFORE the new message (parent sends it to the AI for context). */
-  onSend: (text: string, history: Message[]) => Promise<string | null>;
+  onSend: (text: string, history: ChatMessage[]) => Promise<string | null>;
   disabled?: boolean;
   /** Prior AI/admin thread to seed the chat with (e.g. restored Daraz thread). */
-  initialMessages?: Message[];
+  initialMessages?: ChatMessage[];
   /** True when rendered inside a Sheet with a top-right close button — reserves room for it. */
   hasCloseButton?: boolean;
 }) {
-  const [messages, setMessages] = React.useState<Message[]>(initialMessages);
+  const [messages, setMessages] = React.useState<ChatMessage[]>(initialMessages);
   const [input, setInput] = React.useState("");
   const [busy, setBusy] = React.useState(false);
   const messagesEndRef = React.useRef<HTMLDivElement>(null);
@@ -81,35 +83,42 @@ export function ProductFormChat({
                 </p>
               </div>
             )}
-            {messages.map((m, i) => (
-              <div key={i} className={`flex gap-2 ${m.role === "admin" ? "flex-row-reverse" : "flex-row"}`}>
-                <div
-                  className={`w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[9px] font-bold mt-0.5 ${
-                    m.role === "admin" ? "bg-accent text-white" : "bg-muted border border-subtle text-muted-foreground"
-                  }`}
-                >
-                  {m.role === "admin" ? "A" : "AI"}
-                </div>
-                <div
-                  className={`text-xs rounded-xl px-2.5 py-2 max-w-[80%] whitespace-pre-wrap leading-relaxed ${
-                    m.role === "admin"
-                      ? "bg-accent text-white rounded-tr-sm"
-                      : "bg-muted/50 border border-subtle text-foreground/90 rounded-tl-sm"
-                  }`}
-                >
-                  {m.text}
-                </div>
-              </div>
-            ))}
+            {messages.map((m, i) => {
+              const isAdmin = m.role === "admin";
+              return (
+                <Message key={i} align={isAdmin ? "end" : "start"}>
+                  <MessageAvatar
+                    className={cn(
+                      "w-5 h-5 min-w-5 text-[9px] font-bold mt-0.5",
+                      isAdmin
+                        ? "bg-accent text-white"
+                        : "bg-muted border border-subtle text-muted-foreground"
+                    )}
+                  >
+                    {isAdmin ? "A" : "AI"}
+                  </MessageAvatar>
+                  <MessageContent
+                    className={cn(
+                      "text-xs rounded-xl px-2.5 py-2 max-w-[80%] whitespace-pre-wrap leading-relaxed",
+                      isAdmin
+                        ? "bg-accent text-white rounded-tr-sm"
+                        : "bg-muted/50 border border-subtle text-foreground/90 rounded-tl-sm"
+                    )}
+                  >
+                    {m.text}
+                  </MessageContent>
+                </Message>
+              );
+            })}
             {busy && (
-              <div className="flex gap-2">
-                <div className="w-5 h-5 rounded-full shrink-0 flex items-center justify-center text-[9px] font-bold mt-0.5 bg-muted border border-subtle text-muted-foreground">
+              <Message>
+                <MessageAvatar className="w-5 h-5 min-w-5 text-[9px] font-bold mt-0.5 bg-muted border border-subtle text-muted-foreground">
                   AI
-                </div>
-                <div className="flex items-center gap-1.5 text-xs rounded-xl px-3 py-2 bg-muted/50 border border-subtle rounded-tl-sm">
+                </MessageAvatar>
+                <MessageContent className="flex-row items-center gap-1.5 w-fit text-xs rounded-xl px-3 py-2 bg-muted/50 border border-subtle rounded-tl-sm">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
-                </div>
-              </div>
+                </MessageContent>
+              </Message>
             )}
             <div ref={messagesEndRef} />
           </div>

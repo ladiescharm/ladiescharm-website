@@ -14,7 +14,7 @@ import { getSaleUnitPrice } from "@/lib/item-pricing";
 import { isNewArrival } from "@/lib/utils";
 import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
 import { CategorySearchBar } from "@/components/category/CategorySearchBar";
-import { CategoryPagination } from "@/components/category/CategoryPagination";
+import { PaginationNav } from "@/components/ui/PaginationNav";
 import { CategorySidebar } from "@/components/category/CategorySidebar";
 import { CustomOrderBanner } from "@/components/custom-order/CustomOrderBanner";
 import type { Metadata } from "next";
@@ -558,11 +558,17 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                     </div>
                   ))}
                 </div>
-                <CategoryPagination
+                <PaginationNav
                   currentPage={currentPage}
                   totalPages={totalPages}
-                  baseUrl={listingPath}
-                  searchParams={{ q: query, sort }}
+                  hrefFor={(page) => {
+                    const params = new URLSearchParams();
+                    if (query) params.set("q", query);
+                    if (sort) params.set("sort", sort);
+                    if (page > 1) params.set("page", String(page));
+                    const qs = params.toString();
+                    return qs ? `${listingPath}?${qs}` : listingPath;
+                  }}
                 />
               </>
             )}

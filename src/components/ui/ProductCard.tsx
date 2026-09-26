@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { cn } from "cn";
 import Link from "next/link";
 import { formatPrice, isNewArrival, formatCompactCount, MULTICOLOR_SWATCH } from "@/lib/utils";
-import { isMulticolorHex } from "@/lib/colors";
+import { compareColorOptions, isMulticolorHex } from "@/lib/colors";
 import { TagChip } from "@/components/ui/TagChip";
 import type { TagPoint } from "@/lib/variant-tags";
 import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
@@ -90,7 +90,10 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
         if (seen.has(v.name)) return false;
         seen.add(v.name);
         return true;
-      });
+      })
+      // Spectrum order, so the dots run black → white → red → blue like the
+      // color buttons on the product page.
+      .sort((a, b) => compareColorOptions({ value: a.name, hex: a.hex }, { value: b.name, hex: b.hex }));
   }, [colorKey, product.customizations, product.variants]);
 
   const baseImage = product.images?.[0] ?? colorVariants[0]?.image;

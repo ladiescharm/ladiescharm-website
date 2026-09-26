@@ -16,7 +16,17 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield, ChevronDown, Sparkles, LayoutGrid } from "lucide-react";
+import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield, Sparkles, LayoutGrid } from "lucide-react";
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+  navigationMenuTriggerStyle,
+} from "@/components/ui/navigation-menu";
+import { cn } from "cn";
 import type { CategoryWithSubs } from "@/lib/types";
 import { User } from "@supabase/supabase-js";
 import {
@@ -29,6 +39,10 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import type { AnnouncementConfig } from "@/lib/announcement";
+
+/** Brand hover on top of the shadcn trigger/link pill affordance. */
+const NAV_ITEM = "text-foreground hover:text-primary";
+
 export function Header({
   categories,
   user,
@@ -143,6 +157,14 @@ export function Header({
                 </button>
               )}
               <div className="hidden lg:flex items-center gap-2">
+                {/* Custom order — a CTA, so it wears a pill instead of plain nav text */}
+                <Link
+                  href="/custom-order"
+                  className="inline-flex shrink-0 items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold bg-primary hover:bg-velvet text-white whitespace-nowrap transition-colors duration-200"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Custom Order
+                </Link>
                 <Link
                   href="/wishlist"
                   className="p-2 text-foreground hover:text-primary transition-colors relative"
@@ -240,94 +262,100 @@ export function Header({
               </div>
             </div>
           </div>
-          {/* Desktop navigation */}
-          <nav className="hidden lg:flex items-center justify-center gap-6 pb-3 -mt-1 relative z-40 overflow-visible flex-wrap whitespace-nowrap">
-            <Link
-              href="/shop"
-              className="text-sm font-medium text-foreground hover:text-primary transition-colors py-2 pr-4 whitespace-nowrap shrink-0"
-            >
-              Catalog
-            </Link>
-            {categories.map((cat) => {
-              const subs = cat.subs || [];
-              return (
-                <div key={cat.id} className="flex items-center shrink-0">
-                  {/* Category name — its own link, navigates straight to the page */}
-                  <Link
-                    href={`/category/${cat.slug}`}
-                    className={`text-sm font-medium text-foreground hover:text-primary transition-colors py-2 whitespace-nowrap ${subs.length === 0 ? "pr-4" : ""}`}
-                  >
-                    {cat.name}
-                  </Link>
-                  {subs.length > 0 && (
-                    <div className="group/l1 relative flex items-center">
-                      {/* Arrow — the ONLY trigger for the dropdown, decoupled from the label */}
-                      <button
-                        type="button"
-                        className="p-1.5 rounded-full text-muted-foreground/70 hover:text-primary hover:bg-muted/50 cursor-pointer transition-colors"
-                        aria-label={`Show ${cat.name} subcategories`}
-                      >
-                        <ChevronDown className="w-3 h-3 transition-transform duration-200 group-hover/l1:rotate-180 group-hover/l1:text-primary" />
-                      </button>
-                      {/* Level 1 dropdown */}
-                      <div className="absolute top-full left-0 pt-2.5 opacity-0 invisible group-hover/l1:opacity-100 group-hover/l1:visible transition-all duration-200 z-100">
-                        <div className="bg-card rounded-xl shadow-xl border border-border/60 p-2 min-w-52">
-                          {subs.map((sub) => {
-                            const grandkids = sub.subs || [];
-                            return (
-                              <div key={sub.id} className="flex items-center">
-                                {/* Sub-category name — its own link */}
-                                <Link
-                                  href={`/category/${sub.slug}`}
-                                  className="flex-1 px-3 py-1.5 text-sm font-medium text-foreground hover:text-primary hover:bg-muted/50 rounded-lg transition-colors whitespace-nowrap"
-                                >
-                                  {sub.name}
-                                </Link>
-                                {grandkids.length > 0 && (
-                                  <div className="group/l2 relative flex items-center">
-                                    {/* Arrow — the ONLY trigger for the flyout */}
-                                    <button
-                                      type="button"
-                                      className="p-1.5 rounded-full text-muted-foreground/70 hover:text-primary hover:bg-muted/50 cursor-pointer transition-colors"
-                                      aria-label={`Show ${sub.name} subcategories`}
+          {/* Desktop navigation — Radix NavigationMenu so the category tree gets
+              arrow-key roving focus, typeahead and Escape-to-close instead of
+              hover-only CSS. viewport={false} drops the shared centered box so
+              each panel anchors under its own trigger (the Root keeps isRootMenu,
+              so roving focus is unaffected). The Root is itself a <nav>, hence no
+              wrapper element. Categories with no children stay direct links. */}
+          <NavigationMenu
+            viewport={false}
+            className="hidden lg:flex w-full max-w-none pb-3 -mt-1 z-40 overflow-visible"
+          >
+            <NavigationMenuList className="gap-6 flex-wrap">
+                <NavigationMenuItem>
+                  <NavigationMenuLink asChild>
+                    <Link
+                      href="/shop"
+                      className={cn(navigationMenuTriggerStyle(), NAV_ITEM)}
+                    >
+                      Catalog
+                    </Link>
+                  </NavigationMenuLink>
+                </NavigationMenuItem>
+                {categories.map((cat) => {
+                  const subs = cat.subs || [];
+                  return (
+                    <NavigationMenuItem key={cat.id}>
+                      {subs.length === 0 ? (
+                        <NavigationMenuLink asChild>
+                          <Link
+                            href={`/category/${cat.slug}`}
+                            className={cn(navigationMenuTriggerStyle(), NAV_ITEM)}
+                          >
+                            {cat.name}
+                          </Link>
+                        </NavigationMenuLink>
+                      ) : (
+                        <>
+                          <NavigationMenuTrigger className={NAV_ITEM}>
+                            {cat.name}
+                          </NavigationMenuTrigger>
+                          <NavigationMenuContent>
+                            <ul className="w-64 max-h-[70vh] overflow-y-auto">
+                              <li>
+                                <NavigationMenuLink asChild>
+                                  <Link
+                                    href={`/category/${cat.slug}`}
+                                    className="font-medium text-foreground"
+                                  >
+                                    <LayoutGrid />
+                                    All {cat.name}
+                                  </Link>
+                                </NavigationMenuLink>
+                              </li>
+                              <li>
+                                <div className="my-1 h-px bg-border/60" role="presentation" />
+                              </li>
+                              {subs.map((sub) => (
+                                <li key={sub.id}>
+                                  <NavigationMenuLink asChild>
+                                    <Link
+                                      href={`/category/${sub.slug}`}
+                                      className="font-medium text-foreground"
                                     >
-                                      <ChevronRight className="w-3 h-3 transition-transform duration-200 group-hover/l2:translate-x-0.5 group-hover/l2:text-primary" />
-                                    </button>
-                                    {/* Level 2 flyout — opens to the side */}
-                                    <div className="absolute left-full top-0 pl-2 opacity-0 invisible group-hover/l2:opacity-100 group-hover/l2:visible transition-all duration-200 z-110">
-                                      <div className="bg-card rounded-xl shadow-xl border border-border/60 py-2 px-2 min-w-44 max-h-[60vh] overflow-y-auto">
-                                        {grandkids.map((child) => (
-                                          <Link
-                                            key={child.id}
-                                            href={`/category/${child.slug}`}
-                                            className="block px-3 py-1.5 text-sm text-muted-foreground hover:text-primary hover:bg-muted/50 rounded-lg transition-colors whitespace-nowrap"
-                                          >
-                                            {child.name}
-                                          </Link>
-                                        ))}
-                                      </div>
-                                    </div>
-                                  </div>
-                                )}
-                              </div>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-            {/* Custom order — a CTA, so it wears a pill instead of plain nav text */}
-            <Link
-              href="/custom-order"
-              className="shrink-0 inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs font-semibold bg-primary hover:bg-velvet text-white whitespace-nowrap transition-colors duration-200"
-            >
-              <Sparkles className="w-3.5 h-3.5" />
-              Custom Order
-            </Link>
-          </nav>
+                                      {sub.name}
+                                    </Link>
+                                  </NavigationMenuLink>
+                                  {sub.subs?.length > 0 && (
+                                    /* Grandkids nest inline here — the flyout-to-the-side
+                                       of the old markup had no keyboard equivalent. */
+                                    <ul className="ml-3 border-l border-border/60 pl-1.5">
+                                      {sub.subs.map((child) => (
+                                        <li key={child.id}>
+                                          <NavigationMenuLink asChild>
+                                            <Link
+                                              href={`/category/${child.slug}`}
+                                              className="text-muted-foreground"
+                                            >
+                                              {child.name}
+                                            </Link>
+                                          </NavigationMenuLink>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  )}
+                                </li>
+                              ))}
+                            </ul>
+                          </NavigationMenuContent>
+                        </>
+                      )}
+                    </NavigationMenuItem>
+                  );
+                })}
+              </NavigationMenuList>
+          </NavigationMenu>
         </div>
         {/* Search bar (expandable) */}
         {searchOpen && (

@@ -65,7 +65,7 @@ import {
   type VariantTagMap,
 } from "@/lib/variant-tags";
 import { SharedPhotoTagger } from "./SharedPhotoTagger";
-import { ProductFormChat, type Message as ChatMessage } from "./ProductFormChat";
+import { ProductFormChat, type ChatMessage } from "./ProductFormChat";
 import { ProductClient } from "@/app/product/[slug]/ProductClient";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { ProductCard } from "@/components/ui/ProductCard";
@@ -1825,8 +1825,11 @@ export function ProductFormShared({
 
         {/* Desktop chat — fixed right rail, pins like the left side nav. Main has
           overflow-x-auto so `sticky` here pins to <main>, not the window; fixed
-          matches how the left sidebar behaves (it's a sibling of main). */}
-        <aside className={`fixed top-0 right-0 z-30 hidden h-screen w-96 shrink-0 flex-col border-l border-border bg-background ${railOpen ? "md:flex" : ""}`}>
+          matches how the left sidebar behaves (it's a sibling of main).
+          `top-20` + `z-20` start it BELOW the sticky admin header (z-30, h-20)
+          so the header's right side — title and the Edit/Card/Storefront tabs —
+          stays visible instead of being covered by the rail. */}
+        <aside className={`fixed top-20 right-0 z-20 hidden h-[calc(100dvh-5rem)] w-96 shrink-0 flex-col border-l border-border bg-background ${railOpen ? "md:flex" : ""}`}>
           <Button
             type="button"
             variant="ghost"
@@ -1837,7 +1840,7 @@ export function ProductFormShared({
           >
             <XIcon />
           </Button>
-          <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} hasCloseButton />
+          <ProductFormChat productName={name} onSend={handleChatSend} disabled={isSubmitting} initialMessages={initialMessages} />
         </aside>
       </div>
     </div>

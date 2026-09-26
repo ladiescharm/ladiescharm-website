@@ -1,6 +1,6 @@
 "use client";
 import { formatPrice, isNewArrival, formatCompactCount, MULTICOLOR_SWATCH } from "@/lib/utils";
-import { isMulticolorHex } from "@/lib/colors";
+import { compareColorOptions, isMulticolorHex } from "@/lib/colors";
 import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
 import { cn } from "cn";
 import { useState, useEffect, useMemo, useRef } from "react";
@@ -247,16 +247,35 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     [product.customizations]
   );
 
-  // Option-value buttons read in alphabetical order, regardless of DB
-  // insertion order.
+  // Option-value buttons read in a fixed order, regardless of DB insertion
+  // order: colors as a spectrum (see compareColorOptions), sizes/materials
+  // alphabetically ("10" before "2").
   const orderedCustomizations = useMemo(
     () =>
       product.customizations.map((custom) => ({
         ...custom,
-        options: custom.options.slice().sort((a, b) => VALUE_SORTER(a.value, b.value)),
+        options: custom.options
+          .slice()
+          .sort(
+            custom.type === "color"
+              ? compareColorOptions
+              : (a, b) => VALUE_SORTER(a.value, b.value)
+          ),
       })),
     [product.customizations]
   );
+
+  // Every value's slot in the ordered option buttons above, so gallery blocks
+  // and their labels can be walked in exactly that order.
+  const optionOrder = useMemo(() => {
+    const slots = new Map<string, number>();
+    for (const custom of orderedCustomizations) {
+      custom.options.forEach((o, i) => {
+        if (!slots.has(o.value)) slots.set(o.value, i);
+      });
+    }
+    return slots;
+  }, [orderedCustomizations]);
 
   // Every UNIQUE image set becomes a "block" the carousel can walk through,
   // in order. The DB stores identical variant-image links across many rows
@@ -279,6 +298,11 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     }
 
     const blocks: VariantBlock[] = [];
+    /** Where a value sits in the ordered option buttons; unknown values go last. */
+    const slotOf = (value: string) => optionOrder.get(value) ?? Number.MAX_SAFE_INTEGER;
+    /** A block is led by its color when it has one, else by its first value. */
+    const leadOf = (block: VariantBlock) => block.allValues.color?.[0] ?? Object.values(block.allValues)[0][0];
+
     for (const members of byImages.values()) {
       // typeKey (color/size/material) -> every distinct value across merged
       // members, e.g. { color: ["Red", "Blue"] } when both share the photo.
@@ -294,9 +318,9 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       const types = Object.keys(allValues);
       if (types.length === 0) continue;
 
-      const label = types
-        .map((t) => allValues[t].slice().sort(VALUE_SORTER).join(", "))
-        .join(" / ");
+      // Values in button order, so a merged label reads "Black, Red".
+      for (const t of types) allValues[t].sort((a, b) => slotOf(a) - slotOf(b));
+      const label = types.map((t) => allValues[t].join(", ")).join(" / ");
 
       blocks.push({
         key: JSON.stringify(members[0].images),
@@ -307,9 +331,9 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       });
     }
 
-    // Match the alphabetically-sorted option buttons: gallery blocks walk in
-    // the same order so the hero, thumbnails and selectors all line up.
-    blocks.sort((a, b) => VALUE_SORTER(a.label, b.label));
+    // Match the sorted option buttons: gallery blocks walk in the same order so
+    // the hero, thumbnails and selectors all line up.
+    blocks.sort((a, b) => slotOf(leadOf(a)) - slotOf(leadOf(b)));
 
     let runningIndex = baseImages.length;
     for (const block of blocks) {
@@ -317,7 +341,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       runningIndex += block.images.length;
     }
     return blocks;
-  }, [product.variants, imageOptionTypes, baseImages.length]);
+  }, [product.variants, imageOptionTypes, baseImages.length, optionOrder]);
 
   const allVariantImages = useMemo(
     () => variantBlocks.flatMap((b) => b.images),

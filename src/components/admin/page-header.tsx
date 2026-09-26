@@ -45,6 +45,23 @@ export function AdminHeaderProvider({ children }: { children: ReactNode }) {
           <div className="flex flex-wrap items-center gap-3">{header.actions}</div>
         )}
       </div>
+      {/* Mobile: the same title/subtitle/actions, but in normal flow right under
+          the fixed h-14 nav bar (main is pt-14) instead of sticky — it scrolls away
+          with the page. Without this, every admin page header (and its actions:
+          Save, Edit/Card/Storefront tabs, AI button…) is invisible below md. */}
+      <div className="md:hidden flex flex-col gap-3 border-b border-border bg-background px-5 pt-4 pb-3">
+        <div className="min-w-0">
+          <h1 className="text-lg font-semibold text-foreground mb-0.5">
+            {header?.title ?? ""}
+          </h1>
+          {header?.subtitle && (
+            <p className="text-xs text-muted-foreground">{header.subtitle}</p>
+          )}
+        </div>
+        {header?.actions && (
+          <div className="flex flex-wrap items-center gap-2">{header.actions}</div>
+        )}
+      </div>
       {children}
     </HeaderContext.Provider>
   );
