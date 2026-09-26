@@ -148,7 +148,7 @@ export function CategoryForm({
         };
         const result = await updateCategory(payload);
         if (result.error) throw new Error(result.error);
-        toast.success("Category updated successfully!");
+        toast.success("Category updated — you can close this tab now.");
       } else {
         const payload: CreateCategoryInput = {
           name,
@@ -161,13 +161,11 @@ export function CategoryForm({
         };
         const result = await createCategory(payload);
         if (result.error) throw new Error(result.error);
-        toast.success("Category created successfully!");
+        toast.success("Category created — you can close this tab now.");
       }
 
       hasSavedRef.current = true;
       setClean();
-      router.push("/admin/categories");
-      router.refresh();
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";
       toast.error(message);

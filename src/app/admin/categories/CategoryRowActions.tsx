@@ -50,6 +50,8 @@ export function CategoryRowActions({
       <div className="flex items-center justify-end gap-3">
         <Link
           href={`/admin/categories/${categoryId}/edit`}
+          target="_blank"
+          rel="noopener"
           className="text-muted-foreground hover:text-foreground transition-colors"
           aria-label={`Edit ${categoryName}`}
         >

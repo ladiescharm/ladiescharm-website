@@ -1,10 +1,12 @@
 "use client";
 
 import { useState } from "react";
+import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/svg/WhatsAppIcon";
 
 export function MainPageNoticeBar() {
+  const pathname = usePathname();
   const [dismissed, setDismissed] = useState(() => {
     try {
       const stored = localStorage.getItem("hide_main_notice");
@@ -23,6 +25,9 @@ export function MainPageNoticeBar() {
     } catch { }
   };
 
+  // The admin panel is chrome-free by design — belt and braces so this store
+  // banner can never surface there no matter who mounts it.
+  if (pathname?.startsWith("/admin")) return null;
   if (dismissed) return null;
 
   const whatsappUrl =
@@ -34,7 +39,7 @@ export function MainPageNoticeBar() {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-[11px] sm:text-xs">
         <div className="flex-1 flex items-center justify-center sm:justify-start gap-2 tracking-wide flex-wrap">
           <span className="text-foreground/70">
-            We&apos;re constantly adding new items — if you can&apos;t find what you&apos;re looking for, reach out to us on WhatsApp!
+            New items land constantly — can&apos;t find yours? Ask us on WhatsApp!
           </span>
         </div>
 

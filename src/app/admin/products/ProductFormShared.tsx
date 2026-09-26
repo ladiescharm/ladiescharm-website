@@ -1091,11 +1091,9 @@ export function ProductFormShared({
           physicalSaleCount,
         });
         if (result.error) throw new Error(result.error);
-        toast.success("Product updated successfully!");
+        toast.success("Product updated — you can close this tab now.");
         markSaved();
         setClean();
-        router.push("/admin/products");
-        router.refresh();
       } else {
         const result = await createProduct({
           name, slug,
@@ -1119,11 +1117,9 @@ export function ProductFormShared({
           physicalSaleCount,
         });
         if (result.error) throw new Error(result.error);
-        toast.success("Product created successfully!");
+        toast.success("Product created — you can close this tab now.");
         markSaved();
         setClean();
-        router.push("/admin/products");
-        router.refresh();
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";

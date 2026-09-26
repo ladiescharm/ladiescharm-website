@@ -195,7 +195,7 @@ export function Header({
                       <DropdownMenuSeparator />
                       {isAdminUser && (
                         <DropdownMenuItem asChild>
-                          <Link href="/admin" className="cursor-pointer flex items-center">
+                          <Link href="/admin" target="_blank" rel="noopener" className="cursor-pointer flex items-center">
                             <Shield className="mr-2 h-4 w-4" />
                             <span>Admin Dashboard</span>
                           </Link>
@@ -242,6 +242,12 @@ export function Header({
           </div>
           {/* Desktop navigation */}
           <nav className="hidden lg:flex items-center justify-center gap-6 pb-3 -mt-1 relative z-40 overflow-visible flex-wrap whitespace-nowrap">
+            <Link
+              href="/shop"
+              className="text-sm font-medium text-foreground hover:text-primary transition-colors py-2 pr-4 whitespace-nowrap shrink-0"
+            >
+              Catalog
+            </Link>
             {categories.map((cat) => {
               const subs = cat.subs || [];
               return (
@@ -249,7 +255,7 @@ export function Header({
                   {/* Category name — its own link, navigates straight to the page */}
                   <Link
                     href={`/category/${cat.slug}`}
-                    className="text-sm font-medium text-foreground hover:text-primary transition-colors py-2 whitespace-nowrap"
+                    className={`text-sm font-medium text-foreground hover:text-primary transition-colors py-2 whitespace-nowrap ${subs.length === 0 ? "pr-4" : ""}`}
                   >
                     {cat.name}
                   </Link>
@@ -258,14 +264,14 @@ export function Header({
                       {/* Arrow — the ONLY trigger for the dropdown, decoupled from the label */}
                       <button
                         type="button"
-                        className="p-1.5 -mr-1 rounded-full text-muted-foreground/70 hover:text-primary hover:bg-muted/50 cursor-pointer transition-colors"
+                        className="p-1.5 rounded-full text-muted-foreground/70 hover:text-primary hover:bg-muted/50 cursor-pointer transition-colors"
                         aria-label={`Show ${cat.name} subcategories`}
                       >
                         <ChevronDown className="w-3 h-3 transition-transform duration-200 group-hover/l1:rotate-180 group-hover/l1:text-primary" />
                       </button>
                       {/* Level 1 dropdown */}
-                      <div className="absolute top-full right-1/2 translate-x-1/2 pt-3 opacity-0 invisible group-hover/l1:opacity-100 group-hover/l1:visible transition-all duration-200 z-100">
-                        <div className="bg-card rounded-xl shadow-xl border border-border/60 py-3 px-2 min-w-52">
+                      <div className="absolute top-full left-0 pt-2.5 opacity-0 invisible group-hover/l1:opacity-100 group-hover/l1:visible transition-all duration-200 z-100">
+                        <div className="bg-card rounded-xl shadow-xl border border-border/60 p-2 min-w-52">
                           {subs.map((sub) => {
                             const grandkids = sub.subs || [];
                             return (
@@ -273,7 +279,7 @@ export function Header({
                                 {/* Sub-category name — its own link */}
                                 <Link
                                   href={`/category/${sub.slug}`}
-                                  className="flex-1 px-4 py-2 text-sm font-medium text-foreground hover:text-primary hover:bg-muted/50 rounded-lg transition-colors whitespace-nowrap"
+                                  className="flex-1 px-3 py-1.5 text-sm font-medium text-foreground hover:text-primary hover:bg-muted/50 rounded-lg transition-colors whitespace-nowrap"
                                 >
                                   {sub.name}
                                 </Link>
@@ -282,7 +288,7 @@ export function Header({
                                     {/* Arrow — the ONLY trigger for the flyout */}
                                     <button
                                       type="button"
-                                      className="p-1.5 mr-1 rounded-full text-muted-foreground/70 hover:text-primary hover:bg-muted/50 cursor-pointer transition-colors"
+                                      className="p-1.5 rounded-full text-muted-foreground/70 hover:text-primary hover:bg-muted/50 cursor-pointer transition-colors"
                                       aria-label={`Show ${sub.name} subcategories`}
                                     >
                                       <ChevronRight className="w-3 h-3 transition-transform duration-200 group-hover/l2:translate-x-0.5 group-hover/l2:text-primary" />
@@ -412,6 +418,8 @@ export function Header({
               {isAdminUser && (
                 <Link
                   href="/admin"
+                  target="_blank"
+                  rel="noopener"
                   onClick={() => setMobileOpen(false)}
                   className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 hover:text-primary"
                 >
@@ -426,6 +434,14 @@ export function Header({
               >
                 <Home className="h-4 w-4 text-muted-foreground" />
                 Home
+              </Link>
+              <Link
+                href="/shop"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 hover:text-primary"
+              >
+                <LayoutGrid className="h-4 w-4 text-muted-foreground" />
+                Catalog
               </Link>
               <Accordion type="single" collapsible className="w-full">
                 {categories.map((cat) => {

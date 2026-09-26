@@ -83,6 +83,8 @@ export function ProductRowActions({
         )}
         <Link
           href={`/admin/products/${productId}/edit`}
+          target="_blank"
+          rel="noopener"
           className="text-muted-foreground hover:text-foreground transition-colors"
           aria-label={`Edit ${productName}`}
         >

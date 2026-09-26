@@ -68,7 +68,7 @@ export default async function AdminDiscountsPage() {
         initialRows={rows}
         toolbarActions={
           <Button variant="outline" size="sm" asChild className="gap-2">
-            <Link href="/admin/discounts/new">
+            <Link href="/admin/discounts/new" target="_blank" rel="noopener">
               <Plus className="w-3.5 h-3.5" />
               Add Discount Code
             </Link>

@@ -129,9 +129,9 @@ export function DiscountFormShared({ existingDiscount }: { existingDiscount?: Ex
           : await createDiscountCode(payload);
 
       if (result.error) throw new Error(result.error);
-      toast.success(isEditMode ? "Discount code updated" : "Discount code created");
-      router.push("/admin/discounts");
-      router.refresh();
+      toast.success(
+        `${isEditMode ? "Discount code updated" : "Discount code created"} — you can close this tab now.`
+      );
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";
       toast.error(message);

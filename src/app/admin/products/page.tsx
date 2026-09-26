@@ -103,7 +103,7 @@ export default async function AdminProductsPage() {
         toolbarActions={
           <>
             <Button variant="outline" size="sm" asChild className="gap-2">
-              <Link href="/admin/products/new">
+              <Link href="/admin/products/new" target="_blank" rel="noopener">
                 <Plus className="w-3.5 h-3.5" />
                 Add Product
               </Link>

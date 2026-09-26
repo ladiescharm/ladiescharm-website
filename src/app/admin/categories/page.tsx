@@ -23,7 +23,7 @@ export default async function AdminCategoriesPage() {
         categories={categories || []}
         toolbarActions={
           <Button variant="outline" size="sm" asChild className="gap-2">
-            <Link href="/admin/categories/new">
+            <Link href="/admin/categories/new" target="_blank" rel="noopener">
               <Plus className="w-3.5 h-3.5" />
               Add Category
             </Link>

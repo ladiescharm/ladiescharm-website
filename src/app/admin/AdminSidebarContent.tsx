@@ -1,6 +1,7 @@
 "use client";
 
 import { AdminNavLink } from "./AdminNavLink";
+import Link from "next/link";
 import {
   LayoutDashboard,
   Package,
@@ -54,15 +55,17 @@ const adminNavLinks = [
 ];
 
 /** Logo + nav + footer (theme toggle / sign out). Used by desktop aside AND the mobile drawer. */
-export function AdminSidebarContent({ userEmail }: { userEmail: string }) {
+export function AdminSidebarContent() {
   return (
     <>
       {/* Header */}
       <div className="px-6 h-20 border-b border-border flex items-center justify-between">
         <div>
-          <span className="font-logo text-xl font-semibold text-foreground">
-            Ladies<span className="text-primary"> Charm</span>
-          </span>
+          <Link href="/" className="inline-block">
+            <span className="font-logo text-xl font-semibold text-foreground">
+              Ladies<span className="text-primary"> Charm</span>
+            </span>
+          </Link>
           <p className="text-[10px] text-muted-foreground mt-1.5 uppercase tracking-[0.15em] pl-0.5">Admin</p>
         </div>
       </div>
@@ -85,7 +88,15 @@ export function AdminSidebarContent({ userEmail }: { userEmail: string }) {
 
       {/* Footer */}
       <div className="mt-auto px-4 py-4 border-t border-border bg-background/95">
-        <p className="text-[11px] text-muted-foreground truncate px-2 mb-2">{userEmail}</p>
+        <Link
+          href="/"
+          target="_blank"
+          rel="noopener"
+          className="flex items-center gap-2.5 w-full px-2 py-2 mb-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-muted"
+        >
+          <Store className="w-3.5 h-3.5" />
+          Go to Store
+        </Link>
         <div className="mb-1">
           <ThemeToggle />
         </div>

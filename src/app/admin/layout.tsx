@@ -1,4 +1,5 @@
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { createClient } from "@/utils/supabase/server";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AdminSidebarContent } from "./AdminSidebarContent";
@@ -21,15 +22,15 @@ export default async function AdminLayout({ children }: { children: React.ReactN
       <div className="flex h-dvh overflow-hidden bg-background">
         {/* Desktop sidebar */}
         <aside className="hidden md:flex h-full w-56 shrink-0 flex-col overflow-hidden border-r border-border bg-background">
-          <AdminSidebarContent userEmail={user.email!} />
+          <AdminSidebarContent />
         </aside>
 
         {/* Mobile top bar */}
         <div className="md:hidden fixed inset-x-0 top-0 z-40 flex h-14 items-center gap-2.5 border-b border-border bg-background px-4">
-          <MobileAdminNav userEmail={user.email!} />
-          <span className="font-logo font-semibold text-foreground">
+          <MobileAdminNav />
+          <Link href="/" className="font-logo font-semibold text-foreground transition-opacity hover:opacity-80">
             Ladies<span className="text-primary"> Charm</span>
-          </span>
+          </Link>
           <span className="text-[10px] uppercase tracking-[0.15em] text-muted-foreground">Admin</span>
           <div id="admin-mobile-assistant-slot" className="ml-auto flex items-center" />
         </div>

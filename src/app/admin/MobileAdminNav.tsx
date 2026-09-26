@@ -6,7 +6,7 @@ import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/s
 import { AdminSidebarContent } from "./AdminSidebarContent";
 
 /** Hamburger + slide-in drawer with the admin nav (mobile only). */
-export function MobileAdminNav({ userEmail }: { userEmail: string }) {
+export function MobileAdminNav() {
   const [open, setOpen] = useState(false);
 
   return (
@@ -22,7 +22,7 @@ export function MobileAdminNav({ userEmail }: { userEmail: string }) {
       </SheetTrigger>
       <SheetContent side="left" className="w-64 p-0 gap-0 flex flex-col">
         <SheetTitle className="sr-only">Admin navigation</SheetTitle>
-        <AdminSidebarContent userEmail={userEmail} />
+        <AdminSidebarContent />
       </SheetContent>
     </Sheet>
   );

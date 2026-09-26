@@ -184,7 +184,7 @@ export default async function Home() {
       <BeadedDivider className="py-8 bg-card" count={5} dotSize="sm" />
 
       {/* ───── Banner / CTA ───── */}
-      <section className="py-16 lg:py-24 bg-linear-to-br from-velvet via-rose-petal to-blush dark:from-accent dark:via-primary/40 dark:to-accent relative overflow-hidden">
+      <section className="py-16 lg:py-24 bg-linear-to-br from-velvet dark:from-velvet/50 via-rose-petal dark:via-rose-petal/50 to-blush dark:to-blush/50 relative overflow-hidden">
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-0 left-1/4 w-64 h-64 bg-card rounded-full blur-3xl" />
           <div className="absolute bottom-0 right-1/4 w-48 h-48 bg-card rounded-full blur-3xl" />
