@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
-import { Star, BadgeCheck, CircleCheck } from "lucide-react";
+import { Star, BadgeCheck } from "lucide-react";
 import { WriteReviewButton } from "@/app/profile/orders/WriteReviewButton";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
+import { Checkbox } from "@/components/ui/checkbox";
 import type { ProductReview, ReviewSummary } from "@/lib/data/reviews";
 
 function Stars({ rating, size = "w-4 h-4" }: { rating: number; size?: string }) {
@@ -223,19 +224,30 @@ export function ProductReviews({
               </button>
             ))}
             {reviews.some((r) => r.review_images.length > 0) && (
-              <button
-                type="button"
-                onClick={() => { setWithImages((v) => !v); setPage(0); }}
+              <div
                 className={
-                  "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
+                  "inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
                   (withImages
                     ? "border-primary bg-primary text-white"
                     : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground")
                 }
               >
-                {withImages && <CircleCheck className="w-3.5 h-3.5" />}
-                With Photos
-              </button>
+                <Checkbox
+                  id="reviews-with-photos"
+                  checked={withImages}
+                  onCheckedChange={(checked) => {
+                    setWithImages(checked === true);
+                    setPage(0);
+                  }}
+                  aria-label="Only show reviews with photos"
+                  className="size-3.5 data-checked:border-white data-checked:bg-white data-checked:text-primary"
+                />
+                {/* Label by id, not wrapping the checkbox — nesting a button in a
+                    label toggles twice and reads as broken. */}
+                <label htmlFor="reviews-with-photos" className="cursor-pointer">
+                  With Photos
+                </label>
+              </div>
             )}
           </div>
 
@@ -251,28 +263,28 @@ export function ProductReviews({
             shownReviews.map((review) => (
               <div key={review.id} className="border-b border-border/60 pb-6 last:border-b-0">
                 <div className="flex items-start justify-between gap-3">
-                  <div className="flex items-center gap-2">
+                  <div className="flex min-w-0 flex-1 items-center gap-2">
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary shrink-0">
                       {review.reviewer_name.charAt(0).toUpperCase()}
                     </span>
-                    <div className="flex flex-col">
-                      <span className="text-sm font-semibold text-foreground">{review.reviewer_name}</span>
+                    <div className="flex min-w-0 flex-col">
+                      <span className="flex min-w-0 items-center gap-2">
+                        <span className="truncate text-sm font-semibold text-foreground">{review.reviewer_name}</span>
+                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[10px] font-medium text-success border border-success-border w-fit">
+                          <BadgeCheck className="h-3 w-3" />
+                          Verified Purchase
+                        </span>
+                      </span>
                       <Stars rating={review.rating} size="w-3.5 h-3.5" />
                     </div>
                   </div>
-                  <div className="flex shrink-0 flex-col items-end gap-1">
-                    <span className="text-[11px] text-muted-foreground">
-                      {timeAgo(review.created_at)}
-                    </span>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-success-soft px-2 py-0.5 text-[10px] font-medium text-success border border-success-border w-fit">
-                      <BadgeCheck className="h-3 w-3" />
-                      Verified Purchase
-                    </span>
-                  </div>
+                  <span className="shrink-0 text-[11px] text-muted-foreground">
+                    {timeAgo(review.created_at)}
+                  </span>
                 </div>
 
                 {review.comment && (
-                  <p className="mt-3 text-sm text-foreground/80 leading-relaxed break-words">
+                  <p className="mt-3 text-sm text-foreground/80 leading-relaxed wrap-break-word">
                     {review.comment}
                   </p>
                 )}

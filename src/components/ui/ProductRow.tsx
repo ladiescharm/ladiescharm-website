@@ -3,7 +3,8 @@
 import Link from "next/link";
 import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { useEffect, useRef, useState } from "react";
-import { Check, Minus, Plus, Trash2 } from "lucide-react";
+import { Check, Trash2 } from "lucide-react";
+import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { formatPrice } from "@/lib/utils";
 import { getItemPricing } from "@/lib/item-pricing";
 import type { CartItem } from "@/lib/types";
@@ -131,27 +132,12 @@ export function ProductRow({
 
   const stepper =
     quantity !== undefined && onQuantityChange && (
-      <div className="inline-flex items-center sm:gap-0.5 rounded-full border border-border bg-muted/40 p-0.5 w-fit shrink-0">
-        <button
-          onClick={() => onQuantityChange?.(quantity - 1)}
-          disabled={quantity <= minQuantity}
-          className="w-6 h-6 sm:w-8 sm:h-8 flex items-center justify-center rounded-full text-foreground hover:bg-card transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-          aria-label="Decrease quantity"
-        >
-          <Minus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-        </button>
-        <span className="w-7 sm:w-8 text-center text-sm font-semibold tabular-nums">
-          {quantity}
-        </span>
-        <button
-          onClick={() => onQuantityChange?.(quantity + 1)}
-          disabled={maxQuantity !== undefined && quantity >= maxQuantity}
-          className="w-6 h-6 sm:w-8 sm:h-8 flex items-center justify-center rounded-full text-foreground hover:bg-card transition-colors disabled:opacity-30 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
-          aria-label="Increase quantity"
-        >
-          <Plus className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
-        </button>
-      </div>
+      <QuantityStepper
+        value={quantity}
+        onChange={onQuantityChange}
+        min={minQuantity}
+        max={maxQuantity}
+      />
     );
 
   return (

@@ -14,6 +14,7 @@ import { ProductCard } from "@/components/ui/ProductCard";
 import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
 import { AdminInstagramCardLink } from "@/components/ui/AdminInstagramCardLink";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
+import { QuantityStepper } from "@/components/ui/QuantityStepper";
 import { TagChip } from "@/components/ui/TagChip";
 import { differentiatingLabel } from "@/lib/variant-tags";
 import { Badge } from "@/components/ui/badge";
@@ -42,8 +43,6 @@ import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import {
   ChevronRight,
   ChevronLeft,
-  Minus,
-  Plus,
   ShoppingBag,
   Truck,
   Shield,
@@ -1086,27 +1085,11 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
             {/* Quantity + Add to Cart — desktop only; on small screens this
                 is replaced by the fixed bottom strip below instead. */}
             <div className="hidden lg:flex items-center gap-4 mt-4">
-              <div className="flex items-center border border-border rounded-lg">
-                <button
-                  onClick={() => setQuantity(Math.max(1, effectiveQuantity - 1))}
-                  disabled={effectiveQuantity <= 1}
-                  className="w-10 h-10 flex items-center justify-center hover:bg-muted transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-                  aria-label="Decrease quantity"
-                >
-                  <Minus className="w-4 h-4" />
-                </button>
-                <span className="w-12 text-center text-sm font-medium">
-                  {effectiveQuantity}
-                </span>
-                <button
-                  onClick={() => setQuantity((q) => Math.min(currentStock, q + 1))}
-                  disabled={effectiveQuantity >= currentStock}
-                  className="w-10 h-10 flex items-center justify-center hover:bg-muted transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-                  aria-label="Increase quantity"
-                >
-                  <Plus className="w-4 h-4" />
-                </button>
-              </div>
+              <QuantityStepper
+                value={effectiveQuantity}
+                onChange={setQuantity}
+                max={currentStock}
+              />
 
               <ShimmerButton
                 size="lg"
@@ -1255,27 +1238,12 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
         style={{ paddingBottom: "calc(0.625rem + env(safe-area-inset-bottom))" }}
       >
         <div className="flex items-center gap-3">
-          <div className="flex items-center border border-border rounded-lg shrink-0">
-            <button
-              onClick={() => setQuantity(Math.max(1, effectiveQuantity - 1))}
-              disabled={effectiveQuantity <= 1}
-              className="w-9 h-9 flex items-center justify-center hover:bg-muted transition-colors rounded-l-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-              aria-label="Decrease quantity"
-            >
-              <Minus className="w-3.5 h-3.5" />
-            </button>
-            <span className="w-8 text-center text-sm font-medium">
-              {effectiveQuantity}
-            </span>
-            <button
-              onClick={() => setQuantity((q) => Math.min(currentStock, q + 1))}
-              disabled={effectiveQuantity >= currentStock}
-              className="w-9 h-9 flex items-center justify-center hover:bg-muted transition-colors rounded-r-lg disabled:opacity-40 disabled:cursor-not-allowed disabled:hover:bg-transparent"
-              aria-label="Increase quantity"
-            >
-              <Plus className="w-3.5 h-3.5" />
-            </button>
-          </div>
+          <QuantityStepper
+            value={effectiveQuantity}
+            onChange={setQuantity}
+            max={currentStock}
+            size="md"
+          />
 
           <ShimmerButton
             size="lg"

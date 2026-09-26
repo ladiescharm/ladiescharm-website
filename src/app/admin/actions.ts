@@ -76,6 +76,32 @@ export async function isAdminUser(email: string | null | undefined): Promise<boo
 
 // ── Dashboard Data ────────────────────────────────────────────────────────────
 
+/** One order row shaped for the money math below. Nested embeds arrive as a
+ *  bare object at runtime (many-to-one) even though the generated types say
+ *  array — normalise with `one()`. `product_variants.cost` wins over
+ *  `products.cost`, same precedence the orders page uses. */
+type DashboardOrder = {
+  id: number;
+  total: number | null;
+  status: string;
+  created_at: string;
+  order_items?: {
+    quantity: number | null;
+    unit_price: number | null;
+    total_price: number | null;
+    product_variants: { cost: number | null } | { cost: number | null }[] | null;
+    products:
+      | { id: number; name: string; slug: string; cost: number | null }
+      | { id: number; name: string; slug: string; cost: number | null }[]
+      | null;
+  }[] | null;
+};
+
+const one = <T>(embed: T | T[] | null | undefined): T | null =>
+  (Array.isArray(embed) ? embed[0] : embed) ?? null;
+
+const DASHBOARD_DAYS = 30;
+
 export async function getDashboardData() {
   await requireAdmin();
   const admin = createAdminClient();
@@ -92,13 +118,15 @@ export async function getDashboardData() {
     { data: allOrders },
     { data: recentOrders },
     { data: ordersByStatus },
+    { count: totalCustomers },
+    { count: newCustomersThisMonth },
   ] = await Promise.all([
     admin.from("products").select("id", { count: "exact", head: true }),
     admin.from("categories").select("id", { count: "exact", head: true }),
     admin.from("product_variants").select("id", { count: "exact", head: true }),
-    admin.from("product_variants").select("stock"),
+    admin.from("product_variants").select("stock, products(id, name, slug)"),
     admin.from("orders")
-      .select("total, status, created_at, order_items(quantity, product_variants(cost), products(cost))")
+      .select("id, total, status, created_at, order_items(quantity, unit_price, total_price, product_variants(cost), products(id, name, slug, cost))")
       .neq("status", "pending"),
     admin.from("orders")
       .select("id, order_number, shipping_name, total, status, payment_method, payment_status, created_at, tracking_number, postex_status")
@@ -106,26 +134,27 @@ export async function getDashboardData() {
       .order("created_at", { ascending: false })
       .limit(8),
     admin.from("orders").select("status").neq("status", "pending"),
+    admin.from("profiles").select("id", { count: "exact", head: true }),
+    admin.from("profiles")
+      .select("id", { count: "exact", head: true })
+      .gte("created_at", startOfThisMonth),
   ]);
 
-  // Net revenue: delivered order total minus product cost (COGS). Cost source
-  // matches per-order profit in OrdersAdminClient (variant cost wins over product).
-  const netRevenue = (o: { total: number; order_items?: unknown }): number => {
-    const items = (o.order_items ?? []) as {
-      quantity: number | null;
-      product_variants: { cost: number | null } | null;
-      products: { cost: number | null } | null;
-    }[];
-    return (
-      o.total -
-      items.reduce(
-        (sum, i) => sum + (i.product_variants?.cost ?? i.products?.cost ?? 0) * (i.quantity || 0),
-        0
-      )
-    );
-  };
-  const delivered = (allOrders ?? []).filter((o) => o.status === "delivered");
-  const totalRevenue = delivered.reduce((sum, o) => sum + netRevenue(o), 0);
+  const orders = (allOrders ?? []) as DashboardOrder[];
+  const itemCost = (i: NonNullable<DashboardOrder["order_items"]>[number]) =>
+    (one(i.product_variants)?.cost ?? one(i.products)?.cost ?? 0) * (i.quantity || 0);
+  /** Order total minus the cost of the goods it contains. */
+  const netRevenue = (o: DashboardOrder): number =>
+    (o.total ?? 0) - (o.order_items ?? []).reduce((sum, i) => sum + itemCost(i), 0);
+
+  const delivered = orders.filter((o) => o.status === "delivered");
+  const grossRevenue = delivered.reduce((sum, o) => sum + (o.total ?? 0), 0);
+  const cogs = delivered.reduce(
+    (sum, o) => sum + (o.order_items ?? []).reduce((s, i) => s + itemCost(i), 0),
+    0
+  );
+  const grossProfit = grossRevenue - cogs;
+  const netRevenueTotal = delivered.reduce((sum, o) => sum + netRevenue(o), 0);
   const thisMonthRevenue = delivered
     .filter((o) => o.created_at >= startOfThisMonth)
     .reduce((sum, o) => sum + netRevenue(o), 0);
@@ -135,6 +164,66 @@ export async function getDashboardData() {
   const revenueGrowth = lastMonthRevenue > 0
     ? ((thisMonthRevenue - lastMonthRevenue) / lastMonthRevenue) * 100
     : null;
+
+  const unitsSold = delivered.reduce(
+    (sum, o) => sum + (o.order_items ?? []).reduce((s, i) => s + (i.quantity || 0), 0),
+    0
+  );
+
+  /** Revenue per product across delivered orders, ranked. */
+  const byProduct = new Map<number, { name: string; slug: string; revenue: number; units: number }>();
+  for (const order of delivered) {
+    for (const item of order.order_items ?? []) {
+      const product = one(item.products);
+      if (!product) continue;
+      const row = byProduct.get(product.id) ?? {
+        name: product.name,
+        slug: product.slug,
+        revenue: 0,
+        units: 0,
+      };
+      row.revenue += item.total_price ?? (item.unit_price ?? 0) * (item.quantity || 0);
+      row.units += item.quantity || 0;
+      byProduct.set(product.id, row);
+    }
+  }
+  const topProducts = [...byProduct.values()].sort((a, b) => b.revenue - a.revenue).slice(0, 5);
+
+  /** Daily revenue/profit/orders across the window, oldest first, zero-filled
+   *  so the chart has no gaps for quiet days. */
+  const dayMap = new Map<string, { revenue: number; profit: number; orders: number }>();
+  for (let i = 0; i < DASHBOARD_DAYS; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - (DASHBOARD_DAYS - 1 - i));
+    dayMap.set(d.toISOString().slice(0, 10), { revenue: 0, profit: 0, orders: 0 });
+  }
+  for (const order of delivered) {
+    const bucket = dayMap.get(order.created_at.slice(0, 10));
+    if (!bucket) continue;
+    bucket.revenue += order.total ?? 0;
+    bucket.profit += netRevenue(order);
+    bucket.orders += 1;
+  }
+  const dailySeries = [...dayMap.entries()].map(([date, v]) => ({ date, ...v }));
+
+  /** Products with a variant at or below the restock threshold, worst first.
+   *  One row per product — its lowest-stocked variant. */
+  const lowestPerProduct = new Map<number, { name: string; slug: string; stock: number }>();
+  for (const row of stockRows ?? []) {
+    const product = one(
+      (row as { products?: { id: number; name: string; slug: string } | { id: number; name: string; slug: string }[] | null })
+        .products
+    );
+    if (!product) continue;
+    const stock = row.stock ?? 0;
+    const prev = lowestPerProduct.get(product.id);
+    if (!prev || stock < prev.stock) {
+      lowestPerProduct.set(product.id, { name: product.name, slug: product.slug, stock });
+    }
+  }
+  const lowStock = [...lowestPerProduct.values()]
+    .filter((r) => r.stock <= 5)
+    .sort((a, b) => a.stock - b.stock)
+    .slice(0, 8);
 
   const confirmedOrders = (ordersByStatus ?? []).filter(o => o.status === "confirmed").length;
   const processingOrders = (ordersByStatus ?? []).filter(o => o.status === "processing").length;
@@ -148,11 +237,22 @@ export async function getDashboardData() {
     totalCategories: totalCategories ?? 0,
     totalVarients: totalVarients ?? 0,
     totalStock,
-    totalOrders: (allOrders ?? []).length,
-    totalRevenue,
+    totalOrders: orders.length,
+    totalRevenue: netRevenueTotal,
     thisMonthRevenue,
     lastMonthRevenue,
     revenueGrowth,
+    grossRevenue,
+    cogs,
+    grossProfit,
+    grossMargin: grossRevenue > 0 ? (grossProfit / grossRevenue) * 100 : null,
+    avgOrderValue: delivered.length > 0 ? grossRevenue / delivered.length : 0,
+    unitsSold,
+    topProducts,
+    dailySeries,
+    lowStock,
+    totalCustomers: totalCustomers ?? 0,
+    newCustomersThisMonth: newCustomersThisMonth ?? 0,
     confirmedOrders,
     processingOrders,
     shippedOrders,

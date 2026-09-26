@@ -92,14 +92,12 @@ export function AdminSidebarContent() {
           href="/"
           target="_blank"
           rel="noopener"
-          className="flex items-center gap-2.5 w-full px-2 py-2 mb-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-muted"
+          className="flex items-center gap-2.5 w-full px-2 py-2 text-sm text-muted-foreground hover:text-foreground transition-colors rounded-md hover:bg-muted"
         >
           <Store className="w-3.5 h-3.5" />
           Go to Store
         </Link>
-        <div className="mb-1">
-          <ThemeToggle />
-        </div>
+        <ThemeToggle />
         <LogoutButton className="flex items-center gap-2.5 w-full px-2 py-2 text-sm text-muted-foreground hover:text-destructive transition-colors rounded-md hover:bg-destructive/5">
           <LogOut className="w-3.5 h-3.5" />
           Sign out

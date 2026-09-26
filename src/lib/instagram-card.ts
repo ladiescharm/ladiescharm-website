@@ -141,16 +141,100 @@ export async function renderInstagramCardPng(
   };
 }
 
-/** Instagram caption for a product: title, short description, up to 5
- * tags as hashtags, shop link. */
-export function buildInstagramCaption(product: InstagramCardProduct): string {
-  const description = cleanText(product.product_description).slice(0, 160);
+/** Trims to `max` characters on a word boundary, adding an ellipsis when cut. */
+function trimWords(text: string, max: number): string {
+  const trimmed = text.trim();
+  if (trimmed.length <= max) return trimmed;
+  const cut = trimmed.slice(0, max);
+  const lastSpace = cut.lastIndexOf(" ");
+  // Only honour the word boundary if it doesn't gut the teaser.
+  return `${(lastSpace > max * 0.6 ? cut.slice(0, lastSpace) : cut).trimEnd()}…`;
+}
+
+export interface InstagramCopy {
+  /** Rewritten post body — no title, no hashtags, no links. */
+  body: string;
+  /** Hashtags without the leading `#`. */
+  hashtags: string[];
+}
+
+const INSTAGRAM_COPY_SCHEMA = {
+  type: "object",
+  properties: {
+    body: {
+      type: "string",
+      description:
+        "The rewritten post body: 1 short hook line, then 1-2 short sentences about the piece. No hashtags, no links, no title.",
+    },
+    hashtags: {
+      type: "array",
+      items: { type: "string" },
+      description:
+        "5-10 Instagram hashtags WITHOUT the # sign. Mix broad and specific. No spaces, no punctuation, no brand names other than ladiescharm.",
+    },
+  },
+  required: ["body", "hashtags"],
+} as const;
+
+/** One Gemini call returns both the rewritten caption body and the hashtag
+ * set. Returns null on any failure so the caller falls back to the trimmed
+ * description — the dialog must never block on the API. */
+export async function aiInstagramCopy(
+  product: InstagramCardProduct
+): Promise<InstagramCopy | null> {
+  const { generateGeminiJson } = await import("@/lib/ai/gemini");
+  const description = cleanText(product.product_description);
+  if (!description) return null;
+
+  const result = await generateGeminiJson({
+    systemPrompt: `You write Instagram captions for a small Pakistani jewelry brand (Ladies Charm) selling handcrafted beaded jewelry, bracelets and accessories.
+
+Rules for "body":
+- Rewrite the seller's product description into a punchy post body: one hook line, then 1-2 short sentences.
+- Max 400 characters total. Short lines. No markdown, no emoji spam (at most one).
+- Plain, warm, feminine, premium-but-casual English (the brand voice). Never invent materials, dimensions, or benefits that are not in the description.
+- Never mention price, currency, discounts, shipping, or "DM us" — even though a price is given to you for context.
+
+Rules for "hashtags":
+- 5-10 tags, no "#", no spaces, CamelCase or lowercase. Mix broad (e.g. jewelry, handmadejewelry) with specific (beadedbracelet, pearlbracelet).
+- Skip anything the description doesn't support.`,
+    userPrompt: `Product name: ${product.name}\nPrice: ${product.price ?? "n/a"}\nSeller's tags: ${(product.tags ?? []).join(", ") || "none"}\n\nRaw description:\n${description}`,
+    responseSchema: INSTAGRAM_COPY_SCHEMA,
+    temperature: 0.7,
+  });
+
+  if (!result.ok) {
+    console.error("Instagram copy generation failed:", result.error);
+    return null;
+  }
+  const data = result.data as { body?: unknown; hashtags?: unknown };
+  const body = typeof data.body === "string" ? data.body.trim() : "";
+  const hashtags = Array.isArray(data.hashtags)
+    ? data.hashtags
+        .filter((t): t is string => typeof t === "string")
+        .map((t) => t.replace(/[#\s]+/g, "").trim())
+        .filter(Boolean)
+        .slice(0, 10)
+    : [];
+  if (!body) return null;
+  return { body, hashtags };
+}
+
+/** Instagram caption for a product: title, the post body (AI-rewritten when
+ * available, otherwise a trimmed teaser), hashtags, shop link. The teaser is
+ * deliberately short — Instagram captions read as spam when the whole product
+ * description rides along. */
+export function buildInstagramCaption(
+  product: InstagramCardProduct,
+  copy?: InstagramCopy | null
+): string {
+  const description = copy?.body || trimWords(cleanText(product.product_description), 110);
   const parts: (string | null)[] = [product.name.trim()];
   if (description) parts.push("", description);
-  const tags = (product.tags ?? [])
+  const tags = (copy?.hashtags?.length ? copy.hashtags : product.tags ?? [])
     .filter(Boolean)
-    .slice(0, 5)
-    .map((t) => `#${t.replace(/\s+/g, "")}`);
+    .slice(0, 10)
+    .map((t) => `#${t.replace(/^#+|\s+/g, "")}`);
   if (tags.length) parts.push("", tags.join(" "));
   parts.push("", `Shop online: ${SITE_URL}/product/${product.slug}`, "Ladies Charm · @ladies_charm__");
   return parts.filter((p): p is string => Boolean(p)).join("\n");

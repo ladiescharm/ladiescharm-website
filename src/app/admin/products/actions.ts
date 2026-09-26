@@ -910,7 +910,7 @@ export async function getInstagramPostDraft(
     .single();
   if (error || !product) return { error: "Product not found" };
 
-  const { buildInstagramCaption } = await import("@/lib/instagram-card");
+  const { aiInstagramCopy, buildInstagramCaption } = await import("@/lib/instagram-card");
 
   const images: { url: string; label: string }[] = [];
   const seen = new Set<string>();
@@ -972,16 +972,20 @@ export async function getInstagramPostDraft(
     }
   }
 
+  const cardProduct = {
+    id: product.id,
+    name: product.name,
+    slug: product.slug,
+    price: product.price,
+    product_description: product.product_description,
+    tags: product.tags ?? [],
+  };
+
   return {
     images,
-    caption: buildInstagramCaption({
-      id: product.id,
-      name: product.name,
-      slug: product.slug,
-      price: product.price,
-      product_description: product.product_description,
-      tags: product.tags ?? [],
-    }),
+    // One Gemini call rewrites the description into a post body and picks the
+    // hashtags; falls back to a trimmed teaser when the API is unavailable.
+    caption: buildInstagramCaption(cardProduct, await aiInstagramCopy(cardProduct)),
   };
 }
 
