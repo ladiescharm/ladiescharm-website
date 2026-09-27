@@ -4,9 +4,9 @@ import React, { useState, useMemo, useRef, useEffect } from "react";
 import Link from "next/link";
 import type { ManualOrderRow } from "@/lib/types";
 import { AdminPageHeader } from "@/components/admin/page-header";
+import { Field, SectionHeading } from "@/components/ui/admin-form";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -16,6 +16,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Combobox,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+  ComboboxEmpty,
+} from "@/components/ui/combobox";
 import {
   createManualOrder,
   getManualOrderEmailPref,
@@ -30,6 +38,7 @@ import {
   PROVINCES,
   type ShippingConfig,
 } from "@/lib/shipping";
+import { formatPrice, toTitleCase } from "@/lib/utils";
 import { toast } from "sonner";
 import {
   Search,
@@ -57,10 +66,6 @@ function createEmptyRow(): ManualOrderRow {
   };
 }
 
-function formatRs(amount: number) {
-  return "Rs. " + Math.round(amount).toLocaleString("en-PK");
-}
-
 const num = (v: string) => (Number.isFinite(Number(v)) ? Number(v) : 0);
 
 // Orders are always COD / pending / confirmed — see the merge spec. There is no
@@ -69,12 +74,47 @@ const PAYMENT_METHOD = "cod";
 const PAYMENT_STATUS = "pending";
 const ORDER_STATUS = "confirmed";
 
-function SectionHeading({ icon, children }: { icon: React.ReactNode; children: React.ReactNode }) {
+/**
+ * Searchable string picker — the same Combobox pattern AddressFormFields uses
+ * for city/province at checkout, so this form's fields behave identically.
+ */
+function SearchSelect({
+  id,
+  items,
+  value,
+  onChange,
+  placeholder,
+  disabled,
+  emptyText,
+}: {
+  id?: string;
+  items: readonly string[];
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  disabled?: boolean;
+  emptyText?: string;
+}) {
   return (
-    <h2 className="text-sm font-semibold text-foreground flex items-center gap-2 border-b border-border/60 pb-3">
-      {icon}
-      {children}
-    </h2>
+    <Combobox
+      items={[...items]}
+      value={value || null}
+      onValueChange={(v) => onChange(v === null ? "" : String(v))}
+      itemToStringLabel={(v) => toTitleCase(String(v))}
+      itemToStringValue={(v) => String(v)}
+    >
+      <ComboboxInput id={id} placeholder={placeholder} disabled={disabled} className="h-10 w-full" />
+      <ComboboxContent align="start">
+        <ComboboxEmpty>{emptyText ?? "No matching option"}</ComboboxEmpty>
+        <ComboboxList>
+          {(item) => (
+            <ComboboxItem key={item} value={item}>
+              {toTitleCase(item)}
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   );
 }
 
@@ -105,6 +145,22 @@ export function ManualOrderClient({
   const [address, setAddress] = useState("");
   const [city, setCity] = useState("Lahore");
   const [state, setState] = useState("Punjab");
+
+  // Real delivery cities, fetched the same way the checkout/profile address
+  // form does — keeps the typed city matching a PostEx-recognized rate bucket.
+  const [cities, setCities] = useState<string[]>([]);
+  const [citiesLoading, setCitiesLoading] = useState(true);
+  useEffect(() => {
+    fetch("/api/shipping/cities")
+      .then((res) => res.json())
+      .then((data) => {
+        if (data.cities && Array.isArray(data.cities) && data.cities.length > 0) {
+          setCities(data.cities);
+        }
+      })
+      .catch(console.error)
+      .finally(() => setCitiesLoading(false));
+  }, []);
 
   // Items grid
   const [items, setItems] = useState<ManualOrderRow[]>([createEmptyRow()]);
@@ -423,15 +479,13 @@ export function ManualOrderClient({
         }
       />
 
-      <div className="space-y-8 px-6 py-8 md:px-8">
-        {/* Customer & delivery */}
-        <section className="space-y-4">
-          <SectionHeading icon={<User className="h-4 w-4 text-primary" />}>Customer Details</SectionHeading>
-
-          <div className="grid gap-4 md:grid-cols-2">
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="mo-email">Email (for account lookup)</Label>
-              <div className="flex gap-2">
+      <div className="space-y-12 px-6 py-8 md:px-8">
+        {/* ── Customer Details ─────────────────────────────────────────────── */}
+        <div>
+          <SectionHeading title="Customer Details" icon={User} />
+          <div className="space-y-0">
+            <Field label="Email" hint="Look up a returning customer to fill in their saved details" stacked>
+              <div className="flex max-w-md gap-2">
                 <Input
                   id="mo-email"
                   type="email"
@@ -447,7 +501,7 @@ export function ManualOrderClient({
               </div>
               {lookupMessage && (
                 <p
-                  className={`flex items-center gap-1.5 text-xs ${
+                  className={`mt-2 flex items-center gap-1.5 text-xs ${
                     lookupMessage.type === "error"
                       ? "text-destructive"
                       : lookupMessage.type === "success"
@@ -463,312 +517,319 @@ export function ManualOrderClient({
                   {lookupMessage.text}
                 </p>
               )}
-            </div>
+            </Field>
 
-            <div className="space-y-2">
-              <Label htmlFor="mo-name">Name *</Label>
+            <Field label="Name *">
               <Input
                 id="mo-name"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="e.g. Ayesha Khan"
+                className="max-w-md"
               />
-            </div>
+            </Field>
 
-            <div className="space-y-2">
-              <Label htmlFor="mo-phone">Phone *</Label>
+            <Field label="Phone *">
               <Input
                 id="mo-phone"
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
                 placeholder="0300 1234567"
+                className="max-w-md"
               />
-            </div>
+            </Field>
 
-            <div className="space-y-2 md:col-span-2">
-              <Label htmlFor="mo-address">Address *</Label>
+            <Field label="Address *">
               <Input
                 id="mo-address"
                 value={address}
                 onChange={(e) => setAddress(e.target.value)}
                 placeholder="Stall # 12, Expo Center / Address"
+                className="max-w-md"
               />
-            </div>
+            </Field>
 
-            <div className="space-y-2">
-              <Label htmlFor="mo-city">City</Label>
-              <div className="flex items-center gap-2">
+            <Field label="City" hint="Drives the PostEx shipping calculation below">
+              <div className="flex max-w-md items-center gap-2">
                 <MapPin className="h-4 w-4 shrink-0 text-muted-foreground" />
-                <Input
+                <SearchSelect
                   id="mo-city"
+                  items={cities}
                   value={city}
-                  onChange={(e) => setCity(e.target.value)}
-                  placeholder="Lahore"
+                  onChange={setCity}
+                  placeholder={citiesLoading ? "Loading delivery cities…" : "Select a city"}
+                  disabled={citiesLoading}
+                  emptyText="No matching city"
                 />
               </div>
-            </div>
+            </Field>
 
-            <div className="space-y-2">
-              <Label htmlFor="mo-state">Province</Label>
-              <Select value={state} onValueChange={setState}>
-                <SelectTrigger id="mo-state">
-                  <SelectValue placeholder="Select province" />
-                </SelectTrigger>
-                <SelectContent>
-                  {PROVINCES.map((p) => (
-                    <SelectItem key={p} value={p}>
-                      {p}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
+            <Field label="Province">
+              <div className="max-w-md">
+                <SearchSelect
+                  id="mo-state"
+                  items={PROVINCES}
+                  value={state}
+                  onChange={setState}
+                  placeholder="Select a province"
+                />
+              </div>
+            </Field>
           </div>
-        </section>
+        </div>
 
-        {/* Items */}
-        <section className="space-y-4">
-          <div className="flex items-center justify-between border-b border-border/60 pb-3">
-            <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
-              <Tag className="h-4 w-4 text-primary" /> Order Items *
-            </h2>
-            <Button type="button" variant="outline" size="sm" onClick={addRow}>
-              <Plus className="mr-2 h-4 w-4" /> Add item
-            </Button>
-          </div>
-
-          <div className="space-y-2">
-            {items.map((item, index) => (
-              <div
-                key={item.id}
-                className="grid grid-cols-12 items-center gap-2 rounded-md border border-border/60 p-2"
+        {/* ── Order Items ──────────────────────────────────────────────────── */}
+        <div>
+          <SectionHeading
+            title="Order Items *"
+            icon={Tag}
+            action={
+              <button
+                type="button"
+                onClick={addRow}
+                className="flex items-center gap-1.5 text-sm text-primary hover:text-primary/80 transition-colors"
               >
-                <Input
-                  ref={(el) => {
-                    inputRefs.current[index] = inputRefs.current[index] || [];
-                    inputRefs.current[index][0] = el;
-                  }}
-                  value={item.name}
-                  onChange={(e) => updateRow(index, "name", e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(e, index, 0)}
-                  placeholder="Item description"
-                  aria-label={`Item ${index + 1} description`}
-                  className="col-span-3"
-                />
-                <Input
-                  ref={(el) => {
-                    inputRefs.current[index] = inputRefs.current[index] || [];
-                    inputRefs.current[index][1] = el;
-                  }}
-                  value={item.price}
-                  onChange={(e) => updateRow(index, "price", e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(e, index, 1)}
-                  type="number"
-                  min="0"
-                  step="any"
-                  placeholder="Price"
-                  aria-label={`Item ${index + 1} price`}
-                  className="col-span-2"
-                />
-                <Input
-                  ref={(el) => {
-                    inputRefs.current[index] = inputRefs.current[index] || [];
-                    inputRefs.current[index][2] = el;
-                  }}
-                  value={item.quantity}
-                  onChange={(e) => updateRow(index, "quantity", e.target.value)}
-                  onKeyDown={(e) => handleKeyDown(e, index, 2)}
-                  type="number"
-                  min="1"
-                  placeholder="Qty"
-                  aria-label={`Item ${index + 1} quantity`}
-                  className="col-span-1"
-                />
-                <Input
-                  value={item.customText ?? ""}
-                  onChange={(e) => updateRow(index, "customText", e.target.value)}
-                  placeholder="Customization (optional)"
-                  aria-label={`Item ${index + 1} customization`}
-                  className="col-span-5"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  onClick={() => removeRow(index)}
-                  aria-label={`Remove item ${index + 1}`}
-                  className="col-span-1"
-                >
-                  <Trash2 className="h-4 w-4 text-destructive" />
-                </Button>
+                <Plus className="w-3.5 h-3.5" /> Add item
+              </button>
+            }
+          />
+          <div className="space-y-0">
+            <Field
+              label="Item Rows"
+              hint="Press Enter to move across, or Arrow Up / Down to move between rows. A new row appears automatically."
+              stacked
+            >
+              <div className="space-y-2">
+                {items.map((item, index) => (
+                  <div
+                    key={item.id}
+                    className="grid grid-cols-12 items-center gap-2 rounded-md border border-border/60 p-2"
+                  >
+                    <Input
+                      ref={(el) => {
+                        inputRefs.current[index] = inputRefs.current[index] || [];
+                        inputRefs.current[index][0] = el;
+                      }}
+                      value={item.name}
+                      onChange={(e) => updateRow(index, "name", e.target.value)}
+                      onKeyDown={(e) => handleKeyDown(e, index, 0)}
+                      placeholder="Item description"
+                      aria-label={`Item ${index + 1} description`}
+                      className="col-span-3"
+                    />
+                    <Input
+                      ref={(el) => {
+                        inputRefs.current[index] = inputRefs.current[index] || [];
+                        inputRefs.current[index][1] = el;
+                      }}
+                      value={item.price}
+                      onChange={(e) => updateRow(index, "price", e.target.value)}
+                      onKeyDown={(e) => handleKeyDown(e, index, 1)}
+                      type="number"
+                      min="0"
+                      step="any"
+                      placeholder="Price"
+                      aria-label={`Item ${index + 1} price`}
+                      className="col-span-2"
+                    />
+                    <Input
+                      ref={(el) => {
+                        inputRefs.current[index] = inputRefs.current[index] || [];
+                        inputRefs.current[index][2] = el;
+                      }}
+                      value={item.quantity}
+                      onChange={(e) => updateRow(index, "quantity", e.target.value)}
+                      onKeyDown={(e) => handleKeyDown(e, index, 2)}
+                      type="number"
+                      min="1"
+                      placeholder="Qty"
+                      aria-label={`Item ${index + 1} quantity`}
+                      className="col-span-1"
+                    />
+                    <Input
+                      value={item.customText ?? ""}
+                      onChange={(e) => updateRow(index, "customText", e.target.value)}
+                      placeholder="Customization (optional)"
+                      aria-label={`Item ${index + 1} customization`}
+                      className="col-span-5"
+                    />
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeRow(index)}
+                      aria-label={`Remove item ${index + 1}`}
+                      className="col-span-1"
+                    >
+                      <Trash2 className="h-4 w-4 text-destructive" />
+                    </Button>
+                  </div>
+                ))}
               </div>
-            ))}
+            </Field>
           </div>
+        </div>
 
-          <p className="text-xs text-muted-foreground">
-            Press Enter to move across, or Arrow Up / Down to move between rows. A new row appears
-            automatically.
-          </p>
-        </section>
-
-        {/* Summary */}
-        <section className="space-y-4">
-          <SectionHeading icon={<Receipt className="h-4 w-4 text-primary" />}>Order Summary</SectionHeading>
-
-          <div className="flex justify-end">
-            <div className="w-full max-w-sm space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span className="text-muted-foreground">Subtotal</span>
-                <span className="tabular-nums">{formatRs(subtotal)}</span>
-              </div>
-
-              <div className="flex items-center justify-between gap-2">
-                <Label className="text-muted-foreground">Discount (%):</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  max="100"
-                  value={discountPercent}
-                  onChange={(e) => setDiscountPercent(e.target.value)}
-                  aria-label="Discount percent"
-                  className="h-8 w-20 text-right text-xs tabular-nums"
-                />
-              </div>
-              {discountAmount > 0 && (
-                <div className="flex justify-between text-emerald-600">
-                  <span>Discount</span>
-                  <span className="tabular-nums">-{formatRs(discountAmount)}</span>
-                </div>
-              )}
-
-              <div className="flex flex-wrap items-center justify-end gap-3">
-                <div className="flex items-center gap-2">
-                  <Label className="whitespace-nowrap text-xs text-muted-foreground">
-                    Parcel Weight:
-                  </Label>
-                  <Input
-                    type="number"
-                    step="any"
-                    min="0"
-                    value={parcelWeight}
-                    onChange={(e) => setParcelWeight(e.target.value)}
-                    aria-label="Parcel weight"
-                    className="h-8 w-20 text-right text-xs font-semibold tabular-nums"
-                  />
-                  <Select value={parcelUnit} onValueChange={(v) => setParcelUnit(v as "g" | "kg")}>
-                    <SelectTrigger className="h-8 w-20 shrink-0 text-xs" aria-label="Parcel weight unit">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="g">grams</SelectItem>
-                      <SelectItem value="kg">kg</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <Label className="whitespace-nowrap text-xs text-muted-foreground">
-                    Shipping Fee (Rs.):
-                  </Label>
-                  <Input
-                    type="number"
-                    value={manualShippingOverride ?? String(calculatedShippingCost)}
-                    onChange={(e) => setManualShippingOverride(e.target.value)}
-                    aria-label="Shipping fee"
-                    className="h-8 w-24 text-right text-xs font-semibold tabular-nums"
-                  />
-                </div>
-              </div>
-
-              <p className="text-right text-xs text-muted-foreground">
-                <Package className="mr-1 inline h-3 w-3" />
-                Billable weight: {billableWeightKg} kg
-                {manualShippingOverride !== null && " · manual fee applied"}
-              </p>
-
-              <div className="flex justify-between border-t border-border/60 pt-2 text-base font-semibold">
-                <span>Total</span>
-                <span className="tabular-nums">{formatRs(finalTotal)}</span>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        {/* Extras */}
-        <section className="space-y-4">
-          <SectionHeading icon={<Gift className="h-4 w-4 text-primary" />}>Extras</SectionHeading>
-
-          <div className="space-y-2">
-            <label className="flex items-center gap-2 text-sm">
-              <Checkbox
-                checked={includeGiftItem}
-                onCheckedChange={(v) => setIncludeGiftItem(v === true)}
-              />
-              Include a free gift item with this order
-            </label>
-            {includeGiftItem && (
+        {/* ── Order Summary ────────────────────────────────────────────────── */}
+        <div>
+          <SectionHeading title="Order Summary" icon={Receipt} />
+          <div className="space-y-0">
+            <Field label="Discount %" hint="Applied to the items subtotal">
               <Input
-                value={giftItemName}
-                onChange={(e) => setGiftItemName(e.target.value)}
-                placeholder="e.g. Free Beaded Bracelet"
-                aria-label="Gift item name"
-                className="max-w-sm"
+                type="number"
+                min="0"
+                max="100"
+                value={discountPercent}
+                onChange={(e) => setDiscountPercent(e.target.value)}
+                aria-label="Discount percent"
+                className="h-9 w-24 tabular-nums"
               />
-            )}
-            {includeGiftItem && giftItemName.trim() !== "" && (
-              <p className="text-xs text-muted-foreground">
-                Added to the order at Rs. 0 and noted as a gift on the receipt.
-              </p>
-            )}
+            </Field>
+
+            <Field label="Parcel Weight" hint="Used to price PostEx shipping only — never saved on the order">
+              <div className="flex items-center gap-2">
+                <Input
+                  type="number"
+                  step="any"
+                  min="0"
+                  value={parcelWeight}
+                  onChange={(e) => setParcelWeight(e.target.value)}
+                  aria-label="Parcel weight"
+                  className="h-9 w-24 tabular-nums"
+                />
+                <Select value={parcelUnit} onValueChange={(v) => setParcelUnit(v as "g" | "kg")}>
+                  <SelectTrigger className="h-9 w-24 shrink-0 text-xs" aria-label="Parcel weight unit">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="g">grams</SelectItem>
+                    <SelectItem value="kg">kg</SelectItem>
+                  </SelectContent>
+                </Select>
+                <span className="text-xs text-muted-foreground">
+                  <Package className="mr-1 inline h-3 w-3" />
+                  {billableWeightKg} kg billable
+                </span>
+              </div>
+            </Field>
+
+            <Field
+              label="Shipping Fee"
+              hint={`Calculated from PostEx settings: ${formatPrice(calculatedShippingCost)}. Override if needed.`}
+            >
+              <Input
+                type="number"
+                value={manualShippingOverride ?? String(calculatedShippingCost)}
+                onChange={(e) => setManualShippingOverride(e.target.value)}
+                aria-label="Shipping fee"
+                className="h-9 w-32 tabular-nums"
+              />
+              {manualShippingOverride !== null && (
+                <p className="mt-1 text-xs text-muted-foreground">Manual fee applied</p>
+              )}
+            </Field>
+
+            <Field label="Totals" stacked>
+              <div className="ml-auto w-full max-w-sm space-y-2 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Subtotal</span>
+                  <span className="tabular-nums">{formatPrice(subtotal)}</span>
+                </div>
+                {discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-600">
+                    <span>Discount</span>
+                    <span className="tabular-nums">-{formatPrice(discountAmount)}</span>
+                  </div>
+                )}
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Shipping</span>
+                  <span className="tabular-nums">{formatPrice(finalShippingCost)}</span>
+                </div>
+                <div className="flex justify-between border-t border-border/60 pt-2 text-base font-semibold">
+                  <span>Total</span>
+                  <span className="tabular-nums">{formatPrice(finalTotal)}</span>
+                </div>
+              </div>
+            </Field>
           </div>
+        </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="mo-notes">Order Notes</Label>
-            <Textarea
-              id="mo-notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Any special instructions for delivery..."
-              rows={2}
-            />
+        {/* ── Extras ────────────────────────────────────────────────────────── */}
+        <div>
+          <SectionHeading title="Extras" icon={Gift} />
+          <div className="space-y-0">
+            <Field
+              label="Free Gift"
+              hint="Added to the order at Rs. 0 and noted as a gift on the receipt"
+              stacked
+            >
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={includeGiftItem}
+                  onCheckedChange={(v) => setIncludeGiftItem(v === true)}
+                />
+                Include a free gift item with this order
+              </label>
+              {includeGiftItem && (
+                <Input
+                  value={giftItemName}
+                  onChange={(e) => setGiftItemName(e.target.value)}
+                  placeholder="e.g. Free Beaded Bracelet"
+                  aria-label="Gift item name"
+                  className="mt-2 max-w-sm"
+                />
+              )}
+            </Field>
+
+            <Field label="Order Notes" hint="Shown to the courier and on the receipt">
+              <Textarea
+                id="mo-notes"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Any special instructions for delivery..."
+                rows={2}
+                className="max-w-md"
+              />
+            </Field>
+
+            <Field label="Internal Notes" hint="Not shown to the customer">
+              <Textarea
+                id="mo-admin-notes"
+                value={adminNotes}
+                onChange={(e) => setAdminNotes(e.target.value)}
+                placeholder="Notes for staff only"
+                rows={2}
+                className="max-w-md"
+              />
+            </Field>
+
+            <Field label="Confirmation Email">
+              <label className="flex items-center gap-2 text-sm">
+                <Checkbox
+                  checked={sendEmail}
+                  onCheckedChange={async (v) => {
+                    const next = v === true;
+                    setSendEmail(next);
+                    try {
+                      await setManualOrderEmailPref(next);
+                    } catch {
+                      toast.error("Could not save the email preference.");
+                    }
+                  }}
+                />
+                Send order confirmation email
+              </label>
+            </Field>
           </div>
+        </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="mo-admin-notes">Internal admin notes</Label>
-            <Textarea
-              id="mo-admin-notes"
-              value={adminNotes}
-              onChange={(e) => setAdminNotes(e.target.value)}
-              placeholder="Not shown to the customer."
-              rows={2}
-            />
-          </div>
-
-          <label className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={sendEmail}
-              onCheckedChange={async (v) => {
-                const next = v === true;
-                setSendEmail(next);
-                try {
-                  await setManualOrderEmailPref(next);
-                } catch {
-                  toast.error("Could not save the email preference.");
-                }
-              }}
-            />
-            Send order confirmation email
-          </label>
-        </section>
-
-        <div className="flex flex-wrap items-center gap-4 border-t border-border/60 pt-4 text-xs text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-4 border-t border-border pt-4 text-xs text-muted-foreground">
           <span className="flex items-center gap-1.5">
             <Receipt className="h-3.5 w-3.5" /> {PAYMENT_METHOD.toUpperCase()}
           </span>
           <span className="flex items-center gap-1.5">
             <Truck className="h-3.5 w-3.5" /> {ORDER_STATUS} · payment {PAYMENT_STATUS}
           </span>
-          <span>Parcel weight is used for shipping only and is not saved.</span>
         </div>
       </div>
     </div>
