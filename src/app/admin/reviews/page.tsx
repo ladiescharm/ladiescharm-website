@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ProductImage } from "@/components/ui/ProductImage";
-import { Star, ShieldCheck, Download, ExternalLink } from "lucide-react";
+import { Star, ShieldCheck, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AdminPageHeader } from "@/components/admin/page-header";
@@ -34,21 +34,6 @@ export default async function AdminReviewsPage({
       <AdminPageHeader title="Reviews" subtitle="Manage reviews from website and Daraz" />
 
       <div className="px-6 py-8 md:px-8 space-y-8">
-      {/* Top-level tabs */}
-      <Tabs defaultValue={activeTab} className="w-full">
-        <TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
-          <TabsTrigger value="reviews" asChild>
-            <Link href="/admin/reviews?tab=reviews&status=pending">All Reviews</Link>
-          </TabsTrigger>
-          <TabsTrigger value="import" asChild>
-            <Link href="/admin/reviews?tab=import">
-              <Download className="h-3.5 w-3.5" />
-              Import from Daraz
-            </Link>
-          </TabsTrigger>
-        </TabsList>
-      </Tabs>
-
       {activeTab === "import" ? (
         <DarazImportTab />
       ) : (

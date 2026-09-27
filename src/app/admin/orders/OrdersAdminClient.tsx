@@ -40,7 +40,6 @@ import {
   RefreshCw,
   Printer,
   X,
-  Download,
   Loader2,
   Trash2,
   BarChart3,
@@ -51,7 +50,6 @@ import { ProductRow } from "@/components/ui/ProductRow";
 import { formatPrice, toTitleCase } from "@/lib/utils";
 import type { CartItem, SelectedCustomizations } from "@/lib/types";
 import { calculateShippingCost, DEFAULT_SHIPPING_CONFIG } from "@/lib/shipping";
-import { DarazSalesImportTab } from "./DarazSalesImportTab";
 import type { OrderStatus, PaymentMethod, PaymentStatus, ReturnStatus } from "@/lib/order-state-machine";
 
 export type AdminOrderItem = {
@@ -221,7 +219,6 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
   const [orders, setOrders] = useState<AdminOrderRow[]>(initialOrders);
   const [isSyncingPostEx, setIsSyncingPostEx] = useState(false);
   const [activeTab, setActiveTab] = useState("confirmed");
-  const [activeSection, setActiveSection] = useState("orders");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedOrders, setExpandedOrders] = useState<Set<number>>(new Set());
   const [selectedForAwb, setSelectedForAwb] = useState<Set<number>>(new Set());
@@ -581,47 +578,32 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
 
       {/* ── Controls: Tabs & Search ──────────────────────────────────────── */}
       <div className="space-y-4">
-        {/* Section tabs */}
-        <Tabs value={activeSection} onValueChange={setActiveSection} className="w-full">
-          <TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
-            <TabsTrigger value="orders" className="whitespace-nowrap">
-              Orders
-            </TabsTrigger>
-            <TabsTrigger value="sales" className="whitespace-nowrap gap-1.5">
-              <Download className="w-3.5 h-3.5" />
-              Import Sales
-            </TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full sm:w-auto">
+            <TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
+              {TABS.map((tab) => (
+                <TabsTrigger key={tab.id} value={tab.id} className="whitespace-nowrap">
+                  {tab.label}
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
 
-        {activeSection === "orders" && (
-          <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-            <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full sm:w-auto">
-              <TabsList className="w-full justify-start overflow-x-auto scrollbar-none">
-                {TABS.map((tab) => (
-                  <TabsTrigger key={tab.id} value={tab.id} className="whitespace-nowrap">
-                    {tab.label}
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-
-            <div className="relative w-full sm:w-72 shrink-0">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-              <Input
-                type="text"
-                placeholder="Search orders, phone, tracking..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-8 h-9 text-xs"
-              />
-            </div>
+          <div className="relative w-full sm:w-72 shrink-0">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+            <Input
+              type="text"
+              placeholder="Search orders, phone, tracking..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="pl-8 h-9 text-xs"
+            />
           </div>
-        )}
+        </div>
       </div>
 
       {/* ── Bulk Airway Bill Bar — only appears once something is selected ── */}
-      {activeSection === "orders" && selectedForAwb.size > 0 && (
+      {selectedForAwb.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-muted/20 px-4 py-2.5">
           <p className="text-xs font-medium text-foreground">
             {selectedForAwb.size} order{selectedForAwb.size > 1 ? "s" : ""} selected
@@ -653,9 +635,7 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
       )}
 
       {/* ── Orders List ──────────────────────────────────────────────────── */}
-      {activeSection === "sales" ? (
-        <DarazSalesImportTab />
-      ) : filteredOrders.length === 0 ? (
+      {filteredOrders.length === 0 ? (
         <div className="rounded-2xl border border-dashed border-border p-14 text-center">
           <ShoppingBag className="w-8 h-8 text-muted-foreground/50 mx-auto mb-3" />
           <p className="text-sm font-medium text-foreground">No orders found</p>

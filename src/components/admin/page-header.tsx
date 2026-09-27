@@ -8,10 +8,13 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { SidebarTrigger } from "@/components/ui/sidebar";
 
+// title/subtitle take nodes, not just strings, so a loading state can put
+// Skeletons in the real header bar instead of faking a second one.
 interface HeaderState {
-  title: string;
-  subtitle?: string;
+  title: ReactNode;
+  subtitle?: ReactNode;
   actions?: ReactNode;
 }
 
@@ -27,13 +30,17 @@ const HeaderContext = createContext<{
 // of <main> (the single scroll container). It renders THE sticky header bar for
 // every admin page; individual pages just declare their title/subtitle/actions
 // via <AdminPageHeader>, which registers here instead of in the page.
+//
+// The sidebar collapse trigger lives in this bar too, so there is one header
+// per page: [trigger] page name + description ......... actions.
 export function AdminHeaderProvider({ children }: { children: ReactNode }) {
   const [header, setHeader] = useState<HeaderState | null>(null);
 
   return (
     <HeaderContext.Provider value={{ header, setHeader }}>
-      <div className="hidden md:flex sticky top-0 z-30 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-6 h-20">
-        <div>
+      <div className="hidden md:flex sticky top-0 z-30 shrink-0 items-center gap-3 border-b border-border bg-background px-6 h-20">
+        <SidebarTrigger className="-ml-1" />
+        <div className="min-w-0 flex-1">
           <h1 className="text-xl font-semibold text-foreground mb-1">
             {header?.title ?? ""}
           </h1>
@@ -42,21 +49,25 @@ export function AdminHeaderProvider({ children }: { children: ReactNode }) {
           )}
         </div>
         {header?.actions && (
-          <div className="flex flex-wrap items-center gap-3">{header.actions}</div>
+          <div className="flex shrink-0 flex-wrap items-center gap-3">{header.actions}</div>
         )}
+        <div id="admin-mobile-assistant-slot" className="ml-auto" />
       </div>
-      {/* Mobile: the same title/subtitle/actions, but in normal flow right under
-          the fixed h-14 nav bar (main is pt-14) instead of sticky — it scrolls away
-          with the page. Without this, every admin page header (and its actions:
-          Save, Edit/Card/Storefront tabs, AI button…) is invisible below md. */}
+      {/* Mobile: the same title/subtitle/actions, but in normal flow at the top of
+          the scroll container instead of sticky — it scrolls away with the page.
+          Without this, every admin page header (and its actions: Save,
+          Edit/Card/Storefront tabs, AI button…) is invisible below md. */}
       <div className="md:hidden flex flex-col gap-3 border-b border-border bg-background px-5 pt-4 pb-3">
-        <div className="min-w-0">
-          <h1 className="text-lg font-semibold text-foreground mb-0.5">
-            {header?.title ?? ""}
-          </h1>
-          {header?.subtitle && (
-            <p className="text-xs text-muted-foreground">{header.subtitle}</p>
-          )}
+        <div className="flex items-start gap-3">
+          <SidebarTrigger className="-ml-1" />
+          <div className="min-w-0 flex-1">
+            <h1 className="text-lg font-semibold text-foreground mb-0.5">
+              {header?.title ?? ""}
+            </h1>
+            {header?.subtitle && (
+              <p className="text-xs text-muted-foreground">{header.subtitle}</p>
+            )}
+          </div>
         </div>
         {header?.actions && (
           <div className="flex flex-wrap items-center gap-2">{header.actions}</div>
@@ -74,8 +85,8 @@ export function AdminPageHeader({
   subtitle,
   actions,
 }: {
-  title: string;
-  subtitle?: string;
+  title: ReactNode;
+  subtitle?: ReactNode;
   actions?: ReactNode;
 }) {
   const { setHeader } = useContext(HeaderContext);

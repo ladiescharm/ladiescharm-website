@@ -2,7 +2,13 @@ import { getPostExShippingConfig, getAutoBookPostExSetting, getEmailTogglesSetti
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { SettingsPageClient } from "./SettingsPageClient";
 
-export default async function AdminSettingsPage() {
+export default async function AdminSettingsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ tab?: string }>;
+}) {
+  const { tab } = await searchParams;
+
   const [shippingConfig, autoBook, emailToggles, announcementConfig, darazAskChannel, packingCharge] = await Promise.all([
     getPostExShippingConfig(),
     getAutoBookPostExSetting(),
@@ -21,6 +27,7 @@ export default async function AdminSettingsPage() {
 
       <div className="px-6 py-8 md:px-8">
       <SettingsPageClient
+        tab={tab}
         initialAutoBook={autoBook}
         initialEmailToggles={emailToggles}
         initialShippingConfig={shippingConfig}
