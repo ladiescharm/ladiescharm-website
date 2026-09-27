@@ -3,45 +3,21 @@
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { cookies } from "next/headers";
-import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/app/admin/actions";
-import { sendOrderConfirmationEmail } from "@/lib/email/send";
+import { getAuthUserByEmail } from "@/lib/admin-users";
 
 export interface CustomOrderInquiryInput {
   itemTitle: string;
   customText: string;
   material?: string;
   notes?: string;
+  detailsOnWhatsApp?: boolean;
   name: string;
   phone: string;
   email: string;
   address: string;
   city: string;
   state?: string;
-}
-
-export interface CustomOrderItemPayload {
-  itemTitle: string;
-  customText?: string;
-  material?: string;
-  unitPrice: number;
-  quantity: number;
-}
-
-export interface AdminCustomOrderPayload {
-  email: string;
-  name: string;
-  phone: string;
-  address: string;
-  city: string;
-  state?: string;
-  country?: string;
-  items: CustomOrderItemPayload[];
-  shippingCost: number;
-  paymentMethod: string;
-  paymentStatus: string;
-  orderStatus: string;
-  adminNotes?: string;
 }
 
 /**
@@ -79,6 +55,7 @@ export async function submitCustomOrderInquiry(input: CustomOrderInquiryInput) {
 
   // Save inquiry to custom_order_inquiries table if it exists (ignore error if table not created yet)
   const admin = createAdminClient();
+  const detailsOnWhatsApp = Boolean(input.detailsOnWhatsApp);
   try {
     await admin.from("custom_order_inquiries").insert({
       user_id: user.id,
@@ -89,9 +66,9 @@ export async function submitCustomOrderInquiry(input: CustomOrderInquiryInput) {
       city: input.city,
       state: input.state || "",
       item_title: input.itemTitle,
-      custom_text: input.customText,
+      custom_text: detailsOnWhatsApp ? "" : input.customText,
       material: input.material || "",
-      notes: input.notes || "",
+      notes: detailsOnWhatsApp ? "Details already provided on WhatsApp" : input.notes || "",
       created_at: new Date().toISOString(),
     });
   } catch {
@@ -105,13 +82,13 @@ export async function submitCustomOrderInquiry(input: CustomOrderInquiryInput) {
     `*CUSTOM ORDER INQUIRY*`,
     ``,
     `*Customer Details:*`,
-    `• Name: ${input.name}`,
-    `• Email: ${input.email || user.email}`,
-    `• Phone: ${input.phone}`,
-    `• Shipping Address: ${input.address}, ${input.city}${input.state ? `, ${input.state}` : ""}`,
+    `- Name: ${input.name}`,
+    `- Email: ${input.email || user.email}`,
+    `- Phone: ${input.phone}`,
+    `- Shipping Address: ${input.address}, ${input.city}${input.state ? `, ${input.state}` : ""}`,
     ``,
     `*Product Details:*`,
-    `• Details: ${input.customText}`,
+    `- Details: ${detailsOnWhatsApp ? "Already provided on WhatsApp above" : input.customText}`,
     ``,
     `I'd like to confirm pricing and place this order!`,
   ].filter(Boolean);
@@ -188,16 +165,39 @@ export async function lookupCustomerByEmail(email: string) {
     };
   }
 
-  // 3. Search auth users list
-  const { data: usersData } = await admin.auth.admin.listUsers();
-  const user = usersData?.users?.find(u => u.email?.toLowerCase() === cleanEmail);
+  // 3. Saved address book entry — carries the customer's real shipping details
+  const { data: savedAddress } = await admin
+    .from("user_addresses")
+    .select("auth_user_id, full_name, phone, email, address_line_1, city, state")
+    .ilike("email", cleanEmail)
+    .order("is_default", { ascending: false })
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (savedAddress) {
+    return {
+      found: true,
+      source: "saved_address",
+      customerId: savedAddress.auth_user_id || null,
+      name: savedAddress.full_name || "",
+      email: savedAddress.email || cleanEmail,
+      phone: savedAddress.phone || "",
+      address: savedAddress.address_line_1 || "",
+      city: savedAddress.city || "",
+      state: savedAddress.state || "",
+    };
+  }
+
+  // 4. Registered account that has never saved an address
+  const user = await getAuthUserByEmail(admin, cleanEmail);
 
   if (user) {
     return {
       found: true,
       source: "user_profile",
       customerId: user.id,
-      name: user.user_metadata?.full_name || "",
+      name: user.fullName,
       email: user.email || cleanEmail,
       phone: "",
       address: "",
@@ -211,104 +211,4 @@ export async function lookupCustomerByEmail(email: string) {
     message: "No existing customer found with this email. You can manually enter customer details below.",
     email: cleanEmail,
   };
-}
-
-/**
- * Creates a custom order from the Admin panel after a WhatsApp chat.
- */
-export async function createAdminCustomOrder(payload: AdminCustomOrderPayload) {
-  await requireAdmin();
-  const admin = createAdminClient();
-
-  if (!payload.email || !payload.name || !payload.items || payload.items.length === 0) {
-    return { error: "Please enter customer email, name, and at least one order item." };
-  }
-
-  const validItems = payload.items.filter(i => i.itemTitle.trim() && i.unitPrice > 0);
-  if (validItems.length === 0) {
-    return { error: "Please specify valid item titles and unit prices." };
-  }
-
-  const orderNumber = `LC-CUST-${Date.now().toString().slice(-6)}`;
-  const subtotal = validItems.reduce((sum, item) => sum + (item.unitPrice * (item.quantity || 1)), 0);
-  const total = subtotal + (payload.shippingCost || 0);
-
-  // Search if customer user ID exists for this email
-  let customerId: string | null = null;
-  try {
-    const { data: usersData } = await admin.auth.admin.listUsers();
-    const user = usersData?.users?.find(u => u.email?.toLowerCase() === payload.email.toLowerCase().trim());
-    if (user) {
-      customerId = user.id;
-    }
-  } catch (e) {
-    console.error("Error looking up user ID:", e);
-  }
-
-  const firstItemText = validItems[0]?.customText;
-  const notesText = firstItemText ? `Customization: ${firstItemText}` : "";
-
-  // Insert into orders table
-  const { data: orderData, error: orderError } = await admin
-    .from("orders")
-    .insert({
-      order_number: orderNumber,
-      customer_id: customerId,
-      contact_email: payload.email.trim(),
-      contact_phone: payload.phone || "",
-      shipping_name: payload.name,
-      shipping_address: payload.address || "Custom Order",
-      shipping_city: payload.city || "Handmade Custom",
-      shipping_state: payload.state || "",
-      shipping_country: payload.country || "pk",
-      notes: notesText,
-      admin_notes: payload.adminNotes || "Created via Admin Custom Order",
-      payment_method: payload.paymentMethod || "cod",
-      payment_status: payload.paymentStatus || "pending",
-      subtotal: subtotal,
-      shipping_cost: payload.shippingCost || 0,
-      discount_amount: 0,
-      total: total,
-      status: payload.orderStatus || "confirmed",
-    })
-    .select("id, order_number")
-    .single();
-
-  if (orderError || !orderData) {
-    console.error("Failed to create custom order:", orderError);
-    return { error: orderError?.message || "Failed to insert custom order into database." };
-  }
-
-  // Insert items into order_items table
-  const orderItemsData = validItems.map(item => ({
-    order_id: orderData.id,
-    product_id: null,
-    product_name: item.itemTitle,
-    product_options: {
-      custom_text: item.customText || null,
-      material: item.material || null,
-      is_custom_order: true,
-    },
-    quantity: item.quantity || 1,
-    unit_price: item.unitPrice,
-    total_price: item.unitPrice * (item.quantity || 1),
-  }));
-
-  const { error: itemError } = await admin.from("order_items").insert(orderItemsData);
-
-  if (itemError) {
-    console.error("Failed to insert custom order items:", itemError);
-  }
-
-  // Try to send order confirmation email if configured
-  try {
-    await sendOrderConfirmationEmail(admin, orderData.id);
-  } catch (err) {
-    console.error("Failed to send custom order email:", err);
-  }
-
-  revalidatePath("/admin/orders");
-  revalidatePath("/profile/orders");
-
-  return { success: true, orderId: orderData.id, orderNumber: orderData.order_number };
 }

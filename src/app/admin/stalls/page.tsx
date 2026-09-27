@@ -1,7 +1,5 @@
-import { StallOrderClient } from "./StallOrderClient";
-import { requireAdmin } from "../actions";
+import { redirect } from "next/navigation";
 
-export default async function AdminStallsPage() {
-  await requireAdmin();
-  return <StallOrderClient />;
+export default function AdminStallsRedirect() {
+  redirect("/admin/manual-orders");
 }

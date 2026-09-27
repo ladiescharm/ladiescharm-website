@@ -40,7 +40,6 @@ import {
   RefreshCw,
   Printer,
   X,
-  Plus,
   Download,
   Loader2,
   Trash2,
@@ -52,7 +51,6 @@ import { ProductRow } from "@/components/ui/ProductRow";
 import { formatPrice, toTitleCase } from "@/lib/utils";
 import type { CartItem, SelectedCustomizations } from "@/lib/types";
 import { calculateShippingCost, DEFAULT_SHIPPING_CONFIG } from "@/lib/shipping";
-import { CreateCustomOrderModal } from "./CreateCustomOrderModal";
 import { DarazSalesImportTab } from "./DarazSalesImportTab";
 import type { OrderStatus, PaymentMethod, PaymentStatus, ReturnStatus } from "@/lib/order-state-machine";
 
@@ -228,7 +226,6 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
   const [expandedOrders, setExpandedOrders] = useState<Set<number>>(new Set());
   const [selectedForAwb, setSelectedForAwb] = useState<Set<number>>(new Set());
   const [isPrintingAwb, setIsPrintingAwb] = useState(false);
-  const [isCreateCustomOpen, setIsCreateCustomOpen] = useState(false);
   const [salesAction, setSalesAction] = useState<null | "recalc" | "boost" | "reset">(null);
   const [pendingSalesAction, setPendingSalesAction] = useState<null | "recalc" | "boost" | "reset">(null);
   const [boostParams, setBoostParams] = useState<BoostParams>(DEFAULT_BOOST_PARAMS);
@@ -274,15 +271,6 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
     } finally {
       setPendingSalesAction(null);
       setSalesAction(null);
-    }
-  };
-
-  const handleRefreshOrders = async () => {
-    try {
-      const freshOrders = await getAllOrdersAdmin();
-      setOrders(freshOrders);
-    } catch (e) {
-      console.error("Failed to refresh admin orders:", e);
     }
   };
 
@@ -429,11 +417,6 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
       <div className="px-6 py-8 md:px-8 space-y-8">
       {/* ── Toolbar (matches /products /categories /discounts pattern) ─────── */}
       <div className="flex flex-wrap items-center gap-2">
-        <Button size="sm" className="gap-2" onClick={() => setIsCreateCustomOpen(true)}>
-          <Plus className="w-3.5 h-3.5" />
-          Create Custom Order
-        </Button>
-
         <Button
           variant="outline"
           size="sm"
@@ -595,8 +578,6 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-
-      <CreateCustomOrderModal isOpen={isCreateCustomOpen} onClose={() => setIsCreateCustomOpen(false)} onOrderCreated={handleRefreshOrders} />
 
       {/* ── Controls: Tabs & Search ──────────────────────────────────────── */}
       <div className="space-y-4">

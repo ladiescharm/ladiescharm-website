@@ -132,12 +132,13 @@ export interface CategoryWithSubs extends Category {
   subs: CategoryWithSubs[];
 }
 
-/** Shared manual-order form row (stall orders + custom order modal). */
+/** Shared manual-order form row (the merged Manual Order tool). */
 export interface ManualOrderRow {
   id: string;
   name: string;
   price: string;
   quantity: string;
+  customText?: string;
 }
 
 export interface Address {

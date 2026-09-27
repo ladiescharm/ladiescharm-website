@@ -14,6 +14,7 @@ import {
   Settings,
   Store,
   FlaskConical,
+  Sparkles,
 } from "lucide-react";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import { ThemeToggle } from "@/components/layout/ThemeToggle";
@@ -27,7 +28,7 @@ const adminNavLinks = [
     title: "Orders",
     links: [
       { href: "/admin/orders", label: "Orders", icon: ShoppingBag },
-      { href: "/admin/stalls", label: "Live Stall Order", icon: Store },
+      { href: "/admin/manual-orders", label: "Manual Order", icon: Sparkles },
     ],
   },
   {

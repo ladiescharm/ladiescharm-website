@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { createClient } from "@/utils/supabase/client";
@@ -26,6 +27,9 @@ export function CustomOrderForm() {
   const [fetched, setFetched] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [productDetails, setProductDetails] = useState("");
+  // Customer already described the piece over WhatsApp — skip the box and
+  // tell the store so in the message.
+  const [detailsOnWhatsApp, setDetailsOnWhatsApp] = useState(false);
 
   const contactShippingRef = useRef<ContactShippingRef>(null);
 
@@ -52,7 +56,7 @@ export function CustomOrderForm() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
-    if (!productDetails.trim()) {
+    if (!productDetails.trim() && !detailsOnWhatsApp) {
       toast.error("Please enter details of your custom order product.");
       return;
     }
@@ -63,6 +67,7 @@ export function CustomOrderForm() {
       const result = await submitCustomOrderInquiry({
         itemTitle: "Custom Item",
         customText: productDetails.trim(),
+        detailsOnWhatsApp,
         name: resolved.name,
         email: resolved.email,
         phone: resolved.phone,
@@ -128,17 +133,32 @@ export function CustomOrderForm() {
 
         <div className="space-y-1.5">
           <Label htmlFor="productDetails" className="text-xs font-medium text-foreground">
-            Product Details & Specifications <span className="text-primary">*</span>
+            Product Details & Specifications {!detailsOnWhatsApp && <span className="text-primary">*</span>}
           </Label>
           <Textarea
             id="productDetails"
             value={productDetails}
             onChange={(e) => setProductDetails(e.target.value)}
             placeholder="e.g. Custom Name Bracelet — name 'Ayesha', 18–20cm, gold finish"
-            className="min-h-[100px] text-sm"
-            required
+            className="min-h-25 text-sm disabled:opacity-60"
+            required={!detailsOnWhatsApp}
+            disabled={detailsOnWhatsApp}
           />
         </div>
+
+        <label className="flex items-start gap-2 text-sm text-foreground cursor-pointer">
+          <Checkbox
+            checked={detailsOnWhatsApp}
+            onCheckedChange={(v) => setDetailsOnWhatsApp(v === true)}
+            className="mt-0.5"
+          />
+          <span>
+            I already provided these details on WhatsApp
+            <span className="block text-xs text-muted-foreground">
+              We&apos;ll note it in the message and skip the box above.
+            </span>
+          </span>
+        </label>
       </div>
 
       <hr className="border-border/60" />
