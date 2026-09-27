@@ -8,6 +8,8 @@ import { DarazSyncAllButton } from "./DarazSyncAllButton";
 import { DarazSyncModalButton } from "./DarazSyncModal";
 import { ProductsGridClient, type ProductRow } from "./ProductsGridClient";
 import { deriveStatus } from "@/lib/product-status";
+import { getProductIssues } from "@/lib/product-issues";
+import { ProductIssuesButton } from "./ProductIssuesButton";
 import { formatPrice } from "@/lib/utils";
 import { AdminPageHeader } from "@/components/admin/page-header";
 
@@ -90,6 +92,14 @@ export default async function AdminProductsPage() {
     }))
     .sort((a, b) => a.name.localeCompare(b.name));
 
+  // Only the flagged rows cross the server/client boundary — not the catalog.
+  const issueItems = rows.flatMap((row) => {
+    const issues = getProductIssues(row);
+    return issues.length > 0
+      ? [{ id: row.id, name: row.name, image: row.image, issues }]
+      : [];
+  });
+
   return (
     <div className="flex h-[calc(100dvh-3.5rem)] md:h-[calc(100dvh-5rem)] flex-col">
       <AdminPageHeader
@@ -102,6 +112,7 @@ export default async function AdminProductsPage() {
         categories={categoryOptions}
         toolbarActions={
           <>
+            <ProductIssuesButton items={issueItems} />
             <Button variant="outline" size="sm" asChild className="gap-2">
               <Link href="/admin/products/new" target="_blank" rel="noopener">
                 <Plus className="w-3.5 h-3.5" />
