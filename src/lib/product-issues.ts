@@ -14,6 +14,7 @@ export type ProductIssueKey =
   | "cost-over-price"
   | "missing-price"
   | "out-of-stock"
+  | "variant-out-of-stock"
   | "missing-image"
   | "missing-category"
   | "missing-sku";
@@ -21,6 +22,8 @@ export type ProductIssueKey =
 export interface ProductIssue {
   key: ProductIssueKey;
   label: string;
+  /** Extra context for the report, e.g. which variants are affected. */
+  detail?: string;
 }
 
 /**
@@ -36,14 +39,20 @@ export interface IssueableProduct {
   price: number | null;
   cost: number | null;
   description: string;
-  variants: { price: number; cost: number | null; stock: number; sku: string | null }[];
+  variants: { label: string; price: number; cost: number | null; stock: number; sku: string | null }[];
 }
 
 export interface ProductIssueCheck {
   key: ProductIssueKey;
   label: string;
   test: (p: IssueableProduct) => boolean;
+  /** Optional extra context, only used when `test` passes. */
+  detail?: (p: IssueableProduct) => string | undefined;
 }
+
+/** Variants a shopper can pick but that have no stock behind them. */
+const emptyVariants = (p: IssueableProduct) =>
+  p.variants.filter((v) => v.stock <= 0).map((v) => v.label);
 
 const isVariantProduct = (p: IssueableProduct) => p.variants.length > 0;
 
@@ -89,6 +98,18 @@ export const PRODUCT_ISSUE_CHECKS: readonly ProductIssueCheck[] = [
     // never contradict it.
     test: (p) => p.stock <= 0,
   },
+  {
+    key: "variant-out-of-stock",
+    label: "Variant out of stock",
+    // Only when the product is still sellable overall — otherwise the total
+    // check above already says it, and listing every variant would be noise.
+    test: (p) => p.stock > 0 && emptyVariants(p).length > 0,
+    detail: (p) => {
+      const names = emptyVariants(p);
+      if (names.length === 0) return undefined;
+      return names.length === 1 ? names[0] : `${names.length} variants: ${names.join(", ")}`;
+    },
+  },
   { key: "missing-image", label: "No image", test: (p) => !p.image },
   { key: "missing-category", label: "No category", test: (p) => !p.categoryId },
   {
@@ -102,9 +123,10 @@ export const PRODUCT_ISSUE_CHECKS: readonly ProductIssueCheck[] = [
 ];
 
 export function getProductIssues(p: IssueableProduct): ProductIssue[] {
-  return PRODUCT_ISSUE_CHECKS.filter((c) => c.test(p)).map(({ key, label }) => ({
-    key,
-    label,
+  return PRODUCT_ISSUE_CHECKS.filter((c) => c.test(p)).map((c) => ({
+    key: c.key,
+    label: c.label,
+    detail: c.detail?.(p),
   }));
 }
 
