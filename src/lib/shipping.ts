@@ -142,6 +142,28 @@ export interface ShippingConfig {
 /** Fixed percentage off shipping once a cart hits discountShippingThreshold — not admin-configurable, only the threshold is. */
 export const SHIPPING_DISCOUNT_RATE = 0.5;
 
+/**
+ * Courier instructions every order ships with. Prefilled into the checkout
+ * "Order Notes" box so the shopper sees (and can edit) what the courier will
+ * get, and used as the fallback for PostEx transaction notes when they clear
+ * the box. Single source of truth for both sides.
+ */
+export const DEFAULT_COURIER_NOTES =
+  "Call the customer before delivering. Allow the customer to open the package before payment.";
+
+/**
+ * The courier instructions for an order: what the customer actually wrote,
+ * with the default line added only when it's missing. Orders booked before
+ * the checkout prefill (and admin-created ones) store just an add-on, so
+ * appending unconditionally would send the default twice.
+ */
+export function courierNotes(notes?: string | null): string {
+  const extra = (notes ?? "").trim();
+  return extra.includes(DEFAULT_COURIER_NOTES)
+    ? extra
+    : [DEFAULT_COURIER_NOTES, extra].filter(Boolean).join(" ");
+}
+
 /** Matches the rate table + constants given in the developer guide. */
 export const DEFAULT_SHIPPING_CONFIG: ShippingConfig = {
   warehouseCity: "Lahore",

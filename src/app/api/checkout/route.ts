@@ -9,7 +9,7 @@ import { SITE_URL } from '@/lib/utils';
 import { getStoreSaleTotals } from '@/lib/item-pricing';
 import { allocateDiscount, pickBestDiscount } from '@/lib/discount-math';
 import { findBreachedLimit, getCouponUsage } from '@/lib/coupon-usage';
-import { calculateShippingCost, calculateCartWeightKg, mergeShippingConfig } from '@/lib/shipping';
+import { calculateShippingCost, calculateCartWeightKg, mergeShippingConfig, DEFAULT_COURIER_NOTES } from '@/lib/shipping';
 
 interface CartVariant {
   id: number;
@@ -377,7 +377,7 @@ export async function POST(req: NextRequest) {
         shipping_city: formData.city,
         shipping_state: formData.state,
         shipping_country: 'pk',
-        notes: '',
+        notes: formData.notes ?? '',
         payment_method: paymentMethod,
         payment_status: 'pending',
         subtotal: cartSubtotal,
@@ -535,7 +535,10 @@ export async function POST(req: NextRequest) {
           invoicePayment: amount, // Amount to collect on delivery for COD
           itemsCount: totalItemsCount,
           orderDetail: orderDetail,
-          transactionNotes: `Call the customer before delivering. Allow the customer to open the package before payment.${formData.notes ? ' ' + formData.notes : ''}`,
+          // The shopper's box ships pre-filled with the default (see
+          // DEFAULT_COURIER_NOTES), so forward it as-is — appending the
+          // default here too would send the courier the same line twice.
+          transactionNotes: formData.notes || DEFAULT_COURIER_NOTES,
         });
 
         if (postexRes.success && postexRes.trackingNumber) {

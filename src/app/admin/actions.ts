@@ -12,6 +12,7 @@ import { sendOrderDeliveredEmail, sendOrderShippedEmail } from "@/lib/email/send
 import {
   DEFAULT_SHIPPING_CONFIG,
   mergeShippingConfig,
+  courierNotes,
   type ShippingConfig,
 } from "@/lib/shipping";
 import {
@@ -811,9 +812,9 @@ export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' |
     cityName: order.shipping_city,
     invoicePayment,
     itemsCount,
-    orderDetail: `${orderType === 'Reversed' ? '[RETURN PICKUP] ' : ''}${orderDetail || `Order ${order.order_number}`}${order.notes ? ` | ${order.notes}` : ''} | Call the customer before delivering. Allow the customer to open the package before payment.`,
+    orderDetail: `${orderType === 'Reversed' ? '[RETURN PICKUP] ' : ''}${orderDetail || `Order ${order.order_number}`} | ${courierNotes(order.notes)}`,
     orderType,
-    transactionNotes: order.notes ? `${orderType === 'Reversed' ? 'Return Pickup: ' : ''}Call the customer before delivering. Allow the customer to open the package before payment. ${order.notes}` : (orderType === 'Reversed' ? 'Return Pickup: ' : '') + 'Call the customer before delivering. Allow the customer to open the package before payment.',
+    transactionNotes: `${orderType === 'Reversed' ? 'Return Pickup: ' : ''}${courierNotes(order.notes)}`,
   });
 
   if (!postexRes.success || !postexRes.trackingNumber) {
@@ -931,8 +932,8 @@ export async function rebookPostex(orderId: number) {
     cityName: order.shipping_city,
     invoicePayment,
     itemsCount,
-    orderDetail: `${orderDetail || `Order ${order.order_number}`}${order.notes ? ` | ${order.notes}` : ''} | Call the customer before delivering. Allow the customer to open the package before payment.`,
-    transactionNotes: order.notes || "",
+    orderDetail: `${orderDetail || `Order ${order.order_number}`} | ${courierNotes(order.notes)}`,
+    transactionNotes: courierNotes(order.notes),
   });
 
   if (!postexRes.success || !postexRes.trackingNumber) {

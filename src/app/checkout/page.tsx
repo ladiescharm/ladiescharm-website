@@ -24,6 +24,7 @@ import {
 } from "@/components/checkout/ContactShippingDetails";
 import {
   DEFAULT_SHIPPING_CONFIG,
+  DEFAULT_COURIER_NOTES,
   mergeShippingConfig,
   calculateShippingCost,
   calculateCartWeightKg,
@@ -123,7 +124,7 @@ export default function CheckoutPage() {
     name: "",
     email: "",
     phone: "",
-    notes: "",
+    notes: DEFAULT_COURIER_NOTES,
   });
 
   const [user, setUser] = useState<User | null>(null);

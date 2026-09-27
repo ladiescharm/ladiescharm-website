@@ -3,6 +3,7 @@
 import { createAdminClient } from "@/utils/supabase/admin";
 import { revalidatePath } from "next/cache";
 import { createPostExOrder } from "@/lib/postex";
+import { courierNotes } from "@/lib/shipping";
 import { getAutoBookPostExSetting } from "@/app/admin/actions";
 import { sendOrderConfirmationEmail, sendNewOrderAdminAlert } from "@/lib/email/send";
 import { guardConfirmOnlinePayment, InvalidTransitionError, type OrderRecord, type OrderPatch } from "@/lib/order-state-machine";
@@ -139,7 +140,7 @@ export async function markPaymentSuccess({ orderNumber, gatewayParams = {} }: Ma
       invoicePayment: invoicePayment,
       itemsCount: itemsCount,
       orderDetail: orderDetail || `Order ${order.order_number}`,
-      transactionNotes: `Call the customer before delivering. Allow the customer to open the package before payment.${order.notes ? ' ' + order.notes : ''}`,
+      transactionNotes: courierNotes(order.notes),
     });
 
     if (postexRes.success && postexRes.trackingNumber) {
