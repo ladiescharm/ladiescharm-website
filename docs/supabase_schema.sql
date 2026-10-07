@@ -80,6 +80,7 @@ create table public.products (
   physical_sales_count integer not null default 0,
   tags text[] null,
   daraz_id integer null,
+  whatsapp_handle text null,
   constraint products_pkey primary key (id),
   constraint products_category_id_fkey foreign KEY (category_id) references categories (id) on update CASCADE on delete set null
 ) TABLESPACE pg_default;
@@ -121,7 +122,7 @@ create table public.product_variants (
   created_at timestamp with time zone not null default now(),
   product_id bigint not null,
   price real not null,
-  cost real null,
+  cost real not null,
   weight real null,
   length real null,
   width real null,

@@ -500,7 +500,7 @@ export function ProductFormShared({
 
   const variantFieldLabels = useMemo<Record<keyof VariantRowData, string>>(() => ({
     price: "Price *",
-    cost: "Cost",
+    cost: "Cost *",
     weight: `Weight (${weightUnit})`,
     length: `Length (${dimensionUnit})`,
     width: `Width (${dimensionUnit})`,
@@ -509,7 +509,7 @@ export function ProductFormShared({
     sku: "SKU",
   }), [weightUnit, dimensionUnit]);
 
-  const requiredVariantFields: (keyof VariantRowData)[] = ["price", "stock"];
+  const requiredVariantFields: (keyof VariantRowData)[] = ["price", "cost", "stock"];
 
   const bulkVariantFieldConfig = useMemo(() => {
     return variantTableFields.map(field => [
@@ -1133,7 +1133,7 @@ export function ProductFormShared({
     <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
       {([
         ["Price *", "price", "number", "0.01"],
-        ["Cost", "cost", "number", "0.01"],
+        ["Cost *", "cost", "number", "0.01"],
         ["Stock *", "stock", "number", undefined],
         ["SKU *", "sku", "text", undefined],
       ] as const).map(([lbl, key, type, step]) => (

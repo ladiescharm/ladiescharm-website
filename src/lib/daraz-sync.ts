@@ -492,7 +492,8 @@ export function buildDraftProduct(
       id: -(Number(draft.daraz_id ?? detail.item_id) * 1000 + i + 1),
       product_id: -Number(draft.daraz_id ?? detail.item_id),
       price: vPrice,
-      cost: null,
+      // product_variants.cost is NOT NULL; Daraz has no buying-cost data, so mirror price.
+      cost: vPrice,
       weight: num(v.weight),
       weight_unit: (v.weight_unit as string) === "g" ? "g" : "kg",
       length: num(v.length),
@@ -547,7 +548,8 @@ export function buildDraftProduct(
     product_description: String(draft.product_description ?? detail.description_en ?? detail.short_description_en ?? "").trim() || null,
     highlights: typeof draft.highlights === "string" && draft.highlights.trim() ? draft.highlights : null,
     price: minPrice,
-    cost: null,
+    // Product-level cost stays null when variants carry the real costs (like price).
+    cost: webVariants.length > 0 ? null : minPrice,
     weight: weight != null ? weight : dimsSource?.weight ?? null,
     weight_unit: (dims.weight_unit as string) === "g" ? "g" : "kg",
     length: num(dims.length) ?? dimsSource?.length ?? null,

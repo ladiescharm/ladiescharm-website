@@ -112,13 +112,13 @@ export default async function AdminProductsPage() {
         categories={categoryOptions}
         toolbarActions={
           <>
-            <ProductIssuesButton items={issueItems} />
             <Button variant="outline" size="sm" asChild className="gap-2">
               <Link href="/admin/products/new" target="_blank" rel="noopener">
                 <Plus className="w-3.5 h-3.5" />
                 Add Product
               </Link>
             </Button>
+            <ProductIssuesButton items={issueItems} />
             {darazChannel === "web" ? <DarazSyncModalButton /> : <DarazSyncAllButton />}
           </>
         }
