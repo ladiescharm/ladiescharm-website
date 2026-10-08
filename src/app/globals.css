@@ -225,42 +225,6 @@
   font-feature-settings: "lnum" 1;
 }
 
-/* ─── Shimmer button animation ─── */
-@keyframes shimmer {
-  0% {
-    background-position: -200% center;
-  }
-  100% {
-    background-position: 200% center;
-  }
-}
-
-.shimmer-btn {
-  position: relative;
-  overflow: hidden;
-}
-
-.shimmer-btn::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    110deg,
-    transparent 20%,
-    rgba(255, 255, 255, 0.3) 50%,
-    transparent 80%
-  );
-  background-size: 200% 100%;
-  opacity: 0;
-  transition: opacity 0.3s;
-}
-
-.shimmer-btn:not(:disabled):hover::after {
-  opacity: 1;
-  animation: shimmer 1.2s ease-in-out;
-}
-
-
 /* ─── Fade in animation ─── */
 @keyframes fadeInUp {
   from {

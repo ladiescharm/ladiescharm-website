@@ -240,7 +240,7 @@ export default function CartPage() {
                 href={`/checkout${selectedItems.length ? `?${checkoutQuery}` : ""}`}
                 className={`block mt-6 ${selectedItems.length === 0 ? "pointer-events-none opacity-50" : ""}`}
               >
-                <ShimmerButton size="lg" className="w-full">
+                <ShimmerButton className="w-full">
                   Proceed to Checkout
                 </ShimmerButton>
               </Link>

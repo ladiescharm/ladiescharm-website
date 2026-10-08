@@ -39,6 +39,7 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import type { AnnouncementConfig } from "@/lib/announcement";
+import { ShimmerButton } from "../ui/ShimmerButton";
 
 /** Brand hover on top of the shadcn trigger/link pill affordance. */
 const NAV_ITEM = "text-foreground hover:text-primary";
@@ -158,12 +159,11 @@ export function Header({
               )}
               <div className="hidden lg:flex items-center gap-2">
                 {/* Custom order — a CTA, so it wears a pill instead of plain nav text */}
-                <Link
-                  href="/custom-order"
-                  className="inline-flex shrink-0 items-center gap-1.5 h-9 px-3.5 rounded-full text-xs font-semibold bg-primary hover:bg-velvet text-white whitespace-nowrap transition-colors duration-200"
-                >
-                  <Sparkles className="w-3.5 h-3.5" />
-                  Custom Order
+                <Link href="/custom-order">
+                  <ShimmerButton size="sm">
+                    <Sparkles className="w-4 h-4 text-white/90" />
+                    <span>Custom Order</span>
+                  </ShimmerButton>
                 </Link>
                 <Link
                   href="/wishlist"
@@ -273,88 +273,88 @@ export function Header({
             className="hidden lg:flex w-full max-w-none pb-3 -mt-1 z-40 overflow-visible"
           >
             <NavigationMenuList className="gap-6 flex-wrap">
-                <NavigationMenuItem>
-                  <NavigationMenuLink asChild>
-                    <Link
-                      href="/shop"
-                      className={cn(navigationMenuTriggerStyle(), NAV_ITEM)}
-                    >
-                      Catalog
-                    </Link>
-                  </NavigationMenuLink>
-                </NavigationMenuItem>
-                {categories.map((cat) => {
-                  const subs = cat.subs || [];
-                  return (
-                    <NavigationMenuItem key={cat.id}>
-                      {subs.length === 0 ? (
-                        <NavigationMenuLink asChild>
-                          <Link
-                            href={`/category/${cat.slug}`}
-                            className={cn(navigationMenuTriggerStyle(), NAV_ITEM)}
-                          >
-                            {cat.name}
-                          </Link>
-                        </NavigationMenuLink>
-                      ) : (
-                        <>
-                          <NavigationMenuTrigger className={NAV_ITEM}>
-                            {cat.name}
-                          </NavigationMenuTrigger>
-                          <NavigationMenuContent>
-                            <ul className="w-64 max-h-[70vh] overflow-y-auto">
-                              <li>
+              <NavigationMenuItem>
+                <NavigationMenuLink asChild>
+                  <Link
+                    href="/shop"
+                    className={cn(navigationMenuTriggerStyle(), NAV_ITEM)}
+                  >
+                    Catalog
+                  </Link>
+                </NavigationMenuLink>
+              </NavigationMenuItem>
+              {categories.map((cat) => {
+                const subs = cat.subs || [];
+                return (
+                  <NavigationMenuItem key={cat.id}>
+                    {subs.length === 0 ? (
+                      <NavigationMenuLink asChild>
+                        <Link
+                          href={`/category/${cat.slug}`}
+                          className={cn(navigationMenuTriggerStyle(), NAV_ITEM)}
+                        >
+                          {cat.name}
+                        </Link>
+                      </NavigationMenuLink>
+                    ) : (
+                      <>
+                        <NavigationMenuTrigger className={NAV_ITEM}>
+                          {cat.name}
+                        </NavigationMenuTrigger>
+                        <NavigationMenuContent>
+                          <ul className="w-64 max-h-[70vh] overflow-y-auto">
+                            <li>
+                              <NavigationMenuLink asChild>
+                                <Link
+                                  href={`/category/${cat.slug}`}
+                                  className="font-medium text-foreground"
+                                >
+                                  <LayoutGrid />
+                                  All {cat.name}
+                                </Link>
+                              </NavigationMenuLink>
+                            </li>
+                            <li>
+                              <div className="my-1 h-px bg-border/60" role="presentation" />
+                            </li>
+                            {subs.map((sub) => (
+                              <li key={sub.id}>
                                 <NavigationMenuLink asChild>
                                   <Link
-                                    href={`/category/${cat.slug}`}
+                                    href={`/category/${sub.slug}`}
                                     className="font-medium text-foreground"
                                   >
-                                    <LayoutGrid />
-                                    All {cat.name}
+                                    {sub.name}
                                   </Link>
                                 </NavigationMenuLink>
+                                {sub.subs?.length > 0 && (
+                                  /* Grandkids nest inline here — the flyout-to-the-side
+                                     of the old markup had no keyboard equivalent. */
+                                  <ul className="ml-3 border-l border-border/60 pl-1.5">
+                                    {sub.subs.map((child) => (
+                                      <li key={child.id}>
+                                        <NavigationMenuLink asChild>
+                                          <Link
+                                            href={`/category/${child.slug}`}
+                                            className="text-muted-foreground"
+                                          >
+                                            {child.name}
+                                          </Link>
+                                        </NavigationMenuLink>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                )}
                               </li>
-                              <li>
-                                <div className="my-1 h-px bg-border/60" role="presentation" />
-                              </li>
-                              {subs.map((sub) => (
-                                <li key={sub.id}>
-                                  <NavigationMenuLink asChild>
-                                    <Link
-                                      href={`/category/${sub.slug}`}
-                                      className="font-medium text-foreground"
-                                    >
-                                      {sub.name}
-                                    </Link>
-                                  </NavigationMenuLink>
-                                  {sub.subs?.length > 0 && (
-                                    /* Grandkids nest inline here — the flyout-to-the-side
-                                       of the old markup had no keyboard equivalent. */
-                                    <ul className="ml-3 border-l border-border/60 pl-1.5">
-                                      {sub.subs.map((child) => (
-                                        <li key={child.id}>
-                                          <NavigationMenuLink asChild>
-                                            <Link
-                                              href={`/category/${child.slug}`}
-                                              className="text-muted-foreground"
-                                            >
-                                              {child.name}
-                                            </Link>
-                                          </NavigationMenuLink>
-                                        </li>
-                                      ))}
-                                    </ul>
-                                  )}
-                                </li>
-                              ))}
-                            </ul>
-                          </NavigationMenuContent>
-                        </>
-                      )}
-                    </NavigationMenuItem>
-                  );
-                })}
-              </NavigationMenuList>
+                            ))}
+                          </ul>
+                        </NavigationMenuContent>
+                      </>
+                    )}
+                  </NavigationMenuItem>
+                );
+              })}
+            </NavigationMenuList>
           </NavigationMenu>
         </div>
         {/* Search bar (expandable) */}
@@ -521,14 +521,12 @@ export function Header({
                 })}
               </Accordion>
               <div className="my-3 border-t border-border/60" />
-              <Link
-                href="/custom-order"
-                onClick={() => setMobileOpen(false)}
-                className="flex items-center gap-3 rounded-xl bg-primary text-white font-semibold transition-colors hover:bg-velvet mt-3 px-3 py-3 text-sm"
-              >
-                <Sparkles className="h-4 w-4" />
-                Place a Custom Order
-              </Link>
+            <Link href="/custom-order">
+              <ShimmerButton size="sm" className="w-full mb-2">
+                <Sparkles className="w-4 h-4 text-white/90" />
+                <span>Place Custom Order</span>
+              </ShimmerButton>
+            </Link>
               <Link
                 href="/about"
                 onClick={() => setMobileOpen(false)}

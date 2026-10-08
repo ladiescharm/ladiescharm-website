@@ -184,7 +184,7 @@ export default function ContactPage() {
                   rows={5}
                 />
               </div>
-              <ShimmerButton type="submit" size="lg" className="w-full">
+              <ShimmerButton type="submit" className="w-full">
                 Send Message
               </ShimmerButton>
             </form>

@@ -59,7 +59,7 @@ export function CartDrawer({ storeSale = null }: CartDrawerProps) {
             <EmptyContent>
               <Button
                 onClick={closeCart}
-                className="shimmer-btn bg-primary hover:bg-velvet text-white"
+                className="bg-primary hover:bg-velvet text-white"
               >
                 Continue Shopping
               </Button>
@@ -111,7 +111,7 @@ export function CartDrawer({ storeSale = null }: CartDrawerProps) {
               </p>
               <div className="flex flex-col gap-2">
                 <Link href="/checkout" onClick={closeCart}>
-                  <Button className="w-full shimmer-btn bg-primary hover:bg-velvet text-white h-11">
+                  <Button className="w-full bg-primary hover:bg-velvet text-white h-11">
                     Checkout
                   </Button>
                 </Link>

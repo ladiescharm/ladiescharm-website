@@ -530,7 +530,7 @@ export default function CheckoutPage() {
               <p className="text-sm text-muted-foreground">Log in for a faster checkout experience and to track your order.</p>
             </div>
             <Link href="/login?redirect=/checkout" className="shrink-0">
-              <ShimmerButton className="py-2! px-4! text-sm">
+              <ShimmerButton size="sm">
                 Log in
               </ShimmerButton>
             </Link>
@@ -786,10 +786,9 @@ export default function CheckoutPage() {
                 </div>
 
                 <ShimmerButton
-                  size="lg"
-                  className="w-full mt-6"
                   type="submit"
                   disabled={isSubmitting || selectedItems.length === 0}
+                  className="w-full mt-6"
                 >
                   {isSubmitting ? (
                     <span className="flex items-center gap-2">

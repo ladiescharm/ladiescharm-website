@@ -116,7 +116,7 @@ export default function AboutPage() {
           </p>
           <div className="mt-8">
             <Link href="/category/jewelry">
-              <ShimmerButton size="lg">Shop Now</ShimmerButton>
+              <ShimmerButton>Shop Now</ShimmerButton>
             </Link>
           </div>
         </div>

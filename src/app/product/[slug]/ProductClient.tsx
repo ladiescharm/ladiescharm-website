@@ -1116,7 +1116,6 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               />
 
               <ShimmerButton
-                size="lg"
                 className="flex-1"
                 onClick={() => openCartConfirm()}
                 disabled={isOutOfStock}
@@ -1130,8 +1129,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
               {/* Buy Now — same shimmer as Add to Cart, but jumps to checkout
                   after the confirmation instead of stopping there. */}
               <ShimmerButton
-                size="lg"
-                className="shrink-0 bg-charcoal hover:bg-velvet"
+                className="shrink-0"
+                variant="secondary"
                 onClick={() => openCartConfirm(true)}
                 disabled={isOutOfStock}
               >
@@ -1270,8 +1269,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           />
 
           <ShimmerButton
+            className="flex-1 min-w-0"
             size="lg"
-            className="flex-1 min-w-0 px-3 py-2 text-sm sm:px-9 sm:py-4 sm:text-base"
             onClick={() => openCartConfirm()}
             disabled={isOutOfStock}
           >
@@ -1288,8 +1287,9 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
           </ShimmerButton>
 
           <ShimmerButton
+            className="shrink-0"
             size="lg"
-            className="shrink-0 bg-charcoal hover:bg-velvet px-3 py-2 text-sm sm:px-9 sm:py-4 sm:text-base"
+            variant="secondary"
             onClick={() => openCartConfirm(true)}
             disabled={isOutOfStock}
           >

@@ -197,11 +197,10 @@ export default async function Home() {
             Browse our collection of beads, findings, and tools. Choose your
             colours, sizes, and materials — and we&apos;ll help bring your vision to life.
           </p>
-          <div className="mt-8">
+          <div className="mt-8 flex flex-col items-center">
             <Link href="/category/jewelry-making-findings">
               <ShimmerButton
-                size="lg"
-                className="bg-card text-accent-foreground hover:bg-muted hover:text-foreground"
+                variant="secondary"
               >
                 Shop Findings & Supplies
               </ShimmerButton>
