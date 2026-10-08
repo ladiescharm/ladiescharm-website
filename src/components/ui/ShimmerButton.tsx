@@ -74,6 +74,7 @@ const ShimmerButton = React.forwardRef<HTMLButtonElement, ShimmerButtonProps>(
               ? "text-secondary-foreground border-foreground/10"
               : "text-primary-foreground border-white/20",
             "transform-gpu transition-transform duration-300 ease-in-out active:translate-y-px",
+            "disabled:cursor-not-allowed disabled:opacity-60",
             className,
           )}
           ref={ref}
@@ -84,6 +85,7 @@ const ShimmerButton = React.forwardRef<HTMLButtonElement, ShimmerButtonProps>(
             className={cn(
               "-z-30 blur-[2px]",
               "absolute inset-0 overflow-visible @container-size",
+              "group-disabled:invisible",
             )}
           >
             {/* spark */}

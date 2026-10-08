@@ -1,13 +1,41 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
+import { X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/svg/WhatsAppIcon";
 
 export function FloatingWhatsAppButton() {
   const pathname = usePathname();
   const whatsappUrl =
     "https://wa.me/923218865127?text=" +
-    encodeURIComponent("Hi Ladies Charm! I would like to inquire / place an order.");
+    encodeURIComponent("Hi Ladies Charm! I would like to place an order via WhatsApp.");
+
+  // Same notice, same 12h dismissal as the old top banner — anyone who
+  // dismissed it there stays dismissed. null = not read yet: nothing renders
+  // for the side bubble until the effect runs, so dismissed users never see
+  // a flash and the first client render still matches the server HTML.
+  const [noticeDismissed, setNoticeDismissed] = useState<boolean | null>(null);
+  useEffect(() => {
+    try {
+      const stored = localStorage.getItem("hide_main_notice");
+      if (stored) {
+        const dismissedAt = parseInt(stored, 10);
+        if (Date.now() - dismissedAt < 12 * 60 * 60 * 1000) {
+          setNoticeDismissed(true);
+          return;
+        }
+      }
+    } catch { }
+    setNoticeDismissed(false);
+  }, []);
+
+  const dismissNotice = () => {
+    setNoticeDismissed(true);
+    try {
+      localStorage.setItem("hide_main_notice", String(Date.now()));
+    } catch { }
+  };
 
   // Product pages float a fixed mobile add-to-cart strip above the bottom
   // nav, so the WhatsApp button rides higher there to clear it. Desktop is
@@ -20,10 +48,33 @@ export function FloatingWhatsAppButton() {
         isProductPage ? "bottom-[calc(env(safe-area-inset-bottom)+9rem)]" : ""
       }`}
     >
-      {/* Tooltip text bubble */}
-      <span className="mr-3 px-3 py-1.5 rounded-xl bg-charcoal text-white text-xs font-semibold shadow-md opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none hidden sm:inline-block whitespace-nowrap">
-        Order via WhatsApp
-      </span>
+      {noticeDismissed === null ? null : noticeDismissed ? (
+        // Hover label, styled like TooltipContent
+        <span className="relative mr-3 max-w-[calc(100vw-6.5rem)] rounded-md bg-foreground px-3 py-1.5 text-xs font-semibold text-background shadow-md opacity-0 transition-opacity duration-300 pointer-events-none group-hover:opacity-100 hidden sm:inline-block whitespace-nowrap after:absolute after:top-1/2 after:-right-1 after:size-2.5 after:-translate-y-1/2 after:rotate-45 after:rounded-xs after:bg-foreground">
+          Order via WhatsApp
+        </span>
+      ) : (
+        // Notice bubble — tooltip-shaped, rides next to the WhatsApp button
+        <div className="relative mr-3 flex items-start gap-2 max-w-[calc(100vw-6.5rem)] sm:max-w-xs rounded-md bg-foreground px-3 py-1.5 text-xs text-background shadow-md after:absolute after:top-1/2 after:-right-1 after:size-2.5 after:-translate-y-1/2 after:rotate-45 after:rounded-xs after:bg-foreground">
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="leading-snug hover:underline"
+          >
+            New items land constantly — can&apos;t find yours?{" "}
+            <span className="font-semibold text-[#22b761]">Ask us on WhatsApp!</span>
+          </a>
+          <button
+            type="button"
+            onClick={dismissNotice}
+            aria-label="Dismiss notice"
+            className="shrink-0 p-0.5 text-background/50 hover:text-background transition-colors"
+          >
+            <X className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      )}
 
       {/* Button */}
       <a
