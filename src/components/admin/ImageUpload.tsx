@@ -26,6 +26,14 @@ import {
 } from "lucide-react";
 
 import { cn } from "cn";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -593,7 +601,9 @@ function ImageGroup({
           </div>
         ) : (
           <label
-            className="flex min-h-52 cursor-pointer flex-col items-center justify-center px-6 py-10 text-center"
+            className={cn(
+              "block min-h-52 cursor-pointer",
+            )}
             onDragEnter={(event) => {
               if (event.dataTransfer.types.includes("Files")) {
                 setDropActive(true);
@@ -601,21 +611,20 @@ function ImageGroup({
             }}
             onDragLeave={() => setDropActive(false)}
           >
-            <div className="flex size-12 items-center justify-center rounded-2xl bg-muted">
-              <ImagePlus className="size-5 text-muted-foreground" />
-            </div>
-
-            <p className="mt-3 text-sm font-medium">
-              Drop images here or browse
-            </p>
-
-            <p className="mt-1 max-w-sm text-xs leading-5 text-muted-foreground">
-              {emptyMessage}
-            </p>
-
-            <span className="mt-4 inline-flex h-8 items-center rounded-lg border border-border bg-background px-3 text-xs font-medium">
-              Choose images
-            </span>
+            <Empty>
+              <EmptyMedia variant="icon">
+                <ImagePlus className="size-4" />
+              </EmptyMedia>
+              <EmptyHeader>
+                <EmptyTitle>Drop images here or browse</EmptyTitle>
+                <EmptyDescription>{emptyMessage}</EmptyDescription>
+              </EmptyHeader>
+              <EmptyContent>
+                <span className="inline-flex h-8 items-center rounded-lg border border-border bg-background px-3 text-xs font-medium">
+                  Choose images
+                </span>
+              </EmptyContent>
+            </Empty>
 
             <input
               type="file"
