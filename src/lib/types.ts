@@ -86,6 +86,7 @@ export interface Product {
   height: number | null;
   dimension_unit: DimensionUnit;
   daraz_id: number | null;
+  whatsapp_pushed_at?: string | null; // set once the product is on the WhatsApp catalog
   category_id: number | null;
   categorySlug?: string;
   categoryName?: string;

@@ -80,7 +80,7 @@ create table public.products (
   physical_sales_count integer not null default 0,
   tags text[] null,
   daraz_id integer null,
-  whatsapp_handle text null,
+  whatsapp_pushed_at timestamptz null,
   constraint products_pkey primary key (id),
   constraint products_category_id_fkey foreign KEY (category_id) references categories (id) on update CASCADE on delete set null
 ) TABLESPACE pg_default;

@@ -134,6 +134,7 @@ export function normalizeDraftForEdit(
     tags: Array.isArray(draft.tags) ? draft.tags.join(", ") : "",
     isHidden: draft.hidden === true,
     daraz_id: darazId,
+    whatsapp_pushed_at: null,
     productImages,
     options,
     variantDataMap,

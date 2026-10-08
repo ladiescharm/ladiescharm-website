@@ -6,6 +6,7 @@ import { AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ProductImage } from "@/components/ui/ProductImage";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import {
   Popover,
   PopoverContent,
@@ -108,8 +109,12 @@ export function ProductIssuesButton({ items }: { items: ProductIssueItem[] }) {
 
             <ul className="-mx-1 max-h-80 overflow-y-auto">
               {shown.length === 0 && (
-                <li className="text-muted-foreground px-1 py-2 text-xs">
-                  No products with this issue.
+                <li>
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>No products with this issue.</EmptyTitle>
+                    </EmptyHeader>
+                  </Empty>
                 </li>
               )}
               {shown.map((item) => (

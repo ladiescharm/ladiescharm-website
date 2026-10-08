@@ -47,6 +47,7 @@ import {
   Eraser,
 } from "lucide-react";
 import { ProductRow } from "@/components/ui/ProductRow";
+import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/ui/empty";
 import { formatPrice, toTitleCase } from "@/lib/utils";
 import type { CartItem, SelectedCustomizations } from "@/lib/types";
 import { calculateShippingCost, DEFAULT_SHIPPING_CONFIG } from "@/lib/shipping";
@@ -636,11 +637,15 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
 
       {/* ── Orders List ──────────────────────────────────────────────────── */}
       {filteredOrders.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border p-14 text-center">
-          <ShoppingBag className="w-8 h-8 text-muted-foreground/50 mx-auto mb-3" />
-          <p className="text-sm font-medium text-foreground">No orders found</p>
-          <p className="text-xs text-muted-foreground mt-1">Try adjusting your filters or search terms.</p>
-        </div>
+        <Empty>
+          <EmptyMedia variant="icon">
+            <ShoppingBag className="size-4" />
+          </EmptyMedia>
+          <EmptyHeader>
+            <EmptyTitle>No orders found</EmptyTitle>
+            <EmptyDescription>Try adjusting your filters or search terms.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <div className="space-y-3">
           {filteredOrders.map((order) => (

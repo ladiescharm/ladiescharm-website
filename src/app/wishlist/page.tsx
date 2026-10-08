@@ -2,6 +2,14 @@ import Link from "next/link";
 import { Heart, ArrowLeft } from "lucide-react";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { ProductCard } from "@/components/ui/ProductCard";
+import {
+  Empty,
+  EmptyMedia,
+  EmptyHeader,
+  EmptyTitle,
+  EmptyDescription,
+  EmptyContent,
+} from "@/components/ui/empty";
 import { getWishlistItems } from "@/app/actions/wishlist";
 import { getReviewSummaries } from "@/lib/data/reviews";
 import { getLiveStoreSale } from "@/app/actions/coupons";
@@ -15,23 +23,27 @@ export default async function WishlistPage() {
 
   if (items.length === 0) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-background">
-        <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center">
-          <Heart className="w-10 h-10 text-primary" />
-        </div>
-        <h1 className="font-heading text-2xl font-bold text-foreground">
-          Your wishlist is empty
-        </h1>
-        <p className="text-muted-foreground text-center max-w-sm">
-          Save the pieces you love by tapping the heart on any product, and
-          they&apos;ll show up here.
-        </p>
-        <Link href="/shop">
-          <ShimmerButton>
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Continue Shopping
-          </ShimmerButton>
-        </Link>
+      <div className="min-h-[60vh] flex flex-col items-center justify-center bg-background">
+        <Empty>
+          <EmptyMedia variant="icon">
+            <Heart className="size-4" />
+          </EmptyMedia>
+          <EmptyHeader>
+            <EmptyTitle>Your wishlist is empty</EmptyTitle>
+            <EmptyDescription>
+              Save the pieces you love by tapping the heart on any product, and
+              they&apos;ll show up here.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Link href="/shop">
+              <ShimmerButton>
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Continue Shopping
+              </ShimmerButton>
+            </Link>
+          </EmptyContent>
+        </Empty>
       </div>
     );
   }

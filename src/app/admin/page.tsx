@@ -3,6 +3,12 @@ import { getDashboardData } from "./actions";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { RevenueChart } from "@/components/admin/revenue-chart";
 import { ArrowUpRight, ArrowDownRight, Minus, ExternalLink, PackageX, Users, Activity } from "lucide-react";
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 
 function fmt(n: number) {
   return "Rs. " + Math.round(n).toLocaleString("en-PK");
@@ -242,9 +248,13 @@ export default async function AdminDashboardPage() {
 
 function EmptyRow({ icon: Icon, text }: { icon: typeof PackageX; text: string }) {
   return (
-    <p className="flex items-center gap-2 text-sm text-muted-foreground">
-      <Icon className="w-4 h-4" />
-      {text}
-    </p>
+    <Empty>
+      <EmptyMedia variant="icon">
+        <Icon className="size-4" />
+      </EmptyMedia>
+      <EmptyHeader>
+        <EmptyTitle>{text}</EmptyTitle>
+      </EmptyHeader>
+    </Empty>
   );
 }

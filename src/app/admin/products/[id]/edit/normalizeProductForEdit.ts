@@ -17,6 +17,7 @@ export interface RawProductRow {
   tags: string[] | null;
   hidden: boolean;
   daraz_id: number | null;
+  whatsapp_pushed_at: string | null;
   price: number;
   cost: number | null;
   weight: number | null;
@@ -183,6 +184,7 @@ export function normalizeProductForEdit(row: RawProductRow): ExistingProductData
     tags: (row.tags ?? []).join(", "),
     isHidden: row.hidden,
     daraz_id: row.daraz_id,
+    whatsapp_pushed_at: row.whatsapp_pushed_at,
     productImages: (row.product_images ?? [])
       .slice()
       .sort((a, b) => a.sort_order - b.sort_order)

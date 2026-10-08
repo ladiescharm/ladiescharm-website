@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Message, MessageAvatar, MessageContent } from "@/components/ui/message";
 import { cn } from "cn";
+import { Empty, EmptyMedia, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import {
   Loader2,
   MessageCircle,
@@ -74,14 +75,16 @@ export function ProductFormChat({
           {/* messages */}
           <div className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5">
             {messages.length === 0 && (
-              <div className="flex flex-col items-center justify-center h-full gap-3 py-8 text-center">
-                <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-                  <MessageCircle className="w-4 h-4 text-primary" />
-                </div>
-                <p className="text-[11px] text-muted-foreground leading-relaxed max-w-47.5">
-                  Ask the assistant to fill or edit this product. It updates the form as you chat.
-                </p>
-              </div>
+              <Empty>
+                <EmptyMedia variant="icon">
+                  <MessageCircle className="text-primary" />
+                </EmptyMedia>
+                <EmptyHeader>
+                  <EmptyTitle>
+                    Ask the assistant to fill or edit this product. It updates the form as you chat.
+                  </EmptyTitle>
+                </EmptyHeader>
+              </Empty>
             )}
             {messages.map((m, i) => {
               const isAdmin = m.role === "admin";

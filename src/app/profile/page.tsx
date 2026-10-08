@@ -4,6 +4,7 @@ import { ShoppingBag, ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { formatPrice } from "@/lib/utils";
 import { DarkModeToggle } from "@/components/layout/DarkModeToggle";
+import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyContent } from "@/components/ui/empty";
 
 const statusConfig: Record<string, { label: string; className: string }> = {
   confirmed: { label: "Confirmed", className: "text-info bg-info-soft border border-info-border" },
@@ -96,13 +97,19 @@ export default async function ProfileOverviewPage() {
             })}
           </div>
         ) : (
-          <div className="py-10 text-center">
-            <ShoppingBag className="w-7 h-7 text-muted-foreground/40 mx-auto mb-3" />
-            <p className="text-sm text-muted-foreground">No orders yet.</p>
-            <Link href="/" className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors mt-2">
-              Start shopping <ArrowRight className="w-3 h-3" />
-            </Link>
-          </div>
+          <Empty>
+            <EmptyMedia variant="icon">
+              <ShoppingBag className="size-4" />
+            </EmptyMedia>
+            <EmptyHeader>
+              <EmptyTitle>No orders yet.</EmptyTitle>
+            </EmptyHeader>
+            <EmptyContent>
+              <Link href="/" className="inline-flex items-center gap-1 text-xs text-primary hover:text-primary/80 underline underline-offset-2 transition-colors">
+                Start shopping <ArrowRight className="w-3 h-3" />
+              </Link>
+            </EmptyContent>
+          </Empty>
         )}
       </div>
     </div>

@@ -30,6 +30,7 @@ import { Separator } from "@/components/ui/separator";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from "@/components/ui/empty";
 
 /* ── Status config ──────────────────────────────────────────── */
 
@@ -195,36 +196,39 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
 
       {/* ── Empty state ──────────────────────────────────────── */}
       {filteredOrders.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-border py-16 text-center">
-          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-muted">
-            <ShoppingBag className="h-5 w-5 text-muted-foreground" />
-          </div>
-          <p className="text-sm font-medium text-foreground">
-            {allOrders.length === 0 ? "No orders yet" : "No orders match"}
-          </p>
-          <p className="mt-1 text-xs text-muted-foreground">
-            {allOrders.length === 0
-              ? "When you place an order, it will appear here."
-              : "Try a different search term or filter."}
-          </p>
-          {allOrders.length === 0 ? (
-            <Link
-              href="/"
-              className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary/80"
-            >
-              Start Shopping <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          ) : hasActiveFilters ? (
-            <Button
-              variant="outline"
-              size="sm"
-              className="mt-4"
-              onClick={() => { setActiveTab("all"); setSearch(""); }}
-            >
-              Clear filters
-            </Button>
-          ) : null}
-        </div>
+        <Empty>
+          <EmptyMedia variant="icon">
+            <ShoppingBag className="size-4" />
+          </EmptyMedia>
+          <EmptyHeader>
+            <EmptyTitle>
+              {allOrders.length === 0 ? "No orders yet" : "No orders match"}
+            </EmptyTitle>
+            <EmptyDescription>
+              {allOrders.length === 0
+                ? "When you place an order, it will appear here."
+                : "Try a different search term or filter."}
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            {allOrders.length === 0 ? (
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 text-sm font-medium text-primary transition-colors hover:text-primary/80"
+              >
+                Start Shopping <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
+            ) : hasActiveFilters ? (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => { setActiveTab("all"); setSearch(""); }}
+              >
+                Clear filters
+              </Button>
+            ) : null}
+          </EmptyContent>
+        </Empty>
       ) : (
         /* ── Order list ────────────────────────────────────── */
         <div className="space-y-4">

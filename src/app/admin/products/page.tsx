@@ -50,6 +50,13 @@ export default async function AdminProductsPage() {
       image: p.images[0] ?? null,
       sku: hasVariants ? null : (p.sku || null),
       daraz_id: p.daraz_id,
+      whatsapp_pushed_at: p.whatsapp_pushed_at
+        ? new Date(p.whatsapp_pushed_at).toLocaleDateString(undefined, {
+            day: "numeric",
+            month: "short",
+            year: "numeric",
+          })
+        : null,
       categoryId: p.category_id != null ? String(p.category_id) : "",
       variantCount: p.variants.length,
       variants: hasVariants

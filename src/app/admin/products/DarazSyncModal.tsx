@@ -12,6 +12,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Input } from "@/components/ui/input";
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty";
 import { Progress } from "@/components/ui/progress";
 import { Loader2, RefreshCw, Send, Trash2, Check, MessageCircle, X, ExternalLink, ListChecks } from "lucide-react";
 import { streamSse } from "./DarazSyncAllButton";
@@ -460,7 +461,7 @@ export function DarazSyncModalButton() {
         </Button>
       </PopoverTrigger>
 
-      <PopoverContent align="start" className="w-[640px] max-h-[85dvh] overflow-hidden p-4 gap-3.5 flex flex-col">
+      <PopoverContent align="start" className="w-160 max-h-[85dvh] overflow-hidden p-4 gap-3.5 flex flex-col">
         <PopoverHeader>
           <PopoverTitle>Daraz Sync</PopoverTitle>
           <PopoverDescription>
@@ -535,9 +536,13 @@ export function DarazSyncModalButton() {
             </h3>
 
             {changeCount === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-8">
-                {running ? "Waiting for findings…" : "Nothing here yet — press Sync Daraz to find products needing a decision."}
-              </p>
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>
+                    {running ? "Waiting for findings…" : "Nothing here yet — press Sync Daraz to find products needing a decision."}
+                  </EmptyTitle>
+                </EmptyHeader>
+              </Empty>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 {cards.map((card) => (

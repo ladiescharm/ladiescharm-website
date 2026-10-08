@@ -10,9 +10,7 @@
  */
 
 export type ProductIssueKey =
-  | "missing-cost"
   | "cost-over-price"
-  | "missing-price"
   | "out-of-stock"
   | "variant-out-of-stock"
   | "missing-image"
@@ -70,25 +68,11 @@ function priceCostPairs(p: IssueableProduct): { price: number; cost: number | nu
 
 export const PRODUCT_ISSUE_CHECKS: readonly ProductIssueCheck[] = [
   {
-    key: "missing-cost",
-    label: "No cost",
-    // null only — cost 0 is a real value (free sample/gift), per page.tsx.
-    test: (p) => priceCostPairs(p).some((x) => x.cost == null),
-  },
-  {
     key: "cost-over-price",
     label: "Cost ≥ price",
     // Negative margin: you'd lose money on every sale.
     test: (p) =>
       priceCostPairs(p).some((x) => x.cost != null && x.price > 0 && x.cost >= x.price),
-  },
-  {
-    key: "missing-price",
-    label: "No price",
-    // page.tsx already normalizes a 0/negative price to null for simple
-    // products, so a null here means genuinely unpriced.
-    test: (p) =>
-      isVariantProduct(p) ? p.variants.some((v) => !(v.price > 0)) : p.price == null,
   },
   {
     key: "out-of-stock",

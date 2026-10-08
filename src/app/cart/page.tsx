@@ -10,6 +10,14 @@ import { useCart } from "@/components/cart/CartProvider";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Separator } from "@/components/ui/separator";
 import { ShoppingBag, ArrowLeft } from "lucide-react";
+import {
+  Empty,
+  EmptyMedia,
+  EmptyHeader,
+  EmptyTitle,
+  EmptyDescription,
+  EmptyContent,
+} from "@/components/ui/empty";
 
 export default function CartPage() {
   const { items, removeItem, updateQuantity, isLoading: cartLoading } = useCart();
@@ -120,23 +128,27 @@ export default function CartPage() {
 
   if (items.length === 0) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-background">
-        <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center">
-          <ShoppingBag className="w-10 h-10 text-primary" />
-        </div>
-        <h1 className="font-heading text-2xl font-bold text-foreground">
-          Your cart is empty
-        </h1>
-        <p className="text-muted-foreground text-center max-w-sm">
-          Looks like you haven&apos;t added anything yet. Browse our collection
-          and find something you love.
-        </p>
-        <Link href="/shop">
-          <ShimmerButton>
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Continue Shopping
-          </ShimmerButton>
-        </Link>
+      <div className="min-h-[60vh] flex flex-col items-center justify-center bg-background">
+        <Empty>
+          <EmptyMedia variant="icon">
+            <ShoppingBag className="size-4" />
+          </EmptyMedia>
+          <EmptyHeader>
+            <EmptyTitle>Your cart is empty</EmptyTitle>
+            <EmptyDescription>
+              Looks like you haven&apos;t added anything yet. Browse our
+              collection and find something you love.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Link href="/shop">
+              <ShimmerButton>
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Continue Shopping
+              </ShimmerButton>
+            </Link>
+          </EmptyContent>
+        </Empty>
       </div>
     );
   }

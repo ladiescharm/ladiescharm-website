@@ -631,6 +631,7 @@ export async function getAdminProductForEdit(productId: number) {
       id, name, slug, category_id, product_description, highlights, tags,
       hidden, daraz_id, price, cost, weight, length, width, height,
       stock, sku, physical_sales_count, weight_unit, dimension_unit, dimensions_at_variant_level,
+      whatsapp_pushed_at,
       product_images(image_url, sort_order),
       product_options(
         id, name, has_images,

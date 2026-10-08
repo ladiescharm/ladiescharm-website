@@ -23,6 +23,16 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -52,6 +62,7 @@ import {
   createProduct,
   updateProduct,
   saveDarazDraftAction,
+  deleteProduct,
   OptionInput,
   OptionValueInput,
   EditVariantInput,
@@ -66,6 +77,10 @@ import {
 } from "@/lib/variant-tags";
 import { SharedPhotoTagger } from "./SharedPhotoTagger";
 import { ProductFormChat, type ChatMessage } from "./ProductFormChat";
+import { InstagramPostDialog } from "./InstagramPostDialog";
+import { DarazPostDialog } from "./DarazPostDialog";
+import { syncProductToMetaCatalog } from "@/app/actions/meta-catalog";
+import { setSuffix } from "@/lib/meta-catalog";
 import { ProductClient } from "@/app/product/[slug]/ProductClient";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { ProductCard } from "@/components/ui/ProductCard";
@@ -164,6 +179,7 @@ export interface ExistingProductData {
   tags: string;
   isHidden: boolean;
   daraz_id?: number | null;
+  whatsapp_pushed_at: string | null;
   productImages: string[];
   options: OptionInput[];
   // Keyed the same way the form keys everything internally: JSON.stringify
@@ -229,6 +245,15 @@ export function ProductFormShared({
   const router = useRouter();
   const isEditMode = Boolean(existingProduct);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const [publishWhatsApp, setPublishWhatsApp] = useState(true);
+  const [publishInstagram, setPublishInstagram] = useState(false);
+  const [publishDaraz, setPublishDaraz] = useState(false);
+  const [createdProductId, setCreatedProductId] = useState<number | null>(null);
+  const [isDarazOpen, setIsDarazOpen] = useState(false);
+  const [isIgOpen, setIsIgOpen] = useState(false);
+  const [isDeleteOpen, setIsDeleteOpen] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const [name, setName] = useState<string>(existingProduct?.name ?? "");
   const [slug, setSlug] = useState<string>(existingProduct?.slug ?? "");
@@ -1094,6 +1119,20 @@ export function ProductFormShared({
         toast.success("Product updated — you can close this tab now.");
         markSaved();
         setClean();
+        if (existingProduct.whatsapp_pushed_at) {
+          try {
+            const push = await syncProductToMetaCatalog(existingProduct.productId);
+            if (push.success) {
+              toast.success(
+                `Updated in the WhatsApp catalog${setSuffix(push.sets)}`
+              );
+            } else {
+              toast.error(push.error);
+            }
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to update in WhatsApp");
+          }
+        }
       } else {
         const result = await createProduct({
           name, slug,
@@ -1117,9 +1156,32 @@ export function ProductFormShared({
           physicalSaleCount,
         });
         if (result.error) throw new Error(result.error);
+        setCreatedProductId(result.productId);
         toast.success("Product created — you can close this tab now.");
         markSaved();
         setClean();
+        if (publishWhatsApp) {
+          try {
+            const push = await syncProductToMetaCatalog(result.productId);
+            if (push.success) {
+              toast.success(
+                `Sent ${push.items} item${push.items === 1 ? "" : "s"} to the WhatsApp catalog${setSuffix(push.sets)}`
+              );
+            } else {
+              toast.error(push.error);
+            }
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Failed to push to WhatsApp");
+          }
+        }
+        // Sequenced so the boxes never stack: WhatsApp completes first, then
+        // Daraz opens, and Instagram only opens after Daraz is dismissed.
+        await new Promise(resolve => setTimeout(resolve, 500));
+        if (publishDaraz) {
+          setIsDarazOpen(true);
+        } else if (publishInstagram) {
+          setIsIgOpen(true);
+        }
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "Something went wrong";
@@ -1129,8 +1191,25 @@ export function ProductFormShared({
     }
   };
 
+  const handleDelete = async () => {
+    if (existingProduct == null) return;
+    setIsDeleting(true);
+    try {
+      const result = await deleteProduct(existingProduct.productId);
+      if (result.error) throw new Error(result.error);
+      toast.success("Product deleted");
+      setIsDeleteOpen(false);
+      router.push("/admin/products");
+      router.refresh();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to delete product");
+    } finally {
+      setIsDeleting(false);
+    }
+  };
+
   const renderPricingStockFields = () => (
-    <div className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3">
+    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
       {([
         ["Price *", "price", "number", "0.01"],
         ["Cost *", "cost", "number", "0.01"],
@@ -1383,7 +1462,7 @@ export function ProductFormShared({
                   action={
                     <button
                       type="button"
-                      onClick={() => setOptions([...options, { name: "", hasImages: false, values: [] }])}
+                      onClick={() => setOptions([...options, { name: "", hasImages: false, values: [{ value: "" }] }])}
                       className="flex items-center gap-1.5 text-sm text-primary hover:text-primary/80 transition-colors"
                     >
                       <Plus className="w-3.5 h-3.5" /> Add option
@@ -1399,7 +1478,7 @@ export function ProductFormShared({
                           icon={Layers}
                           message="No options yet — this product will use a single default variant."
                           actionLabel="Add your first option"
-                          onAction={() => setOptions([...options, { name: "", hasImages: false, values: [] }])}
+                          onAction={() => setOptions([...options, { name: "", hasImages: false, values: [{ value: "" }] }])}
                         />
                       ) : (
                         options.map((opt, oi) => (
@@ -1448,24 +1527,29 @@ export function ProductFormShared({
                                           value={val.value}
                                           hex={val.hex}
                                           disabled={isMulticolorHex(val.hex)}
-                                          onPick={(name, hex) =>
+                                          onPick={(name, hex) => {
+                                            const values: OptionValueInput[] = options[oi].values.map((v, k) =>
+                                              k === vi ? { ...v, value: name, hex } : v,
+                                            );
+                                            if (name.trim() !== "" && vi === values.length - 1) {
+                                              values.push({ value: "" });
+                                            }
                                             setOptions(
-                                              options.map((o, i) =>
-                                                i !== oi
-                                                  ? o
-                                                  : { ...o, values: o.values.map((v, k) => (k === vi ? { ...v, value: name, hex } : v)) },
-                                              ),
-                                            )
-                                          }
+                                              options.map((o, i) => (i !== oi ? o : { ...o, values })),
+                                            );
+                                          }}
                                         />
                                         <Input
                                           value={val.value}
                                           onChange={e => {
                                             const o: OptionInput[] = [...options];
-                                            o[oi] = {
-                                              ...o[oi],
-                                              values: o[oi].values.map((vv, k) => (k === vi ? { ...vv, value: e.target.value } : vv)),
-                                            };
+                                            const values: OptionValueInput[] = o[oi].values.map((vv, k) =>
+                                              k === vi ? { ...vv, value: e.target.value } : vv,
+                                            );
+                                            if (e.target.value.trim() !== "" && vi === values.length - 1) {
+                                              values.push({ value: "" });
+                                            }
+                                            o[oi] = { ...o[oi], values };
                                             setOptions(o);
                                           }}
                                           placeholder="Color name"
@@ -1500,6 +1584,9 @@ export function ProductFormShared({
                                           const o: OptionInput[] = [...options];
                                           const values: OptionValueInput[] = [...o[oi].values];
                                           values[vi] = { ...values[vi], value: e.target.value };
+                                          if (e.target.value.trim() !== "" && vi === values.length - 1) {
+                                            values.push({ value: "" });
+                                          }
                                           o[oi] = { ...o[oi], values };
                                           setOptions(o);
                                         }}
@@ -1797,12 +1884,39 @@ export function ProductFormShared({
               )}
 
               {/* ── Actions ────────────────────────────────────────────────────────── */}
-              <div className="flex items-center justify-end gap-4 pt-4 border-t border-border">
+              <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-3 pt-4 border-t border-border">
+                {!isEditMode && createdProductId === null && (
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-2 mr-auto pr-4">
+                    <span className="text-xs font-medium text-muted-foreground">Publish after saving:</span>
+                    <label className="flex items-center gap-2 text-sm">
+                      <Checkbox checked={publishWhatsApp} onCheckedChange={v => setPublishWhatsApp(!!v)} />
+                      WhatsApp
+                    </label>
+                    <label className="flex items-center gap-2 text-sm">
+                      <Checkbox checked={publishDaraz} onCheckedChange={v => setPublishDaraz(!!v)} />
+                      Daraz
+                    </label>
+                    <label className="flex items-center gap-2 text-sm">
+                      <Checkbox checked={publishInstagram} onCheckedChange={v => setPublishInstagram(!!v)} />
+                      Instagram
+                    </label>
+                  </div>
+                )}
                 {pendingCount > 0 && (
                   <span className="text-xs text-muted-foreground flex items-center gap-1.5 mr-auto">
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                     Uploading {pendingCount} image{pendingCount === 1 ? "" : "s"}…
                   </span>
+                )}
+                {isEditMode && (
+                  <button
+                    type="button"
+                    onClick={() => setIsDeleteOpen(true)}
+                    disabled={isSubmitting || pendingCount > 0}
+                    className="text-sm text-destructive hover:text-destructive/80 transition-colors disabled:opacity-50"
+                  >
+                    Delete
+                  </button>
                 )}
                 <button
                   type="button"
@@ -1827,6 +1941,52 @@ export function ProductFormShared({
                 </Button>
               </div>
             </form>
+          )}
+
+          {/* Publish dialogs — opened right after a successful create */}
+          {!isEditMode && createdProductId !== null && (
+            <>
+              <DarazPostDialog
+                productId={createdProductId}
+                productName={name}
+                open={isDarazOpen}
+                onOpenChange={o => {
+                  setIsDarazOpen(o);
+                  if (!o && publishInstagram) setIsIgOpen(true);
+                }}
+              />
+              <InstagramPostDialog
+                productId={createdProductId}
+                productName={name}
+                open={isIgOpen}
+                onOpenChange={setIsIgOpen}
+              />
+            </>
+          )}
+
+          {isEditMode && (
+            <AlertDialog open={isDeleteOpen} onOpenChange={setIsDeleteOpen}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Delete &quot;{name}&quot;?</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    This permanently removes the product, its options, and its variants. Products with past
+                    orders can&apos;t be deleted — you&apos;ll get an error if this one has any.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel disabled={isDeleting}>Cancel</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={handleDelete}
+                    disabled={isDeleting}
+                    className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  >
+                    {isDeleting ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : null}
+                    Delete
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
           )}
         </div>
 

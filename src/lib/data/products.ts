@@ -69,6 +69,7 @@ export interface DbProduct {
   name: string;
   slug: string;
   daraz_id: number | null;
+  whatsapp_pushed_at: string | null;
   category_id: number | null;
   product_description: string | null;
   highlights: string | null;
@@ -102,6 +103,7 @@ export const PRODUCT_SELECT = [
   "name",
   "slug",
   "daraz_id",
+  "whatsapp_pushed_at",
   "category_id",
   "product_description",
   "highlights",
@@ -238,6 +240,7 @@ export function mapProduct(row: DbProduct): Product {
     dimension_unit: row.dimension_unit,
     dimensions_at_variant_level: row.dimensions_at_variant_level,
     daraz_id: row.daraz_id,
+    whatsapp_pushed_at: row.whatsapp_pushed_at,
     category_id: row.category_id,
     categorySlug: row.categories?.slug,
     categoryName: row.categories?.name,

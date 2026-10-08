@@ -7,6 +7,7 @@ import { formatPrice } from "@/lib/utils";
 import { getStoreSaleTotals } from "@/lib/item-pricing";
 import type { CartItem, SelectedCustomizations } from "@/lib/types";
 import { getLiveStoreSale } from "@/app/actions/coupons";
+import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/ui/empty";
 
 function itemUnitPrice(item: AdminCartItem) {
   const variant = item.product_variants;
@@ -76,11 +77,15 @@ export default async function AdminCartsPage() {
       </div>
 
       {nonEmptyCarts.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-border p-14 text-center">
-          <ShoppingCart className="w-8 h-8 text-muted-foreground/50 mx-auto mb-3" />
-          <p className="text-sm font-medium text-foreground">No active carts right now</p>
-          <p className="text-xs text-muted-foreground mt-1">Carts appear here once shoppers add something.</p>
-        </div>
+        <Empty>
+          <EmptyMedia variant="icon">
+            <ShoppingCart className="size-4" />
+          </EmptyMedia>
+          <EmptyHeader>
+            <EmptyTitle>No active carts right now</EmptyTitle>
+            <EmptyDescription>Carts appear here once shoppers add something.</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : (
         <div className="space-y-3">
           {nonEmptyCarts.map((cart) => (

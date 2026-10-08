@@ -1,5 +1,11 @@
 import type { ComponentType, ReactNode } from "react";
 import { cn } from "cn";
+import {
+  Empty,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 
 /** Empty/placeholder state for admin forms — icon, message, optional action. */
 function EmptyState({
@@ -14,15 +20,19 @@ function EmptyState({
   onAction?: () => void;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border/70 bg-muted/10 py-8 text-center">
-      <Icon className="h-5 w-5 text-muted-foreground/60" />
-      <p className="max-w-xs text-sm text-muted-foreground">{message}</p>
-      {actionLabel && onAction && (
-        <button type="button" onClick={onAction} className="text-xs font-medium text-primary hover:text-primary/80">
-          {actionLabel}
-        </button>
-      )}
-    </div>
+    <Empty>
+      <EmptyMedia variant="icon">
+        <Icon className="size-4" />
+      </EmptyMedia>
+      <EmptyHeader>
+        <EmptyTitle>{message}</EmptyTitle>
+        {actionLabel && onAction && (
+          <button type="button" onClick={onAction} className="text-xs font-medium text-primary hover:text-primary/80">
+            {actionLabel}
+          </button>
+        )}
+      </EmptyHeader>
+    </Empty>
   );
 }
 

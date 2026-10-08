@@ -1,21 +1,18 @@
 /**
- * Emit a Meta Commerce Manager catalog CSV from Supabase, one row per variant,
- * ready to hand to Facebook. Catalog `id` is "<variant id>-<sku>" so it stays
- * unique even though 33 SKU values are shared across 98 variant rows.
+ * Emit a Meta Commerce Manager catalog CSV from Supabase, one row per product
+ * (all variants collapsed into it), ready to hand to Facebook. Catalog `id` is
+ * "<product id>-<nudge>" so each product appears exactly once.
  *
  * Run: `./node_modules/.bin/jiti scripts/fill-product-catalog.ts`
  */
 import { readFileSync, writeFileSync } from "node:fs";
 import { createClient } from "@supabase/supabase-js";
 import {
-  TAXONOMY,
-  TAXONOMY_FALLBACK,
   type Category,
-  breadcrumb,
   buildMetaItem,
+  catalogItemId,
   firstImage,
-  taxonomyFor,
-  variantOptionLabels,
+  mainCategory,
 } from "../src/lib/meta-catalog";
 
 const OUT_PATH = "scripts/whatsapp_catalog/catalog_product.csv";
@@ -26,8 +23,7 @@ const LIMITS: Record<string, number> = {
   title: 200,
   description: 9999,
   brand: 100,
-  item_group_id: 100,
-  internal_label: 110,
+  product_type: 750,
 };
 
 /** Columns Meta rejects the whole upload for when empty. */
@@ -42,34 +38,6 @@ const REQUIRED = [
   "brand",
 ];
 
-
-/** Both taxonomies sit in the repo root. Assert every path we emit really exists
- * in them, so a typo fails here instead of as a rejected row in Meta's importer.
- */
-function assertTaxonomies(): void {
-  const google = new Set(
-    readFileSync("scripts/whatsapp_catalog/taxonomy-with-ids.en-US.txt", "utf8")
-      .split("\n")
-      .map((line) => line.match(/^\d+ - (.+)$/)?.[1]?.trim())
-      .filter((v): v is string => Boolean(v))
-  );
-  const facebook = new Set(
-    readFileSync("scripts/whatsapp_catalog/fb_product_categories_en_GB.csv", "utf8")
-      .replace(/^﻿/, "")
-      .split("\n")
-      .slice(1)
-      .map((line) => line.slice(line.indexOf(",") + 1).trim().replace(/^"|"$/g, ""))
-      .filter(Boolean)
-  );
-  const bad = [...Object.values(TAXONOMY), TAXONOMY_FALLBACK].filter(
-    (p) => !google.has(p.google) || !facebook.has(p.facebook)
-  );
-  if (bad.length) {
-    console.error("Not in the official taxonomy files:\n" + JSON.stringify(bad, null, 2));
-    process.exit(1);
-  }
-}
-
 /** Meta catalog columns, in the order Facebook's importer expects. */
 const HEADER = [
   "id",
@@ -81,21 +49,15 @@ const HEADER = [
   "image_link",
   "brand",
   "price",
-  "google_product_category",
-  "fb_product_category",
-  "internal_label",
+  "product_type",
   "quantity_to_sell_on_facebook",
   "sale_price",
   "sale_price_effective_date",
-  "item_group_id",
   "gender",
-  "color",
-  "size",
   "age_group",
   "material",
   "pattern",
   "shipping",
-  "shipping_weight",
   "offer_disclaimer",
   "offer_disclaimer_url",
   "video[0].url",
@@ -124,7 +86,6 @@ const HEADER = [
   "additional_features[0]",
   "additional_features[1]",
   "standard_features[0]",
-  "chain_length",
   "jewelry_setting_style",
   "inscription[0]",
   "clasp_type",
@@ -138,19 +99,13 @@ type Product = {
   price: number | null;
   product_description: string | null;
   category_id: number | null;
-  length: number | null;
-  dimension_unit: string | null;
 };
 type Variant = {
-  id: number;
   product_id: number;
-  sku: string | null;
   price: number | null;
   stock: number | null;
-  weight: number | null;
-  weight_unit: string | null;
 };
-type ImageRow = { image_url: string; sort_order: number };
+type ImageRow = { product_id: number; image_url: string; sort_order: number };
 
 function env(key: string): string | undefined {
   for (const line of readFileSync(".env.local", "utf8").split("\n")) {
@@ -198,100 +153,68 @@ function csvCell(value: string | number | null | undefined): string {
 }
 
 async function main() {
-  assertTaxonomies();
-  const [
-    allProducts,
-    categories,
-    variants,
-    options,
-    optionValues,
-    variantOptions,
-    variantImages,
-    productImages,
-  ] = await Promise.all([
+  const [allProducts, categories, variants, productImages] = await Promise.all([
     fetchAll<Product & { hidden: boolean }>(
       "products",
-      "id,name,slug,price,product_description,category_id,length,dimension_unit,hidden"
+      "id,name,slug,price,product_description,category_id,hidden"
     ),
     fetchAll<Category>("categories", "id,name,parent_id"),
-    fetchAll<Variant>("product_variants", "id,product_id,sku,price,stock,weight,weight_unit"),
-    fetchAll<{ id: number; name: string }>("product_options", "id,name"),
-    fetchAll<{ id: number; option_id: number; value: string }>(
-      "product_option_values",
-      "id,option_id,value"
-    ),
-    fetchAll<{ variant_id: number; option_value_id: number }>(
-      "variant_options",
-      "variant_id,option_value_id",
-      "variant_id,option_value_id"
-    ),
-    fetchAll<ImageRow & { variant_id: number }>("variant_images", "variant_id,image_url,sort_order"),
-    fetchAll<ImageRow & { product_id: number }>("product_images", "product_id,image_url,sort_order"),
+    fetchAll<Variant>("product_variants", "product_id,price,stock"),
+    fetchAll<ImageRow>("product_images", "product_id,image_url,sort_order"),
   ]);
 
   const products = allProducts.filter((p) => !p.hidden);
-
   const categoryById = new Map(categories.map((c) => [c.id, c]));
 
-  const productById = new Map(products.map((p) => [p.id, p]));
-  // variant_id -> distinct option values as "Name|value", so colour/size split out.
-  const optsByVariant = variantOptionLabels(variantOptions, optionValues, options);
+  // One row per product: price collapses to the cheapest variant, stock to the
+  // total. Products carrying no variant fall back to products.price.
+  const priceByProduct = new Map<number, number>();
+  const stockByProduct = new Map<number, number>();
+  for (const variant of variants) {
+    if (variant.price !== null) {
+      const held = priceByProduct.get(variant.product_id);
+      priceByProduct.set(
+        variant.product_id,
+        held === undefined ? variant.price : Math.min(held, variant.price)
+      );
+    }
+    stockByProduct.set(
+      variant.product_id,
+      (stockByProduct.get(variant.product_id) ?? 0) + (variant.stock ?? 0)
+    );
+  }
 
-  const variantImageById = firstImage(variantImages, (r) => r.variant_id);
-  const productImageById = firstImage(productImages, (r) => r.product_id);
+  const imageByProduct = firstImage(productImages, (r) => r.product_id);
 
   const rows: string[] = [];
   const ids = new Set<string>();
   const violations: string[] = [];
-  let outOfStock = 0;
+  let noStock = 0;
   let missingImage = 0;
   let missingPrice = 0;
-  /** Categories that fell back to the broad node, so new ones stay visible. */
-  const unmapped = new Set<string>();
 
-  for (const variant of variants) {
-    const product = productById.get(variant.product_id);
-    // Hidden products have no public page to link to, so they cannot go in the feed.
-    if (!product?.slug) continue;
+  for (const product of products) {
+    if (!product.slug) continue;
 
-    const opts = optsByVariant.get(variant.id) ?? [];
-    const values = opts.map((o) => o.slice(o.indexOf("|") + 1));
-    const named = (name: string) =>
-      opts.filter((o) => o.startsWith(`${name}|`)).map((o) => o.slice(name.length + 1));
-
-    const price = variant.price ?? product.price;
-    const stock = variant.stock ?? 0;
-    const id = `${variant.id}-${variant.sku?.trim() || "variant"}`;
-    const image = variantImageById.get(variant.id) ?? productImageById.get(product.id) ?? "";
+    const price = priceByProduct.get(product.id) ?? product.price;
+    const stock = stockByProduct.get(product.id) ?? 0;
+    const id = catalogItemId(product.id);
+    const image = imageByProduct.get(product.id) ?? "";
 
     ids.add(id);
-    if (stock <= 0) outOfStock++;
+    if (stock <= 0) noStock++;
     if (!image) missingImage++;
     if (price === null) missingPrice++;
 
-    const categoryName =
-      product.category_id === null ? "" : categoryById.get(product.category_id)?.name ?? "";
-    if (categoryName && !TAXONOMY[categoryName]) unmapped.add(categoryName);
-
     const item = buildMetaItem({
       id,
-      // 146 of 239 slugs exceed Meta's 100-char group limit, so group by product id.
-      groupId: String(product.id),
       name: product.name,
-      variantSuffix: values.length ? ` - ${values.join(" / ")}` : "",
       description: product.product_description ?? "",
       link: `${appUrl}/product/${product.slug}`,
       imageLink: image,
       price,
       stock,
-      taxonomy: taxonomyFor(categoryName),
-      categoryPath: breadcrumb(categoryById, product.category_id),
-      length: product.length,
-      lengthUnit: product.dimension_unit,
-      color: named("Color").join(" "),
-      size: named("Size").join(" "),
-      shippingWeight:
-        variant.weight === null ? "" : `${variant.weight} ${variant.weight_unit ?? "kg"}`,
+      mainCategory: mainCategory(categoryById, product.category_id),
     });
     rows.push(HEADER.map((column) => csvCell(item[column])).join(","));
 
@@ -316,13 +239,10 @@ async function main() {
   writeFileSync(OUT_PATH, `${HEADER.join(",")}\n${rows.join("\n")}\n`);
 
   console.log(
-    `${rows.length} variant rows for ${products.length} products -> ${OUT_PATH}\n` +
-      `unique ids: ${ids.size}, out of stock: ${outOfStock}, ` +
+    `${rows.length} product rows (of ${products.length} visible) -> ${OUT_PATH}\n` +
+      `unique ids: ${ids.size}, sold out but marked in stock: ${noStock}, ` +
       `missing image: ${missingImage}, missing price: ${missingPrice}`
   );
-  if (unmapped.size) {
-    console.log(`\n${unmapped.size} categories used the fallback node:\n  ${[...unmapped].join("\n  ")}`);
-  }
 }
 
 main().catch((e) => {

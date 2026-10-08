@@ -8,6 +8,7 @@ import { WriteReviewButton } from "@/app/profile/orders/WriteReviewButton";
 import { ImageLightbox } from "@/components/ui/ImageLightbox";
 import { Checkbox } from "@/components/ui/checkbox";
 import { PaginationNav } from "@/components/ui/PaginationNav";
+import { Empty, EmptyHeader, EmptyTitle, EmptyContent } from "@/components/ui/empty";
 import type { ProductReview, ReviewSummary } from "@/lib/data/reviews";
 
 function Stars({ rating, size = "w-4 h-4" }: { rating: number; size?: string }) {
@@ -258,12 +259,16 @@ export function ProductReviews({
 
           <div className="space-y-6">
           {shownReviews.length === 0 ? (
-            <div className="flex flex-col items-center justify-center rounded-xl border border-dashed border-border py-12 px-4 text-center">
-              <p className="text-sm font-medium text-foreground">
-                {filterRating ? `No ${filterRating}-star reviews` : withImages ? "No photo reviews" : "No reviews yet"}
-              </p>
-              {!filterRating && reviewAction}
-            </div>
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>
+                  {filterRating ? `No ${filterRating}-star reviews` : withImages ? "No photo reviews" : "No reviews yet"}
+                </EmptyTitle>
+              </EmptyHeader>
+              {!filterRating && reviewAction && (
+                <EmptyContent>{reviewAction}</EmptyContent>
+              )}
+            </Empty>
           ) : (
             shownReviews.map((review) => (
               <div key={review.id} className="border-b border-border/60 pb-6 last:border-b-0">

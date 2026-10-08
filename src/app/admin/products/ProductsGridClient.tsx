@@ -17,11 +17,11 @@ import type { ColumnDef } from "@tanstack/react-table";
 import { GridRowProvider, type GridRowContextValue } from "@/components/admin/grid-cells";
 import { getDataGridSelectColumn } from "@/components/data-grid/data-grid-select-column";
 import { CellHighlightProvider, useCellHighlights, cellHighlightKey } from "@/components/admin/grid-highlight";
-import Link from "next/link";
-import { ExternalLink } from "lucide-react";
-import { DarazIcon } from "@/components/svg/DarazIcon";
 import { ProductRowActions } from "./ProductRowActions";
 import { updateProductCells, updateProductVariants, bulkUpdatePrices, type ProductCellPatch } from "./actions";
+import { syncProductsToMetaCatalog, removeProductsFromMetaCatalog } from "@/app/actions/meta-catalog";
+import { setSuffix } from "@/lib/meta-catalog";
+import { FaWhatsapp } from "react-icons/fa";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Switch } from "@/components/ui/switch";
 import { applyPercentage } from "@/lib/utils";
@@ -50,6 +50,7 @@ export interface ProductRow {
   image: string | null;
   sku: string | null;
   daraz_id: number | null;
+  whatsapp_pushed_at: string | null;
   categoryId: string; // "" = uncategorized (select cells use string values)
   variantCount: number;
   variants: ProductVariantRow[]; // populated only for variant products
@@ -102,6 +103,11 @@ export function ProductsGridClient({
   const [pricePercentage, setPricePercentage] = React.useState<number>(0);
   const [charmRounding, setCharmRounding] = React.useState(true);
   const [pricing, setPricing] = React.useState(false);
+
+  const [whatsappPopoverOpen, setWhatsappPopoverOpen] = React.useState(false);
+  const [whatsappRemovePopoverOpen, setWhatsappRemovePopoverOpen] = React.useState(false);
+  const [pushing, setPushing] = React.useState(false);
+  const [removing, setRemoving] = React.useState(false);
 
   // ── Rewrite popover ────────────────────────────────────────────────────────
   const [rewritePopoverOpen, setRewritePopoverOpen] = React.useState(false);
@@ -267,6 +273,48 @@ export function ProductsGridClient({
       toast.error(err instanceof Error ? err.message : "Price update failed");
     } finally {
       setPricing(false);
+    }
+  }
+
+  async function handleWhatsappPush() {
+    const ids = table.getSelectedRowModel().rows.map((r) => r.original.id);
+    if (ids.length === 0 || pushing) return;
+    setPushing(true);
+    try {
+      const res = await syncProductsToMetaCatalog(ids);
+      if (!res.success) {
+        toast.error(res.error);
+      } else {
+        const skipped = res.skipped.length ? ` — skipped ${res.skipped.length}` : "";
+        toast.success(
+          `Sent ${res.items} variant(s) across ${res.products} product(s)${skipped}${setSuffix(res.sets)}`
+        );
+        setWhatsappPopoverOpen(false);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "WhatsApp push failed");
+    } finally {
+      setPushing(false);
+    }
+  }
+
+  async function handleWhatsappRemove() {
+    const ids = table.getSelectedRowModel().rows.map((r) => r.original.id);
+    if (ids.length === 0 || removing) return;
+    setRemoving(true);
+    try {
+      const res = await removeProductsFromMetaCatalog(ids);
+      if (!res.success) {
+        toast.error(res.error);
+      } else {
+        const skipped = res.skipped && res.skipped.length ? ` — skipped ${res.skipped.length}` : "";
+        toast.success(`Removed ${res.items} item(s)${skipped}`);
+        setWhatsappRemovePopoverOpen(false);
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "WhatsApp remove failed");
+    } finally {
+      setRemoving(false);
     }
   }
 
@@ -447,6 +495,14 @@ export function ProductsGridClient({
         size: 120,
       },
       {
+        accessorKey: "whatsapp_pushed_at",
+        header: "WhatsApp",
+        meta: { label: "WhatsApp pushed", cell: { variant: "ro-text" } },
+        filterFn,
+        enableEditing: false,
+        size: 150,
+      },
+      {
         accessorKey: "status_label",
         header: "Status",
         meta: { label: "Status", cell: { variant: "badge" } },
@@ -473,27 +529,13 @@ export function ProductsGridClient({
       onPreviewImage: (url) => setPreviewUrl(url),
       onSaveVariants: (productId, updates) => updateProductVariants(productId, updates),
       renderActions: (row) => (
-        <>
-          <Link
-            href={`/product/${row.slug}`}
-            target="_blank"
-            title="Open product page"
-            className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:text-primary"
-          >
-            <ExternalLink className="h-3.5 w-3.5" />
-          </Link>
-          {(row.daraz_id as number | null) != null && (
-            <Link
-              href={`https://www.daraz.pk/products/-i${row.daraz_id}.html`}
-              target="_blank"
-              title="Open in Daraz"
-              className="flex h-6 w-6 items-center justify-center rounded text-muted-foreground transition-colors hover:text-[#f36f21]"
-            >
-              <DarazIcon className="h-3.5 w-3.5" />
-            </Link>
-          )}
-          <ProductRowActions productId={row.id as number} productName={row.name as string} darazId={row.daraz_id as number | null} />
-        </>
+        <ProductRowActions
+          productId={row.id as number}
+          productName={row.name as string}
+          slug={row.slug as string}
+          darazId={row.daraz_id as number | null}
+          whatsappPushedAt={(row.whatsapp_pushed_at as string | null) ?? null}
+        />
       ),
     }),
     [setPreviewUrl],
@@ -664,6 +706,56 @@ export function ProductsGridClient({
                   <Button onClick={handleBulkPriceUpdate} disabled={pricing || selectedIds.length === 0} size="sm" className="gap-2 w-full">
                     {pricing && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     {pricing ? "Updating..." : `Apply to ${selectedIds.length} product(s)`}
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+            {/* Add to WhatsApp popover */}
+            <Popover open={whatsappPopoverOpen} onOpenChange={setWhatsappPopoverOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" disabled={selectedIds.length === 0} className="gap-2">
+                  <FaWhatsapp className="w-3.5 h-3.5" />
+                  {pushing ? "Pushing..." : `Add to WhatsApp (${selectedIds.length})`}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80" align="start">
+                <div className="grid gap-3">
+                  <div className="grid gap-1">
+                    <span className="text-sm font-medium">
+                      Push {selectedIds.length} product(s) to WhatsApp
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      Sent as a single batch. Hidden and variant-less products are skipped.
+                    </span>
+                  </div>
+                  <Button onClick={handleWhatsappPush} disabled={pushing || selectedIds.length === 0} size="sm" className="gap-2 w-full">
+                    {pushing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FaWhatsapp className="w-3.5 h-3.5" />}
+                    {pushing ? "Pushing..." : `Push ${selectedIds.length} product(s)`}
+                  </Button>
+                </div>
+              </PopoverContent>
+            </Popover>
+            {/* Remove from WhatsApp popover */}
+            <Popover open={whatsappRemovePopoverOpen} onOpenChange={setWhatsappRemovePopoverOpen}>
+              <PopoverTrigger asChild>
+                <Button variant="outline" size="sm" disabled={selectedIds.length === 0} className="gap-2">
+                  <FaWhatsapp className="w-3.5 h-3.5 text-destructive" />
+                  {removing ? "Removing..." : `Remove from WhatsApp (${selectedIds.length})`}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-80" align="start">
+                <div className="grid gap-3">
+                  <div className="grid gap-1">
+                    <span className="text-sm font-medium">
+                      Remove {selectedIds.length} product(s) from WhatsApp
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      Deletes catalog items for products that were pushed. Products not previously pushed are skipped.
+                    </span>
+                  </div>
+                  <Button onClick={handleWhatsappRemove} disabled={removing || selectedIds.length === 0} size="sm" variant="destructive" className="gap-2 w-full">
+                    {removing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FaWhatsapp className="w-3.5 h-3.5" />}
+                    {removing ? "Removing..." : `Remove ${selectedIds.length} product(s)`}
                   </Button>
                 </div>
               </PopoverContent>

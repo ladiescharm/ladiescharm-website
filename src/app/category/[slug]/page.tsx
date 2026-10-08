@@ -15,6 +15,14 @@ import { isNewArrival } from "@/lib/utils";
 import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
 import { CategorySearchBar } from "@/components/category/CategorySearchBar";
 import { PaginationNav } from "@/components/ui/PaginationNav";
+import {
+  Empty,
+  EmptyMedia,
+  EmptyHeader,
+  EmptyTitle,
+  EmptyDescription,
+  EmptyContent,
+} from "@/components/ui/empty";
 import { CategorySidebar } from "@/components/category/CategorySidebar";
 import { CustomOrderBanner } from "@/components/custom-order/CustomOrderBanner";
 import type { Metadata } from "next";
@@ -522,17 +530,21 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             </div>
 
             {sortedProducts.length === 0 ? (
-              <div className="text-center py-20 flex flex-col items-center">
-                <SearchX className="w-12 h-12 text-muted-foreground/40 mb-4" />
-                <p className="text-foreground font-medium text-lg">
-                  {query ? `No results for "${query}"` : "No products found"}
-                </p>
-                <p className="text-muted-foreground text-sm mt-1 mb-6">
-                  {query
-                    ? "Try a different search term or browse the full category."
-                    : "No products found in this category yet."}
-                </p>
-                <div className="flex gap-3">
+              <Empty>
+                <EmptyMedia variant="icon">
+                  <SearchX className="size-4" />
+                </EmptyMedia>
+                <EmptyHeader>
+                  <EmptyTitle>
+                    {query ? `No results for "${query}"` : "No products found"}
+                  </EmptyTitle>
+                  <EmptyDescription>
+                    {query
+                      ? "Try a different search term or browse the full category."
+                      : "No products found in this category yet."}
+                  </EmptyDescription>
+                </EmptyHeader>
+                <EmptyContent>
                   {query && (
                     <Link
                       href={listingPath}
@@ -547,8 +559,8 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                   >
                     <ArrowLeft className="w-4 h-4 inline-block align-text-bottom mr-1" /> Back to Home
                   </Link>
-                </div>
-              </div>
+                </EmptyContent>
+              </Empty>
             ) : (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6">

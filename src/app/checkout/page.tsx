@@ -11,6 +11,14 @@ import { useCart } from "@/components/cart/CartProvider";
 import { createClient } from "@/utils/supabase/client";
 import { User } from "@supabase/supabase-js";
 import { toast } from "sonner";
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -478,22 +486,24 @@ export default function CheckoutPage() {
 
   if (items.length === 0) {
     return (
-      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-6 bg-background">
-        <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center">
-          <ShoppingBag className="w-10 h-10 text-primary" />
-        </div>
-        <h1 className="font-heading text-2xl font-bold text-foreground">
-          Nothing to check out
-        </h1>
-        <p className="text-muted-foreground">
-          Add some items to your cart first.
-        </p>
-        <Link href="/shop">
-          <ShimmerButton>
-            <ArrowLeft className="w-4 h-4 mr-2" />
-            Browse Products
-          </ShimmerButton>
-        </Link>
+      <div className="min-h-[60vh] flex flex-col items-center justify-center bg-background">
+        <Empty>
+          <EmptyMedia variant="icon">
+            <ShoppingBag className="size-4" />
+          </EmptyMedia>
+          <EmptyHeader>
+            <EmptyTitle>Nothing to check out</EmptyTitle>
+            <EmptyDescription>Add some items to your cart first.</EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Link href="/shop">
+              <ShimmerButton>
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Browse Products
+              </ShimmerButton>
+            </Link>
+          </EmptyContent>
+        </Empty>
       </div>
     );
   }
