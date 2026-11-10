@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import { AdminOrderCourierControls, AdminReturnControls, AdminPaymentControls, AdminOrderNotes } from "./OrderActionControls";
-import { syncPostExOrdersStatus, getAllOrdersAdmin, trackOrderWithPostex, deleteOrder, recalculateProductSales, boostProductSales, resetPhysicalSales } from "../actions";
+import { syncPostExOrdersStatus, getAllOrdersAdmin, trackOrderWithPostex, deleteOrder, recalculateProductSales, boostProductSales, resetPhysicalSales, updateOrderAdminAddress, type AdminOrderAddressInput } from "../actions";
 import { getPostExTrackingUrl, POSTEX_MAX_AWB_TRACKING_NUMBERS } from "@/lib/postex";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -45,6 +45,8 @@ import {
   BarChart3,
   TrendingUp,
   Eraser,
+  Pencil,
+  Save,
 } from "lucide-react";
 import { ProductRow } from "@/components/ui/ProductRow";
 import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/ui/empty";
@@ -164,6 +166,104 @@ function StatusPill({ order }: { order: AdminOrderRow }) {
           Refund Pending
         </span>
       )}
+    </div>
+  );
+}
+
+function AdminOrderAddressEditor({
+  order,
+  editing,
+  onEditingChange,
+  onUpdate,
+}: {
+  order: AdminOrderRow;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
+  onUpdate: (fields: Record<string, unknown>) => void;
+}) {
+  const [saving, setSaving] = useState(false);
+  const [form, setForm] = useState<AdminOrderAddressInput>(() => ({
+    shipping_name: order.shipping_name,
+    contact_phone: order.contact_phone,
+    contact_email: order.contact_email ?? "",
+    shipping_address: order.shipping_address,
+    shipping_city: order.shipping_city,
+    shipping_state: order.shipping_state ?? "",
+    shipping_country: order.shipping_country ?? "PK",
+  }));
+
+  const setField = (field: keyof AdminOrderAddressInput, value: string) => {
+    setForm((current) => ({ ...current, [field]: value }));
+  };
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      const result = await updateOrderAdminAddress(order.id, form);
+      if (result.error) {
+        toast.error(result.error);
+        return;
+      }
+      onUpdate(result.orderPatch ?? form);
+      onEditingChange(false);
+      toast.success("Delivery address updated.");
+    } catch {
+      toast.error("Failed to save the delivery address.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  if (!editing) {
+    return (
+      <div className="text-xs text-foreground grid sm:grid-cols-2 gap-x-6 gap-y-1">
+        <p>{order.shipping_name} · {order.contact_phone}</p>
+        <p className="text-muted-foreground">{order.contact_email || "No email on file"}</p>
+        <p className="sm:col-span-2">{order.shipping_address}, {order.shipping_city}, {order.shipping_state || "PK"}</p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="grid gap-3 sm:grid-cols-2">
+        {([
+          ["shipping_name", "Name"],
+          ["contact_phone", "Phone"],
+          ["contact_email", "Email"],
+          ["shipping_city", "City"],
+          ["shipping_state", "Province"],
+          ["shipping_country", "Country"],
+        ] as const).map(([field, label]) => (
+          <label key={field} className="space-y-1">
+            <span className="text-[11px] font-medium text-muted-foreground">{label}</span>
+            <Input
+              value={form[field]}
+              onChange={(event) => setField(field, event.target.value)}
+              className="h-8 text-xs"
+              type={field === "contact_email" ? "email" : "text"}
+            />
+          </label>
+        ))}
+      </div>
+      <label className="block space-y-1">
+        <span className="text-[11px] font-medium text-muted-foreground">Address</span>
+        <textarea
+          value={form.shipping_address}
+          onChange={(event) => setField("shipping_address", event.target.value)}
+          className="flex min-h-16 w-full rounded-lg border border-input bg-transparent px-2.5 py-2 text-xs outline-none transition-colors placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+          rows={2}
+        />
+      </label>
+      <div className="flex items-center justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" onClick={() => onEditingChange(false)} disabled={saving}>
+          Cancel
+        </Button>
+        <Button type="button" size="sm" onClick={save} disabled={saving}>
+          {saving ? <Loader2 className="mr-1.5 size-3.5 animate-spin" /> : <Save className="mr-1.5 size-3.5" />}
+          Save address
+        </Button>
+      </div>
     </div>
   );
 }
@@ -705,6 +805,7 @@ function OrderRow({
   const items = order.order_items || [];
   const trackingUrl = order.tracking_number ? getPostExTrackingUrl(order.tracking_number) : null;
   const pricingCheck = useMemo(() => checkOrderPricing(order), [order]);
+  const [editingAddress, setEditingAddress] = useState(false);
   const allCostsKnown = items.every((i) => (i.product_variants?.cost ?? i.products?.cost) != null);
   const totalCost = allCostsKnown
     ? items.reduce((sum, i) => sum + (i.product_variants?.cost ?? i.products?.cost ?? 0) * (i.quantity || 0), 0)
@@ -789,7 +890,7 @@ function OrderRow({
                 Courier
               </p>
               {order.tracking_number && (
-                <div className="flex items-center gap-2 text-xs">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
                   <a
                     href={trackingUrl || "#"}
                     target="_blank"
@@ -848,30 +949,45 @@ function OrderRow({
           <section className="rounded-xl border border-border p-4 space-y-2">
             <div className="flex items-center justify-between">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Delivery</p>
-              <button
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onCopy(
-                    `${order.shipping_name}\nPhone: ${order.contact_phone}\nEmail: ${order.contact_email || "N/A"}\nAddress: ${order.shipping_address}, ${order.shipping_city}, ${order.shipping_state}`,
-                    "Customer Details"
-                  );
-                }}
-                className="text-[10px] font-medium text-primary hover:text-accent-foreground flex items-center gap-1 transition-colors"
-              >
-                <Copy className="w-3 h-3" />
-                Copy
-              </button>
+              <div className="flex items-center gap-3">
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onCopy(
+                      `${order.shipping_name}\nPhone: ${order.contact_phone}\nEmail: ${order.contact_email || "N/A"}\nAddress: ${order.shipping_address}, ${order.shipping_city}, ${order.shipping_state}`,
+                      "Customer Details"
+                    );
+                  }}
+                  className="text-[10px] font-medium text-primary hover:text-accent-foreground flex items-center gap-1 transition-colors"
+                >
+                  <Copy className="w-3 h-3" />
+                  Copy
+                </button>
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditingAddress(true);
+                  }}
+                  className="text-[10px] font-medium text-primary hover:text-accent-foreground flex items-center gap-1 transition-colors"
+                >
+                  <Pencil className="w-3 h-3" />
+                  Edit
+                </button>
+              </div>
             </div>
-            <div className="text-xs text-foreground grid sm:grid-cols-2 gap-x-6 gap-y-1">
-              <p>{order.shipping_name} · {order.contact_phone}</p>
-              <p className="text-muted-foreground">{order.contact_email || "No email on file"}</p>
-              <p className="sm:col-span-2">{order.shipping_address}, {order.shipping_city}, {order.shipping_state || "PK"}</p>
-              {pricingCheck && (
-                <p className="sm:col-span-2 text-muted-foreground">
-                  {pricingCheck.weightLabel} · {pricingCheck.zoneLabel} zone
-                </p>
-              )}
-            </div>
+            <AdminOrderAddressEditor
+              key={editingAddress ? "editing" : "display"}
+              order={order}
+              editing={editingAddress}
+              onEditingChange={setEditingAddress}
+              onUpdate={onUpdate}
+            />
+            {!editingAddress && pricingCheck && (
+              <p className="text-xs text-muted-foreground">
+                {pricingCheck.weightLabel} · {pricingCheck.zoneLabel} zone
+              </p>
+            )}
             {order.notes && (
               <p className="text-[11px] bg-muted/50 p-2 rounded-lg border border-border text-foreground">
                 <span className="font-medium">Customer note:</span> {order.notes}

@@ -751,6 +751,49 @@ export async function updateOrderAdminNotes(orderId: number, adminNotes: string)
   return { success: true, admin_notes: adminNotes };
 }
 
+export type AdminOrderAddressInput = {
+  shipping_name: string;
+  contact_phone: string;
+  contact_email: string;
+  shipping_address: string;
+  shipping_city: string;
+  shipping_state: string;
+  shipping_country: string;
+};
+
+export async function updateOrderAdminAddress(orderId: number, input: AdminOrderAddressInput) {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const fields = Object.fromEntries(
+    Object.entries(input).map(([key, value]) => [key, value.trim()])
+  ) as AdminOrderAddressInput;
+
+  if (!fields.shipping_name || !fields.contact_phone || !fields.shipping_address || !fields.shipping_city || !fields.shipping_state) {
+    return { error: "Name, phone, address, city, and province are required." };
+  }
+
+  const { error } = await admin
+    .from("orders")
+    .update({
+      shipping_name: fields.shipping_name,
+      contact_phone: fields.contact_phone,
+      contact_email: fields.contact_email || null,
+      shipping_address: fields.shipping_address,
+      shipping_city: fields.shipping_city,
+      shipping_state: fields.shipping_state,
+      shipping_country: fields.shipping_country || "PK",
+    })
+    .eq("id", orderId);
+
+  if (error) {
+    console.error("Failed to update order address:", error);
+    return { error: "Failed to save the delivery address." };
+  }
+
+  revalidatePath("/admin/orders");
+  return { success: true, orderPatch: fields };
+}
+
 export async function bookOrderWithPostEx(orderId: number, orderType: 'Normal' | 'Reversed' = 'Normal') {
   await requireAdmin();
   const admin = createAdminClient();
