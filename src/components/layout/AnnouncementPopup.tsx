@@ -224,7 +224,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
                       <button
                         type="button"
                         onClick={() => handleCopyCode(lookupData.code!)}
-                        className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-xl bg-charcoal hover:bg-charcoal/90 text-ivory transition-colors flex items-center justify-center gap-2 shadow-sm shrink-0 cursor-pointer"
+                        className="w-full sm:w-auto px-4 py-2.5 text-xs font-semibold rounded-xl bg-foreground hover:bg-foreground/90 text-background transition-colors flex items-center justify-center gap-2 shadow-sm shrink-0 cursor-pointer"
                       >
                         {copied ? (
                           <><Check className="w-4 h-4 text-success" /> Copied!</>

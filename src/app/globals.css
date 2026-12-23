@@ -58,10 +58,28 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-primary-strong: var(--primary-strong);
+  --color-primary-strong-foreground: var(--primary-strong-foreground);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-surface-inverse: var(--surface-inverse);
+  --color-surface-inverse-foreground: var(--surface-inverse-foreground);
+  --color-banner-from: var(--banner-from);
+  --color-banner-via: var(--banner-via);
+  --color-banner-to: var(--banner-to);
+  --color-banner-foreground: var(--banner-foreground);
+  --color-overlay: var(--overlay);
+  --color-overlay-foreground: var(--overlay-foreground);
+  --color-success-foreground: var(--success-foreground);
+  --color-highlight: var(--highlight);
+  --color-highlight-active: var(--highlight-active);
+  --color-whatsapp: var(--whatsapp);
+  --color-whatsapp-foreground: var(--whatsapp-foreground);
+  --color-facebook: var(--facebook);
+  --color-pinterest: var(--pinterest);
+  --shadow-sticky-bar: var(--elevation-sticky-bar);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -69,46 +87,63 @@
   --radius-2xl: calc(var(--radius) * 1.8);
   --radius-3xl: calc(var(--radius) * 2.2);
   --radius-4xl: calc(var(--radius) * 2.6);
-
-  /* ─── Ladies Charm brand colours ─── */
-  --color-blush: #F9E8E0;
-  --color-rose-petal: #D4728C;
-  --color-champagne: #F5EBE0;
-  --color-velvet: #8B3A62;
-  --color-ivory: #FFFBF7;
-  --color-charcoal: #2D2A2E;
 }
 
 :root {
-  /* Ladies Charm — Light theme palette (locked) */
-  --background: #FFFBF7;
-  --foreground: #2D2A2E;
+  /* ─── 1. Core theme palette (edit these to re-theme the store) ─── */
+  --background: #FAF9F7;
+  --foreground: #141214;
   --card: #FFFFFF;
-  --card-foreground: #2D2A2E;
   --popover: #FFFFFF;
-  --popover-foreground: #2D2A2E;
-  --primary: #D4728C;
+  --primary: #9F2B56;
   --primary-foreground: #FFFFFF;
-  --secondary: #F5EBE0;
-  --secondary-foreground: #2D2A2E;
-  --muted: #F9E8E0;
-  --muted-foreground: #8A7A7E;
-  --accent: #F5EBE0;
-  --accent-foreground: #8B3A62;
-  --destructive: #C4382A;
-  --border: #E8D8CE;
-  --input: #E8D8CE;
-  --ring: #D4728C;
-  --chart-1: #D4728C;
-  --chart-2: #8B3A62;
-  --chart-3: #F5EBE0;
-  --chart-4: #E8D8CE;
-  --chart-5: #2D2A2E;
+  --primary-strong: #6E1D3B;
+  --primary-strong-foreground: var(--primary-foreground);
+  --secondary: #F2F0EC;
+  --muted: #F4F2EE;
+  --muted-foreground: #665F63;
+  --accent: #F6ECEF;
+  --accent-foreground: var(--primary-strong);
+  --destructive: #C82838;
+  --border: #E6E2DC;
+  --input: #E2DDD6;
+  --ring: var(--primary);
   --radius: 0.75rem;
 
-  /* ─── Semantic status colours (light) ─── */
+  /* ─── 2. Derived surfaces, banners & overlays ─── */
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --surface-inverse: var(--foreground);
+  --surface-inverse-foreground: var(--card);
+  --banner-from: var(--foreground);
+  --banner-via: var(--primary-strong);
+  --banner-to: var(--primary);
+  --banner-foreground: var(--primary-foreground);
+  --overlay: #141214;
+  --overlay-foreground: #FFFFFF;
+  --elevation-sticky-bar: 0 -4px 12px rgba(0, 0, 0, 0.06);
+
+  /* ─── 3. Charts & sidebar (cascade from core palette) ─── */
+  --chart-1: var(--primary);
+  --chart-2: var(--primary-strong);
+  --chart-3: color-mix(in oklab, var(--primary) 65%, var(--card));
+  --chart-4: color-mix(in oklab, var(--muted-foreground) 55%, var(--background));
+  --chart-5: var(--foreground);
+
+  --sidebar: #F6F5F2;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #EFECE7;
+  --sidebar-accent-foreground: var(--accent-foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  /* ─── 4. Semantic status & utility colours (light) ─── */
   --success: #059669;
   --success-strong: #047857;
+  --success-foreground: #FFFFFF;
   --success-soft: #ECFDF5;
   --success-border: #A7F3D0;
   --warning: #D97706;
@@ -126,47 +161,71 @@
   --indigo: #4F46E5;
   --indigo-soft: #EEF2FF;
   --indigo-border: #C7D2FE;
-  --star: #FACC15;
+  --star: #EAB308;
+  --highlight: var(--warning-soft);
+  --highlight-active: color-mix(in oklab, var(--warning) 28%, var(--background));
 
-  --sidebar: #FFFBF7;
-  --sidebar-foreground: #2D2A2E;
-  --sidebar-primary: #D4728C;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #F5EBE0;
-  --sidebar-accent-foreground: #8B3A62;
-  --sidebar-border: #E8D8CE;
-  --sidebar-ring: #D4728C;
+  /* ─── 5. External brand accents ─── */
+  --whatsapp: #22B761;
+  --whatsapp-foreground: #FFFFFF;
+  --facebook: #1877F2;
+  --pinterest: #E60023;
 }
 
 .dark {
-  /* Ladies Charm — Dark theme palette (re-derived, not inverted) */
-  --background: #1A1517;
-  --foreground: #F5EBE0;
-  --card: #231E20;
-  --card-foreground: #F5EBE0;
-  --popover: #231E20;
-  --popover-foreground: #F5EBE0;
-  --primary: #D4728C;
+  /* ─── 1. Core theme palette (dark) ─── */
+  --background: #0E0D0F;
+  --foreground: #F5F3F0;
+  --card: #161418;
+  --popover: #1A171C;
+  --primary: #C63B6D;
   --primary-foreground: #FFFFFF;
-  --secondary: #2D2528;
-  --secondary-foreground: #F5EBE0;
-  --muted: #2D2528;
-  --muted-foreground: #A8969A;
-  --accent: #2D2528;
-  --accent-foreground: #F9E8E0;
-  --destructive: #E05545;
-  --border: rgba(255, 255, 255, 0.10);
-  --input: rgba(255, 255, 255, 0.15);
-  --ring: #D4728C;
-  --chart-1: #D4728C;
-  --chart-2: #A8969A;
-  --chart-3: #6B5E5E;
-  --chart-4: #4A3F42;
-  --chart-5: #2D2528;
+  --primary-strong: #9F2B56;
+  --primary-strong-foreground: var(--primary-foreground);
+  --secondary: #1F1C22;
+  --muted: #1E1B20;
+  --muted-foreground: #A09A9E;
+  --accent: #271E24;
+  --accent-foreground: #F4B4CA;
+  --destructive: #EF5350;
+  --border: rgba(255, 255, 255, 0.09);
+  --input: rgba(255, 255, 255, 0.14);
+  --ring: #D85A87;
 
-  /* ─── Semantic status colours (dark) ─── */
+  /* ─── 2. Derived surfaces, banners & overlays (dark) ─── */
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --secondary-foreground: var(--foreground);
+  --surface-inverse: var(--card);
+  --surface-inverse-foreground: var(--foreground);
+  --banner-from: var(--card);
+  --banner-via: color-mix(in oklab, var(--primary-strong) 55%, var(--background));
+  --banner-to: color-mix(in oklab, var(--primary) 65%, var(--background));
+  --banner-foreground: var(--primary-foreground);
+  --overlay: #0E0D0F;
+  --overlay-foreground: #FFFFFF;
+  --elevation-sticky-bar: 0 -4px 16px rgba(0, 0, 0, 0.35);
+
+  /* ─── 3. Charts & sidebar (dark) ─── */
+  --chart-1: var(--ring);
+  --chart-2: var(--primary-strong);
+  --chart-3: var(--muted-foreground);
+  --chart-4: color-mix(in oklab, var(--muted-foreground) 40%, var(--background));
+  --chart-5: var(--accent);
+
+  --sidebar: #131115;
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: #211D24;
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  /* ─── 4. Semantic status & utility colours (dark) ─── */
   --success: #34D399;
   --success-strong: #10B981;
+  --success-foreground: #0E0D0F;
   --success-soft: rgba(16, 185, 129, 0.15);
   --success-border: rgba(16, 185, 129, 0.30);
   --warning: #FBBF24;
@@ -185,15 +244,8 @@
   --indigo-soft: rgba(99, 102, 241, 0.15);
   --indigo-border: rgba(99, 102, 241, 0.30);
   --star: #FACC15;
-
-  --sidebar: #231E20;
-  --sidebar-foreground: #F5EBE0;
-  --sidebar-primary: #D4728C;
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: #2D2528;
-  --sidebar-accent-foreground: #F5EBE0;
-  --sidebar-border: rgba(255, 255, 255, 0.10);
-  --sidebar-ring: #D4728C;
+  --highlight: var(--warning-soft);
+  --highlight-active: color-mix(in oklab, var(--warning) 35%, transparent);
 }
 
 @layer base {
@@ -288,4 +340,103 @@
   height: 0.75rem;
   border: 0;
   border-radius: 9999px;
+}
+
+/* ─── Component keyframes & animation utilities ─── */
+@keyframes shimmer-slide {
+  to {
+    transform: translate(calc(100cqw - 100%), 0);
+  }
+}
+
+@keyframes spin-around {
+  0% {
+    transform: translateZ(0) rotate(0);
+  }
+  15%,
+  35% {
+    transform: translateZ(0) rotate(90deg);
+  }
+  65%,
+  85% {
+    transform: translateZ(0) rotate(270deg);
+  }
+  100% {
+    transform: translateZ(0) rotate(360deg);
+  }
+}
+
+@keyframes marquee {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(calc(-100% - var(--gap)));
+  }
+}
+
+@keyframes marquee-vertical {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(calc(-100% - var(--gap)));
+  }
+}
+
+@keyframes scroll {
+  to {
+    transform: translate(calc(-50% - 0.5rem));
+  }
+}
+
+.animate-marquee {
+  animation: marquee var(--duration) linear infinite;
+}
+
+.animate-marquee-vertical {
+  animation: marquee-vertical var(--duration) linear infinite;
+}
+
+.animate-reverse {
+  animation-direction: reverse !important;
+}
+
+.pause-on-hover:hover .animate-marquee,
+.pause-on-hover:hover .animate-marquee-vertical {
+  animation-play-state: paused !important;
+}
+
+.animate-scroll {
+  animation: scroll var(--animation-duration, 40s) var(--animation-direction, forwards) linear infinite;
+}
+
+@keyframes hero-progress-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+@keyframes hero-number-wrap {
+  0% {
+    opacity: 1;
+    transform: translate(0px, -50%);
+    animation-timing-function: ease-in;
+  }
+  49.9% {
+    opacity: 0;
+    transform: translate(calc(var(--wrap-offset, 16px) * -1), -50%);
+  }
+  50% {
+    opacity: 0;
+    transform: translate(calc(var(--wrap-end, 0px) + var(--wrap-offset, 16px)), -50%);
+    animation-timing-function: ease-out;
+  }
+  100% {
+    opacity: 1;
+    transform: translate(var(--wrap-end, 0px), -50%);
+  }
 }

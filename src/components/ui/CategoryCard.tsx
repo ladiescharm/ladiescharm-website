@@ -25,10 +25,10 @@ export function CategoryCard({ category }: CategoryCardProps) {
         />
       ) : (
         <>
-          <div className="absolute inset-0 bg-linear-to-br from-secondary via-muted to-rose-petal/50 transition-transform duration-700 ease-out group-hover:scale-[1.05]" />
+          <div className="absolute inset-0 bg-linear-to-br from-secondary via-muted to-primary/50 transition-transform duration-700 ease-out group-hover:scale-[1.05]" />
           {/* Single anchored motif instead of scattered rings */}
-          <div className="absolute -right-8 -top-8 h-36 w-36 rounded-full border border-velvet/20" />
-          <div className="absolute -right-2 top-16 h-16 w-16 rounded-full border border-velvet/15" />
+          <div className="absolute -right-8 -top-8 h-36 w-36 rounded-full border border-primary-strong/20" />
+          <div className="absolute -right-2 top-16 h-16 w-16 rounded-full border border-primary-strong/15" />
         </>
       )}
 

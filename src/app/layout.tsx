@@ -49,9 +49,6 @@ export const metadata: Metadata = {
     default: "Ladies Charm — Jewelry & Craft Store",
     template: "%s | Ladies Charm",
   },
-  icons: {
-    icon: '/logo.png',
-  },
   description:
     "Discover premium beads, handcrafted jewelry, accessories, and jewelry making findings. Nationwide delivery across Pakistan with cash on delivery.",
   keywords: [

@@ -433,7 +433,7 @@ export function ManualOrderClient({
         <AdminPageHeader title="Manual Order" subtitle="Order placed." />
         <div className="px-6 py-8 md:px-8">
           <div className="mx-auto flex max-w-md flex-col items-center gap-4 rounded-lg border border-border/60 p-12 text-center">
-            <CheckCircle2 className="h-12 w-12 text-emerald-500" />
+            <CheckCircle2 className="h-12 w-12 text-success" />
             <div>
               <p className="text-lg font-semibold">Order created successfully</p>
               <p className="text-sm text-muted-foreground">
@@ -505,7 +505,7 @@ export function ManualOrderClient({
                     lookupMessage.type === "error"
                       ? "text-destructive"
                       : lookupMessage.type === "success"
-                        ? "text-emerald-600"
+                        ? "text-success"
                         : "text-muted-foreground"
                   }`}
                 >
@@ -736,7 +736,7 @@ export function ManualOrderClient({
                   <span className="tabular-nums">{formatPrice(subtotal)}</span>
                 </div>
                 {discountAmount > 0 && (
-                  <div className="flex justify-between text-emerald-600">
+                  <div className="flex justify-between text-success">
                     <span>Discount</span>
                     <span className="tabular-nums">-{formatPrice(discountAmount)}</span>
                   </div>

@@ -90,7 +90,7 @@ export default function AboutPage() {
             {values.map((v) => (
               <div
                 key={v.title}
-                className="bg-card rounded-2xl p-6 border border-border/50 hover:shadow-lg hover:shadow-rose-petal/5 transition-all duration-300"
+                className="bg-card rounded-2xl p-6 border border-border/50 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300"
               >
                 <div className="w-12 h-12 rounded-full bg-primary/10 flex items-center justify-center mb-4">
                   <v.icon className="w-6 h-6 text-primary" />

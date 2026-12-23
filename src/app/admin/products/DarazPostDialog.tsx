@@ -374,8 +374,8 @@ export function DarazPostDialog({
                           fetchSchema(cat.id, draftOptions);
                         }}
                         title={`${hits} matching keyword${hits === 1 ? "" : "s"}`}
-                        className={`rounded-full border px-2.5 py-0.5 text-left text-[11px] transition-colors hover:border-accent hover:bg-accent/10 ${
-                          cat.id === categoryId ? "border-accent bg-accent/10 font-medium" : "border-border"
+                        className={`rounded-full border px-2.5 py-0.5 text-left text-[11px] transition-colors hover:border-primary hover:bg-primary/10 ${
+                          cat.id === categoryId ? "border-primary bg-primary/10 font-medium" : "border-border"
                         }`}
                       >
                         {cat.label}
@@ -444,7 +444,7 @@ export function DarazPostDialog({
               {!schema && (
                 <button
                   type="button"
-                  className="inline-flex items-center gap-1 text-xs text-accent hover:underline"
+                  className="inline-flex items-center gap-1 text-xs text-primary hover:underline"
                   onClick={() => setAttributes((prev) => ({ ...prev, "": "" }))}
                 >
                   <Plus className="h-3 w-3" /> Add attribute

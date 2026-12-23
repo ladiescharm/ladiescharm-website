@@ -21,17 +21,6 @@ const SIZES = {
   lg: "px-3 py-2 text-sm sm:px-9 sm:py-4 sm:text-base",
 } as const;
 
-const SHIMMER_CSS = `
-@keyframes shimmer-slide {
-  to { transform: translate(calc(100cqw - 100%), 0); }
-}
-@keyframes spin-around {
-  0% { transform: translateZ(0) rotate(0); }
-  15%, 35% { transform: translateZ(0) rotate(90deg); }
-  65%, 85% { transform: translateZ(0) rotate(270deg); }
-  100% { transform: translateZ(0) rotate(360deg); }
-}`;
-
 const ShimmerButton = React.forwardRef<HTMLButtonElement, ShimmerButtonProps>(
   (
     {
@@ -50,36 +39,32 @@ const ShimmerButton = React.forwardRef<HTMLButtonElement, ShimmerButtonProps>(
   ) => {
     const secondary = variant === "secondary";
     return (
-      <>
-        <style href="shimmer-button" precedence="high">
-          {SHIMMER_CSS}
-        </style>
-        <button
-          style={
-            {
-              "--spread": "90deg",
-              "--shimmer-color":
-                shimmerColor ?? (secondary ? "var(--foreground)" : "#ffffff"),
-              "--radius": borderRadius,
-              "--speed": shimmerDuration,
-              "--cut": shimmerSize,
-              "--bg":
-                background ?? (secondary ? "var(--secondary)" : "var(--primary)"),
-            } as CSSProperties
-          }
-          className={cn(
-            "group relative z-0 gap-2 flex cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap border [background:var(--bg)] [border-radius:var(--radius)]",
-            SIZES[size],
-            secondary
-              ? "text-secondary-foreground border-foreground/10"
-              : "text-primary-foreground border-white/20",
-            "transform-gpu transition-transform duration-300 ease-in-out active:translate-y-px",
-            "disabled:cursor-not-allowed disabled:opacity-60",
-            className,
-          )}
-          ref={ref}
-          {...props}
-        >
+      <button
+        style={
+          {
+            "--spread": "90deg",
+            "--shimmer-color":
+              shimmerColor ?? (secondary ? "var(--foreground)" : "var(--primary-foreground)"),
+            "--shimmer-radius": borderRadius,
+            "--speed": shimmerDuration,
+            "--cut": shimmerSize,
+            "--bg":
+              background ?? (secondary ? "var(--secondary)" : "var(--primary)"),
+          } as CSSProperties
+        }
+        className={cn(
+          "group relative z-0 gap-2 flex cursor-pointer items-center justify-center overflow-hidden whitespace-nowrap border [background:var(--bg)] [border-radius:var(--shimmer-radius)]",
+          SIZES[size],
+          secondary
+            ? "text-secondary-foreground border-foreground/10"
+            : "text-primary-foreground border-primary-foreground/20",
+          "transform-gpu transition-transform duration-300 ease-in-out active:translate-y-px",
+          "disabled:cursor-not-allowed disabled:opacity-60",
+          className,
+        )}
+        ref={ref}
+        {...props}
+      >
           {/* spark container */}
           <div
             className={cn(
@@ -111,29 +96,28 @@ const ShimmerButton = React.forwardRef<HTMLButtonElement, ShimmerButtonProps>(
         {/* Highlight */}
         <div
           className={cn(
-            "insert-0 absolute size-full",
+            "inset-0 absolute size-full",
 
-            "rounded-2xl px-4 py-1.5 text-sm font-medium shadow-[inset_0_-8px_10px_#ffffff1f]",
+            "rounded-2xl px-4 py-1.5 text-sm font-medium shadow-[inset_0_-8px_10px_color-mix(in_oklab,currentColor_12%,transparent)]",
 
             // transition
             "transform-gpu transition-all duration-300 ease-in-out",
 
             // on hover
-            "group-hover:shadow-[inset_0_-6px_10px_#ffffff3f]",
+            "group-hover:shadow-[inset_0_-6px_10px_color-mix(in_oklab,currentColor_25%,transparent)]",
 
             // on click
-            "group-active:shadow-[inset_0_-10px_10px_#ffffff3f]",
+            "group-active:shadow-[inset_0_-10px_10px_color-mix(in_oklab,currentColor_25%,transparent)]",
           )}
         />
 
         {/* backdrop */}
         <div
           className={cn(
-            "absolute -z-20 [background:var(--bg)] [border-radius:var(--radius)] inset-(--cut)",
+            "absolute -z-20 [background:var(--bg)] [border-radius:var(--shimmer-radius)] inset-(--cut)",
           )}
         />
-        </button>
-      </>
+      </button>
     );
   },
 );

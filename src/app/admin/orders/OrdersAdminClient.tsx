@@ -466,34 +466,34 @@ function buildPackingSlipsHtml(targetOrders: AdminOrderRow[]): string {
   <title>Packing Slips (${targetOrders.length}) — Ladies Charm</title>
   <style>
     * { box-sizing: border-box; }
-    body { font-family: system-ui, -apple-system, sans-serif; color: #1f1b1e; margin: 0; padding: 24px; background: #fff; }
+    body { font-family: system-ui, -apple-system, sans-serif; color: #141214; margin: 0; padding: 24px; background: #fff; }
     .print-bar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 16px; }
-    .print-btn { background: #8B3A62; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; }
-    .slip { max-width: 780px; margin: 0 auto 32px; border: 1px solid #e5dde1; border-radius: 12px; padding: 24px; page-break-after: always; }
+    .print-btn { background: #6E1D3B; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; }
+    .slip { max-width: 780px; margin: 0 auto 32px; border: 1px solid #E6E2DC; border-radius: 12px; padding: 24px; page-break-after: always; }
     .slip:last-child { page-break-after: auto; }
-    .slip-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #8B3A62; padding-bottom: 14px; margin-bottom: 18px; }
-    .brand { font-size: 22px; font-weight: 700; color: #8B3A62; }
-    .subtitle { font-size: 12px; color: #665e63; margin-top: 2px; }
+    .slip-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #6E1D3B; padding-bottom: 14px; margin-bottom: 18px; }
+    .brand { font-size: 22px; font-weight: 700; color: #6E1D3B; }
+    .subtitle { font-size: 12px; color: #665F63; margin-top: 2px; }
     .order-meta { text-align: right; font-size: 12px; }
     .order-num { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 700; }
-    .muted { color: #665e63; margin-top: 2px; }
+    .muted { color: #665F63; margin-top: 2px; }
     .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
-    .box { border: 1px solid #ece4e8; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.5; }
+    .box { border: 1px solid #ECE8E2; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.5; }
     .box-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #7a7076; font-weight: 700; margin-bottom: 6px; }
-    .badge { display: inline-block; background: #f9e8e0; color: #8B3A62; border: 1px solid #e8cbd0; border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; }
+    .badge { display: inline-block; background: #F6ECEF; color: #6E1D3B; border: 1px solid #E4CBD3; border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; }
     .note { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 10px 12px; font-size: 12px; margin-bottom: 16px; }
     table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; }
-    th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #7a7076; border-bottom: 1px solid #e5dde1; padding: 8px 6px; }
-    td { padding: 10px 6px; border-bottom: 1px solid #f2ecf0; vertical-align: middle; }
+    th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #7a7076; border-bottom: 1px solid #E6E2DC; padding: 8px 6px; }
+    td { padding: 10px 6px; border-bottom: 1px solid #F2EFEA; vertical-align: middle; }
     .num { text-align: right; white-space: nowrap; }
     .item-cell { display: flex; align-items: center; gap: 10px; }
-    .thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; border: 1px solid #ece4e8; flex-shrink: 0; }
-    .thumb.placeholder { display: flex; align-items: center; justify-content: center; font-size: 10px; color: #999; background: #faf7f9; }
+    .thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; border: 1px solid #ECE8E2; flex-shrink: 0; }
+    .thumb.placeholder { display: flex; align-items: center; justify-content: center; font-size: 10px; color: #999; background: #FAF9F7; }
     .item-name { font-weight: 600; }
-    .item-opts { font-size: 11px; color: #665e63; margin-top: 2px; }
+    .item-opts { font-size: 11px; color: #665F63; margin-top: 2px; }
     .totals { margin-left: auto; width: 260px; font-size: 13px; }
     .totals > div { display: flex; justify-content: space-between; padding: 3px 0; }
-    .totals .grand { border-top: 1.5px solid #1f1b1e; margin-top: 6px; padding-top: 8px; font-weight: 700; font-size: 15px; }
+    .totals .grand { border-top: 1.5px solid #141214; margin-top: 6px; padding-top: 8px; font-weight: 700; font-size: 15px; }
     @media print {
       body { padding: 0; }
       .print-bar { display: none; }

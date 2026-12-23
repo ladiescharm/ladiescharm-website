@@ -125,7 +125,7 @@ export default async function AdminDashboardPage() {
                         href={`/category/${product.slug}`}
                         target="_blank"
                         rel="noopener"
-                        className="min-w-0 flex-1 text-sm text-foreground hover:text-velvet line-clamp-2 wrap-break-word"
+                        className="min-w-0 flex-1 text-sm text-foreground hover:text-primary line-clamp-2 wrap-break-word"
                       >
                         {i + 1}. {product.name}
                       </Link>
@@ -135,7 +135,7 @@ export default async function AdminDashboardPage() {
                     </div>
                     <div className="h-1.5 rounded-full bg-muted overflow-hidden">
                       <div
-                        className="h-full rounded-full bg-rose-petal"
+                        className="h-full rounded-full bg-primary"
                         style={{ width: `${Math.max((product.revenue / topProductMax) * 100, 2)}%` }}
                       />
                     </div>
@@ -157,7 +157,7 @@ export default async function AdminDashboardPage() {
                       href={`/category/${item.slug}`}
                       target="_blank"
                       rel="noopener"
-                      className="min-w-0 flex-1 text-sm text-foreground hover:text-velvet line-clamp-2 wrap-break-word"
+                      className="min-w-0 flex-1 text-sm text-foreground hover:text-primary line-clamp-2 wrap-break-word"
                     >
                       {item.name}
                     </Link>
@@ -204,7 +204,7 @@ export default async function AdminDashboardPage() {
             >
               <Activity className="w-4 h-4 text-muted-foreground mt-1" />
               <div>
-                <p className="text-sm font-medium text-foreground group-hover:text-velvet flex items-center gap-1">
+                <p className="text-sm font-medium text-foreground group-hover:text-primary flex items-center gap-1">
                   Vercel Analytics
                   <ExternalLink className="w-3 h-3" />
                 </p>

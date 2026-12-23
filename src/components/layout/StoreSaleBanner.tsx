@@ -39,12 +39,12 @@ export function StoreSaleBanner({ storeSale }: StoreSaleBannerProps) {
   const pad = (n: number) => String(n).padStart(2, "0");
 
   return (
-    <div className="relative overflow-hidden border-b border-white/10 bg-gradient-to-r from-[#4A1D35] via-[#8B3A62] to-[#D4728C] text-white">
+    <div className="relative overflow-hidden border-b border-banner-foreground/10 bg-linear-to-r from-banner-from via-banner-via to-banner-to text-banner-foreground">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-0.5 text-[11px] sm:text-xs tracking-wide">
         <span className="font-semibold uppercase tracking-[0.15em]">
           {storeSale.name}
         </span>
-        <span className="text-white/90">
+        <span className="text-banner-foreground/90">
           {storeSale.discountPercent}% Off Store-Wide
         </span>
         <span className="inline-flex items-center gap-1.5">
@@ -60,7 +60,7 @@ export function StoreSaleBanner({ storeSale }: StoreSaleBannerProps) {
         </span>
         <Link
           href="/shop"
-          className="uppercase font-semibold tracking-[0.15em] underline underline-offset-4 decoration-white/50 hover:decoration-white transition-colors"
+          className="uppercase font-semibold tracking-[0.15em] underline underline-offset-4 decoration-banner-foreground/50 hover:decoration-banner-foreground transition-colors"
         >
           Shop Now
         </Link>

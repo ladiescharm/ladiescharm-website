@@ -165,20 +165,20 @@ export async function renderProductPreviewImage(opts: {
           height,
           display: "flex",
           flexDirection: "column",
-          backgroundColor: "#FFFBF7",
-          color: "#2D2A2E",
+          backgroundColor: "#FAF9F7",
+          color: "#141214",
           fontSize: 16,
-          borderLeft: "8px solid #D4728C",
+          borderLeft: "8px solid #9F2B56",
           padding: "28px 36px",
         }}
       >
         {/* header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 14 }}>
-          <div style={{ fontFamily: "serif", fontStyle: "italic", fontSize: 28, color: "#8B3A62" }}>Ladies Charm</div>
+          <div style={{ fontFamily: "serif", fontStyle: "italic", fontSize: 28, color: "#6E1D3B" }}>Ladies Charm</div>
           <div style={{ display: "flex", gap: 8 }}>
             <div
               style={{
-                backgroundColor: "#D4728C",
+                backgroundColor: "#9F2B56",
                 color: "#ffffff",
                 borderRadius: 999,
                 padding: "6px 18px",
@@ -197,7 +197,7 @@ export async function renderProductPreviewImage(opts: {
 
         {/* prices */}
         <div style={{ display: "flex", alignItems: "baseline", gap: 14, marginBottom: 10 }}>
-          <div style={{ display: "flex", fontSize: 34, fontWeight: 700, color: "#8B3A62" }}>
+          <div style={{ display: "flex", fontSize: 34, fontWeight: 700, color: "#6E1D3B" }}>
             Rs. {price}
           </div>
         </div>
@@ -220,14 +220,14 @@ export async function renderProductPreviewImage(opts: {
 
         {/* category + tags */}
         {metaText && (
-          <div style={{ display: "flex", flexDirection: "column", marginBottom: 10, fontSize: 15, lineHeight: "22px", color: "#6B5E5E" }}>
+          <div style={{ display: "flex", flexDirection: "column", marginBottom: 10, fontSize: 15, lineHeight: "22px", color: "#665F63" }}>
             <div style={{ whiteSpace: "pre-wrap" }}>{metaText}</div>
           </div>
         )}
 
         {/* product-level package */}
         {productPackage && (
-          <div style={{ display: "flex", marginBottom: 10, fontSize: 15, color: "#6B5E5E" }}>
+          <div style={{ display: "flex", marginBottom: 10, fontSize: 15, color: "#665F63" }}>
             Package: {productPackage}
           </div>
         )}
@@ -243,7 +243,7 @@ export async function renderProductPreviewImage(opts: {
                 alt=""
                 width={178}
                 height={178}
-                style={{ objectFit: "cover", borderRadius: 10, border: "1px solid #E8D5CC" }}
+                style={{ objectFit: "cover", borderRadius: 10, border: "1px solid #E6E2DC" }}
               />
             ))}
           </div>
@@ -252,10 +252,10 @@ export async function renderProductPreviewImage(opts: {
         {/* highlights */}
         {highlights.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", marginBottom: 12 }}>
-            <div style={{ fontFamily: "serif", fontSize: 21, color: "#8B3A62", marginBottom: 8 }}>Highlights</div>
+            <div style={{ fontFamily: "serif", fontSize: 21, color: "#6E1D3B", marginBottom: 8 }}>Highlights</div>
             {highlights.map((h, i) => (
               <div key={i} style={{ display: "flex", marginBottom: 5 }}>
-                <div style={{ width: 22, color: "#D4728C" }}>•</div>
+                <div style={{ width: 22, color: "#9F2B56" }}>•</div>
                 <div>{h}</div>
               </div>
             ))}
@@ -265,7 +265,7 @@ export async function renderProductPreviewImage(opts: {
         {/* description */}
         {description && (
           <div style={{ display: "flex", flexDirection: "column", marginBottom: 12 }}>
-            <div style={{ fontFamily: "serif", fontSize: 21, color: "#8B3A62", marginBottom: 8 }}>Description</div>
+            <div style={{ fontFamily: "serif", fontSize: 21, color: "#6E1D3B", marginBottom: 8 }}>Description</div>
             <div style={{ whiteSpace: "pre-wrap", lineHeight: "24px" }}>{description}</div>
           </div>
         )}
@@ -273,7 +273,7 @@ export async function renderProductPreviewImage(opts: {
         {/* variants — every field of every variant */}
         {variantRows.length > 0 && (
           <div style={{ display: "flex", flexDirection: "column", marginBottom: 12 }}>
-            <div style={{ display: "flex", fontFamily: "serif", fontSize: 21, color: "#8B3A62", marginBottom: 8 }}>
+            <div style={{ display: "flex", fontFamily: "serif", fontSize: 21, color: "#6E1D3B", marginBottom: 8 }}>
               {`Variants (${variantRows.length})`}
             </div>
             {variantRows.map((r, i) => {
@@ -286,7 +286,7 @@ export async function renderProductPreviewImage(opts: {
                     flexDirection: "column",
                     padding: "7px 10px",
                     marginBottom: 6,
-                    backgroundColor: i % 2 === 0 ? "#f9f1ec" : "transparent",
+                    backgroundColor: i % 2 === 0 ? "#F4F2EE" : "transparent",
                     borderRadius: 8,
                   }}
                 >
@@ -294,13 +294,13 @@ export async function renderProductPreviewImage(opts: {
                   <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10 }}>
                     <div style={{ display: "flex", fontWeight: 600, fontSize: 15 }}>{label}</div>
                     <div style={{ display: "flex", alignItems: "baseline", gap: 8, flexShrink: 0 }}>
-                      <div style={{ display: "flex", fontWeight: 700, fontSize: 17, color: "#8B3A62" }}>
+                      <div style={{ display: "flex", fontWeight: 700, fontSize: 17, color: "#6E1D3B" }}>
                         {`Rs. ${r.price ?? "—"}`}
                       </div>
                     </div>
                   </div>
                   {/* line 2: sku · package · stock */}
-                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#6B5E5E", marginTop: 3 }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12, color: "#665F63", marginTop: 3 }}>
                     <div style={{ display: "flex" }}>{[r.sku, r.pkg].filter(Boolean).join(" · ") || " "}</div>
                     <div style={{ display: "flex", color: r.available && (r.stock ?? 0) > 0 ? "#1c7c36" : "#b3261e" }}>
                       {`${r.stock ?? 0} in stock${r.available ? "" : " · unavailable"}`}
@@ -318,11 +318,11 @@ export async function renderProductPreviewImage(opts: {
             display: "flex",
             alignItems: "center",
             marginTop: "auto",
-            backgroundColor: "#f5ebe0",
+            backgroundColor: "#F2F0EC",
             borderRadius: 10,
             padding: "10px 16px",
             fontSize: 14,
-            color: "#6B5E5E",
+            color: "#665F63",
           }}
         >
           SKU {String(d.sku ?? draftVariants[0]?.sku ?? s?.sku ?? "—")}

@@ -1,17 +1,18 @@
 "use client";
 
+import type { CSSProperties } from "react";
+
 const NUMBER_W = 20;
 const GAP = 10;
 const DASH_W = 36;
 const DASH_X = NUMBER_W + GAP;
 const WRAP_OFFSET = 16;
 
-// Total duration of the single hero-number-wrap keyframe animation below.
+// Total duration of the hero-number-wrap keyframe animation in globals.css.
 // Must stay in sync with the literal "640ms" baked into the animate-[...]
 // class name further down — Tailwind's class scanner reads that string
-// statically, so it can't pick up an interpolated ${WRAP_MS} there the way
-// the <style jsx> block can. Exported so the parent's goTo() can time its
-// setTimeout to match exactly.
+// statically. Exported so the parent's goTo() can time its setTimeout to match
+// exactly.
 export const WRAP_MS = 640;
 
 // One trailing slot per remaining slide, laid out after the dash. Slot 0 is
@@ -51,46 +52,6 @@ export function CarouselIndicator({
 
   return (
     <div className="flex justify-center lg:justify-start text-xs">
-      <style jsx global>{`
-        @keyframes hero-progress-fill {
-          from {
-            transform: scaleX(0);
-          }
-          to {
-            transform: scaleX(1);
-          }
-        }
-
-        /* One continuous motion for the outgoing indicator number: fades
-           out while nudging left (0%–~50%, ease-in), jumps invisibly to
-           just past the rightmost slot (the ~50% instant), then fades back
-           in while settling leftward into that slot (~50%–100%, ease-out).
-           Doing this as a single keyframe animation — rather than two
-           JS-timed CSS transitions stitched together — means the browser
-           owns the whole sequence atomically; there's no seam where the
-           two halves could fall out of sync. */
-        @keyframes hero-number-wrap {
-          0% {
-            opacity: 1;
-            transform: translate(0px, -50%);
-            animation-timing-function: ease-in;
-          }
-          49.9% {
-            opacity: 0;
-            transform: translate(-${WRAP_OFFSET}px, -50%);
-          }
-          50% {
-            opacity: 0;
-            transform: translate(${lastSlot + WRAP_OFFSET}px, -50%);
-            animation-timing-function: ease-out;
-          }
-          100% {
-            opacity: 1;
-            transform: translate(${lastSlot}px, -50%);
-          }
-        }
-      `}</style>
-
       <div className="relative" style={{ width: indicatorW, height: 16 }}>
         <span
           className="absolute top-1/2 -translate-y-1/2 h-px bg-foreground/15 overflow-hidden"
@@ -122,7 +83,13 @@ export function CarouselIndicator({
                 aria-label={`Show slide ${i + 1}`}
                 aria-current={i === active}
                 className="absolute top-1/2 left-0 text-center text-foreground/25 hover:text-foreground/50 animate-[hero-number-wrap_640ms_linear_forwards]"
-                style={{ width: NUMBER_W }}
+                style={
+                  {
+                    width: NUMBER_W,
+                    "--wrap-end": `${lastSlot}px`,
+                    "--wrap-offset": `${WRAP_OFFSET}px`,
+                  } as CSSProperties
+                }
               >
                 {String(i + 1).padStart(2, "0")}
               </button>

@@ -143,7 +143,7 @@ export function TrackOrderClient() {
         <Button
           type="submit"
           disabled={isPending}
-          className="w-full sm:w-auto bg-primary hover:bg-velvet text-white px-6"
+          className="w-full sm:w-auto bg-primary hover:bg-primary-strong text-primary-foreground px-6"
         >
           {isPending ? (
             <>
@@ -202,7 +202,7 @@ export function TrackOrderClient() {
                       <div
                         className={`w-9 h-9 rounded-full flex items-center justify-center border transition-colors ${
                           done
-                            ? "bg-primary text-white border-primary"
+                            ? "bg-primary text-primary-foreground border-primary"
                             : "bg-secondary/60 text-muted-foreground border-border"
                         }`}
                       >

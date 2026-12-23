@@ -51,8 +51,8 @@ export function AddToCartButton({ product, className }: AddToCartButtonProps) {
       aria-label={needsVariant ? "Choose options" : "Add to cart"}
       className={cn(
         "flex items-center justify-center rounded-full bg-card text-foreground shadow-md",
-        "transition-all duration-200 hover:bg-primary hover:text-white active:scale-90",
-        status === "added" && "bg-velvet text-white hover:bg-velvet",
+        "transition-all duration-200 hover:bg-primary hover:text-primary-foreground active:scale-90",
+        status === "added" && "bg-primary-strong text-primary-strong-foreground hover:bg-primary-strong",
         className
       )}
     >

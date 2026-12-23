@@ -1,15 +1,15 @@
-// Brand colors from `.ulpi/design/DESIGN.md`
-export const ROSE = "#D4728C";
-export const BLUSH = "#F9E8E0";
-export const CHAMPAGNE = "#F5EBE0";
-export const IVORY = "#FFFBF7";
-export const CHARCOAL = "#2D2A2E";
+// Brand colors — Modern Editorial Rose & Obsidian
+export const ROSE = "#9F2B56";
+export const BLUSH = "#F6ECEF";
+export const CHAMPAGNE = "#F2F0EC";
+export const IVORY = "#FAF9F7";
+export const CHARCOAL = "#141214";
 // Antique-gold accent, used sparingly for the charm-chain divider — a nod
 // to the brand name (a chain of small charms with one pendant at centre).
-export const GOLD = "#C9A961";
+export const GOLD = "#C5A059";
 // Deep velvet wine for the QR modules — darker than ROSE so it stays
 // scannable, still unmistakably on-brand.
-export const VELVET = "#8B3A62";
+export const VELVET = "#6E1D3B";
 
 // Light (white/cream) transparent wordmark — always placed on a solid ROSE
 // chip below so it actually shows up against light photos/backgrounds.
@@ -49,7 +49,7 @@ export function InstagramCard({
       <div
         style={{
           position: "absolute", right: -100, top: -120, width: 420, height: 420, borderRadius: 9999,
-          background: "rgba(212,114,140,0.14)",
+          background: "rgba(159,43,86,0.12)",
         }}
       />
       <div
@@ -90,7 +90,7 @@ export function InstagramCard({
             width: 288, height: 288,
             display: "flex", alignItems: "center", justifyContent: "center",
             backgroundColor: IVORY, borderRadius: 40, padding: 20,
-            boxShadow: "0 24px 48px rgba(45,42,46,0.22)",
+            boxShadow: "0 24px 48px rgba(20,18,20,0.20)",
           }}
         >
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -131,7 +131,7 @@ export function InstagramCard({
             }}
           >
             {variantLines.map((line) => (
-              <div key={line} style={{ fontSize: 26, fontWeight: 500, color: "rgba(45,42,46,0.72)", fontFamily: sansSemi, textAlign: "center" }}>
+              <div key={line} style={{ fontSize: 26, fontWeight: 500, color: "rgba(20,18,20,0.72)", fontFamily: sansSemi, textAlign: "center" }}>
                 {line}
               </div>
             ))}
@@ -165,7 +165,7 @@ export function InstagramCard({
             />
           ))}
         </div>
-        <div style={{ fontSize: 20, marginTop: 22, color: "rgba(45,42,46,0.72)", fontFamily: sansSemi, fontWeight: 500 }}>
+        <div style={{ fontSize: 20, marginTop: 22, color: "rgba(20,18,20,0.72)", fontFamily: sansSemi, fontWeight: 500 }}>
           Scan to shop · ladiescharm.com
         </div>
       </div>

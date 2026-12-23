@@ -188,9 +188,9 @@ export function DataGridCellWrapper<TData>({
         {
           "ring-1 ring-inset": isFocused || !!cellPresence,
           "ring-ring": isFocused && !cellPresence,
-          "bg-yellow-100 dark:bg-yellow-900/30":
+          "bg-highlight":
             isSearchMatch && !isActiveSearchMatch,
-          "bg-orange-200 dark:bg-orange-900/50": isActiveSearchMatch,
+          "bg-highlight-active": isActiveSearchMatch,
           "bg-primary/10": isSelected && !isEditing,
           "bg-primary/10 dark:bg-primary/20": isAiHighlighted && !isEditing,
           "cursor-default": !isEditing,

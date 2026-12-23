@@ -419,7 +419,7 @@ export function CategorySidebar({
           <div className="flex items-center gap-2">
             <button
               type="submit"
-              className="flex-1 py-1.5 text-xs font-semibold text-white bg-primary hover:bg-velvet rounded-lg shadow-2xs transition-colors"
+              className="flex-1 py-1.5 text-xs font-semibold text-primary-foreground bg-primary hover:bg-primary-strong rounded-lg shadow-2xs transition-colors"
             >
               Apply Filter
             </button>
@@ -468,7 +468,7 @@ export function CategorySidebar({
                     }}
                     className={`text-[11px] px-2 py-0.5 rounded-md transition-colors ${
                       isSelected
-                        ? "bg-primary text-white font-medium"
+                        ? "bg-primary text-primary-foreground font-medium"
                         : "bg-secondary/40 text-foreground/80 hover:bg-muted/40 hover:text-primary"
                     }`}
                   >

@@ -171,7 +171,7 @@ export function WriteReviewButton({
                   <button
                     type="button"
                     onClick={() => removeImage(idx)}
-                    className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/60 text-white hover:bg-black/80"
+                    className="absolute right-0.5 top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-overlay/60 text-overlay-foreground hover:bg-overlay/80"
                     aria-label="Remove photo"
                   >
                     <X className="h-2.5 w-2.5" />

@@ -346,12 +346,12 @@ function ImageCard({
           }}
         />
 
-        <div className="absolute inset-0 bg-linear-to-t from-black/40 via-transparent to-black/10" />
+        <div className="absolute inset-0 bg-linear-to-t from-overlay/40 via-transparent to-overlay/10" />
 
         <div className="absolute left-2 top-2 flex items-center gap-1.5">
           {isCover ? (
             <span className="inline-flex items-center gap-1 rounded-full bg-background/95 px-2 py-1 text-[10px] font-semibold backdrop-blur">
-              <Star className="size-2.5 fill-amber-500 text-amber-500" />
+              <Star className="size-2.5 fill-star text-star" />
               Cover
             </span>
           ) : (

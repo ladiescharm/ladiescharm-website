@@ -13,14 +13,14 @@ const LOGO_URL = `${SITE_URL}/logo-transparent-64.png`;
 const YEAR = String(new Date().getFullYear());
 
 export const COLORS = {
-  blush: "#F9E8E0",
-  rose: "#D4728C",
-  champagne: "#F5EBE0",
-  velvet: "#8B3A62",
-  ivory: "#FFFBF7",
-  charcoal: "#2D2A2E",
-  muted: "#8a8589",
-  hairline: "#F0DDD3",
+  blush: "#F6ECEF",
+  rose: "#9F2B56",
+  champagne: "#F2F0EC",
+  velvet: "#6E1D3B",
+  ivory: "#FAF9F7",
+  charcoal: "#141214",
+  muted: "#665F63",
+  hairline: "#E6E2DC",
 } as const;
 
 export function eyebrow(text: string, color: string = COLORS.rose): string {

@@ -33,7 +33,7 @@ function Segmented<T extends string>({
           type="button"
           onClick={() => onChange(opt.value)}
           className={
-            "rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors " +
+            "rounded-sm px-2.5 py-1 text-xs font-medium transition-colors " +
             (value === opt.value ? "bg-background text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground")
           }
         >

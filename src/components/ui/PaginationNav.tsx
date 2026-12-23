@@ -117,7 +117,7 @@ export function PaginationNav({
                   aria-current={page === currentPage ? "page" : undefined}
                   className={cn(
                     "text-xs",
-                    page === currentPage && "border-primary bg-primary text-white hover:bg-primary hover:text-white"
+                    page === currentPage && "border-primary bg-primary text-primary-foreground hover:bg-primary hover:text-primary-foreground"
                   )}
                   onClick={() => onPageChange?.(page)}
                 >

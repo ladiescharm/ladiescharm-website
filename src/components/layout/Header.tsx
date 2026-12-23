@@ -194,7 +194,7 @@ export function Header({
                 {/* Custom order — a CTA, so it wears a pill instead of plain nav text */}
                 <Link href="/custom-order">
                   <ShimmerButton size="sm">
-                    <Sparkles className="w-4 h-4 text-white/90" />
+                    <Sparkles className="w-4 h-4 text-primary-foreground/90" />
                     <span>Custom Order</span>
                   </ShimmerButton>
                 </Link>
@@ -205,7 +205,7 @@ export function Header({
                 >
                   <Heart className="w-5 h-5" />
                   {wishlistTotal > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-primary text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                    <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
                       {wishlistTotal}
                     </span>
                   )}
@@ -218,7 +218,7 @@ export function Header({
                 >
                   <ShoppingBag className="w-5 h-5" />
                   {totalItems > 0 && (
-                    <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-primary text-white text-[10px] font-bold rounded-full flex items-center justify-center">
+                    <span className="absolute -top-0.5 -right-0.5 w-5 h-5 bg-primary text-primary-foreground text-[10px] font-bold rounded-full flex items-center justify-center">
                       {totalItems}
                     </span>
                   )}
@@ -507,7 +507,7 @@ export function Header({
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-3 rounded-2xl border border-primary/15 bg-muted/25 px-3.5 py-3 transition-colors hover:bg-muted/45"
               >
-                <Avatar className="h-9 w-9 shrink-0 border border-white">
+                <Avatar className="h-9 w-9 shrink-0 border border-border">
                   <AvatarImage src={user.user_metadata?.avatar_url} />
                   <AvatarFallback className="bg-card text-xs font-medium text-primary">
                     {user.user_metadata?.full_name?.charAt(0) || user.email?.charAt(0)?.toUpperCase() || "U"}
@@ -525,7 +525,7 @@ export function Header({
               <Link
                 href={loginHref}
                 onClick={() => setMobileOpen(false)}
-                className="flex items-center justify-center gap-2 rounded-2xl bg-charcoal px-4 py-3 text-sm font-medium text-white transition-colors hover:bg-primary"
+                className="flex items-center justify-center gap-2 rounded-2xl bg-foreground px-4 py-3 text-sm font-medium text-background transition-colors hover:bg-primary hover:text-primary-foreground"
               >
                 <UserIcon className="h-4 w-4" />
                 Sign in / Create account
@@ -615,7 +615,7 @@ export function Header({
               <div className="my-3 border-t border-border/60" />
             <Link href="/custom-order">
               <ShimmerButton size="sm" className="w-full mb-2">
-                <Sparkles className="w-4 h-4 text-white/90" />
+                <Sparkles className="w-4 h-4 text-primary-foreground/90" />
                 <span>Place Custom Order</span>
               </ShimmerButton>
             </Link>
@@ -695,7 +695,7 @@ export function Header({
           >
             <Heart className="w-5 h-5" />
             {wishlistTotal > 0 && (
-              <span className="absolute top-1 right-[calc(50%-16px)] w-4 h-4 bg-primary text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+              <span className="absolute top-1 right-[calc(50%-16px)] w-4 h-4 bg-primary text-primary-foreground text-[9px] font-bold rounded-full flex items-center justify-center">
                 {wishlistTotal}
               </span>
             )}
@@ -708,7 +708,7 @@ export function Header({
           >
             <ShoppingBag className="w-5 h-5" />
             {totalItems > 0 && (
-              <span className="absolute top-1 right-[calc(50%-16px)] w-4 h-4 bg-primary text-white text-[9px] font-bold rounded-full flex items-center justify-center">
+              <span className="absolute top-1 right-[calc(50%-16px)] w-4 h-4 bg-primary text-primary-foreground text-[9px] font-bold rounded-full flex items-center justify-center">
                 {totalItems}
               </span>
             )}

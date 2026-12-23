@@ -72,7 +72,7 @@ export function FloatingWhatsAppButton() {
             className="leading-snug hover:underline"
           >
             New items land constantly — can&apos;t find yours?{" "}
-            <span className="font-semibold text-[#22b761]">Ask us on WhatsApp!</span>
+            <span className="font-semibold text-whatsapp">Ask us on WhatsApp!</span>
           </a>
           <button
             type="button"
@@ -91,7 +91,7 @@ export function FloatingWhatsAppButton() {
         target="_blank"
         rel="noopener noreferrer"
         aria-label="Contact us on WhatsApp"
-        className="flex items-center justify-center w-13 h-13 rounded-full bg-[#22b761] text-secondary shadow-lg transition-colors duration-200"
+        className="flex items-center justify-center w-13 h-13 rounded-full bg-whatsapp text-whatsapp-foreground shadow-lg transition-colors duration-200"
       >
         <WhatsAppIcon className="w-6 h-6 fill-current" />
       </a>

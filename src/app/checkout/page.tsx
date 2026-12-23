@@ -714,7 +714,7 @@ export default function CheckoutPage() {
                         type="button"
                         onClick={() => handleApplyCoupon()}
                         disabled={isValidatingCoupon || !couponInput.trim() || subtotal <= 0}
-                        className="px-3.5 py-1.5 text-xs font-medium bg-primary text-white hover:bg-velvet rounded-lg disabled:opacity-50 transition-colors shrink-0 flex items-center gap-1"
+                        className="px-3.5 py-1.5 text-xs font-medium bg-primary text-primary-foreground hover:bg-primary-strong rounded-lg disabled:opacity-50 transition-colors shrink-0 flex items-center gap-1"
                       >
                         {isValidatingCoupon ? <Loader2 className="w-3 h-3 animate-spin" /> : "Apply"}
                       </button>

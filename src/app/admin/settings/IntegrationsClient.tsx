@@ -77,7 +77,7 @@ function StatusText({ status, pending }: { status?: ServiceStatus; pending?: boo
   if (pending) {
     return (
       <span className="inline-flex items-center gap-1.5 text-xs text-foreground font-medium">
-        <span className="h-1.5 w-1.5 rounded-full bg-amber-500 animate-pulse" />
+        <span className="h-1.5 w-1.5 rounded-full bg-warning animate-pulse" />
         Checking…
       </span>
     );
@@ -93,13 +93,13 @@ function StatusText({ status, pending }: { status?: ServiceStatus; pending?: boo
   return (
     <span className="text-xs text-muted-foreground">
       {status.connected ? (
-        <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-medium">
-          <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+        <span className="inline-flex items-center gap-1.5 text-success font-medium">
+          <span className="h-1.5 w-1.5 rounded-full bg-success" />
           Connected{status.detail ? ` · ${status.detail}` : ""}
         </span>
       ) : (
-        <span className="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-400 font-medium">
-          <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+        <span className="inline-flex items-center gap-1.5 text-danger font-medium">
+          <span className="h-1.5 w-1.5 rounded-full bg-danger" />
           Not connected{status.detail ? ` · ${status.detail}` : ""}
         </span>
       )}
@@ -310,7 +310,7 @@ export function IntegrationsClient() {
           {hasResults || pendingKeys.length > 0 ? (
             <span className="inline-flex items-center gap-1.5 text-foreground font-medium">
               <span
-                className={`h-1.5 w-1.5 rounded-full ${connectedCount === SERVICE_COUNT ? "bg-emerald-500" : connectedCount > 0 ? "bg-amber-500" : "bg-rose-500"}`}
+                className={`h-1.5 w-1.5 rounded-full ${connectedCount === SERVICE_COUNT ? "bg-success" : connectedCount > 0 ? "bg-warning" : "bg-danger"}`}
               />
               {connectedCount} of {SERVICE_COUNT} connected
             </span>

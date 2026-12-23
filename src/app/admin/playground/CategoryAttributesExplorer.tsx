@@ -190,7 +190,7 @@ export function CategoryAttributesExplorer() {
                 <span className="font-mono">{a.name}</span>
                 <span className="text-muted-foreground">×{a.count}</span>
                 {a.saleProp > 0 && (
-                  <span className="rounded bg-[color:var(--star)]/10 px-1 text-[9px] font-medium">variant</span>
+                  <span className="rounded bg-star/10 px-1 text-[9px] font-medium">variant</span>
                 )}
               </span>
             ))}
@@ -219,7 +219,7 @@ export function CategoryAttributesExplorer() {
                   {cat.label} <span className="text-xs text-muted-foreground">#{cat.id}</span>
                 </span>
                 {cat.matchedKeywords.map((k) => (
-                  <span key={k} className="rounded-full bg-accent/10 px-2 py-0.5 text-[10px] text-accent">
+                  <span key={k} className="rounded-full bg-accent px-2 py-0.5 text-[10px] text-accent-foreground">
                     {k}
                   </span>
                 ))}
@@ -246,7 +246,7 @@ export function CategoryAttributesExplorer() {
                         <td className="py-1.5 pr-2 text-muted-foreground">{a.input_type}</td>
                         <td className="py-1.5 pr-2">
                           {a.is_sale_prop === 1 ? (
-                            <span className="rounded bg-[color:var(--star)]/10 px-1.5 py-0.5 text-[10px] font-medium">
+                            <span className="rounded bg-star/10 px-1.5 py-0.5 text-[10px] font-medium">
                               variant
                             </span>
                           ) : a.is_mandatory === 1 ? (

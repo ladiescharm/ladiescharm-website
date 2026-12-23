@@ -35,7 +35,7 @@ function NameChip({
       className="flex h-8 min-w-0 items-center gap-1.5 rounded-md border border-border bg-background px-2 text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
     >
       <span
-        className="size-3 shrink-0 rounded-full border border-black/15"
+        className="size-3 shrink-0 rounded-full border border-foreground/15"
         style={{ backgroundColor: hex }}
         aria-hidden
       />

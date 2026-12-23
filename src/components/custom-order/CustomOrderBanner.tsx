@@ -11,7 +11,7 @@ export function CustomOrderBanner() {
         <div className="absolute -bottom-16 -left-16 w-64 h-64 bg-secondary rounded-full blur-3xl pointer-events-none" />
 
         {/* Subtle decorative background pattern */}
-        <div className="absolute inset-0 opacity-[0.03] bg-[radial-gradient(#E05D5D_1px,transparent_1px)] bg-size-[16px_16px] pointer-events-none" />
+        <div className="absolute inset-0 opacity-[0.03] bg-[radial-gradient(var(--primary)_1px,transparent_1px)] bg-size-[16px_16px] pointer-events-none" />
 
         <div className="relative z-10 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
           <div className="space-y-3 max-w-2xl">
@@ -44,9 +44,9 @@ export function CustomOrderBanner() {
           <div className="shrink-0 pt-2 lg:pt-0">
             <Link href="/custom-order">
               <ShimmerButton>
-                <Sparkles className="w-4 h-4 text-white/90" />
+                <Sparkles className="w-4 h-4 text-primary-foreground/90" />
                 <span>Place Custom Order</span>
-                <ArrowRight className="w-4 h-4 text-white/80" />
+                <ArrowRight className="w-4 h-4 text-primary-foreground/80" />
               </ShimmerButton>
             </Link>
           </div>

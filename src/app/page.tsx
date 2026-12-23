@@ -213,16 +213,16 @@ export default async function Home() {
       <BeadedDivider className="py-8 bg-card" count={5} dotSize="sm" />
 
       {/* ───── Banner / CTA ───── */}
-      <section className="py-16 lg:py-24 bg-linear-to-br from-velvet dark:from-velvet/50 via-rose-petal dark:via-rose-petal/50 to-blush dark:to-blush/50 relative overflow-hidden">
+      <section className="py-16 lg:py-24 bg-linear-to-br from-banner-from via-banner-via to-banner-to relative overflow-hidden">
         <div className="absolute inset-0 opacity-10">
           <div className="absolute top-0 left-1/4 w-64 h-64 bg-card rounded-full blur-3xl" />
           <div className="absolute bottom-0 right-1/4 w-48 h-48 bg-card rounded-full blur-3xl" />
         </div>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 text-center relative">
-          <h2 className="font-heading text-3xl lg:text-4xl font-bold text-white">
+          <h2 className="font-heading text-3xl lg:text-4xl font-bold text-banner-foreground">
             Craft Your Own Jewelry
           </h2>
-          <p className="mt-4 text-white/80 max-w-lg mx-auto">
+          <p className="mt-4 text-banner-foreground/80 max-w-lg mx-auto">
             Browse our collection of beads, findings, and tools. Choose your
             colours, sizes, and materials — and we&apos;ll help bring your vision to life.
           </p>
@@ -301,7 +301,7 @@ export default async function Home() {
               {[...testimonials, ...testimonials].map((t, idx) => (
                 <div
                   key={`${t.id}-${idx}`}
-                  className="relative p-6 rounded-2xl bg-secondary/40 border border-border/50 hover:border-primary/30 hover:shadow-lg hover:shadow-rose-petal/5 transition-all duration-300 flex flex-col w-72 shrink-0"
+                  className="relative p-6 rounded-2xl bg-secondary/40 border border-border/50 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 flex flex-col w-72 shrink-0"
                 >
                   {/* Top row: stars + link */}
                   <div className="flex items-center justify-between gap-2 mb-3">

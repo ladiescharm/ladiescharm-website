@@ -7,7 +7,7 @@ export function AnnouncementBar({ config }: { config: AnnouncementConfig["bar"] 
   if (!config.enabled || config.items.length === 0) return null;
 
   return (
-    <div className="border-b border-primary/20 bg-gradient-to-r from-muted via-secondary to-muted text-foreground">
+    <div className="border-b border-border bg-secondary/70 text-foreground">
       <Marquee
         pauseOnHover
         repeat={4}

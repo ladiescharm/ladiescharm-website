@@ -37,7 +37,7 @@ type StageState = { label: string; state: "pending" | "running" | "done"; note: 
 const STAGES = ["Flush", "Catalog", "Stock", "New Products", "Removals", "Re-surface"];
 
 const STATUS_STYLE: Record<DarazCardStatus, string> = {
-  asked: "bg-accent-light text-accent-deep",
+  asked: "bg-accent text-accent-foreground",
   listed: "bg-success/10 text-success",
   discarded: "bg-muted text-muted-foreground",
   error: "bg-destructive/10 text-destructive",
@@ -96,7 +96,7 @@ function SyncProgress({
       <Progress value={Math.round(pct)} className={running ? "animate-pulse" : ""} />
       <div className="flex items-center justify-between text-[11px] text-muted-foreground">
         <span className="flex items-center gap-1.5 truncate">
-          {running && <Loader2 className="w-3 h-3 shrink-0 animate-spin text-accent" />}
+          {running && <Loader2 className="w-3 h-3 shrink-0 animate-spin text-primary" />}
           {runningNote || (running ? "Starting…" : syncError ? "Stopped — retry when ready" : "Idle — press Sync Daraz to begin")}
         </span>
         <span className="shrink-0 tabular-nums">{doneCount}/{STAGES.length}</span>
@@ -157,7 +157,7 @@ function ChatThread({
         {entry.messages.map((m, i) => (
           <div
             key={i}
-            className={`text-xs rounded-lg px-2 py-1.5 max-w-[85%] ${m.role === "admin" ? "ml-auto bg-accent text-white" : "bg-muted text-foreground/90"}`}
+            className={`text-xs rounded-lg px-2 py-1.5 max-w-[85%] ${m.role === "admin" ? "ml-auto bg-primary text-primary-foreground" : "bg-muted text-foreground/90"}`}
           >
             {m.text}
           </div>

@@ -56,7 +56,7 @@ export function ProductFormChat({
   return (
     <div className="flex h-full min-h-0 flex-col bg-background">
       {/* header */}
-      <div className={`px-4 pt-3.5 pb-3 border-b border-subtle flex items-center justify-between gap-2 ${hasCloseButton ? "pr-10" : ""}`}>
+      <div className={`px-4 pt-3.5 pb-3 border-b border-border flex items-center justify-between gap-2 ${hasCloseButton ? "pr-10" : ""}`}>
         <p className="text-sm font-semibold leading-snug line-clamp-2 text-foreground">
           {productName || "New product"}
         </p>
@@ -64,7 +64,7 @@ export function ProductFormChat({
       </div>
 
       {messages.length > 0 && (
-        <div className="flex items-center justify-center gap-1.5 py-1.5 border-b border-subtle bg-muted/20">
+        <div className="flex items-center justify-center gap-1.5 py-1.5 border-b border-border bg-muted/20">
           <span className="text-[10px] font-medium text-muted-foreground">
             {messages.length} message{messages.length === 1 ? "" : "s"}
           </span>
@@ -94,8 +94,8 @@ export function ProductFormChat({
                     className={cn(
                       "w-5 h-5 min-w-5 text-[9px] font-bold mt-0.5",
                       isAdmin
-                        ? "bg-accent text-white"
-                        : "bg-muted border border-subtle text-muted-foreground"
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-muted border border-border text-muted-foreground"
                     )}
                   >
                     {isAdmin ? "A" : "AI"}
@@ -104,8 +104,8 @@ export function ProductFormChat({
                     className={cn(
                       "text-xs rounded-xl px-2.5 py-2 max-w-[80%] whitespace-pre-wrap leading-relaxed",
                       isAdmin
-                        ? "bg-accent text-white rounded-tr-sm"
-                        : "bg-muted/50 border border-subtle text-foreground/90 rounded-tl-sm"
+                        ? "bg-primary text-primary-foreground rounded-tr-sm"
+                        : "bg-muted/50 border border-border text-foreground/90 rounded-tl-sm"
                     )}
                   >
                     {m.text}
@@ -115,10 +115,10 @@ export function ProductFormChat({
             })}
             {busy && (
               <Message>
-                <MessageAvatar className="w-5 h-5 min-w-5 text-[9px] font-bold mt-0.5 bg-muted border border-subtle text-muted-foreground">
+                <MessageAvatar className="w-5 h-5 min-w-5 text-[9px] font-bold mt-0.5 bg-muted border border-border text-muted-foreground">
                   AI
                 </MessageAvatar>
-                <MessageContent className="flex-row items-center gap-1.5 w-fit text-xs rounded-xl px-3 py-2 bg-muted/50 border border-subtle rounded-tl-sm">
+                <MessageContent className="flex-row items-center gap-1.5 w-fit text-xs rounded-xl px-3 py-2 bg-muted/50 border border-border rounded-tl-sm">
                   <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground" />
                 </MessageContent>
               </Message>
@@ -127,9 +127,9 @@ export function ProductFormChat({
           </div>
 
           {/* input */}
-          <div className="px-3 pb-3 pt-2 border-t border-subtle flex gap-1.5 shrink-0">
+          <div className="px-3 pb-3 pt-2 border-t border-border flex gap-1.5 shrink-0">
             <Input
-              className="h-8 text-xs bg-muted/20 border-subtle focus-visible:ring-accent/30"
+              className="h-8 text-xs bg-muted/20 border-border focus-visible:ring-ring/50"
               placeholder="Message the assistant…"
               value={input}
               disabled={busy || disabled}

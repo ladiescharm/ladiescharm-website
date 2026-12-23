@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "knip": "knip",
-    "test": "node --import ./tests/register.mjs --test tests/*.test.ts"
+    "test": "node --import ./tests/register.mjs --test tests/*.test.ts",
+    "brand:assets": "node scripts/generate-brand-assets.mjs"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

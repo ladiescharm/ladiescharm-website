@@ -183,7 +183,7 @@ export function CustomOrderForm() {
         <Button
           type="submit"
           disabled={isSubmitting}
-          className="bg-primary hover:bg-velvet text-white rounded-xl gap-2.5 font-medium"
+          className="bg-primary hover:bg-primary-strong text-primary-foreground rounded-xl gap-2.5 font-medium"
         >
           <MessageCircle className="w-4 h-4" />
           {isSubmitting ? "Processing..." : "Proceed to WhatsApp "}

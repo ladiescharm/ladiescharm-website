@@ -218,7 +218,7 @@ export function ProductReviews({
                 className={
                   "rounded-full border px-3 py-1 text-xs font-medium transition-colors " +
                   (sort === opt.key
-                    ? "border-primary bg-primary text-white"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground")
                 }
               >
@@ -230,7 +230,7 @@ export function ProductReviews({
                 className={
                   "inline-flex items-center rounded-full border transition-colors " +
                   (withImages
-                    ? "border-primary bg-primary text-white"
+                    ? "border-primary bg-primary text-primary-foreground"
                     : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground")
                 }
               >
@@ -242,7 +242,7 @@ export function ProductReviews({
                     setPage(0);
                   }}
                   aria-label="Only show reviews with photos"
-                  className="ml-3 size-3.5 rounded-none border-0 bg-transparent p-0 shadow-none data-checked:border-transparent data-checked:bg-transparent data-checked:text-white dark:data-checked:bg-transparent"
+                  className="ml-3 size-3.5 rounded-none border-0 bg-transparent p-0 shadow-none data-checked:border-transparent data-checked:bg-transparent data-checked:text-primary-foreground dark:data-checked:bg-transparent"
                 />
                 {/* Sibling of the checkbox, not its parent — the label spans the
                     rest of the pill so the whole chip is a hit target, and

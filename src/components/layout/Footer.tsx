@@ -85,7 +85,7 @@ const shippingPartners = ["PostEx"];
 
 export function Footer({ bottomClassName }: { bottomClassName?: string }) {
   return (
-    <footer className="bg-charcoal dark:bg-card text-white/80 pb-16 lg:pb-0">
+    <footer className="bg-surface-inverse text-surface-inverse-foreground/80 pb-16 lg:pb-0">
       {/* Trust badges section */}
       <div className="bg-secondary border-t border-border">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
@@ -124,11 +124,11 @@ export function Footer({ bottomClassName }: { bottomClassName?: string }) {
           <div className="lg:col-span-2">
             <div className="flex items-center gap-2 mb-4">
               {/* <LadiesCharmLogo className="w-8 h-8 text-primary" /> */}
-              <h3 className="font-logo text-3xl font-semibold text-white">
+              <h3 className="font-logo text-3xl font-semibold text-surface-inverse-foreground">
                 Ladies<span className="text-primary"> Charm</span>
               </h3>
             </div>
-            <p className="text-sm leading-relaxed text-white/60">
+            <p className="text-sm leading-relaxed text-surface-inverse-foreground/60">
               Your destination for premium beads, handcrafted jewelry,
               accessories, and jewelry making supplies. We bring quality and
               elegance to your doorstep across Pakistan.
@@ -140,32 +140,32 @@ export function Footer({ bottomClassName }: { bottomClassName?: string }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Instagram"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-primary flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-full bg-surface-inverse-foreground/10 hover:bg-primary flex items-center justify-center transition-colors"
               >
-                <FaInstagram className="w-4 h-4 text-white" />
+                <FaInstagram className="w-4 h-4 text-surface-inverse-foreground" />
               </a>
               {/* <a
                 href="https://www.facebook.com/ladiescharmofficial"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Facebook"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-primary flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-full bg-surface-inverse-foreground/10 hover:bg-primary flex items-center justify-center transition-colors"
               >
-                <FaFacebook className="w-4 h-4 text-white" />
+                <FaFacebook className="w-4 h-4 text-surface-inverse-foreground" />
               </a> */}
               <a
                 href="https://www.daraz.pk/shop/6ribznjt"
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Daraz"
-                className="w-9 h-9 rounded-full bg-white/10 hover:bg-primary flex items-center justify-center transition-colors"
+                className="w-9 h-9 rounded-full bg-surface-inverse-foreground/10 hover:bg-primary flex items-center justify-center transition-colors"
               >
-                <DarazIcon className="w-4 h-4 text-white" />
+                <DarazIcon className="w-4 h-4 text-surface-inverse-foreground" />
               </a>
             </div>
             {/* Newsletter */}
             <div className="mt-6">
-              <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-3">
+              <h4 className="text-sm font-semibold text-surface-inverse-foreground uppercase tracking-wider mb-3">
                 Newsletter
               </h4>
               <NewsletterForm />
@@ -174,7 +174,7 @@ export function Footer({ bottomClassName }: { bottomClassName?: string }) {
 
           {/* Useful Links */}
           <div>
-            <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">
+            <h4 className="text-sm font-semibold text-surface-inverse-foreground uppercase tracking-wider mb-4">
               Useful Links
             </h4>
             <ul className="space-y-2.5">
@@ -182,7 +182,7 @@ export function Footer({ bottomClassName }: { bottomClassName?: string }) {
                 <li key={link.href}>
                   <Link
                     href={link.href}
-                    className="text-sm text-white/60 hover:text-primary transition-colors"
+                    className="text-sm text-surface-inverse-foreground/60 hover:text-primary transition-colors"
                   >
                     {link.label}
                   </Link>
@@ -193,14 +193,14 @@ export function Footer({ bottomClassName }: { bottomClassName?: string }) {
 
           {/* Payment Methods */}
           <div>
-            <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">
+            <h4 className="text-sm font-semibold text-surface-inverse-foreground uppercase tracking-wider mb-4">
               Payment Methods
             </h4>
             <div className="space-y-2.5">
               {paymentMethods.map((method) => (
                 <div
                   key={method}
-                  className="flex items-center gap-2 text-sm text-white/60"
+                  className="flex items-center gap-2 text-sm text-surface-inverse-foreground/60"
                 >
                   <CreditCard className="w-4 h-4 text-primary/70" />
                   {method}
@@ -209,14 +209,14 @@ export function Footer({ bottomClassName }: { bottomClassName?: string }) {
             </div>
 
             <div className="mt-6">
-              <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">
+              <h4 className="text-sm font-semibold text-surface-inverse-foreground uppercase tracking-wider mb-4">
                 Shipping Partners
               </h4>
               <div className="space-y-2.5">
                 {shippingPartners.map((partner) => (
                   <div
                     key={partner}
-                    className="flex items-center gap-2 text-sm text-white/60"
+                    className="flex items-center gap-2 text-sm text-surface-inverse-foreground/60"
                   >
                     <Truck className="w-4 h-4 text-primary/70" />
                     {partner}
@@ -228,31 +228,31 @@ export function Footer({ bottomClassName }: { bottomClassName?: string }) {
 
           {/* Contact Info */}
           <div>
-            <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-4">
+            <h4 className="text-sm font-semibold text-surface-inverse-foreground uppercase tracking-wider mb-4">
               Contact Us
             </h4>
             <div className="space-y-4">
               <a
                 href="https://wa.me/c/923218865127"
-                className="flex items-start gap-3 text-sm text-white/60 hover:text-primary transition-colors"
+                className="flex items-start gap-3 text-sm text-surface-inverse-foreground/60 hover:text-primary transition-colors"
               >
                 <Phone className="w-4 h-4 text-primary/70 shrink-0 mt-0.5 transition-colors" />
                 <span>+92 321 8865127</span>
               </a>
               <a
                 href="mailto:contact@ladiescharm.com"
-                className="flex items-start gap-3 text-sm text-white/60 hover:text-primary transition-colors"
+                className="flex items-start gap-3 text-sm text-surface-inverse-foreground/60 hover:text-primary transition-colors"
               >
                 <Mail className="w-4 h-4 text-primary/70 shrink-0 mt-0.5 transition-colors" />
                 <span>contact@ladiescharm.com</span>
               </a>
-              <div className="flex items-start gap-3 text-sm text-white/60">
+              <div className="flex items-start gap-3 text-sm text-surface-inverse-foreground/60">
                 <MapPin className="w-4 h-4 text-primary/70 shrink-0 mt-0.5" />
                 <span>Lahore, Pakistan</span>
               </div>
             </div>
             <div className="mt-6">
-              <h4 className="text-sm font-semibold text-white uppercase tracking-wider mb-3">
+              <h4 className="text-sm font-semibold text-surface-inverse-foreground uppercase tracking-wider mb-3">
                 Feedback
               </h4>
               <FeedbackBox />
@@ -260,9 +260,9 @@ export function Footer({ bottomClassName }: { bottomClassName?: string }) {
           </div>
         </div>
 
-        <Separator className="my-8 bg-white/10" />
+        <Separator className="my-8 bg-surface-inverse-foreground/10" />
 
-        <div className={cn("flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-white/40", bottomClassName)}>
+        <div className={cn("flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-surface-inverse-foreground/40", bottomClassName)}>
           <p>© 2026. All Rights reserved by Ladies Charm.</p>
           <div className="flex flex-col items-center gap-4 sm:gap-6 lg:flex-row">
             <div className="flex items-center gap-4">

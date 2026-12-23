@@ -67,7 +67,7 @@ docs/               # Business docs, implementation plans, SQL schemas
 
 Lock file: `.ulpi/design/DESIGN.md` — **read this first** on any UI work.
 
-- Brand colors: Rose Petal `#D4728C`, Velvet `#8B3A62`, Blush `#F9E8E0`, Champagne `#F5EBE0`, Ivory `#FFFBF7`, Charcoal `#2D2A2E`
+- Brand colors: Rose Petal `#9F2B56`, Velvet `#6E1D3B`, Blush `#F6ECEF`, Champagne `#F2F0EC`, Ivory `#FAF9F7`, Charcoal `#141214`
 - Fonts: Playfair Display (heading), DM Sans (body), WindSong (logo only)
 - shadcn/ui components in `src/components/ui/` — extend via CSS variables, don't modify component internals
 - Icons: **Lucide** (`lucide-react`). Social icons: `react-icons/fa`.

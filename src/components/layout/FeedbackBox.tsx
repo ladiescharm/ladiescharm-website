@@ -57,13 +57,13 @@ export function FeedbackBox() {
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Feedback for the developer…"
           disabled={isPending}
-          className="h-9 flex-1 min-w-0 bg-card/10 border-white/15 text-white placeholder:text-white/40 focus-visible:ring-primary"
+          className="h-9 flex-1 min-w-0 bg-surface-inverse-foreground/10 border-surface-inverse-foreground/15 text-surface-inverse-foreground placeholder:text-surface-inverse-foreground/40 focus-visible:ring-primary"
         />
         <button
           type="submit"
           disabled={isPending || !message.trim()}
           aria-label="Send feedback"
-          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-white hover:bg-velvet transition-colors disabled:opacity-50 disabled:pointer-events-none"
+          className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground hover:bg-primary-strong transition-colors disabled:opacity-50 disabled:pointer-events-none"
         >
           {isPending ? (
             <Loader2 className="w-4 h-4 animate-spin" />

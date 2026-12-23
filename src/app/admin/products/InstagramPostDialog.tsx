@@ -112,23 +112,23 @@ export function InstagramPostDialog({
       onClick={() => toggle(url)}
       className={cn(
         "group relative aspect-square overflow-hidden rounded-lg ring-1 ring-foreground/10 transition-shadow",
-        order !== null ? "ring-2 ring-rose-petal" : "hover:ring-foreground/30"
+        order !== null ? "ring-2 ring-primary" : "hover:ring-foreground/30"
       )}
       aria-pressed={order !== null}
       aria-label={`${order !== null ? "Remove" : "Add"} ${label}`}
     >
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={url} alt={label} className="h-full w-full object-cover" />
-      <span className="absolute inset-x-0 bottom-0 truncate bg-black/50 px-1.5 py-0.5 text-left text-[9px] font-medium text-white">
+      <span className="absolute inset-x-0 bottom-0 truncate bg-overlay/50 px-1.5 py-0.5 text-left text-[9px] font-medium text-overlay-foreground">
         {label}
       </span>
       {order !== null && (
-        <span className="absolute top-1.5 right-1.5 grid h-5 w-5 place-items-center rounded-full bg-rose-petal text-[10px] font-bold text-white">
+        <span className="absolute top-1.5 right-1.5 grid h-5 w-5 place-items-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
           {order}
         </span>
       )}
       {order === null && (
-        <span className="absolute top-1.5 right-1.5 hidden h-5 w-5 place-items-center rounded-full bg-white/80 text-foreground group-hover:grid">
+        <span className="absolute top-1.5 right-1.5 hidden h-5 w-5 place-items-center rounded-full bg-background/80 text-foreground group-hover:grid">
           <Check className="h-3 w-3" />
         </span>
       )}
@@ -169,10 +169,10 @@ export function InstagramPostDialog({
                 type="checkbox"
                 checked={includeCard}
                 onChange={(e) => setIncludeCard(e.target.checked)}
-                className="h-4 w-4 accent-rose-petal"
+                className="h-4 w-4 accent-primary"
               />
               <span className="flex items-center gap-2">
-                <FaInstagram className="h-4 w-4 text-rose-petal" />
+                <FaInstagram className="h-4 w-4 text-primary" />
                 Include Instagram card — posts last
               </span>
             </label>

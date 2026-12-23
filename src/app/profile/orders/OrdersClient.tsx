@@ -494,7 +494,7 @@ export function OrdersClient({ allOrders, reviewsByProductId = {} }: { allOrders
                             <div key={step.key} className="flex flex-col items-center gap-2">
                               <div
                                 className={`z-10 flex h-6 w-6 items-center justify-center rounded-full border-2 transition-colors ${isCompleted
-                                    ? "border-success bg-success text-white"
+                                    ? "border-success bg-success text-success-foreground"
                                     : "border-border bg-card text-muted-foreground/50"
                                   } ${isCurrent ? "ring-4 ring-success/20" : ""}`}
                               >
