@@ -672,21 +672,27 @@ export async function getHeroProductOptions(): Promise<HeroProductOption[]> {
     return [];
   }
 
-  return ((data ?? []) as Array<{
+  const bySlug = new Map<string, HeroProductOption>();
+  for (const row of (data ?? []) as Array<{
     slug: string | null;
     name: string;
     product_images: Array<{ image_url: string; sort_order: number }> | null;
-  }>)
-    .map((row) => ({
-      slug: row.slug ?? "",
-      name: row.name,
-      images: (row.product_images ?? [])
-        .slice()
-        .sort((a, b) => a.sort_order - b.sort_order)
-        .map((img) => img.image_url)
-        .filter(Boolean),
-    }))
-    .filter((p) => p.slug && p.images.length > 0);
+  }>) {
+    const slug = (row.slug ?? "").trim();
+    const images = (row.product_images ?? [])
+      .slice()
+      .sort((a, b) => a.sort_order - b.sort_order)
+      .map((img) => img.image_url)
+      .filter(Boolean);
+    if (!slug || images.length === 0) continue;
+
+    const existing = bySlug.get(slug);
+    if (!existing || images.length > existing.images.length) {
+      bySlug.set(slug, { slug, name: row.name, images });
+    }
+  }
+
+  return Array.from(bySlug.values());
 }
 
 /** Admin-only — store a token + IG user id pasted from Graph API Explorer,

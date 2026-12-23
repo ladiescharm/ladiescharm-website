@@ -119,7 +119,7 @@ export default async function AdminDashboardPage() {
             {data.topProducts.length > 0 ? (
               <ul className="space-y-3">
                 {data.topProducts.map((product, i) => (
-                  <li key={product.slug} className="space-y-1.5">
+                  <li key={`${product.slug}-${i}`} className="space-y-1.5">
                     <div className="flex items-start justify-between gap-4">
                       <Link
                         href={`/category/${product.slug}`}
@@ -151,8 +151,8 @@ export default async function AdminDashboardPage() {
           <Section title="Low Stock">
             {data.lowStock.length > 0 ? (
               <ul className="space-y-2.5">
-                {data.lowStock.map((item) => (
-                  <li key={`${item.slug}-${item.stock}`} className="flex items-start justify-between gap-4">
+                {data.lowStock.map((item, i) => (
+                  <li key={`${item.slug}-${item.stock}-${i}`} className="flex items-start justify-between gap-4">
                     <Link
                       href={`/category/${item.slug}`}
                       target="_blank"

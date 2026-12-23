@@ -76,13 +76,23 @@ export function HeroSlidesSettingsClient({
   const productsBySlug = useMemo(() => {
     const map = new Map<string, HeroProductOption>();
     for (const p of products) {
-      map.set(p.slug, p);
+      const slug = p.slug.trim();
+      if (!slug) continue;
+      const existing = map.get(slug);
+      if (!existing || p.images.length > existing.images.length) {
+        map.set(slug, { ...p, slug });
+      }
     }
     return map;
   }, [products]);
 
+  const uniqueProducts = useMemo(
+    () => Array.from(productsBySlug.values()),
+    [productsBySlug]
+  );
+
   const fallbackSlug =
-    products[0]?.slug ?? DEFAULT_HERO_SLIDES[2]?.mainProductSlug ?? "";
+    uniqueProducts[0]?.slug ?? DEFAULT_HERO_SLIDES[2]?.mainProductSlug ?? "";
 
   function updateSlide(id: string, patch: Partial<HeroSlideConfig>) {
     setSlides((prev) =>
@@ -359,7 +369,7 @@ export function HeroSlidesSettingsClient({
                               {slide.mainProductSlug} (missing)
                             </SelectItem>
                           )}
-                        {products.map((p) => (
+                        {uniqueProducts.map((p) => (
                           <SelectItem key={p.slug} value={p.slug}>
                             {p.name}
                           </SelectItem>
@@ -428,7 +438,7 @@ export function HeroSlidesSettingsClient({
                               {slide.detailProductSlug} (missing)
                             </SelectItem>
                           )}
-                        {products.map((p) => (
+                        {uniqueProducts.map((p) => (
                           <SelectItem key={p.slug} value={p.slug}>
                             {p.name}
                           </SelectItem>
