@@ -32,6 +32,7 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
   const [referralConfig, setReferralConfig] = useState<{ type: string; code: string | null } | null>(null);
   const [dismissed, setDismissed] = useState(false);
   const [storedDismissal] = useState(() => {
+    if (typeof window === "undefined") return false;
     try {
       const stored = localStorage.getItem("announcement_popup_dismissed");
       return !!stored && Date.now() - parseInt(stored, 10) < 12 * 60 * 60 * 1000;

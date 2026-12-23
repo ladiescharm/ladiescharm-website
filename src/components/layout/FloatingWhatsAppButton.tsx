@@ -8,6 +8,7 @@ import { WhatsAppIcon } from "@/components/svg/WhatsAppIcon";
 const emptySubscribe = () => () => {};
 const getServerNoticeSnapshot = (): boolean | null => null;
 const getStoredNoticeDismissed = (): boolean | null => {
+  if (typeof window === "undefined") return false;
   try {
     const stored = localStorage.getItem("hide_main_notice");
     if (stored) {
