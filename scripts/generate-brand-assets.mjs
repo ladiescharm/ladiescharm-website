@@ -149,6 +149,15 @@ function main() {
     );
     written.push(
       renderOptimizedPng(
+        squareBadgeSvg(1080, 0.67, theme),
+        1080,
+        path.join(ROOT, "public/logo-square.png"),
+        tmpDir,
+        "logo-square"
+      )
+    );
+    written.push(
+      renderOptimizedPng(
         transparentMarkSvg(1080, 0.67, primaryStrong, pathData),
         1080,
         path.join(ROOT, "public/logo-light-transparent.png"),
