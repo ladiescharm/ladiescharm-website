@@ -9,7 +9,8 @@
     "lint": "eslint",
     "knip": "knip",
     "test": "node --import ./tests/register.mjs --test tests/*.test.ts",
-    "brand:assets": "node scripts/generate-brand-assets.mjs"
+    "brand:assets": "node scripts/generate-brand-assets.mjs",
+    "emails:preview": "npx -y tsx scripts/preview-emails.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",

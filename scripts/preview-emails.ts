@@ -4,7 +4,7 @@
  * file per template into email-previews/, plus an index.html to browse
  * them all side by side.
  *
- * Run with:  npx tsx scripts/preview-emails.ts
+ * Run with:  pnpm emails:preview
  * Then open: email-previews/index.html in a browser.
  */
 
@@ -15,13 +15,13 @@ import {
   confirmationTemplate, inviteTemplate, magicLinkTemplate,
   emailChangeTemplate, recoveryTemplate, reauthenticationTemplate,
   securityNotificationTemplates,
-} from "../src/lib/email/templates/auth";
+} from "../src/lib/email/templates/auth.ts";
 import {
   orderConfirmationTemplate, orderDeliveredTemplate,
   orderShippedTemplate, paymentFailedTemplate,
-} from "../src/lib/email/templates/orders";
-import { newOrderAdminAlertTemplate, siteFeedbackTemplate } from "../src/lib/email/templates/admin";
-import { promotionTemplate, abandonedCartTemplate, backInStockTemplate, welcomeTemplate } from "../src/lib/email/templates/marketing";
+} from "../src/lib/email/templates/orders.ts";
+import { newOrderAdminAlertTemplate, siteFeedbackTemplate } from "../src/lib/email/templates/admin.ts";
+import { promotionTemplate, abandonedCartTemplate, backInStockTemplate, welcomeTemplate } from "../src/lib/email/templates/marketing.ts";
 
 const OUT_DIR = join(process.cwd(), "email-previews");
 if (!existsSync(OUT_DIR)) mkdirSync(OUT_DIR, { recursive: true });
