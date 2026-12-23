@@ -2,7 +2,6 @@
 import { formatPrice } from "@/lib/utils";
 
 import { useCart } from "@/components/cart/CartProvider";
-;
 import {
   Sheet,
   SheetContent,
@@ -21,12 +20,20 @@ import {
   EmptyContent,
 } from "@/components/ui/empty";
 import { getItemPricing, getStoreSaleTotals } from "@/lib/item-pricing";
+import {
+  ShippingProgressBar,
+  type ShippingThresholds,
+} from "@/components/cart/ShippingProgressBar";
 
 interface CartDrawerProps {
   storeSale?: { name: string; discountPercent: number } | null;
+  shippingThresholds?: ShippingThresholds | null;
 }
 
-export function CartDrawer({ storeSale = null }: CartDrawerProps) {
+export function CartDrawer({
+  storeSale = null,
+  shippingThresholds = null,
+}: CartDrawerProps) {
   const { items, isOpen, closeCart, removeItem, updateQuantity } = useCart();
 
   // Same allocation the cart page and checkout use, so the drawer never
@@ -88,6 +95,14 @@ export function CartDrawer({ storeSale = null }: CartDrawerProps) {
             </div>
 
             <div className="border-t border-border pt-4 space-y-3 px-4 sm:px-6 pb-6">
+              {shippingThresholds && (
+                <ShippingProgressBar
+                  compact
+                  subtotal={totals.total}
+                  freeThreshold={shippingThresholds.freeShippingThreshold}
+                  discountThreshold={shippingThresholds.discountShippingThreshold}
+                />
+              )}
               {totals.discount > 0 && (
                 <>
                   <div className="flex items-center justify-between text-sm text-muted-foreground">

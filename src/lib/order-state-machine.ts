@@ -273,6 +273,76 @@ export function guardCustomerReorder(order: OrderRecord): void {
 
 // ── ADMIN — ORDER & COURIER MANAGEMENT ──────────────────────────────────────
 
+export const ADMIN_MANUAL_ORDER_STATUSES: ReadonlyArray<{ value: OrderStatus; label: string }> = [
+  { value: "confirmed", label: "Confirmed" },
+  { value: "processing", label: "Processing" },
+  { value: "shipped", label: "Shipped" },
+  { value: "delivered", label: "Delivered" },
+  { value: "return_requested", label: "Return Requested" },
+  { value: "returned", label: "Returned" },
+  { value: "cancelled_by_admin", label: "Cancelled (Admin)" },
+  { value: "cancelled_by_customer", label: "Cancelled (Customer)" },
+];
+
+const MANUAL_ORDER_STATUS_SET = new Set<OrderStatus>(
+  ADMIN_MANUAL_ORDER_STATUSES.map((s) => s.value)
+);
+
+/** Manual status override in /admin/orders — keeps payment_status consistent
+ * with delivered COD orders and paid cancellations/returns. */
+export function computeAdminManualStatusPatch(
+  order: Pick<OrderRecord, "status" | "payment_method" | "payment_status">,
+  nextStatus: OrderStatus
+): OrderPatch {
+  assert(
+    "adminUpdateOrderStatus",
+    MANUAL_ORDER_STATUS_SET.has(nextStatus),
+    `invalid target status '${nextStatus}'`
+  );
+  const patch: OrderPatch = { status: nextStatus };
+  if (
+    nextStatus === "delivered" &&
+    order.payment_method === "cod" &&
+    order.payment_status === "pending"
+  ) {
+    patch.payment_status = "paid";
+  } else if (
+    (nextStatus === "cancelled_by_admin" ||
+      nextStatus === "cancelled_by_customer" ||
+      nextStatus === "returned") &&
+    order.payment_status === "paid"
+  ) {
+    patch.payment_status = "refund_pending";
+  }
+  return patch;
+}
+
+export const ADMIN_MANUAL_PAYMENT_STATUSES: ReadonlyArray<{
+  value: PaymentStatus;
+  label: string;
+}> = [
+  { value: "pending", label: "Pending" },
+  { value: "paid", label: "Paid" },
+  { value: "failed", label: "Failed" },
+  { value: "refund_pending", label: "Refund Pending" },
+  { value: "refunded", label: "Refunded" },
+];
+
+const MANUAL_PAYMENT_STATUS_SET = new Set<PaymentStatus>(
+  ADMIN_MANUAL_PAYMENT_STATUSES.map((s) => s.value)
+);
+
+export function guardAdminManualPaymentStatus(
+  nextStatus: PaymentStatus
+): { payment_status: PaymentStatus } {
+  assert(
+    "adminUpdatePaymentStatus",
+    MANUAL_PAYMENT_STATUS_SET.has(nextStatus),
+    `invalid payment_status '${nextStatus}'`
+  );
+  return { payment_status: nextStatus };
+}
+
 /** "Book PostEx" — confirmed order, no courier booked yet. Validation only;
  * the caller books with the PostEx API first, then persists
  * { postex_status: postexLabel(1), status: 'processing' } once that succeeds. */

@@ -104,6 +104,7 @@ const adminNavLinks: NavSection[] = [
           { href: "/admin/settings?tab=general", label: "General" },
           { href: "/admin/settings?tab=shipping", label: "Shipping" },
           { href: "/admin/settings?tab=announcements", label: "Announcements" },
+          { href: "/admin/settings?tab=hero", label: "Hero Slides" },
           { href: "/admin/settings?tab=integrations", label: "Integrations" },
         ],
       },

@@ -1,4 +1,4 @@
-import { getPostExShippingConfig, getAutoBookPostExSetting, getEmailTogglesSetting, getAnnouncementConfig, getDarazAskChannelSetting, getPackingChargeSetting } from "../actions";
+import { getPostExShippingConfig, getAutoBookPostExSetting, getEmailTogglesSetting, getAnnouncementConfig, getDarazAskChannelSetting, getPackingChargeSetting, getHeroSlidesConfig, getHeroProductOptions } from "../actions";
 import { AdminPageHeader } from "@/components/admin/page-header";
 import { SettingsPageClient } from "./SettingsPageClient";
 
@@ -9,13 +9,15 @@ export default async function AdminSettingsPage({
 }) {
   const { tab } = await searchParams;
 
-  const [shippingConfig, autoBook, emailToggles, announcementConfig, darazAskChannel, packingCharge] = await Promise.all([
+  const [shippingConfig, autoBook, emailToggles, announcementConfig, darazAskChannel, packingCharge, heroSlides, heroProductOptions] = await Promise.all([
     getPostExShippingConfig(),
     getAutoBookPostExSetting(),
     getEmailTogglesSetting(),
     getAnnouncementConfig(),
     getDarazAskChannelSetting(),
     getPackingChargeSetting(),
+    getHeroSlidesConfig(),
+    getHeroProductOptions(),
   ]);
 
   return (
@@ -34,6 +36,8 @@ export default async function AdminSettingsPage({
         initialAnnouncementConfig={announcementConfig}
         initialDarazAskChannel={darazAskChannel}
         initialPackingCharge={packingCharge}
+        initialHeroSlides={heroSlides}
+        heroProductOptions={heroProductOptions}
       />
       </div>
     </div>

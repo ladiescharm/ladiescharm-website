@@ -2,107 +2,15 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { ProductImage } from "@/components/ui/ProductImage";
+import { formatPrice } from "@/lib/utils";
+import { getSaleUnitPrice } from "@/lib/item-pricing";
+import type { ResolvedHeroSlide } from "@/lib/data/products";
 import { CarouselIndicator, WRAP_MS } from "./CarouselIndicator";
 
-type HeroSlide = {
-  eyebrow: string;
-  headingLine1: string;
-  headingLine2: string;
-  ctaLabel: string;
-  ctaHref: string;
-  mainImage: string;
-  mainPosition: string;
-  detailImage: string;
-  detailPosition: string;
-  mainAlt: string;
-  detailAlt: string;
-  /** Slide is never rendered (kept for later re-use, excluded from autoplay,
-   *  image preload, and the indicator count). */
-  hidden?: boolean;
-  /** Store-wide sale slide — rendered only while a store-wide sale is live.
-   *  Its countdown runs to the sale's `ends_at`. */
-  isStoreSale?: boolean;
-  /** Signup reward slide — rendered only while the signup discount is live
-   *  (is_active on the signup reward row in discount_codes). */
-  isSignup?: boolean;
-};
-
 const AUTOPLAY_MS = 5000;
-
-const slides: HeroSlide[] = [
-  // Store-wide sale slide — rendered only when a store-wide sale is active.
-  // headingLine2/eyebrow update from the live sale; countdown runs to ends_at.
-  {
-    eyebrow: "Limited Time Sale",
-    headingLine1: "Store-Wide",
-    headingLine2: "",
-    ctaLabel: "Shop the Sale",
-    ctaHref: "/shop",
-    mainImage: "/carousel/offer-2-main.jpg",
-    mainPosition: "center",
-    detailImage: "/carousel/offer-2-detail.jpg",
-    detailPosition: "center",
-    mainAlt: "Gold jewelry on sale at a warm neutral display",
-    detailAlt: "Jewelry clearance sale",
-    isStoreSale: true,
-  },
-  {
-    // Signup reward slide — shown only while the signup discount is active
-    // (is_active in the `sales` singleton). Copy reflects the DB values.
-    eyebrow: "Welcome Offer",
-    headingLine1: "15% Off",
-    headingLine2: "First 3 Orders",
-    ctaLabel: "Sign Up & Collect",
-    ctaHref: "/register",
-    mainImage: "/carousel/offer-1-main.png",
-    mainPosition: "center",
-    detailImage: "/carousel/offer-1-detail.png",
-    detailPosition: "center",
-    mainAlt: "Woman wearing a delicate gold necklace over a white blazer",
-    detailAlt: "Close-up of gold jewelry",
-    isSignup: true,
-  },
-  {
-    eyebrow: "Finest Jewelry",
-    headingLine1: "Elegant Jewelry",
-    headingLine2: "Collections",
-    ctaLabel: "Explore Collections",
-    ctaHref: "/shop",
-    mainImage: "/carousel/offer-2-main.jpg",
-    mainPosition: "center",
-    detailImage: "/carousel/offer-2-detail.jpg",
-    detailPosition: "center",
-    mainAlt: "Woman wearing a gold necklace against a warm neutral background",
-    detailAlt: "Woman wearing gold jewelry with pearl accents",
-  },
-  {
-    eyebrow: "Handcrafted Jewelry",
-    headingLine1: "Exquisite Designs",
-    headingLine2: "For Every Occasion",
-    ctaLabel: "Discover Now",
-    ctaHref: "/category/handmade",
-    mainImage: '/carousel/handmade-1.jpg',
-    mainPosition: "center",
-    detailImage: '/carousel/handmade-2.jpg',
-    detailPosition: "center",
-    mainAlt: "Handcrafted beaded necklace",
-    detailAlt: "Handmade jewelry detail",
-  },
-  {
-    eyebrow: "Statement Pieces",
-    headingLine1: "Bold Statement",
-    headingLine2: "To Stand Out",
-    ctaLabel: "Shop Jewelry",
-    ctaHref: "/category/jewelry",
-    mainImage: "/carousel/offer-4-main.jpg",
-    mainPosition: "center",
-    detailImage: "/carousel/offer-4-detail.jpg",
-    detailPosition: "center",
-    mainAlt: "Woman wearing elaborate jewelry with a headwrap",
-    detailAlt: "Elegant evening jewelry",
-  },
-];
+const SWIPE_THRESHOLD_PX = 45;
 
 type WrapState = number | null;
 
@@ -119,8 +27,6 @@ export function isSignupDiscountLive(sd: SignupDiscountConfig | null): boolean {
   if (!sd) return false;
   if (!sd.isActive) return false;
   if (sd.discountPercent <= 0) return false;
-  // ponytail: signup sales have no ends_at today (toggled off in admin).
-  // Add an ends_at comparison here if dated signup promos ever get supported.
   return true;
 }
 
@@ -128,22 +34,25 @@ export function HeroCarousel({
   isSignedUp = false,
   storeSale = null,
   signupDiscount = null,
+  slides,
 }: {
   isSignedUp?: boolean;
   storeSale?: { name: string; discountPercent: number; endsAt: string } | null;
   signupDiscount?: SignupDiscountConfig | null;
+  slides: ResolvedHeroSlide[];
 }) {
   // Store-sale and signup slides participate only while their sale is live.
   const effectiveSlides = slides.filter(
     (s) =>
-      !s.hidden &&
-      (!s.isStoreSale || Boolean(storeSale)) &&
-      (!s.isSignup || isSignupDiscountLive(signupDiscount))
+      Boolean(s.mainImage) &&
+      (s.kind !== "store_sale" || Boolean(storeSale)) &&
+      (s.kind !== "signup" || isSignupDiscountLive(signupDiscount))
   );
 
   const [active, setActive] = useState(0);
   const [wrap, setWrap] = useState<WrapState>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
+  const touchStartXRef = useRef<number | null>(null);
 
   const clearPending = useCallback(() => {
     timers.current.forEach(clearTimeout);
@@ -153,6 +62,7 @@ export function HeroCarousel({
   const goTo = useCallback(
     (rawIndex: number) => {
       const total = effectiveSlides.length;
+      if (total <= 1) return;
       setActive((prev) => {
         const target = ((rawIndex % total) + total) % total;
         if (target === prev) return prev;
@@ -174,6 +84,7 @@ export function HeroCarousel({
   );
 
   useEffect(() => {
+    if (effectiveSlides.length <= 1) return;
     const id = setInterval(() => {
       goTo((active + 1) % effectiveSlides.length);
     }, AUTOPLAY_MS);
@@ -182,67 +93,114 @@ export function HeroCarousel({
 
   useEffect(() => clearPending, [clearPending]);
 
-  const previousIndex = (active - 1 + effectiveSlides.length) % effectiveSlides.length;
-  const preloadIndex = (active + 1) % effectiveSlides.length;
-  const renderedIndexes = [previousIndex, active, preloadIndex];
+  if (effectiveSlides.length === 0) return null;
+
+  const safeActive = active < effectiveSlides.length ? active : 0;
+  const currentSlide = effectiveSlides[safeActive];
+  const discountPercent = storeSale?.discountPercent ?? 0;
+  const mainDisplayPrice = getSaleUnitPrice(
+    currentSlide.mainProductPrice,
+    discountPercent
+  );
+  const detailDisplayPrice = getSaleUnitPrice(
+    currentSlide.detailProductPrice,
+    discountPercent
+  );
+  const previousIndex =
+    (safeActive - 1 + effectiveSlides.length) % effectiveSlides.length;
+  const preloadIndex = (safeActive + 1) % effectiveSlides.length;
+  const renderedIndexes = Array.from(
+    new Set([previousIndex, safeActive, preloadIndex])
+  );
+
+  const handleTouchStart = (e: React.TouchEvent) => {
+    touchStartXRef.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: React.TouchEvent) => {
+    if (touchStartXRef.current === null || effectiveSlides.length <= 1) return;
+    const endX = e.changedTouches[0]?.clientX;
+    if (endX == null) return;
+    const deltaX = endX - touchStartXRef.current;
+    touchStartXRef.current = null;
+    if (Math.abs(deltaX) < SWIPE_THRESHOLD_PX) return;
+    if (deltaX < 0) {
+      goTo(safeActive + 1);
+    } else {
+      goTo(safeActive - 1);
+    }
+  };
 
   return (
-    <section className="relative overflow-hidden bg-background">
+    <section
+      className="relative overflow-hidden bg-background"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+    >
       <div className="mx-auto px-3 sm:px-5 lg:px-12">
         {/* Fixed desktop grid row height and explicit 12-column grid */}
         <div className="flex flex-col lg:grid lg:grid-cols-12 lg:row-span-1 min-[112rem]:h-240 2xl:h-200 xl:h-180 lg:h-140 gap-4 items-center relative pb-8 lg:pb-0">
-
           {/* 1. TEXT CONTENT */}
           <div className="relative z-20 w-full lg:col-span-5 lg:col-start-1 lg:row-start-1 flex flex-col justify-center text-center lg:text-left py-10 lg:py-0">
             <div className="relative h-96 sm:h-84 lg:min-h-84">
-              {effectiveSlides.map((slide, i) => (
-                <div
-                  key={i}
-                  className={
-                    i === active
-                      ? "relative opacity-100 transition-opacity duration-700 ease-in-out"
-                      : "absolute inset-0 opacity-0 pointer-events-none transition-opacity duration-700 ease-in-out"
-                  }
-                >
-                  <p className="mb-5 text-xs font-medium tracking-[0.3em] uppercase text-foreground/50">
-                    {slide.isStoreSale ? (storeSale?.name || "Limited Time Sale") : slide.eyebrow}
-                  </p>
-                  <h1 className="font-heading text-5xl sm:text-6xl lg:text-[4.25rem] font-normal text-foreground leading-[1.05] tracking-tight italic">
-                    {slide.isStoreSale
-                      ? `${storeSale?.discountPercent ?? 0}% Off Everything`
-                      : slide.isSignup
-                        ? `${signupDiscount?.discountPercent ?? 15}% Off`
-                        : slide.headingLine1}
-                    <br />
-                    {slide.isStoreSale ? "Store-Wide" : slide.headingLine2}
-                  </h1>
-                  {slide.isStoreSale && storeSale?.endsAt && (
-                    <SaleCountdown endsAt={storeSale.endsAt} />
-                  )}
-                  <div className="mt-10 flex justify-center lg:justify-start">
-                    <Link
-                      href={isSignedUp && slide.ctaHref === "/register" ? "/?r=c" : slide.ctaHref}
-                      onClick={() => {
-                        if (isSignedUp && slide.ctaHref === "/register") {
-                          window.dispatchEvent(new CustomEvent("charm:open-referral"));
+              {effectiveSlides.map((slide, i) => {
+                const isStoreSale = slide.kind === "store_sale";
+                const isSignup = slide.kind === "signup";
+                return (
+                  <div
+                    key={slide.id}
+                    className={
+                      i === safeActive
+                        ? "relative opacity-100 transition-opacity duration-700 ease-in-out"
+                        : "absolute inset-0 opacity-0 pointer-events-none transition-opacity duration-700 ease-in-out"
+                    }
+                  >
+                    <p className="mb-5 text-xs font-medium tracking-[0.3em] uppercase text-foreground/50">
+                      {isStoreSale
+                        ? storeSale?.name || slide.eyebrow || "Limited Time Sale"
+                        : slide.eyebrow}
+                    </p>
+                    <h1 className="font-heading text-5xl sm:text-6xl lg:text-[4.25rem] font-normal text-foreground leading-[1.05] tracking-tight italic">
+                      {isStoreSale
+                        ? `${storeSale?.discountPercent ?? 0}% Off Everything`
+                        : isSignup
+                          ? `${signupDiscount?.discountPercent ?? 15}% Off`
+                          : slide.headingLine1}
+                      <br />
+                      {isStoreSale ? "Store-Wide" : slide.headingLine2}
+                    </h1>
+                    {isStoreSale && storeSale?.endsAt && (
+                      <SaleCountdown endsAt={storeSale.endsAt} />
+                    )}
+                    <div className="mt-10 flex justify-center lg:justify-start">
+                      <Link
+                        href={
+                          isSignedUp && slide.ctaHref === "/register"
+                            ? "/?r=c"
+                            : slide.ctaHref
                         }
-                      }}
-                      className="inline-flex items-center justify-center px-10 py-4 border border-foreground text-foreground text-xs font-medium tracking-[0.2em] uppercase hover:bg-charcoal hover:text-ivory transition-colors duration-300 bg-background sm:bg-background/80 sm:backdrop-blur-xs lg:bg-transparent"
-                    >
-                      {isSignedUp && slide.ctaHref === "/register"
-                        ? `Get ${signupDiscount?.discountPercent ?? 15}% Off`
-                        : slide.ctaLabel}
-                    </Link>
+                        onClick={() => {
+                          if (isSignedUp && slide.ctaHref === "/register") {
+                            window.dispatchEvent(new CustomEvent("charm:open-referral"));
+                          }
+                        }}
+                        className="inline-flex items-center justify-center px-10 py-4 border border-foreground text-foreground text-xs font-medium tracking-[0.2em] uppercase hover:bg-charcoal hover:text-ivory transition-colors duration-300 bg-background sm:bg-background/80 sm:backdrop-blur-xs lg:bg-transparent"
+                      >
+                        {isSignedUp && slide.ctaHref === "/register"
+                          ? `Get ${signupDiscount?.discountPercent ?? 15}% Off`
+                          : slide.ctaLabel}
+                      </Link>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
             {/* Indicator */}
             <div className="mt-10 lg:mt-16">
               <CarouselIndicator
                 total={effectiveSlides.length}
-                active={active}
+                active={safeActive}
                 wrap={wrap}
                 onSelect={goTo}
                 autoplayMs={AUTOPLAY_MS}
@@ -252,44 +210,92 @@ export function HeroCarousel({
 
           {/* WRAPPER: Flex row on mobile, "contents" (invisible wrapper) on desktop */}
           <div className="flex flex-row w-full gap-2 sm:gap-4 lg:contents">
-
             {/* 2. MAIN CENTER IMAGE (2/3 width on mobile, standard grid sizing on lg+) */}
             <div className="relative z-10 w-2/3 lg:w-full h-72 sm:h-120 lg:h-full lg:col-span-6 lg:col-start-4 lg:row-start-1 overflow-hidden">
               {renderedIndexes.map((i) => (
                 <ProductImage
-                  key={i}
+                  key={effectiveSlides[i].id}
                   src={effectiveSlides[i].mainImage}
                   alt={effectiveSlides[i].mainAlt}
                   fill
                   priority={i === 0}
                   sizes="(min-width: 1024px) 50vw, 66vw"
-                  style={{ objectPosition: effectiveSlides[i].mainPosition }}
-                  className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
-                    }`}
+                  style={{ objectPosition: "center" }}
+                  className={`object-cover transition-opacity duration-700 ease-in-out ${
+                    i === safeActive ? "opacity-100" : "opacity-0"
+                  }`}
                 />
               ))}
               {/* Soft gradient scrim where text overlays the image */}
               <div className="hidden lg:block absolute inset-y-0 left-0 w-2/5 bg-linear-to-r from-background/80 via-background/30 to-transparent pointer-events-none" />
+              {currentSlide.mainProductSlug && (
+                <Link
+                  href={`/product/${currentSlide.mainProductSlug}`}
+                  aria-label={`View ${currentSlide.mainProductName || currentSlide.mainAlt}`}
+                  title={currentSlide.mainProductName || currentSlide.mainAlt}
+                  className="group/pill absolute bottom-3 right-3 sm:bottom-4 sm:right-4 z-20 inline-flex items-center gap-2.5 max-w-[calc(100%-1.5rem)] rounded-full border border-border/70 bg-background/85 backdrop-blur-md pl-3.5 pr-1.5 py-1.5 shadow-sm transition-all duration-200 hover:bg-background hover:border-primary/50 hover:shadow-md"
+                >
+                  <span className="min-w-0 text-left">
+                    <span className="block truncate max-w-[10.5rem] sm:max-w-[14rem] text-[11px] sm:text-xs font-medium text-foreground leading-tight">
+                      {currentSlide.mainProductName || currentSlide.mainAlt}
+                    </span>
+                    {mainDisplayPrice > 0 && (
+                      <span className="block text-[10px] sm:text-[11px] font-semibold text-primary tabular-nums leading-tight mt-0.5">
+                        {formatPrice(mainDisplayPrice)}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-colors group-hover/pill:bg-primary group-hover/pill:text-primary-foreground">
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </span>
+                </Link>
+              )}
             </div>
 
             {/* 3. DETAIL IMAGE (1/3 width on mobile, standard grid sizing on lg+) */}
             <div className="relative z-10 w-1/3 lg:w-full h-72 sm:h-120 lg:h-[85%] lg:col-span-3 lg:col-start-10 lg:row-start-1 overflow-hidden lg:justify-self-end">
               {renderedIndexes.map((i) => (
                 <ProductImage
-                  key={i}
-                  src={effectiveSlides[i].detailImage}
+                  key={effectiveSlides[i].id}
+                  src={
+                    effectiveSlides[i].detailImage || effectiveSlides[i].mainImage
+                  }
                   alt={effectiveSlides[i].detailAlt}
                   fill
                   sizes="(min-width: 1024px) 25vw, 33vw"
-                  style={{ objectPosition: effectiveSlides[i].detailPosition }}
-                  className={`object-cover transition-opacity duration-700 ease-in-out ${i === active ? "opacity-100" : "opacity-0"
-                    }`}
+                  style={{ objectPosition: "center" }}
+                  className={`object-cover transition-opacity duration-700 ease-in-out ${
+                    i === safeActive ? "opacity-100" : "opacity-0"
+                  }`}
                 />
               ))}
+              {currentSlide.detailProductSlug && (
+                <Link
+                  href={`/product/${currentSlide.detailProductSlug}`}
+                  aria-label={`View ${currentSlide.detailProductName || currentSlide.detailAlt}`}
+                  title={currentSlide.detailProductName || currentSlide.detailAlt}
+                  className="group/pill absolute bottom-2.5 right-2.5 sm:bottom-4 sm:right-4 z-20 inline-flex items-center gap-2 max-w-[calc(100%-1.25rem)] rounded-full border border-border/70 bg-background/85 backdrop-blur-md pl-2.5 sm:pl-3.5 pr-1.5 py-1 sm:py-1.5 shadow-sm transition-all duration-200 hover:bg-background hover:border-primary/50 hover:shadow-md"
+                >
+                  <span className="sm:hidden text-[11px] font-medium text-foreground">
+                    Shop
+                  </span>
+                  <span className="hidden sm:block min-w-0 text-left">
+                    <span className="block truncate max-w-[9.5rem] xl:max-w-[12rem] text-xs font-medium text-foreground leading-tight">
+                      {currentSlide.detailProductName || currentSlide.detailAlt}
+                    </span>
+                    {detailDisplayPrice > 0 && (
+                      <span className="block text-[11px] font-semibold text-primary tabular-nums leading-tight mt-0.5">
+                        {formatPrice(detailDisplayPrice)}
+                      </span>
+                    )}
+                  </span>
+                  <span className="flex h-6 w-6 sm:h-7 sm:w-7 shrink-0 items-center justify-center rounded-full bg-foreground text-background transition-colors group-hover/pill:bg-primary group-hover/pill:text-primary-foreground">
+                    <ArrowUpRight className="h-3.5 w-3.5" />
+                  </span>
+                </Link>
+              )}
             </div>
-
           </div>
-
         </div>
       </div>
     </section>
@@ -299,17 +305,19 @@ export function HeroCarousel({
 // ── Sale countdown (DD : HH : MM : SS to the sale's end) ────────────────
 
 function SaleCountdown({ endsAt }: { endsAt: string }) {
-  const [now, setNow] = useState(0);
-  const [mounted, setMounted] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    setMounted(true);
-    setNow(Date.now());
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
+    const initialId = setTimeout(() => setNow(Date.now()), 0);
+    const intervalId = setInterval(() => setNow(Date.now()), 1000);
+    return () => {
+      clearTimeout(initialId);
+      clearInterval(intervalId);
+    };
   }, []);
 
-  const remaining = Math.max(0, new Date(endsAt).getTime() - now);
+  const remaining =
+    now !== null ? Math.max(0, new Date(endsAt).getTime() - now) : 0;
   const totalSeconds = Math.floor(remaining / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
@@ -331,7 +339,7 @@ function SaleCountdown({ endsAt }: { endsAt: string }) {
         <span key={u.label} className="flex items-center gap-3">
           <span className="flex flex-col items-center">
             <span className="font-heading text-3xl sm:text-4xl text-primary leading-none tabular-nums">
-              {mounted ? u.value : "00"}
+              {now !== null ? u.value : "00"}
             </span>
             <span className="mt-1 text-[10px] font-medium tracking-[0.25em] uppercase text-foreground/50">
               {u.label}

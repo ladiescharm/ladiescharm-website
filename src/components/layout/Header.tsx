@@ -1,5 +1,5 @@
 "use client";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter, usePathname } from "next/navigation";
 import { useCart } from "@/components/cart/CartProvider";
@@ -15,7 +15,7 @@ import {
   AccordionItem,
   AccordionTrigger,
 } from "@/components/ui/accordion";
-import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield, Sparkles, LayoutGrid } from "lucide-react";
+import { ShoppingBag, Menu, Search, Heart, X, User as UserIcon, LogOut, Settings, LayoutDashboard, Home, Info, Mail, Tag, ChevronRight, Package, Shield, Sparkles, LayoutGrid, ArrowRight, Truck } from "lucide-react";
 import {
   NavigationMenu,
   NavigationMenuContent,
@@ -38,7 +38,12 @@ import {
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { LogoutButton } from "@/components/auth/LogoutButton";
 import type { AnnouncementConfig } from "@/lib/announcement";
+import type { ShippingThresholds } from "@/components/cart/ShippingProgressBar";
 import { ShimmerButton } from "../ui/ShimmerButton";
+import {
+  useProductSuggestions,
+  ProductSearchSuggestions,
+} from "@/components/search/ProductSearchSuggestions";
 
 /** Brand hover on top of the shadcn trigger/link pill affordance. */
 const NAV_ITEM = "text-foreground hover:text-primary";
@@ -49,23 +54,49 @@ export function Header({
   announcementConfig,
   isAdminUser,
   storeSale,
+  shippingThresholds,
 }: {
   categories: CategoryWithSubs[];
   user: User | null;
   announcementConfig: AnnouncementConfig;
   isAdminUser: boolean;
   storeSale?: { name: string; discountPercent: number; endsAt: string } | null;
+  shippingThresholds?: ShippingThresholds | null;
 }) {
   const { totalItems, openCart } = useCart();
   const { totalItems: wishlistTotal } = useWishlist();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(-1);
+  const searchContainerRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(true);
   const router = useRouter();
   const pathname = usePathname();
   const isCategoryPage =
     pathname.startsWith("/category") || pathname.startsWith("/shop");
+
+  const { suggestions, total, hasResultForQuery } = useProductSuggestions(
+    searchQuery,
+    undefined,
+    searchOpen && suggestionsOpen
+  );
+
+  useEffect(() => {
+    if (!searchOpen || !suggestionsOpen) return;
+    const handlePointerDown = (e: MouseEvent) => {
+      if (
+        searchContainerRef.current &&
+        !searchContainerRef.current.contains(e.target as Node)
+      ) {
+        setSuggestionsOpen(false);
+        setActiveIndex(-1);
+      }
+    };
+    document.addEventListener("mousedown", handlePointerDown);
+    return () => document.removeEventListener("mousedown", handlePointerDown);
+  }, [searchOpen, suggestionsOpen]);
   // Remember which page the user was on when they open Login/Signup, so the
   // auth flow can send them right back after signing in. Skipped on the auth
   // pages themselves (no point redirecting a page to itself).
@@ -93,15 +124,19 @@ export function Header({
     window.addEventListener("scroll", handleScroll, { passive: true });
     return () => window.removeEventListener("scroll", handleScroll);
   }, [isCategoryPage]);
+  const closeHeaderSearch = () => {
+    setSearchOpen(false);
+    setSuggestionsOpen(false);
+    setSearchQuery("");
+    setActiveIndex(-1);
+  };
+
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!searchQuery.trim()) return;
-    let targetPath = "/shop";
-    if (pathname.startsWith("/category/")) {
-      targetPath = pathname;
-    }
-    router.push(`${targetPath}?q=${encodeURIComponent(searchQuery.trim())}`);
-    setSearchOpen(false);
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+    router.push(`/shop?q=${encodeURIComponent(trimmed)}`);
+    closeHeaderSearch();
   };
   const isHeaderVisible = isVisible || mobileOpen || searchOpen;
   return (
@@ -359,27 +394,89 @@ export function Header({
         {searchOpen && (
           <div className="border-t border-border/50 bg-card">
             <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3">
-              <form onSubmit={handleSearchSubmit} className="relative">
-                <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-                <input
-                  type="text"
-                  placeholder="Search for beads, jewelry, accessories..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-10 py-2.5 rounded-full border border-border bg-secondary/30 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary"
-                  autoFocus
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSearchOpen(false);
-                    setSearchQuery("");
-                  }}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </form>
+              <div ref={searchContainerRef} className="relative">
+                <form onSubmit={handleSearchSubmit} className="relative">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+                  <input
+                    type="search"
+                    enterKeyHint="search"
+                    placeholder="Search for beads, jewelry, accessories..."
+                    value={searchQuery}
+                    onFocus={() => {
+                      if (searchQuery.trim()) setSuggestionsOpen(true);
+                    }}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSearchQuery(val);
+                      setActiveIndex(-1);
+                      setSuggestionsOpen(Boolean(val.trim()));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === "ArrowDown" && suggestions.length > 0) {
+                        e.preventDefault();
+                        setSuggestionsOpen(true);
+                        setActiveIndex((prev) => (prev + 1) % suggestions.length);
+                      } else if (e.key === "ArrowUp" && suggestions.length > 0) {
+                        e.preventDefault();
+                        setSuggestionsOpen(true);
+                        setActiveIndex((prev) =>
+                          prev <= 0 ? suggestions.length - 1 : prev - 1
+                        );
+                      } else if (
+                        e.key === "Enter" &&
+                        suggestionsOpen &&
+                        activeIndex >= 0 &&
+                        suggestions[activeIndex]
+                      ) {
+                        e.preventDefault();
+                        router.push(`/product/${suggestions[activeIndex].slug}`);
+                        closeHeaderSearch();
+                      } else if (e.key === "Escape") {
+                        closeHeaderSearch();
+                      }
+                    }}
+                    className="w-full pl-10 pr-20 py-2.5 rounded-full border border-border bg-secondary/30 text-sm focus:outline-none focus:ring-2 focus:ring-primary/30 focus:border-primary [&::-webkit-search-cancel-button]:hidden"
+                    autoFocus
+                  />
+                  <div className="absolute right-2 top-1/2 -translate-y-1/2 flex items-center gap-1">
+                    {searchQuery.trim() && (
+                      <button
+                        type="submit"
+                        className="p-1.5 rounded-full text-primary hover:bg-primary/10 transition-colors"
+                        aria-label="Submit search"
+                      >
+                        <ArrowRight className="w-4 h-4" />
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={closeHeaderSearch}
+                      className="p-1.5 rounded-full text-muted-foreground hover:text-foreground transition-colors"
+                      aria-label="Close search"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </form>
+                {suggestionsOpen && (
+                  <ProductSearchSuggestions
+                    query={searchQuery}
+                    suggestions={suggestions}
+                    total={total}
+                    hasResultForQuery={hasResultForQuery}
+                    activeIndex={activeIndex}
+                    onHoverIndex={setActiveIndex}
+                    onSelectProduct={closeHeaderSearch}
+                    onViewAll={() => {
+                      const trimmed = searchQuery.trim();
+                      if (!trimmed) return;
+                      router.push(`/shop?q=${encodeURIComponent(trimmed)}`);
+                      closeHeaderSearch();
+                    }}
+                    className="absolute inset-x-0 top-full mt-2 z-50"
+                  />
+                )}
+              </div>
             </div>
           </div>
         )}
@@ -523,6 +620,14 @@ export function Header({
               </ShimmerButton>
             </Link>
               <Link
+                href="/track"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 hover:text-primary"
+              >
+                <Truck className="h-4 w-4 text-muted-foreground" />
+                Track Order
+              </Link>
+              <Link
                 href="/about"
                 onClick={() => setMobileOpen(false)}
                 className="flex items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium text-foreground transition-colors hover:bg-muted/50 hover:text-primary"
@@ -556,7 +661,10 @@ export function Header({
         </SheetContent>
       </Sheet>
       {/* Cart drawer */}
-      <CartDrawer storeSale={storeSale ?? null} />
+      <CartDrawer
+        storeSale={storeSale ?? null}
+        shippingThresholds={shippingThresholds ?? null}
+      />
       {/* Mobile bottom nav — takes over Wishlist/Cart/Account from the header
           on small screens, plus a Home shortcut, as a fixed app-style strip. */}
       <nav

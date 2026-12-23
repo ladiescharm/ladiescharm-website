@@ -6,6 +6,7 @@
   "ignoreExportsUsedInFile": true,
   "ignore": [
     "scripts/**",
+    "tests/**",
     "src/components/ui/**",
     "src/components/data-grid/**",
     "src/hooks/use-badge-overflow.ts",

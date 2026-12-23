@@ -11,7 +11,7 @@ import { getProductsByCategory, getAllProducts, getSalesCounts } from "@/lib/dat
 import { getReviewSummaries } from "@/lib/data/reviews";
 import { getLiveStoreSale } from "@/app/actions/coupons";
 import { getSaleUnitPrice } from "@/lib/item-pricing";
-import { isNewArrival } from "@/lib/utils";
+import { filterNewArrivalsWithFallback, isNewArrival } from "@/lib/utils";
 import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
 import { CategorySearchBar } from "@/components/category/CategorySearchBar";
 import { PaginationNav } from "@/components/ui/PaginationNav";
@@ -36,7 +36,7 @@ import {
   SheetTitle,
   SheetTrigger,
 } from "@/components/ui/sheet";
-import MiniSearch from "minisearch";
+import { searchProducts } from "@/lib/search";
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
@@ -102,47 +102,6 @@ export async function generateMetadata({
   };
 }
 
-// ── Synonym map for jewelry search ──────────────────────────────────────────
-const synonymMap: Record<string, string[]> = {
-  clasps: ["clasps", "locks", "locksters"],
-  locks: ["clasps", "locks", "locksters"],
-  locksters: ["clasps", "locks", "locksters"],
-};
-
-function searchProducts(products: Product[], query: string): Product[] {
-  if (!query.trim()) return products;
-
-  const miniSearch = new MiniSearch({
-    idField: "id",
-    fields: ["name", "product_description", "categorySlug", "tagsString"],
-    storeFields: ["id"],
-  });
-
-  const indexed = products.map((p) => ({
-    id: p.id,
-    name: p.name,
-    product_description: p.product_description ?? "",
-    categorySlug: p.categorySlug ?? "",
-    tagsString: p.tags?.join(" ") ?? "",
-  }));
-
-  miniSearch.addAll(indexed);
-
-  const terms = query.toLowerCase().split(/\s+/);
-  const expandedQuery = terms
-    .flatMap((term) => synonymMap[term] ?? [term])
-    .join(" ");
-
-  const results = miniSearch.search(expandedQuery, {
-    combineWith: "OR",
-    fuzzy: (term) => (term.length > 3 ? 0.2 : false),
-    prefix: true,
-  });
-
-  const resultIds = new Set(results.map((r) => r.id));
-  return products.filter((p) => resultIds.has(p.id));
-}
-
 type SortKey = "relevance" | "price_asc" | "price_desc" | "rating_desc" | "reviews_desc" | "popularity_desc" | "stock_desc";
 
 function sortProducts(
@@ -186,6 +145,22 @@ function findAncestorChain(
     if (found) return [node, ...found];
   }
   return null;
+}
+
+function buildParentCategoryNameMap(nodes: CategoryWithSubs[]): Map<number, string> {
+  const map = new Map<number, string>();
+  const walk = (node: CategoryWithSubs, parentName?: string) => {
+    if (parentName) {
+      map.set(node.id, parentName);
+    }
+    for (const sub of node.subs) {
+      walk(sub, node.name);
+    }
+  };
+  for (const root of nodes) {
+    walk(root);
+  }
+  return map;
 }
 
 function shuffle<T>(arr: T[]): T[] {
@@ -273,10 +248,11 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   // Deduplicate products
   products = Array.from(new Map(products.map((p) => [p.id, p])).values());
 
-  // New Arrivals filter (?new=1) — restricts to products added recently.
+  // New Arrivals filter (?new=1) — restricts to recent arrivals, falling back
+  // to the latest 8 products when none fall within the 14-day window.
   const newArrivalsOnly = showNewOnly === "1";
   if (newArrivalsOnly) {
-    products = products.filter((p) => isNewArrival(p.created_at));
+    products = filterNewArrivalsWithFallback(products, 8);
   }
 
   // Price filter, price bounds and price sort all work on the price the
@@ -314,15 +290,20 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     products = products.filter((p) => shelfPrice(p) <= parsedMaxPrice);
   }
 
+  const categoriesWithSubs = await getCategoryTree();
+  const parentCategoryNameById = buildParentCategoryNameMap(categoriesWithSubs);
+
   // /shop ("all" slug) default order: best sellers first, then everything
-  // else in random order. An explicit sort later overrides this; search keeps
-  // the relative order of the matched set.
-  if (isAllProducts) {
+  // else in random order. Skip shuffling when searching so MiniSearch
+  // relevance order stays intact.
+  if (isAllProducts && !query) {
     products = curatedOrder(products);
   }
 
   // 3. Apply search (MiniSearch)
-  const filteredProducts = query ? searchProducts(products, query) : products;
+  const filteredProducts = query
+    ? searchProducts(products, query, parentCategoryNameById)
+    : products;
 
   // Fetch review summaries + sales counts for sorting
   const allIds = filteredProducts.map((p) => p.id);
@@ -359,7 +340,6 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const badgeCategories = isAllProducts
     ? await getTopCategories()
     : await getSubcategories(category.id);
-  const categoriesWithSubs = await getCategoryTree();
 
   // Ancestors of the current category (root first, excluding itself) for the
   // chip row, so nested categories render as: parent > grandchild > active…
@@ -378,7 +358,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
   const mobileFilterSheet = (
     <Sheet>
       <SheetTrigger asChild>
-        <button className="flex items-center justify-center w-9 h-9 text-foreground hover:bg-muted/30 transition-colors" aria-label="Filter products and categories">
+        <button className="flex items-center justify-center w-9 h-9 rounded-l-lg text-foreground hover:bg-muted/30 transition-colors" aria-label="Filter products and categories">
           <Filter className="w-4 h-4 text-primary" />
         </button>
       </SheetTrigger>
@@ -455,7 +435,11 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
       <div className="bg-linear-to-r from-muted via-secondary to-muted">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 lg:py-16 text-center">
           <h1 className="font-heading text-3xl lg:text-4xl font-bold text-foreground">
-            {query ? `Search results in ${category.name}` : category.name}
+            {query
+              ? isAllProducts
+                ? "Search results"
+                : `Search results in ${category.name}`
+              : category.name}
           </h1>
           {query ? (
             <p className="mt-3 text-foreground/70 max-w-lg mx-auto">
@@ -492,7 +476,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
             {/* Controls toolbar */}
             <div className="sticky top-0 lg:top-0 z-30 bg-background py-3 -mt-3">
-              <div className="flex items-center h-10 rounded-lg border border-border/60 bg-card shadow-none overflow-hidden divide-x divide-border/60">
+              <div className="relative flex items-center h-10 rounded-lg border border-border/60 bg-card shadow-none divide-x divide-border/60">
                 {/* Mobile filter icon + sort stay together in the toolbar row */}
                 <div className="lg:hidden shrink-0">{mobileFilterSheet}</div>
                 {/* Product count */}
@@ -503,7 +487,12 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                   {query && ` · "${query}"`}
                 </span>
                 {/* Search fills remaining space */}
-                <CategorySearchBar categoryName={category.name} initialQuery={query ?? ""} />
+                <CategorySearchBar
+                  categoryName={category.name}
+                  categorySlug={isAllProducts ? undefined : slug}
+                  initialQuery={query ?? ""}
+                  placeholder={isAllProducts ? "Search products…" : `Search in ${category.name}…`}
+                />
                 {/* Sort */}
                 <div className="shrink-0 px-3">
                   <CategorySortDropdown />
@@ -553,6 +542,14 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                       Clear Search
                     </Link>
                   )}
+                  {query && !isAllProducts && (
+                    <Link
+                      href={`/shop?q=${encodeURIComponent(query)}`}
+                      className="inline-block text-sm font-medium text-primary hover:text-accent-foreground transition-colors border border-primary/30 px-4 py-2 rounded-full"
+                    >
+                      Search all products
+                    </Link>
+                  )}
                   <Link
                     href="/"
                     className="inline-block text-sm font-medium text-foreground hover:text-primary transition-colors px-4 py-2 rounded-full border border-border"
@@ -577,6 +574,10 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
                     const params = new URLSearchParams();
                     if (query) params.set("q", query);
                     if (sort) params.set("sort", sort);
+                    if (minPrice) params.set("minPrice", minPrice);
+                    if (maxPrice) params.set("maxPrice", maxPrice);
+                    if (stock) params.set("stock", stock);
+                    if (showNewOnly) params.set("new", showNewOnly);
                     if (page > 1) params.set("page", String(page));
                     const qs = params.toString();
                     return qs ? `${listingPath}?${qs}` : listingPath;

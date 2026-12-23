@@ -99,7 +99,9 @@ export function CarouselIndicator({
           <span
             key={active}
             className="absolute inset-0 origin-left bg-foreground/60"
-            style={{ animation: `hero-progress-fill ${autoplayMs}ms linear forwards` }}
+            style={{
+              animation: `hero-progress-fill ${autoplayMs}ms linear forwards`,
+            }}
           />
         </span>
 

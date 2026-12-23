@@ -1,7 +1,7 @@
 "use server";
 
 import { createAdminClient } from "@/utils/supabase/admin";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { adjustStockForOrderItems } from "@/lib/stock";
@@ -20,12 +20,19 @@ import {
   mergeAnnouncementConfig,
   type AnnouncementConfig,
 } from "@/lib/announcement";
+import {
+  DEFAULT_HERO_SLIDES,
+  mergeHeroSlidesConfig,
+  type HeroSlideConfig,
+} from "@/lib/hero-slides";
 import { DEFAULT_EMAIL_TOGGLES, type EmailToggles } from "@/lib/email/categories";
 import {
   guardAdminBookPostex,
   guardAdminCancelPostex,
   guardAdminRebookPostex,
   guardAdminCancelOrder,
+  computeAdminManualStatusPatch,
+  guardAdminManualPaymentStatus,
   guardAdminBookPostexReturn,
   guardAdminRejectReturn,
   guardAdminProcessRefund,
@@ -33,6 +40,8 @@ import {
   getPostexStatusCode,
   postexLabel,
   InvalidTransitionError,
+  type OrderStatus,
+  type PaymentStatus,
   type OrderRecord,
   type ReturnRecord,
 } from "@/lib/order-state-machine";
@@ -425,6 +434,27 @@ export async function setEmailTogglesSetting(toggles: EmailToggles) {
 
 const SHIPPING_CONFIG_KEY = "postex_shipping_config";
 
+const getCachedShippingConfig = unstable_cache(
+  async (): Promise<ShippingConfig> => {
+    const admin = createAdminClient();
+    try {
+      const { data, error } = await admin
+        .from("store_settings")
+        .select("value")
+        .eq("key", SHIPPING_CONFIG_KEY)
+        .single();
+
+      if (error || !data) return DEFAULT_SHIPPING_CONFIG;
+      return mergeShippingConfig(JSON.parse(data.value));
+    } catch (err) {
+      console.error("Failed to load PostEx shipping config, using defaults:", err);
+      return DEFAULT_SHIPPING_CONFIG;
+    }
+  },
+  ["shipping-config"],
+  { tags: ["shipping-config"], revalidate: 300 }
+);
+
 /**
  * Public read — the storefront checkout page needs this (via
  * /api/shipping/cities) to price shipping for anonymous shoppers, so this
@@ -433,20 +463,7 @@ const SHIPPING_CONFIG_KEY = "postex_shipping_config";
  * mergeShippingConfig, mirroring the old getShippingSettings behavior.
  */
 export async function getPostExShippingConfig(): Promise<ShippingConfig> {
-  const admin = createAdminClient();
-  try {
-    const { data, error } = await admin
-      .from("store_settings")
-      .select("value")
-      .eq("key", SHIPPING_CONFIG_KEY)
-      .single();
-
-    if (error || !data) return DEFAULT_SHIPPING_CONFIG;
-    return mergeShippingConfig(JSON.parse(data.value));
-  } catch (err) {
-    console.error("Failed to load PostEx shipping config, using defaults:", err);
-    return DEFAULT_SHIPPING_CONFIG;
-  }
+  return getCachedShippingConfig();
 }
 
 /** Admin-only write — see AdminShippingSettingsClient in /admin/settings. */
@@ -469,12 +486,35 @@ export async function setPostExShippingConfig(config: ShippingConfig) {
     return { error: "Failed to save shipping settings." };
   }
 
+  revalidateTag("shipping-config", { expire: 0 });
   revalidatePath("/admin/settings");
   revalidatePath("/checkout");
+  revalidatePath("/cart");
   return { success: true, config: merged };
 }
 
 const ANNOUNCEMENT_CONFIG_KEY = "announcement_config";
+
+const getCachedAnnouncementConfig = unstable_cache(
+  async (): Promise<AnnouncementConfig> => {
+    const admin = createAdminClient();
+    try {
+      const { data, error } = await admin
+        .from("store_settings")
+        .select("value")
+        .eq("key", ANNOUNCEMENT_CONFIG_KEY)
+        .single();
+
+      if (error || !data) return DEFAULT_ANNOUNCEMENT_CONFIG;
+      return mergeAnnouncementConfig(JSON.parse(data.value));
+    } catch (err) {
+      console.error("Failed to load announcement config, using defaults:", err);
+      return DEFAULT_ANNOUNCEMENT_CONFIG;
+    }
+  },
+  ["announcement-config"],
+  { tags: ["announcement-config"], revalidate: 300 }
+);
 
 /**
  * Public read — same rationale as getPostExShippingConfig: the storefront
@@ -484,20 +524,7 @@ const ANNOUNCEMENT_CONFIG_KEY = "announcement_config";
  * gracefully to DEFAULT_ANNOUNCEMENT_CONFIG via mergeAnnouncementConfig.
  */
 export async function getAnnouncementConfig(): Promise<AnnouncementConfig> {
-  const admin = createAdminClient();
-  try {
-    const { data, error } = await admin
-      .from("store_settings")
-      .select("value")
-      .eq("key", ANNOUNCEMENT_CONFIG_KEY)
-      .single();
-
-    if (error || !data) return DEFAULT_ANNOUNCEMENT_CONFIG;
-    return mergeAnnouncementConfig(JSON.parse(data.value));
-  } catch (err) {
-    console.error("Failed to load announcement config, using defaults:", err);
-    return DEFAULT_ANNOUNCEMENT_CONFIG;
-  }
+  return getCachedAnnouncementConfig();
 }
 
 /** Admin-only write — see AnnouncementSettingsClient in /admin/settings. */
@@ -520,8 +547,9 @@ export async function setAnnouncementConfig(config: AnnouncementConfig) {
     return { error: "Failed to save announcement settings." };
   }
 
+  revalidateTag("announcement-config", { expire: 0 });
   revalidatePath("/admin/settings");
-  revalidatePath("/");
+  revalidatePath("/", "layout");
   return { success: true, config: merged };
 }
 
@@ -569,6 +597,96 @@ export async function setDarazAskChannelSetting(channel: DarazAskChannel) {
   revalidatePath("/admin/settings");
   revalidatePath("/admin/products");
   return { success: true, channel };
+}
+
+const HERO_SLIDES_CONFIG_KEY = "hero_slides_config";
+
+const getCachedHeroSlidesConfig = unstable_cache(
+  async (): Promise<HeroSlideConfig[]> => {
+    const admin = createAdminClient();
+    try {
+      const { data, error } = await admin
+        .from("store_settings")
+        .select("value")
+        .eq("key", HERO_SLIDES_CONFIG_KEY)
+        .maybeSingle();
+
+      if (error || !data) return DEFAULT_HERO_SLIDES;
+      return mergeHeroSlidesConfig(JSON.parse(data.value));
+    } catch (err) {
+      console.error("Failed to load hero slides config, using defaults:", err);
+      return DEFAULT_HERO_SLIDES;
+    }
+  },
+  ["hero-slides-config"],
+  { tags: ["hero-slides"], revalidate: 300 }
+);
+
+export async function getHeroSlidesConfig(): Promise<HeroSlideConfig[]> {
+  return getCachedHeroSlidesConfig();
+}
+
+export async function setHeroSlidesConfig(slides: HeroSlideConfig[]) {
+  await requireAdmin();
+  const admin = createAdminClient();
+  const merged = mergeHeroSlidesConfig(slides);
+
+  const { error } = await admin
+    .from("store_settings")
+    .upsert({
+      key: HERO_SLIDES_CONFIG_KEY,
+      value: JSON.stringify(merged),
+      updated_at: new Date().toISOString(),
+    });
+
+  if (error) {
+    console.error("Failed to save hero slides config:", error);
+    return { error: "Failed to save hero slides." };
+  }
+
+  revalidateTag("hero-slides", { expire: 0 });
+  revalidatePath("/admin/settings");
+  revalidatePath("/");
+  return { success: true, slides: merged };
+}
+
+export type HeroProductOption = {
+  slug: string;
+  name: string;
+  images: string[];
+};
+
+export async function getHeroProductOptions(): Promise<HeroProductOption[]> {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data, error } = await admin
+    .from("products")
+    .select("slug, name, product_images ( image_url, sort_order )")
+    .eq("hidden", false)
+    .not("slug", "is", null)
+    .order("name", { ascending: true });
+
+  if (error) {
+    console.error("Failed to load hero product options:", error.message);
+    return [];
+  }
+
+  return ((data ?? []) as Array<{
+    slug: string | null;
+    name: string;
+    product_images: Array<{ image_url: string; sort_order: number }> | null;
+  }>)
+    .map((row) => ({
+      slug: row.slug ?? "",
+      name: row.name,
+      images: (row.product_images ?? [])
+        .slice()
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((img) => img.image_url)
+        .filter(Boolean),
+    }))
+    .filter((p) => p.slug && p.images.length > 0);
 }
 
 /** Admin-only — store a token + IG user id pasted from Graph API Explorer,
@@ -1056,6 +1174,176 @@ export async function adminCancelOrder(orderId: number) {
   revalidatePath("/profile");
   revalidatePath("/profile/orders");
   return { success: true, patch };
+}
+
+/** Manual status override from /admin/orders — updates status (and aligned
+ * payment_status via computeAdminManualStatusPatch), syncs product sales_count
+ * when entering or leaving 'delivered', and restores stock when transitioning
+ * from a non-cancelled status into a cancelled status. */
+export async function adminUpdateOrderStatus(orderId: number, nextStatus: OrderStatus) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  const { data: order } = await admin
+    .from("orders")
+    .select("id, status, payment_method, payment_status, order_items(product_id, variant_id, quantity)")
+    .eq("id", orderId)
+    .single();
+
+  if (!order) return { error: "Order not found." };
+  if (order.status === nextStatus) {
+    return { success: true, patch: { status: nextStatus } };
+  }
+
+  let patch;
+  try {
+    patch = computeAdminManualStatusPatch(
+      order as Pick<OrderRecord, "status" | "payment_method" | "payment_status">,
+      nextStatus
+    );
+  } catch (err) {
+    if (err instanceof InvalidTransitionError) return { error: err.message };
+    throw err;
+  }
+
+  const { error } = await admin.from("orders").update(patch).eq("id", orderId);
+  if (error) return { error: error.message };
+
+  if (nextStatus === "delivered" || order.status === "delivered") {
+    await syncSalesCountForOrder(admin, orderId);
+  }
+
+  const wasCancelled =
+    order.status === "cancelled_by_admin" || order.status === "cancelled_by_customer";
+  const isNowCancelled =
+    nextStatus === "cancelled_by_admin" || nextStatus === "cancelled_by_customer";
+
+  if (!wasCancelled && isNowCancelled) {
+    const stockItems = (order.order_items ?? [])
+      .filter((item: { product_id: number | null; variant_id: number | null; quantity: number }) => item.product_id != null)
+      .map((item: { product_id: number | null; variant_id: number | null; quantity: number }) => ({
+        product_id: item.product_id as number,
+        variant_id: item.variant_id,
+        quantity: item.quantity,
+      }));
+    if (stockItems.length > 0) {
+      await adjustStockForOrderItems(admin, stockItems, 1);
+    }
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath("/profile");
+  revalidatePath("/profile/orders");
+  return { success: true, patch };
+}
+
+export async function adminUpdatePaymentStatus(
+  orderId: number,
+  paymentStatus: PaymentStatus
+) {
+  await requireAdmin();
+  const admin = createAdminClient();
+
+  let patch;
+  try {
+    patch = guardAdminManualPaymentStatus(paymentStatus);
+  } catch (err) {
+    if (err instanceof InvalidTransitionError) return { error: err.message };
+    throw err;
+  }
+
+  const { error } = await admin.from("orders").update(patch).eq("id", orderId);
+  if (error) return { error: error.message };
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath("/profile");
+  revalidatePath("/profile/orders");
+  return { success: true, patch };
+}
+
+export async function adminBulkUpdateOrderStatus(
+  orderIds: number[],
+  nextStatus: OrderStatus
+) {
+  await requireAdmin();
+  const uniqueIds = Array.from(new Set(orderIds)).filter(Boolean);
+  if (uniqueIds.length === 0) {
+    return { updatedCount: 0, patches: [] as { id: number; patch: Record<string, unknown> }[], errors: [] as string[] };
+  }
+
+  const admin = createAdminClient();
+  const { data: orders, error: fetchErr } = await admin
+    .from("orders")
+    .select("id, order_number, status, payment_method, payment_status, order_items(product_id, variant_id, quantity)")
+    .in("id", uniqueIds);
+
+  if (fetchErr || !orders) {
+    return { updatedCount: 0, patches: [], errors: [fetchErr?.message ?? "Failed to fetch orders."] };
+  }
+
+  const patches: { id: number; patch: Record<string, unknown> }[] = [];
+  const errors: string[] = [];
+
+  for (const order of orders) {
+    if (order.status === nextStatus) continue;
+
+    let patch;
+    try {
+      patch = computeAdminManualStatusPatch(
+        order as Pick<OrderRecord, "status" | "payment_method" | "payment_status">,
+        nextStatus
+      );
+    } catch (err) {
+      errors.push(
+        `#${order.order_number}: ${err instanceof Error ? err.message : "Invalid transition"}`
+      );
+      continue;
+    }
+
+    const { error } = await admin.from("orders").update(patch).eq("id", order.id);
+    if (error) {
+      errors.push(`#${order.order_number}: ${error.message}`);
+      continue;
+    }
+
+    if (nextStatus === "delivered" || order.status === "delivered") {
+      await syncSalesCountForOrder(admin, order.id);
+    }
+
+    const wasCancelled =
+      order.status === "cancelled_by_admin" || order.status === "cancelled_by_customer";
+    const isNowCancelled =
+      nextStatus === "cancelled_by_admin" || nextStatus === "cancelled_by_customer";
+
+    if (!wasCancelled && isNowCancelled) {
+      const stockItems = (order.order_items ?? [])
+        .filter(
+          (item: { product_id: number | null; variant_id: number | null; quantity: number }) =>
+            item.product_id != null
+        )
+        .map(
+          (item: { product_id: number | null; variant_id: number | null; quantity: number }) => ({
+            product_id: item.product_id as number,
+            variant_id: item.variant_id,
+            quantity: item.quantity,
+          })
+        );
+      if (stockItems.length > 0) {
+        await adjustStockForOrderItems(admin, stockItems, 1);
+      }
+    }
+
+    patches.push({ id: order.id, patch: patch as Record<string, unknown> });
+  }
+
+  revalidatePath("/admin");
+  revalidatePath("/admin/orders");
+  revalidatePath("/profile");
+  revalidatePath("/profile/orders");
+
+  return { updatedCount: patches.length, patches, errors };
 }
 
 /** Permanently deletes an order and everything attached to it (items, returns,

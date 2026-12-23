@@ -4,8 +4,15 @@ import { ProductCard } from "@/components/ui/ProductCard";
 import { CategoryCard } from "@/components/ui/CategoryCard";
 import { BeadedDivider } from "@/components/ui/BeadedDivider";
 import { getTopCategories } from "@/lib/data/categories";
-import { getFeaturedProducts, getNewArrivals } from "@/lib/data/products";
-import { getReviewSummaries } from "@/lib/data/reviews";
+import {
+  getFeaturedProducts,
+  getNewArrivals,
+  resolveHeroSlides,
+} from "@/lib/data/products";
+import {
+  getFeaturedTestimonials,
+  getReviewSummaries,
+} from "@/lib/data/reviews";
 import { Star, ArrowRight, ExternalLink } from "lucide-react";
 import { Testimonial } from "@/lib/types";
 import { DarazIcon } from "@/components/svg/DarazIcon";
@@ -15,8 +22,9 @@ import { Marquee } from "@/components/shadcn-space/animations/marquee";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
 import { getLiveStoreSale, getSignupDiscount } from "@/app/actions/coupons";
+import { getHeroSlidesConfig } from "@/app/admin/actions";
 
-const testimonials: Testimonial[] = [
+const fallbackTestimonials: Testimonial[] = [
   {
     id: "1",
     name: "Jamil Rahman",
@@ -24,7 +32,7 @@ const testimonials: Testimonial[] = [
     rating: 5,
     comment: "thank you so much. i am happy with my purchase and also got 16 jumprings as well as a gift. really appreciated🙏❤😊",
     fromDaraz: false,
-    link: "https://ladiescharm.com/product/swivel-clasp-gold-and-silver-trigger-snap-hook-34mm-gold-and-37mm-silver-metal-buckle-clips-for-keychains-bags-diy-crafting-6-12-24-pcs",
+    link: "/product/swivel-clasp-gold-and-silver-trigger-snap-hook-34mm-gold-and-37mm-silver-metal-buckle-clips-for-keychains-bags-diy-crafting-6-12-24-pcs",
   },
   {
     id: "2",
@@ -33,7 +41,7 @@ const testimonials: Testimonial[] = [
     rating: 5,
     comment: "best bag hooks in best price. received in very good quality. they even gave me a free gift.",
     fromDaraz: false,
-    link: "https://ladiescharm.com/product/3-6-pairs-of-360-degree-rotatable-gold-keychain-clip-with-durable-lock-for-handbags-bags-and-diy-accessories-high-quality-metal-swivel-snap-hook",
+    link: "/product/3-6-pairs-of-360-degree-rotatable-gold-keychain-clip-with-durable-lock-for-handbags-bags-and-diy-accessories-high-quality-metal-swivel-snap-hook",
   },
   {
     id: "3",
@@ -42,7 +50,7 @@ const testimonials: Testimonial[] = [
     rating: 5,
     comment: "buhat acha hai mashallah 🤌🏻 ma tu sab ko recommend ka ge bgair Kuch sochy AP buy kar sakty han",
     fromDaraz: false,
-    link: "https://ladiescharm.com/product/swivel-clasp-gold-and-silver-trigger-snap-hook-34mm-gold-and-37mm-silver-metal-buckle-clips-for-keychains-bags-diy-crafting-6-12-24-pcs",
+    link: "/product/swivel-clasp-gold-and-silver-trigger-snap-hook-34mm-gold-and-37mm-silver-metal-buckle-clips-for-keychains-bags-diy-crafting-6-12-24-pcs",
   },
   {
     id: "4",
@@ -51,7 +59,7 @@ const testimonials: Testimonial[] = [
     rating: 5,
     comment: "goodVariety: goodQuality: 😊👍 sab bohat ziyada acha hai or packing to bohat acha hai",
     fromDaraz: false,
-    link: "https://ladiescharm.com/product/50pcs-glass-crackle-beads-70-plus-colors-of-8mm-round-shape-beads-superior-eye-catching-glitter-shine-multicolor-mix-for-jewelry-making",
+    link: "/product/50pcs-glass-crackle-beads-70-plus-colors-of-8mm-round-shape-beads-superior-eye-catching-glitter-shine-multicolor-mix-for-jewelry-making",
   },
   {
     id: "5",
@@ -60,7 +68,7 @@ const testimonials: Testimonial[] = [
     rating: 5,
     comment: "I received my parcel bangles are beautiful 😍 I am love in it",
     fromDaraz: false,
-    link: "https://ladiescharm.com/product/gold-silver-color-trendy-bangles-set-fancy-pakistani-wedding-mehndi-party-wear-jewelry",
+    link: "/product/gold-silver-color-trendy-bangles-set-fancy-pakistani-wedding-mehndi-party-wear-jewelry",
   },
   {
     id: "6",
@@ -69,7 +77,7 @@ const testimonials: Testimonial[] = [
     rating: 5,
     comment: "It is so beautiful peice of jwellery. as same as shown here. mashaAllah. the seller even kept a complimentary gift with it i loved it. thankyou for that and i do recommend to more people as well.",
     fromDaraz: false,
-    link: "https://ladiescharm.com/product/afghani-jewelry-set-colorful-handmade-gold-plated-necklace-earrings-with-or-without-tikka-for-women-traditional-set",
+    link: "/product/afghani-jewelry-set-colorful-handmade-gold-plated-necklace-earrings-with-or-without-tikka-for-women-traditional-set",
   },
   {
     id: "7",
@@ -78,7 +86,7 @@ const testimonials: Testimonial[] = [
     rating: 5,
     comment: "The beads were soooo pretty and I got a free gift too, tysm.",
     fromDaraz: false,
-    link: "https://ladiescharm.com/product/50pcs-glass-crackle-beads-70-plus-colors-of-8mm-round-shape-beads-superior-eye-catching-glitter-shine-multicolor-mix-for-jewelry-making",
+    link: "/product/50pcs-glass-crackle-beads-70-plus-colors-of-8mm-round-shape-beads-superior-eye-catching-glitter-shine-multicolor-mix-for-jewelry-making",
   },
   {
     id: "8",
@@ -87,7 +95,7 @@ const testimonials: Testimonial[] = [
     rating: 5,
     comment: "Material: bestDesign: same as shown in picthank you for a gift 🎁",
     fromDaraz: false,
-    link: "https://ladiescharm.com/product/beads-100-pcs-10mm-8mm-6mm-vibrant-gold-silver-ghungroo-beads-noisy-and-noiseless-ghungru-charm-beads-for-craft-diy",
+    link: "/product/beads-100-pcs-10mm-8mm-6mm-vibrant-gold-silver-ghungroo-beads-noisy-and-noiseless-ghungru-charm-beads-for-craft-diy",
   },
 ];
 
@@ -96,25 +104,46 @@ const MAX_HOME_CATEGORIES = 4;
 export default async function Home() {
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
-  const [{ data: { user } }, topCategories, featuredProducts, newArrivals] = await Promise.all([
+  const [
+    { data: { user } },
+    topCategories,
+    featuredProducts,
+    newArrivals,
+    storeSale,
+    signupDiscount,
+    heroSlideConfigs,
+    dbTestimonials,
+  ] = await Promise.all([
     supabase.auth.getUser(),
     getTopCategories(),
     getFeaturedProducts(),
     getNewArrivals(),
+    getLiveStoreSale(),
+    getSignupDiscount(),
+    getHeroSlidesConfig(),
+    getFeaturedTestimonials(10),
   ]);
   const isSignedUp = Boolean(user && !user.is_anonymous);
 
-  const storeSale = await getLiveStoreSale();
-  const signupDiscount = await getSignupDiscount();
+  const allProductIds = [...featuredProducts, ...newArrivals].map((p) => p.id);
+  const [heroSlides, reviewSummaries] = await Promise.all([
+    resolveHeroSlides(heroSlideConfigs, [...featuredProducts, ...newArrivals]),
+    getReviewSummaries(allProductIds),
+  ]);
 
-  const allProductIds = [...featuredProducts, ...newArrivals].map(p => p.id);
-  const reviewSummaries = await getReviewSummaries(allProductIds);
-
+  const testimonials =
+    dbTestimonials.length >= 4 ? dbTestimonials : fallbackTestimonials;
   const displayedCategories = topCategories.slice(0, MAX_HOME_CATEGORIES);
+
   return (
     <>
       {/* ───── Hero Section ───── */}
-      <HeroCarousel isSignedUp={isSignedUp} storeSale={storeSale} signupDiscount={signupDiscount} />
+      <HeroCarousel
+        isSignedUp={isSignedUp}
+        storeSale={storeSale}
+        signupDiscount={signupDiscount}
+        slides={heroSlides}
+      />
 
       <BeadedDivider className="py-8 bg-background" />
 
@@ -288,15 +317,13 @@ export default async function Home() {
                       ))}
                     </div>
                     {t.link && (
-                      <a
+                      <Link
                         href={t.link}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        title="View original review"
+                        title="View reviewed product"
                         className="w-6 h-6 flex items-center justify-center rounded-full text-muted-foreground hover:text-primary hover:bg-primary/10 transition-colors"
                       >
                         <ExternalLink className="w-3.5 h-3.5" />
-                      </a>
+                      </Link>
                     )}
                   </div>
                   <p className="text-sm text-foreground/80 leading-relaxed mb-4 flex-1">
@@ -327,9 +354,8 @@ export default async function Home() {
             Stay in the Loop
           </h2>
           <p className="mt-3 text-foreground/70">
-            {/* Be the first to know about new arrivals, exclusive offers, and
-            styling tips. */}
-            A huge collection is coming very soon. Stay tuned!
+            Be the first to know about new arrivals, exclusive offers, and
+            styling tips.
           </p>
           <HomeNewsletterForm />
           <p className="mt-3 text-xs text-foreground/50">

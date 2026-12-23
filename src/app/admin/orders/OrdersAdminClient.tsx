@@ -1,8 +1,8 @@
 "use client";
 
 import { useState, useMemo, useEffect } from "react";
-import { AdminOrderCourierControls, AdminReturnControls, AdminPaymentControls, AdminOrderNotes } from "./OrderActionControls";
-import { syncPostExOrdersStatus, getAllOrdersAdmin, trackOrderWithPostex, deleteOrder, recalculateProductSales, boostProductSales, resetPhysicalSales, updateOrderAdminAddress, type AdminOrderAddressInput } from "../actions";
+import { AdminOrderCourierControls, AdminOrderStatusSelect, AdminPaymentStatusSelect, AdminReturnControls, AdminPaymentControls, AdminOrderNotes } from "./OrderActionControls";
+import { syncPostExOrdersStatus, getAllOrdersAdmin, trackOrderWithPostex, deleteOrder, recalculateProductSales, boostProductSales, resetPhysicalSales, updateOrderAdminAddress, adminBulkUpdateOrderStatus, type AdminOrderAddressInput } from "../actions";
 import { getPostExTrackingUrl, POSTEX_MAX_AWB_TRACKING_NUMBERS } from "@/lib/postex";
 import { toast } from "sonner";
 import { Input } from "@/components/ui/input";
@@ -16,6 +16,13 @@ import {
 } from "@/lib/boost";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -47,13 +54,21 @@ import {
   Eraser,
   Pencil,
   Save,
+  Download,
+  FileText,
 } from "lucide-react";
 import { ProductRow } from "@/components/ui/ProductRow";
 import { Empty, EmptyMedia, EmptyHeader, EmptyTitle, EmptyDescription } from "@/components/ui/empty";
 import { formatPrice, toTitleCase } from "@/lib/utils";
 import type { CartItem, SelectedCustomizations } from "@/lib/types";
 import { calculateShippingCost, DEFAULT_SHIPPING_CONFIG } from "@/lib/shipping";
-import type { OrderStatus, PaymentMethod, PaymentStatus, ReturnStatus } from "@/lib/order-state-machine";
+import {
+  ADMIN_MANUAL_ORDER_STATUSES,
+  type OrderStatus,
+  type PaymentMethod,
+  type PaymentStatus,
+  type ReturnStatus,
+} from "@/lib/order-state-machine";
 
 export type AdminOrderItem = {
   id: number;
@@ -316,13 +331,195 @@ function checkOrderPricing(order: AdminOrderRow): PricingCheck | null {
   };
 }
 
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function csvCell(value: unknown): string {
+  const str = String(value ?? "");
+  if (/[",\r\n]/.test(str)) {
+    return `"${str.replace(/"/g, '""')}"`;
+  }
+  return str;
+}
+
+function getOrderItemImage(item: AdminOrderItem): string | null {
+  const variantImages = item.product_variants?.variant_images
+    ?.slice()
+    ?.sort((a, b) => (a.sort_order ?? 0) - (b.sort_order ?? 0))
+    ?.map((vi) => vi.image_url);
+  return (variantImages && variantImages[0]) || item.products?.product_images?.[0]?.image_url || null;
+}
+
+function buildPackingSlipsHtml(targetOrders: AdminOrderRow[]): string {
+  const slipsHtml = targetOrders
+    .map((order) => {
+      const items = order.order_items ?? [];
+      const totalQty = items.reduce((sum, item) => sum + (item.quantity || 0), 0);
+      const dateStr = new Date(order.created_at).toLocaleDateString("en-PK", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+      const paymentBadge =
+        order.payment_method === "cod"
+          ? `Cash on Delivery — Collect ${formatPrice(order.total)}`
+          : `Paid Online (${toTitleCase(order.payment_status.replace(/_/g, " "))})`;
+
+      const rowsHtml = items
+        .map((item) => {
+          const img = getOrderItemImage(item);
+          const safeImg =
+            img && (img.startsWith("https://") || img.startsWith("http://") || img.startsWith("/"))
+              ? `<img src="${escapeHtml(img)}" alt="" class="thumb" />`
+              : `<div class="thumb placeholder">No img</div>`;
+          const opts = item.product_options
+            ? Object.entries(item.product_options)
+                .filter(([, v]) => Boolean(v))
+                .map(([k, v]) => `${escapeHtml(toTitleCase(k))}: ${escapeHtml(String(v))}`)
+                .join(" · ")
+            : "";
+
+          return `
+            <tr>
+              <td>
+                <div class="item-cell">
+                  ${safeImg}
+                  <div>
+                    <div class="item-name">${escapeHtml(item.product_name ?? "Product")}</div>
+                    ${opts ? `<div class="item-opts">${opts}</div>` : ""}
+                  </div>
+                </div>
+              </td>
+              <td class="num">${item.quantity}</td>
+              <td class="num">${escapeHtml(formatPrice(item.unit_price))}</td>
+              <td class="num">${escapeHtml(formatPrice(item.total_price))}</td>
+            </tr>
+          `;
+        })
+        .join("");
+
+      return `
+        <article class="slip">
+          <header class="slip-header">
+            <div>
+              <div class="brand">Ladies Charm</div>
+              <div class="subtitle">Packing Slip · Handcrafted Jewelry &amp; Craft Supplies</div>
+            </div>
+            <div class="order-meta">
+              <div class="order-num">#${escapeHtml(order.order_number)}</div>
+              <div class="muted">Date: ${escapeHtml(dateStr)}</div>
+              ${order.tracking_number ? `<div class="muted">PostEx AWB: <strong>${escapeHtml(order.tracking_number)}</strong></div>` : ""}
+            </div>
+          </header>
+
+          <section class="grid">
+            <div class="box">
+              <div class="box-title">Ship To</div>
+              <div><strong>${escapeHtml(order.shipping_name)}</strong></div>
+              <div>${escapeHtml(order.contact_phone)}</div>
+              <div>${escapeHtml(order.shipping_address)}</div>
+              <div>${escapeHtml(order.shipping_city)}${order.shipping_state ? `, ${escapeHtml(order.shipping_state)}` : ""}</div>
+            </div>
+            <div class="box">
+              <div class="box-title">Payment &amp; Summary</div>
+              <div class="badge">${escapeHtml(paymentBadge)}</div>
+              <div class="muted" style="margin-top:8px;">Items: ${totalQty}</div>
+              <div class="muted">Order Status: ${escapeHtml(toTitleCase(order.status.replace(/_/g, " ")))}</div>
+            </div>
+          </section>
+
+          ${order.notes ? `<div class="note"><strong>Customer Note:</strong> ${escapeHtml(order.notes)}</div>` : ""}
+
+          <table>
+            <thead>
+              <tr>
+                <th>Item</th>
+                <th class="num">Qty</th>
+                <th class="num">Unit Price</th>
+                <th class="num">Total</th>
+              </tr>
+            </thead>
+            <tbody>${rowsHtml}</tbody>
+          </table>
+
+          <footer class="totals">
+            <div><span>Subtotal</span><span>${escapeHtml(formatPrice(order.subtotal))}</span></div>
+            <div><span>Shipping</span><span>${escapeHtml(formatPrice(order.shipping_cost))}</span></div>
+            ${Number(order.discount_amount) > 0 ? `<div><span>Discount</span><span>−${escapeHtml(formatPrice(order.discount_amount))}</span></div>` : ""}
+            <div class="grand"><span>Total</span><span>${escapeHtml(formatPrice(order.total))}</span></div>
+          </footer>
+        </article>
+      `;
+    })
+    .join("");
+
+  return `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Packing Slips (${targetOrders.length}) — Ladies Charm</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { font-family: system-ui, -apple-system, sans-serif; color: #1f1b1e; margin: 0; padding: 24px; background: #fff; }
+    .print-bar { display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 16px; }
+    .print-btn { background: #8B3A62; color: #fff; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-weight: 600; font-size: 13px; }
+    .slip { max-width: 780px; margin: 0 auto 32px; border: 1px solid #e5dde1; border-radius: 12px; padding: 24px; page-break-after: always; }
+    .slip:last-child { page-break-after: auto; }
+    .slip-header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #8B3A62; padding-bottom: 14px; margin-bottom: 18px; }
+    .brand { font-size: 22px; font-weight: 700; color: #8B3A62; }
+    .subtitle { font-size: 12px; color: #665e63; margin-top: 2px; }
+    .order-meta { text-align: right; font-size: 12px; }
+    .order-num { font-family: ui-monospace, monospace; font-size: 16px; font-weight: 700; }
+    .muted { color: #665e63; margin-top: 2px; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    .box { border: 1px solid #ece4e8; border-radius: 8px; padding: 12px; font-size: 13px; line-height: 1.5; }
+    .box-title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: #7a7076; font-weight: 700; margin-bottom: 6px; }
+    .badge { display: inline-block; background: #f9e8e0; color: #8B3A62; border: 1px solid #e8cbd0; border-radius: 6px; padding: 4px 8px; font-size: 12px; font-weight: 600; }
+    .note { background: #fff7ed; border: 1px solid #fed7aa; border-radius: 8px; padding: 10px 12px; font-size: 12px; margin-bottom: 16px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 16px; font-size: 13px; }
+    th { text-align: left; font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: #7a7076; border-bottom: 1px solid #e5dde1; padding: 8px 6px; }
+    td { padding: 10px 6px; border-bottom: 1px solid #f2ecf0; vertical-align: middle; }
+    .num { text-align: right; white-space: nowrap; }
+    .item-cell { display: flex; align-items: center; gap: 10px; }
+    .thumb { width: 42px; height: 42px; object-fit: cover; border-radius: 6px; border: 1px solid #ece4e8; flex-shrink: 0; }
+    .thumb.placeholder { display: flex; align-items: center; justify-content: center; font-size: 10px; color: #999; background: #faf7f9; }
+    .item-name { font-weight: 600; }
+    .item-opts { font-size: 11px; color: #665e63; margin-top: 2px; }
+    .totals { margin-left: auto; width: 260px; font-size: 13px; }
+    .totals > div { display: flex; justify-content: space-between; padding: 3px 0; }
+    .totals .grand { border-top: 1.5px solid #1f1b1e; margin-top: 6px; padding-top: 8px; font-weight: 700; font-size: 15px; }
+    @media print {
+      body { padding: 0; }
+      .print-bar { display: none; }
+      .slip { border: none; margin: 0; max-width: none; padding: 12mm; }
+    }
+  </style>
+</head>
+<body>
+  <div class="print-bar">
+    <button class="print-btn" onclick="window.print()">Print Packing Slips</button>
+  </div>
+  ${slipsHtml}
+  <script>window.addEventListener('load', () => { setTimeout(() => window.print(), 200); });</script>
+</body>
+</html>`;
+}
+
 export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminClientProps) {
   const [orders, setOrders] = useState<AdminOrderRow[]>(initialOrders);
   const [isSyncingPostEx, setIsSyncingPostEx] = useState(false);
   const [activeTab, setActiveTab] = useState("confirmed");
   const [searchQuery, setSearchQuery] = useState("");
   const [expandedOrders, setExpandedOrders] = useState<Set<number>>(new Set());
-  const [selectedForAwb, setSelectedForAwb] = useState<Set<number>>(new Set());
+  const [selectedOrderIds, setSelectedOrderIds] = useState<Set<number>>(new Set());
+  const [bulkStatus, setBulkStatus] = useState<OrderStatus>("processing");
+  const [isBulkUpdating, setIsBulkUpdating] = useState(false);
   const [isPrintingAwb, setIsPrintingAwb] = useState(false);
   const [salesAction, setSalesAction] = useState<null | "recalc" | "boost" | "reset">(null);
   const [pendingSalesAction, setPendingSalesAction] = useState<null | "recalc" | "boost" | "reset">(null);
@@ -379,7 +576,7 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
       next.delete(orderId);
       return next;
     });
-    setSelectedForAwb((prev) => {
+    setSelectedOrderIds((prev) => {
       const next = new Set(prev);
       next.delete(orderId);
       return next;
@@ -440,8 +637,8 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
     toast.success(`Copied ${label} to clipboard!`);
   };
 
-  const toggleAwbSelection = (orderId: number) => {
-    setSelectedForAwb((prev) => {
+  const toggleOrderSelection = (orderId: number) => {
+    setSelectedOrderIds((prev) => {
       const next = new Set(prev);
       if (next.has(orderId)) next.delete(orderId);
       else next.add(orderId);
@@ -474,11 +671,56 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
       const url = URL.createObjectURL(blob);
       window.open(url, "_blank");
       toast.success("Airway bill ready — opened in a new tab.", { id: toastId });
-      setSelectedForAwb(new Set());
+      setSelectedOrderIds(new Set());
     } catch {
       toast.error("Failed to generate airway bill.", { id: toastId });
     } finally {
       setIsPrintingAwb(false);
+    }
+  };
+
+  const handlePrintPackingSlips = (targetOrders: AdminOrderRow[]) => {
+    if (targetOrders.length === 0) return;
+    const win = window.open("", "_blank", "width=920,height=780");
+    if (!win) {
+      toast.error("Please allow popups to print packing slips.");
+      return;
+    }
+    win.document.open();
+    win.document.write(buildPackingSlipsHtml(targetOrders));
+    win.document.close();
+  };
+
+  const handleBulkApplyStatus = async () => {
+    if (selectedOrderIds.size === 0) return;
+    setIsBulkUpdating(true);
+    try {
+      const res = await adminBulkUpdateOrderStatus(Array.from(selectedOrderIds), bulkStatus);
+      if (res.patches.length > 0) {
+        const patchMap = new Map(res.patches.map((p) => [p.id, p.patch]));
+        setOrders((prev) =>
+          prev.map((o) => {
+            const patch = patchMap.get(o.id);
+            return patch ? { ...o, ...(patch as Partial<AdminOrderRow>) } : o;
+          })
+        );
+      }
+      if (res.updatedCount > 0) {
+        const label =
+          ADMIN_MANUAL_ORDER_STATUSES.find((s) => s.value === bulkStatus)?.label ?? bulkStatus;
+        toast.success(`Updated ${res.updatedCount} order${res.updatedCount > 1 ? "s" : ""} to ${label}.`);
+      }
+      if (res.errors.length > 0) {
+        toast.error(`${res.errors.length} order(s) skipped: ${res.errors[0]}`);
+      } else if (res.updatedCount > 0) {
+        setSelectedOrderIds(new Set());
+      } else {
+        toast.info("Selected orders already have that status.");
+      }
+    } catch {
+      toast.error("Bulk status update failed.");
+    } finally {
+      setIsBulkUpdating(false);
     }
   };
 
@@ -503,6 +745,103 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
       );
     });
   }, [orders, activeTab, searchQuery]);
+
+  const selectedOrders = useMemo(
+    () => orders.filter((o) => selectedOrderIds.has(o.id)),
+    [orders, selectedOrderIds]
+  );
+  const selectedTrackingNumbers = useMemo(
+    () => selectedOrders.map((o) => o.tracking_number).filter((t): t is string => Boolean(t)),
+    [selectedOrders]
+  );
+  const allFilteredSelected =
+    filteredOrders.length > 0 && filteredOrders.every((o) => selectedOrderIds.has(o.id));
+
+  const handleToggleSelectAllFiltered = () => {
+    setSelectedOrderIds((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) {
+        for (const o of filteredOrders) next.delete(o.id);
+      } else {
+        for (const o of filteredOrders) next.add(o.id);
+      }
+      return next;
+    });
+  };
+
+  const handleExportCsv = () => {
+    const exportList = selectedOrderIds.size > 0 ? selectedOrders : filteredOrders;
+    if (exportList.length === 0) {
+      toast.info("No orders to export.");
+      return;
+    }
+
+    const headers = [
+      "Order Number",
+      "Date",
+      "Status",
+      "Payment Method",
+      "Payment Status",
+      "Customer Name",
+      "Phone",
+      "Email",
+      "City",
+      "Province",
+      "Address",
+      "Tracking Number",
+      "Subtotal",
+      "Shipping",
+      "Discount",
+      "Total",
+      "Items",
+    ];
+
+    const rows = exportList.map((order) => {
+      const itemsText = (order.order_items ?? [])
+        .map((item) => {
+          const opts = item.product_options
+            ? Object.entries(item.product_options)
+                .filter(([, v]) => Boolean(v))
+                .map(([k, v]) => `${k}: ${v}`)
+                .join(", ")
+            : "";
+          return `${item.product_name ?? "Item"} x${item.quantity}${opts ? ` (${opts})` : ""}`;
+        })
+        .join(" | ");
+
+      return [
+        csvCell(order.order_number),
+        csvCell(new Date(order.created_at).toISOString()),
+        csvCell(order.status),
+        csvCell(order.payment_method),
+        csvCell(order.payment_status),
+        csvCell(order.shipping_name),
+        csvCell(order.contact_phone),
+        csvCell(order.contact_email ?? ""),
+        csvCell(order.shipping_city),
+        csvCell(order.shipping_state ?? ""),
+        csvCell(order.shipping_address),
+        csvCell(order.tracking_number ?? ""),
+        csvCell(order.subtotal),
+        csvCell(order.shipping_cost),
+        csvCell(order.discount_amount),
+        csvCell(order.total),
+        csvCell(itemsText),
+      ].join(",");
+    });
+
+    const csvContent = "\uFEFF" + [headers.map(csvCell).join(","), ...rows].join("\r\n");
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `orders-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${exportList.length} order${exportList.length > 1 ? "s" : ""} to CSV.`);
+  };
 
   return (
     <div className="flex min-h-dvh flex-col">
@@ -557,6 +896,16 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
         >
           <Eraser className="w-3.5 h-3.5 text-primary" />
           Remove Physical Sales
+        </Button>
+
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-2 ml-auto"
+          onClick={handleExportCsv}
+        >
+          <Download className="w-3.5 h-3.5 text-primary" />
+          Export CSV{selectedOrderIds.size > 0 ? ` (${selectedOrderIds.size})` : ""}
         </Button>
       </div>
 
@@ -703,33 +1052,97 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
         </div>
       </div>
 
-      {/* ── Bulk Airway Bill Bar — only appears once something is selected ── */}
-      {selectedForAwb.size > 0 && (
+      {filteredOrders.length > 0 && (
+        <div className="flex items-center justify-between text-xs text-muted-foreground px-1">
+          <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+            <Checkbox
+              checked={allFilteredSelected}
+              onCheckedChange={handleToggleSelectAllFiltered}
+            />
+            <span>
+              {allFilteredSelected
+                ? `Deselect all (${filteredOrders.length})`
+                : `Select all ${filteredOrders.length} visible`}
+            </span>
+          </label>
+          <span>{filteredOrders.length} order{filteredOrders.length === 1 ? "" : "s"}</span>
+        </div>
+      )}
+
+      {/* ── Bulk Actions Bar — appears once one or more orders are selected ── */}
+      {selectedOrderIds.size > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/30 bg-muted/20 px-4 py-2.5">
-          <p className="text-xs font-medium text-foreground">
-            {selectedForAwb.size} order{selectedForAwb.size > 1 ? "s" : ""} selected
-            {selectedForAwb.size > POSTEX_MAX_AWB_TRACKING_NUMBERS && (
-              <span className="text-destructive"> · max {POSTEX_MAX_AWB_TRACKING_NUMBERS} per print</span>
-            )}
-          </p>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-3">
+            <p className="text-xs font-medium text-foreground">
+              {selectedOrderIds.size} order{selectedOrderIds.size > 1 ? "s" : ""} selected
+              {selectedTrackingNumbers.length > POSTEX_MAX_AWB_TRACKING_NUMBERS && (
+                <span className="text-destructive"> · max {POSTEX_MAX_AWB_TRACKING_NUMBERS} AWB per print</span>
+              )}
+            </p>
             <button
-              onClick={() => setSelectedForAwb(new Set())}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              type="button"
+              onClick={() => setSelectedOrderIds(new Set())}
+              className="inline-flex items-center gap-1 px-2 py-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
               <X className="w-3.5 h-3.5" />
               Clear
             </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-1.5">
+              <Select
+                value={bulkStatus}
+                onValueChange={(val) => setBulkStatus(val as OrderStatus)}
+                disabled={isBulkUpdating}
+              >
+                <SelectTrigger size="sm" className="w-44 bg-card text-xs">
+                  <SelectValue placeholder="Bulk status" />
+                </SelectTrigger>
+                <SelectContent position="popper" align="end">
+                  {ADMIN_MANUAL_ORDER_STATUSES.map((s) => (
+                    <SelectItem key={s.value} value={s.value} className="text-xs">
+                      {s.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleBulkApplyStatus}
+                disabled={isBulkUpdating}
+                className="text-xs"
+              >
+                {isBulkUpdating ? <Loader2 className="w-3.5 h-3.5 animate-spin mr-1" /> : null}
+                Apply
+              </Button>
+            </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => handlePrintPackingSlips(selectedOrders)}
+              className="gap-1.5 text-xs"
+            >
+              <FileText className="w-3.5 h-3.5 text-primary" />
+              Packing Slips
+            </Button>
+
             <button
-              onClick={() => {
-                const numbers = orders.filter((o) => selectedForAwb.has(o.id)).map((o) => o.tracking_number);
-                handlePrintAirwayBills(numbers);
-              }}
-              disabled={isPrintingAwb || selectedForAwb.size > POSTEX_MAX_AWB_TRACKING_NUMBERS}
+              type="button"
+              onClick={() => handlePrintAirwayBills(selectedTrackingNumbers)}
+              disabled={
+                isPrintingAwb ||
+                selectedTrackingNumbers.length === 0 ||
+                selectedTrackingNumbers.length > POSTEX_MAX_AWB_TRACKING_NUMBERS
+              }
               className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-primary-foreground bg-primary rounded-lg hover:opacity-90 transition-opacity disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Printer className="w-3.5 h-3.5" />
-              Print Airway Bill{selectedForAwb.size > 1 ? "s" : ""}
+              Print AWB ({selectedTrackingNumbers.length})
             </button>
           </div>
         </div>
@@ -753,11 +1166,12 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
               key={order.id}
               order={order}
               isExpanded={expandedOrders.has(order.id)}
-              isSelectedForAwb={selectedForAwb.has(order.id)}
+              isSelected={selectedOrderIds.has(order.id)}
               isPrintingAwb={isPrintingAwb}
               onToggleExpand={() => toggleExpand(order.id)}
-              onToggleAwb={() => toggleAwbSelection(order.id)}
+              onToggleSelect={() => toggleOrderSelection(order.id)}
               onPrintOne={() => handlePrintAirwayBills([order.tracking_number])}
+              onPrintPackingSlip={() => handlePrintPackingSlips([order])}
               onCopy={copyToClipboard}
               onUpdate={(fields) => handleOrderUpdate(order.id, fields)}
               onDelete={() => handleDeleteOrder(order.id)}
@@ -780,11 +1194,12 @@ export function OrdersAdminClient({ initialOrders, packingCharge }: OrdersAdminC
 function OrderRow({
   order,
   isExpanded,
-  isSelectedForAwb,
+  isSelected,
   isPrintingAwb,
   onToggleExpand,
-  onToggleAwb,
+  onToggleSelect,
   onPrintOne,
+  onPrintPackingSlip,
   onCopy,
   onUpdate,
   onDelete,
@@ -792,11 +1207,12 @@ function OrderRow({
 }: {
   order: AdminOrderRow;
   isExpanded: boolean;
-  isSelectedForAwb: boolean;
+  isSelected: boolean;
   isPrintingAwb: boolean;
   onToggleExpand: () => void;
-  onToggleAwb: () => void;
+  onToggleSelect: () => void;
   onPrintOne: () => void;
+  onPrintPackingSlip: () => void;
   onCopy: (text: string, label: string) => void;
   onUpdate: (fields: object) => void;
   onDelete: () => void;
@@ -826,10 +1242,9 @@ function OrderRow({
         <div className="flex items-center gap-3 min-w-0">
           <span onClick={(e) => e.stopPropagation()}>
             <Checkbox
-              checked={isSelectedForAwb}
-              onCheckedChange={onToggleAwb}
-              disabled={!order.tracking_number}
-              title={order.tracking_number ? "Select for airway bill printing" : "Book with PostEx first to print an airway bill"}
+              checked={isSelected}
+              onCheckedChange={onToggleSelect}
+              title="Select order for bulk actions, packing slips, CSV, or AWB"
               className="shrink-0"
             />
           </span>
@@ -882,6 +1297,36 @@ function OrderRow({
       {/* ── Expanded detail ─────────────────────────────────────────────── */}
       {isExpanded && (
         <div className="border-t border-border p-5 space-y-5">
+          {/* Manual Status & Payment Status */}
+          <section
+            onClick={(e) => e.stopPropagation()}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border px-4 py-2.5 bg-muted/20"
+          >
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Order
+                </span>
+                <AdminOrderStatusSelect order={order} onUpdate={onUpdate} />
+              </div>
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  Payment
+                </span>
+                <AdminPaymentStatusSelect order={order} onUpdate={onUpdate} />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={onPrintPackingSlip}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium text-foreground bg-card border border-border rounded-md hover:bg-muted transition-colors"
+            >
+              <FileText className="w-3.5 h-3.5 text-primary" />
+              Packing Slip
+            </button>
+          </section>
+
           {/* Courier */}
           <section className="space-y-2">
             <div className="flex items-center justify-between flex-wrap gap-2">

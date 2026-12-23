@@ -88,6 +88,29 @@ export function isNewArrival(createdAt?: string): boolean {
   return Date.now() - new Date(createdAt).getTime() <= NEW_ARRIVAL_WINDOW_MS;
 }
 
+function createdAtMs(createdAt?: string): number {
+  if (!createdAt) return 0;
+  const ms = new Date(createdAt).getTime();
+  return Number.isNaN(ms) ? 0 : ms;
+}
+
+/**
+ * Returns items within the 14-day new-arrival window when any exist; otherwise
+ * falls back to the latest `fallbackLimit` items sorted newest-first.
+ */
+export function filterNewArrivalsWithFallback<T extends { created_at?: string }>(
+  items: T[],
+  fallbackLimit = 8
+): T[] {
+  const recent = items.filter((item) => isNewArrival(item.created_at));
+  if (recent.length > 0) return recent;
+
+  return items
+    .slice()
+    .sort((a, b) => createdAtMs(b.created_at) - createdAtMs(a.created_at))
+    .slice(0, Math.max(0, fallbackLimit));
+}
+
 export const SITE_URL =
   process.env.NEXT_PUBLIC_APP_URL ||
   "https://ladiescharm.com";

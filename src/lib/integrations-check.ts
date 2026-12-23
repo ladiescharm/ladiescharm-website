@@ -11,7 +11,6 @@ export type IntegrationStatuses = {
   payments: ServiceStatus;
   whatsapp: ServiceStatus;
   gemini: ServiceStatus;
-  imagekit: ServiceStatus;
   config: EnvConfigStatuses;
 };
 
@@ -189,12 +188,6 @@ async function checkGemini(): Promise<ServiceStatus> {
   }
 }
 
-function checkImageKit(): ServiceStatus {
-  return process.env.NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT
-    ? { connected: true, detail: "endpoint configured" }
-    : { connected: false, detail: "NEXT_PUBLIC_IMAGEKIT_URL_ENDPOINT missing" };
-}
-
 const envPresence = (value: string | undefined): ServiceStatus =>
   value && value.trim() ? { connected: true, detail: null } : { connected: false, detail: "not set" };
 
@@ -233,5 +226,4 @@ export const SERVICE_CHECKS: Record<ServiceKey, () => Promise<ServiceStatus>> = 
   payments: checkPayments,
   whatsapp: checkWhatsApp,
   gemini: checkGemini,
-  imagekit: async () => checkImageKit(),
 };

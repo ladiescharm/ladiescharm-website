@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { cn } from "cn";
@@ -370,34 +370,27 @@ export function ProductFormShared({
     });
   }, [options]);
 
-  useEffect(() => {
-    // Clear filter values when option values change to avoid stale selections
+  const activeVariantFilters = useMemo(() => {
     const activeOptionNames = new Set(options.map(o => o.name).filter(Boolean) as string[]);
-    let shouldUpdate = false;
     const next: Record<string, string> = {};
     for (const [k, v] of Object.entries(variantFilters)) {
       if (activeOptionNames.has(k) && v) {
         next[k] = v;
-      } else {
-        shouldUpdate = true;
       }
     }
-    if (shouldUpdate) {
-      setVariantFilters(next);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [options]);
+    return next;
+  }, [options, variantFilters]);
 
   const visibleCombinations = useMemo(() => {
     return combinations.filter(combo => {
       if (hiddenComboKeys[getComboKey(combo)]) return false;
-      for (const [optionName, filterValue] of Object.entries(variantFilters)) {
+      for (const [optionName, filterValue] of Object.entries(activeVariantFilters)) {
         if (!filterValue) continue;
         if (combo[optionName] !== filterValue) return false;
       }
       return true;
     });
-  }, [combinations, hiddenComboKeys, variantFilters]);
+  }, [combinations, hiddenComboKeys, activeVariantFilters]);
   const hiddenCount = Object.values(hiddenComboKeys).filter(Boolean).length;
 
   // Which option groups are flagged "Has Images" — only those groups (e.g.
@@ -1722,7 +1715,7 @@ export function ProductFormShared({
                               .map(option => {
                                 const optionName = option.name!;
                                 const values = Array.from(new Set(option.values.map(v => v.value).filter(Boolean)));
-                                const selected = variantFilters[optionName] ?? "";
+                                const selected = activeVariantFilters[optionName] ?? "";
                                 return (
                                   <div key={optionName} className="space-y-1.5">
                                     <Label className="text-[10px] uppercase tracking-wide text-muted-foreground">{optionName}</Label>
@@ -1773,7 +1766,7 @@ export function ProductFormShared({
                                 </div>
                               </div>
                             ))}
-                            {Object.values(variantFilters).some(Boolean) && (
+                            {Object.values(activeVariantFilters).some(Boolean) && (
                               <Button
                                 type="button"
                                 variant="ghost"
@@ -1791,9 +1784,9 @@ export function ProductFormShared({
                         {visibleCombinations.length === 0 ? (
                           <EmptyState
                             icon={Boxes}
-                            message={Object.values(variantFilters).some(Boolean) ? "No variant combinations match the filters." : "All variant combinations are hidden."}
-                            actionLabel={Object.values(variantFilters).some(Boolean) ? "Clear filters" : "Show all combinations"}
-                            onAction={Object.values(variantFilters).some(Boolean) ? clearVariantFilters : () => setHiddenComboKeys({})}
+                            message={Object.values(activeVariantFilters).some(Boolean) ? "No variant combinations match the filters." : "All variant combinations are hidden."}
+                            actionLabel={Object.values(activeVariantFilters).some(Boolean) ? "Clear filters" : "Show all combinations"}
+                            onAction={Object.values(activeVariantFilters).some(Boolean) ? clearVariantFilters : () => setHiddenComboKeys({})}
                           />
                         ) : (
                           <div className="overflow-x-auto rounded-lg border border-border/60">

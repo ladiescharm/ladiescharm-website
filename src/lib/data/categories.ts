@@ -1,4 +1,6 @@
 import { createClient } from "@/utils/supabase/server";
+import { createAdminClient } from "@/utils/supabase/admin";
+import { unstable_cache } from "next/cache";
 import { cookies } from "next/headers";
 import { Category, CategoryWithSubs } from "@/lib/types";
 
@@ -17,24 +19,29 @@ function withLocalImage(cat: Category): Category {
   return LOCAL_IMAGE[cat.slug] ? { ...cat, image_url: LOCAL_IMAGE[cat.slug] } : cat;
 }
 
-/** Every visible category in one query. The tree, the top-level list and the
- *  flat list are all derived from this client-side instead of one query per
- *  node. */
+const getCachedVisibleCategories = unstable_cache(
+  async (): Promise<Category[]> => {
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("categories")
+      .select("*")
+      .eq("hidden", false)
+      .order("sort_order", { ascending: true });
+
+    if (error) {
+      console.error("Error fetching categories:", error);
+      return [];
+    }
+    return (data as Category[]) ?? [];
+  },
+  ["visible-categories"],
+  { tags: ["categories"], revalidate: 300 }
+);
+
+/** Every visible category in one cached query. The tree, the top-level list
+ *  and the flat list are all derived from this instead of one query per node. */
 async function fetchVisibleCategories(): Promise<Category[]> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-
-  const { data, error } = await supabase
-    .from("categories")
-    .select("*")
-    .eq("hidden", false)
-    .order("sort_order", { ascending: true });
-
-  if (error) {
-    console.error("Error fetching categories:", error);
-    return [];
-  }
-  return (data as Category[]) ?? [];
+  return getCachedVisibleCategories();
 }
 
 export async function getTopCategories(): Promise<Category[]> {
@@ -110,18 +117,6 @@ export async function getCategoryBySlug(slug: string): Promise<Category | undefi
 }
 
 export async function getAllCategorySlugs(): Promise<string[]> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-  
-  const { data, error } = await supabase
-    .from("categories")
-    .select("slug")
-    .not("slug", "is", null)
-    .eq("hidden", false);
-
-  if (error) {
-    console.error("Error fetching all category slugs:", error);
-    return [];
-  }
-  return data.map((c) => c.slug);
+  const cats = await fetchVisibleCategories();
+  return cats.map((c) => c.slug).filter((s): s is string => Boolean(s));
 }

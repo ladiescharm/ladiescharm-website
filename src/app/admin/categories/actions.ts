@@ -1,6 +1,7 @@
 "use server";
 
 import type { Category } from "@/lib/types";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { createAdminClient } from "@/utils/supabase/admin";
 import slugify from "slugify";
 import { requireAdmin } from "../actions";
@@ -60,6 +61,8 @@ export async function createCategory(input: CreateCategoryInput) {
     return { error: error?.message ?? "Failed to create category" };
   }
 
+  revalidateTag("categories", { expire: 0 });
+  revalidatePath("/", "layout");
   return { categoryId: data.id };
 }
 
@@ -90,6 +93,8 @@ export async function updateCategory(input: UpdateCategoryInput) {
     return { error: error.message };
   }
 
+  revalidateTag("categories", { expire: 0 });
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -176,6 +181,8 @@ export async function deleteCategory(categoryId: number) {
 
   const { error } = await admin.from("categories").delete().eq("id", categoryId);
   if (error) return { error: error.message };
+  revalidateTag("categories", { expire: 0 });
+  revalidatePath("/", "layout");
   return { success: true };
 }
 // ── Inline cell updates (data grid) ──────────────────────────────────────────
@@ -208,5 +215,7 @@ export async function updateCategoryCells(categoryId: number, patch: CategoryCel
 
   const { error } = await admin.from("categories").update(updates).eq("id", categoryId);
   if (error) return { error: error.message };
+  revalidateTag("categories", { expire: 0 });
+  revalidatePath("/", "layout");
   return { success: true };
 }

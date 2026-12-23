@@ -19,7 +19,7 @@ import {
 import { saveInstagramManualCredentials, saveDarazManualCredentials, getEnvConfigStatuses, checkServiceStatus } from "../actions";
 import type { IntegrationStatuses, ServiceStatus, ServiceKey } from "@/lib/integrations-check";
 
-const SERVICE_KEYS: ServiceKey[] = ["instagram", "daraz", "supabase", "postex", "email", "payments", "whatsapp", "gemini", "imagekit"];
+const SERVICE_KEYS: ServiceKey[] = ["instagram", "daraz", "supabase", "postex", "email", "payments", "whatsapp", "gemini"];
 const ENV_KEYS: (keyof IntegrationStatuses["config"])[] = [
   "admin_emails",
   "admin_numbers",
@@ -42,7 +42,6 @@ const DESCRIPTIONS: Record<string, string> = {
   payments: "Card payments and webhooks (RapidGateway).",
   whatsapp: "Daraz draft-quotes to the admin via the WhatsApp gateway.",
   gemini: "AI-assisted product and category form filling.",
-  imagekit: "Image loading and optimization proxy.",
   admin_emails: "ADMIN_EMAILS",
   admin_numbers: "ADMIN_NUMBERS",
   order_emails: "ORDER_EMAILS",
@@ -63,7 +62,6 @@ const LABELS: Record<string, string> = {
   payments: "RapidGateway",
   whatsapp: "WhatsApp bridge",
   gemini: "Gemini AI",
-  imagekit: "ImageKit",
   admin_emails: "Admin email access",
   admin_numbers: "Admin WhatsApp numbers",
   order_emails: "Order notification emails",

@@ -64,6 +64,7 @@ const trustBadges = [
 ];
 
 const usefulLinks = [
+  { label: "Track Order", href: "/track" },
   { label: "About Us", href: "/about" },
   { label: "Contact Us", href: "/contact" },
   { label: "Privacy Policy", href: "/policies/privacy" },

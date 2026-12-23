@@ -1,9 +1,24 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 import { X } from "lucide-react";
 import { WhatsAppIcon } from "@/components/svg/WhatsAppIcon";
+
+const emptySubscribe = () => () => {};
+const getServerNoticeSnapshot = (): boolean | null => null;
+const getStoredNoticeDismissed = (): boolean | null => {
+  try {
+    const stored = localStorage.getItem("hide_main_notice");
+    if (stored) {
+      const dismissedAt = parseInt(stored, 10);
+      if (Date.now() - dismissedAt < 12 * 60 * 60 * 1000) {
+        return true;
+      }
+    }
+  } catch { }
+  return false;
+};
 
 export function FloatingWhatsAppButton() {
   const pathname = usePathname();
@@ -13,25 +28,18 @@ export function FloatingWhatsAppButton() {
 
   // Same notice, same 12h dismissal as the old top banner — anyone who
   // dismissed it there stays dismissed. null = not read yet: nothing renders
-  // for the side bubble until the effect runs, so dismissed users never see
-  // a flash and the first client render still matches the server HTML.
-  const [noticeDismissed, setNoticeDismissed] = useState<boolean | null>(null);
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("hide_main_notice");
-      if (stored) {
-        const dismissedAt = parseInt(stored, 10);
-        if (Date.now() - dismissedAt < 12 * 60 * 60 * 1000) {
-          setNoticeDismissed(true);
-          return;
-        }
-      }
-    } catch { }
-    setNoticeDismissed(false);
-  }, []);
+  // for the side bubble during SSR/hydration, so dismissed users never see
+  // a flash and hydration matches the server HTML cleanly.
+  const storedDismissed = useSyncExternalStore(
+    emptySubscribe,
+    getStoredNoticeDismissed,
+    getServerNoticeSnapshot
+  );
+  const [dismissedNow, setDismissedNow] = useState(false);
+  const noticeDismissed = storedDismissed === null ? null : storedDismissed || dismissedNow;
 
   const dismissNotice = () => {
-    setNoticeDismissed(true);
+    setDismissedNow(true);
     try {
       localStorage.setItem("hide_main_notice", String(Date.now()));
     } catch { }

@@ -58,7 +58,7 @@ export function CategorySidebar({
   // Search params state
   const queryMinPrice = searchParams.get("minPrice") ?? "";
   const queryMaxPrice = searchParams.get("maxPrice") ?? "";
-  const currentStock = searchParams.get("stock") ?? "all";
+  const currentStock = searchParams.get("stock") ?? "in_stock";
 
   // Effective bounds dynamically calculated from actual product prices
   const effectiveMaxPrice =
@@ -176,7 +176,7 @@ export function CategorySidebar({
 
   const handleStockChange = (value: string) => {
     updateParams({
-      stock: value === "all" ? null : value,
+      stock: value === "in_stock" ? null : value,
     });
   };
 
@@ -196,7 +196,7 @@ export function CategorySidebar({
   const hasActiveFilters =
     Boolean(queryMinPrice) ||
     Boolean(queryMaxPrice) ||
-    (currentStock !== "all" && currentStock !== "") ||
+    (currentStock !== "in_stock" && currentStock !== "") ||
     Boolean(searchParams.get("q"));
 
   const renderCategory = (node: CategoryWithSubs, depth: number) => {
@@ -283,9 +283,9 @@ export function CategorySidebar({
                 Max: Rs. {queryMaxPrice}
               </span>
             )}
-            {currentStock === "in_stock" && (
-              <span className="text-[11px] bg-card border border-border/60 text-success px-2 py-0.5 rounded-md shadow-2xs font-medium">
-                In Stock Only
+            {currentStock === "all" && (
+              <span className="text-[11px] bg-card border border-border/60 text-foreground px-2 py-0.5 rounded-md shadow-2xs font-medium">
+                All Items
               </span>
             )}
             {currentStock === "out_of_stock" && (

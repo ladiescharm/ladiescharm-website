@@ -99,17 +99,30 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
   const baseImage = product.images?.[0] ?? colorVariants[0]?.image;
   const [previewImage, setPreviewImage] = useState<string | undefined>();
   const [selectedImage, setSelectedImage] = useState<string | undefined>();
+  const [selectedColorName, setSelectedColorName] = useState<string | undefined>();
   const [hoveredColorId, setHoveredColorId] = useState<number | undefined>();
   const [geometry, setGeometry] = useState<Record<string, { w: number; h: number }>>({});
   const shownImage = previewImage ?? selectedImage ?? baseImage;
   const isColorCompatible = colorVariants.length > 0;
 
-  // Preload natural dimensions of every swatch image so tag positions can be
-  // remapped through the card's aspect-4/5 object-cover crop when hovered.
+  // Preload natural dimensions only for swatch images that actually have tag
+  // points, so tag positions can be remapped through the card's aspect-4/5
+  // object-cover crop when hovered without triggering duplicate downloads.
+  const taggedUrls = useMemo(() => {
+    const urls = new Set<string>();
+    for (const cv of colorVariants) {
+      const tags = product.variants.find((v) => v.id === cv.id)?.imageTags;
+      if (tags?.[cv.image]) {
+        urls.add(cv.image);
+      }
+    }
+    return Array.from(urls);
+  }, [colorVariants, product.variants]);
+
   useEffect(() => {
+    if (taggedUrls.length === 0) return;
     let alive = true;
-    const urls = new Set([baseImage, ...colorVariants.map((c) => c.image)].filter(Boolean) as string[]);
-    for (const u of urls) {
+    for (const u of taggedUrls) {
       const im = new Image();
       im.onload = () => {
         if (!alive) return;
@@ -120,7 +133,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
     return () => {
       alive = false;
     };
-  }, [baseImage, colorVariants]);
+  }, [taggedUrls]);
 
   // When a hovered swatch shares its photo with sibling variants, pin a tag
   // chip where the admin tagged this variant in the photo.
@@ -132,10 +145,17 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
   const tagGeometry = hoverTag ? geometry[shownImage] : undefined;
   const tagAt = hoverTag && tagGeometry ? placeInCrop(hoverTag, tagGeometry.w, tagGeometry.h) : hoverTag;
 
-  const handleSwatch = (e: React.MouseEvent, image: string) => {
+  const handleSwatch = (e: React.MouseEvent, image: string, colorName: string) => {
     e.preventDefault();
     setSelectedImage(image);
+    setSelectedColorName(colorName);
   };
+
+  const cardHref =
+    href ??
+    (selectedColorName
+      ? `/product/${product.slug}?color=${encodeURIComponent(selectedColorName)}`
+      : `/product/${product.slug}`);
 
   return (
     <div
@@ -143,7 +163,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
       onMouseLeave={() => { setPreviewImage(undefined); setHoveredColorId(undefined); }}
     >
       <Link
-        href={href ?? `/product/${product.slug}`}
+        href={cardHref}
         target={target}
         {...(target ? { rel: "noopener noreferrer" } : {})}
         className="block outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-xl"
@@ -210,9 +230,10 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
                       title={cv.name}
                       aria-label={cv.name}
                       onMouseEnter={() => { setPreviewImage(cv.image); setHoveredColorId(cv.id); }}
-                      onClick={(e) => handleSwatch(e, cv.image)}
+                      onClick={(e) => handleSwatch(e, cv.image, cv.name)}
                       className={cn(
-                        "h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-full ring-1 ring-inset ring-white cursor-pointer",
+                        "h-7 w-7 sm:h-9 sm:w-9 shrink-0 rounded-full ring-1 ring-inset ring-white cursor-pointer transition-shadow",
+                        selectedColorName === cv.name && "ring-2 ring-primary ring-offset-1 ring-offset-card",
                         // Only 3 swatches fit comfortably on narrow phones; the 4th
                         // appears once there's room, from the sm breakpoint up.
                         index === 3 && "hidden sm:block"

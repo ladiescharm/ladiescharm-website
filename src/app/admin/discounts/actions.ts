@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag } from "next/cache";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { requireAdmin } from "../actions";
 import { mergeShippingConfig } from "@/lib/shipping";
@@ -322,6 +322,8 @@ export async function setStoreSaleActive(active: boolean) {
   const admin = createAdminClient();
   const { error } = await admin.from("store_sales").update({ is_active: active }).eq("id", 1);
   if (error) return { error: error.message };
+  revalidateTag("store-sales", { expire: 0 });
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -395,6 +397,8 @@ export async function updateStoreSale(input: StoreSaleInput) {
     .eq("id", 1);
 
   if (error) return { error: error.message };
+  revalidateTag("store-sales", { expire: 0 });
+  revalidatePath("/", "layout");
   return { success: true };
 }
 
@@ -462,9 +466,11 @@ export async function updateShippingDiscounts(input: ShippingDiscountsInput) {
       });
 
     if (error) return { error: error.message };
+    revalidateTag("shipping-config", { expire: 0 });
     revalidatePath("/admin/settings");
     revalidatePath("/admin/discounts");
     revalidatePath("/checkout");
+    revalidatePath("/cart");
     return { success: true };
   } catch {
     return { error: "Failed to update shipping discounts" };

@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
+import type { Testimonial } from "@/lib/types";
 
 export interface ReviewImageRow {
   id: number;
@@ -188,4 +189,113 @@ export async function getReviewSummaries(productIds: number[]): Promise<Map<numb
     result.set(pid, { average: total / count, count });
   }
   return result;
+}
+
+const NEGATIVE_TESTIMONIAL_WORDS = [
+  "low quality",
+  "bad",
+  "worst",
+  "broken",
+  "damaged",
+  "fake",
+  "scam",
+  "disappointed",
+  "waste",
+  "not good",
+  "lost",
+];
+
+type FeaturedReviewRow = {
+  id: number;
+  product_id: number;
+  auth_user_id: string | null;
+  rating: number;
+  comment: string | null;
+  source: "website" | "daraz";
+  buyer_name: string | null;
+  products:
+    | { name: string | null; slug: string | null; hidden: boolean }
+    | { name: string | null; slug: string | null; hidden: boolean }[]
+    | null;
+};
+
+export async function getFeaturedTestimonials(limit = 10): Promise<Testimonial[]> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("product_reviews")
+    .select(
+      "id, product_id, auth_user_id, rating, comment, source, buyer_name, products!inner(name, slug, hidden)"
+    )
+    .eq("status", "approved")
+    .eq("rating", 5)
+    .eq("products.hidden", false)
+    .not("comment", "is", null)
+    .order("created_at", { ascending: false })
+    .limit(60);
+
+  if (error || !data) {
+    if (error) console.error("getFeaturedTestimonials:", error.message);
+    return [];
+  }
+
+  const rows = data as unknown as FeaturedReviewRow[];
+  const websiteUserIds = Array.from(
+    new Set(
+      rows
+        .filter((r) => r.auth_user_id && r.source !== "daraz")
+        .map((r) => r.auth_user_id as string)
+    )
+  );
+  const nameByUser = new Map<string, string>();
+  if (websiteUserIds.length > 0) {
+    const { data: addresses } = await admin
+      .from("user_addresses")
+      .select("auth_user_id, full_name, is_default")
+      .in("auth_user_id", websiteUserIds);
+    for (const a of addresses ?? []) {
+      const firstName = (a.full_name || "").trim().split(/\s+/)[0];
+      if (!firstName) continue;
+      if (a.is_default || !nameByUser.has(a.auth_user_id)) {
+        nameByUser.set(a.auth_user_id, firstName);
+      }
+    }
+  }
+
+  const perProduct = new Map<number, number>();
+  const testimonials: Testimonial[] = [];
+
+  for (const r of rows) {
+    const comment = (r.comment ?? "").trim();
+    if (comment.length < 35) continue;
+
+    const lower = comment.toLowerCase();
+    if (NEGATIVE_TESTIMONIAL_WORDS.some((w) => lower.includes(w))) continue;
+
+    const prod = Array.isArray(r.products) ? r.products[0] : r.products;
+    if (!prod?.slug) continue;
+
+    const rawName =
+      r.source === "daraz"
+        ? (r.buyer_name ?? "").trim()
+        : (nameByUser.get(r.auth_user_id ?? "") ?? "Verified Buyer").trim();
+    if (!rawName || /^\d[\d\s+-]*$/.test(rawName)) continue;
+
+    const seenForProduct = perProduct.get(r.product_id) ?? 0;
+    if (seenForProduct >= 2) continue;
+    perProduct.set(r.product_id, seenForProduct + 1);
+
+    testimonials.push({
+      id: String(r.id),
+      name: rawName,
+      location: "Verified Buyer",
+      rating: r.rating,
+      comment,
+      fromDaraz: r.source === "daraz",
+      link: `/product/${prod.slug}`,
+    });
+
+    if (testimonials.length >= limit) break;
+  }
+
+  return testimonials;
 }

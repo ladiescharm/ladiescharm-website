@@ -23,10 +23,19 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import {
   bookOrderWithPostEx,
   cancelPostexBooking,
   rebookPostex,
   adminCancelOrder,
+  adminUpdateOrderStatus,
+  adminUpdatePaymentStatus,
   adminRejectReturn,
   adminProcessRefund,
   updateOrderAdminNotes,
@@ -34,10 +43,14 @@ import {
   syncOrderStockToDaraz,
 } from "../actions";
 import {
+  ADMIN_MANUAL_ORDER_STATUSES,
+  ADMIN_MANUAL_PAYMENT_STATUSES,
   getAdminOrderCourierButtons,
   getAdminReturnButtons,
   getAdminPaymentButtons,
   type OrderRecord,
+  type OrderStatus,
+  type PaymentStatus,
   type ReturnRecord,
 } from "@/lib/order-state-machine";
 
@@ -92,6 +105,108 @@ function ActionButton({ onClick, loading, label, loadingLabel, icon: Icon, class
 }
 
 // ── Order & Courier Management (admin/actions matrix §A) ────────────────────
+
+export function AdminOrderStatusSelect({
+  order,
+  onUpdate,
+}: {
+  order: AdminOrder;
+  onUpdate: (fields: Record<string, unknown>) => void;
+}) {
+  const [pending, setPending] = useState(false);
+
+  const handleChange = async (value: string) => {
+    const nextStatus = value as OrderStatus;
+    if (nextStatus === order.status) return;
+    setPending(true);
+    try {
+      const res = await adminUpdateOrderStatus(order.id, nextStatus);
+      if ("error" in res && res.error) {
+        toast.error(res.error);
+        return;
+      }
+      if ("patch" in res && res.patch) {
+        onUpdate(res.patch as Record<string, unknown>);
+      }
+      const label =
+        ADMIN_MANUAL_ORDER_STATUSES.find((s) => s.value === nextStatus)?.label ?? nextStatus;
+      toast.success(`Order status updated to ${label}.`);
+    } catch {
+      toast.error("Failed to update order status.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <Select value={order.status} onValueChange={handleChange} disabled={pending}>
+        <SelectTrigger size="sm" className="w-52 bg-card text-xs">
+          <SelectValue placeholder="Change status" />
+        </SelectTrigger>
+        <SelectContent position="popper" align="start">
+          {ADMIN_MANUAL_ORDER_STATUSES.map((s) => (
+            <SelectItem key={s.value} value={s.value} className="text-xs">
+              {s.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {pending && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
+    </div>
+  );
+}
+
+export function AdminPaymentStatusSelect({
+  order,
+  onUpdate,
+}: {
+  order: AdminOrder;
+  onUpdate: (fields: Record<string, unknown>) => void;
+}) {
+  const [pending, setPending] = useState(false);
+
+  const handleChange = async (value: string) => {
+    const nextStatus = value as PaymentStatus;
+    if (nextStatus === order.payment_status) return;
+    setPending(true);
+    try {
+      const res = await adminUpdatePaymentStatus(order.id, nextStatus);
+      if ("error" in res && res.error) {
+        toast.error(res.error);
+        return;
+      }
+      if ("patch" in res && res.patch) {
+        onUpdate(res.patch as Record<string, unknown>);
+      }
+      const label =
+        ADMIN_MANUAL_PAYMENT_STATUSES.find((s) => s.value === nextStatus)?.label ?? nextStatus;
+      toast.success(`Payment status updated to ${label}.`);
+    } catch {
+      toast.error("Failed to update payment status.");
+    } finally {
+      setPending(false);
+    }
+  };
+
+  return (
+    <div className="flex items-center gap-2">
+      <Select value={order.payment_status} onValueChange={handleChange} disabled={pending}>
+        <SelectTrigger size="sm" className="w-44 bg-card text-xs">
+          <SelectValue placeholder="Payment status" />
+        </SelectTrigger>
+        <SelectContent position="popper" align="start">
+          {ADMIN_MANUAL_PAYMENT_STATUSES.map((s) => (
+            <SelectItem key={s.value} value={s.value} className="text-xs">
+              {s.label}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {pending && <Loader2 className="w-3.5 h-3.5 animate-spin text-muted-foreground" />}
+    </div>
+  );
+}
 
 export function AdminOrderCourierControls({
   order,

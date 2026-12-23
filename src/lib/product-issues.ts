@@ -113,7 +113,3 @@ export function getProductIssues(p: IssueableProduct): ProductIssue[] {
     detail: c.detail?.(p),
   }));
 }
-
-export function hasProductIssues(p: IssueableProduct): boolean {
-  return PRODUCT_ISSUE_CHECKS.some((c) => c.test(p));
-}

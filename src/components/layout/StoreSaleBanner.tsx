@@ -14,20 +14,22 @@ interface StoreSaleBannerProps {
  * tick-down to its ends_at. Hidden entirely when no sale is active.
  */
 export function StoreSaleBanner({ storeSale }: StoreSaleBannerProps) {
-  const [now, setNow] = useState(0);
-  const [mounted, setMounted] = useState(false);
+  const [now, setNow] = useState<number | null>(null);
 
   useEffect(() => {
-    setMounted(true);
-    setNow(Date.now());
     if (!storeSale) return;
+    const initialId = setTimeout(() => setNow(Date.now()), 0);
     const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
+    return () => {
+      clearTimeout(initialId);
+      clearInterval(id);
+    };
   }, [storeSale]);
 
   if (!storeSale) return null;
 
-  const remaining = Math.max(0, new Date(storeSale.endsAt).getTime() - now);
+  const remaining =
+    now !== null ? Math.max(0, new Date(storeSale.endsAt).getTime() - now) : 0;
   const totalSeconds = Math.floor(remaining / 1000);
   const days = Math.floor(totalSeconds / 86400);
   const hours = Math.floor((totalSeconds % 86400) / 3600);
@@ -48,7 +50,7 @@ export function StoreSaleBanner({ storeSale }: StoreSaleBannerProps) {
         <span className="inline-flex items-center gap-1.5">
           <Clock className="h-3 w-3" />
           <span className="font-mono tabular-nums font-medium">
-            {mounted && (
+            {now !== null && (
               <>
                 {days > 0 && <>{pad(days)}d </>}
                 {pad(hours)}:{pad(minutes)}:{pad(seconds)}

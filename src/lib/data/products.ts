@@ -1,9 +1,11 @@
+import { cache } from "react";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { cookies } from "next/headers";
 import { Product, ProductVariant, CustomizationOption } from "@/lib/types";
 import { NEW_ARRIVAL_WINDOW_MS } from "../utils";
 import { imageTagsFromRows } from "@/lib/variant-tags";
+import type { HeroSlideConfig, HeroSlideKind } from "@/lib/hero-slides";
 
 // ─── Exact DB row shapes (mirrors supabase_schema.sql) ──────────────────────
 
@@ -277,6 +279,25 @@ export async function getAllProducts(): Promise<Product[]> {
   return (data as unknown as DbProduct[]).map(mapProduct);
 }
 
+export async function getAllProductSlugsForSitemap(): Promise<
+  { slug: string; created_at: string }[]
+> {
+  const admin = createAdminClient();
+  const { data, error } = await admin
+    .from("products")
+    .select("slug, created_at")
+    .eq("hidden", false)
+    .not("slug", "is", null);
+
+  if (error) {
+    console.error("getAllProductSlugsForSitemap:", error.message);
+    return [];
+  }
+  return (data ?? []).filter((r): r is { slug: string; created_at: string } =>
+    Boolean(r.slug)
+  );
+}
+
 export async function getProductsByIds(ids: number[]): Promise<Product[]> {
   if (!ids.length) return [];
   const supabase = await getClient();
@@ -321,7 +342,10 @@ export async function getFeaturedProducts(limit = 8): Promise<Product[]> {
   return ranked.map((id) => byId.get(id)).filter((p): p is Product => Boolean(p));
 }
 
-export async function getNewArrivals(limit = 20): Promise<Product[]> {
+export async function getNewArrivals(
+  limit = 20,
+  fallbackLimit = 8
+): Promise<Product[]> {
   const newCutoff = new Date(Date.now() - NEW_ARRIVAL_WINDOW_MS).toISOString();
   const supabase = await getClient();
   const { data, error } = await supabase
@@ -332,23 +356,46 @@ export async function getNewArrivals(limit = 20): Promise<Product[]> {
     .order("created_at", { ascending: false })
     .limit(limit);
 
-  if (error) { console.error("getNewArrivals:", error.message); return []; }
-  return (data as unknown as DbProduct[]).map(mapProduct);
-}
+  if (error) {
+    console.error("getNewArrivals:", error.message);
+    return [];
+  }
+  if (data && data.length > 0) {
+    return (data as unknown as DbProduct[]).map(mapProduct);
+  }
 
-export async function getProductBySlug(slug: string): Promise<Product | undefined> {
-  const supabase = await getClient();
-  const { data, error } = await supabase
+  const { data: fallbackData, error: fallbackError } = await supabase
     .from("products")
     .select(PRODUCT_SELECT)
     .eq("hidden", false)
-    .eq("slug", slug)
-    .limit(1)
-    .maybeSingle();
+    .order("created_at", { ascending: false })
+    .limit(fallbackLimit);
 
-  if (error) { console.error("getProductBySlug:", error.message); return undefined; }
-  return data ? mapProduct(data as unknown as DbProduct) : undefined;
+  if (fallbackError) {
+    console.error("getNewArrivals fallback:", fallbackError.message);
+    return [];
+  }
+  return ((fallbackData ?? []) as unknown as DbProduct[]).map(mapProduct);
 }
+
+export const getProductBySlug = cache(
+  async (slug: string): Promise<Product | undefined> => {
+    const supabase = await getClient();
+    const { data, error } = await supabase
+      .from("products")
+      .select(PRODUCT_SELECT)
+      .eq("hidden", false)
+      .eq("slug", slug)
+      .limit(1)
+      .maybeSingle();
+
+    if (error) {
+      console.error("getProductBySlug:", error.message);
+      return undefined;
+    }
+    return data ? mapProduct(data as unknown as DbProduct) : undefined;
+  }
+);
 
 export async function getProductsByCategory(categoryId: number | number[]): Promise<Product[]> {
   const ids = Array.isArray(categoryId) ? categoryId : [categoryId];
@@ -399,4 +446,176 @@ export async function getSalesCounts(productIds: number[]): Promise<Map<number, 
     counts.set(row.id, (row.sales_count ?? 0) + (row.daraz_sales_count ?? 0) + (row.physical_sales_count ?? 0));
   }
   return counts;
+}
+
+export interface ResolvedHeroSlide {
+  id: string;
+  eyebrow: string;
+  headingLine1: string;
+  headingLine2: string;
+  ctaLabel: string;
+  ctaHref: string;
+  mainImage: string;
+  mainAlt: string;
+  mainProductSlug: string;
+  mainProductName: string;
+  mainProductPrice: number;
+  detailImage: string;
+  detailAlt: string;
+  detailProductSlug: string;
+  detailProductName: string;
+  detailProductPrice: number;
+  kind: HeroSlideKind;
+}
+
+export async function resolveHeroSlides(
+  configs: HeroSlideConfig[],
+  fallbackProducts: Product[] = []
+): Promise<ResolvedHeroSlide[]> {
+  const activeConfigs = configs.filter((c) => c.enabled);
+  if (activeConfigs.length === 0) return [];
+
+  const slugs = Array.from(
+    new Set(
+      activeConfigs.flatMap((c) => [c.mainProductSlug, c.detailProductSlug]).filter(Boolean)
+    )
+  );
+
+  const bySlug = new Map<
+    string,
+    { slug: string; name: string; price: number; images: string[] }
+  >();
+  if (slugs.length > 0) {
+    const supabase = await getClient();
+    const { data, error } = await supabase
+      .from("products")
+      .select("slug, name, price, product_variants ( price ), product_images ( image_url, sort_order )")
+      .eq("hidden", false)
+      .in("slug", slugs);
+
+    if (error) {
+      console.error("resolveHeroSlides:", error.message);
+    }
+
+    for (const row of (data ?? []) as Array<{
+      slug: string;
+      name: string;
+      price: number | null;
+      product_variants: Array<{ price: number | null }> | null;
+      product_images: Array<{ image_url: string; sort_order: number }> | null;
+    }>) {
+      const images = (row.product_images ?? [])
+        .slice()
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((img) => img.image_url)
+        .filter(Boolean);
+      if (images.length > 0) {
+        let minVariantPrice = Infinity;
+        for (const v of row.product_variants ?? []) {
+          if (v.price != null && v.price > 0 && v.price < minVariantPrice) {
+            minVariantPrice = v.price;
+          }
+        }
+        const effectivePrice =
+          minVariantPrice !== Infinity ? minVariantPrice : (row.price ?? 0);
+        bySlug.set(row.slug, {
+          slug: row.slug,
+          name: row.name,
+          price: effectivePrice,
+          images,
+        });
+      }
+    }
+  }
+
+  const fallbackWithImages = fallbackProducts.filter((p) => p.images.length > 0);
+  let fallbackCursor = 0;
+  const nextFallback = (): {
+    image: string;
+    alt: string;
+    slug: string;
+    name: string;
+    price: number;
+  } => {
+    if (fallbackWithImages.length === 0) {
+      return { image: "", alt: "Jewelry piece", slug: "", name: "", price: 0 };
+    }
+    const prod = fallbackWithImages[fallbackCursor % fallbackWithImages.length];
+    const imgIdx =
+      Math.floor(fallbackCursor / fallbackWithImages.length) % prod.images.length;
+    fallbackCursor++;
+    return {
+      image: prod.images[imgIdx] ?? prod.images[0] ?? "",
+      alt: prod.name,
+      slug: prod.slug,
+      name: prod.name,
+      price: prod.price,
+    };
+  };
+
+  const resolved: ResolvedHeroSlide[] = [];
+  for (const cfg of activeConfigs) {
+    const mainProd = bySlug.get(cfg.mainProductSlug);
+    const detailProd = bySlug.get(cfg.detailProductSlug);
+
+    let mainImage = mainProd?.images[cfg.mainImageIndex] ?? mainProd?.images[0] ?? "";
+    let mainAlt = mainProd?.name ?? "";
+    let mainProductSlug = mainProd?.slug ?? "";
+    let mainProductName = mainProd?.name ?? "";
+    let mainProductPrice = mainProd?.price ?? 0;
+    if (!mainImage) {
+      const fb = nextFallback();
+      mainImage = fb.image;
+      mainAlt = fb.alt;
+      mainProductSlug = fb.slug;
+      mainProductName = fb.name;
+      mainProductPrice = fb.price;
+    }
+    if (!mainImage) continue;
+
+    let detailImage =
+      detailProd?.images[cfg.detailImageIndex] ?? detailProd?.images[0] ?? "";
+    let detailAlt = detailProd?.name ?? "";
+    let detailProductSlug = detailProd?.slug ?? "";
+    let detailProductName = detailProd?.name ?? "";
+    let detailProductPrice = detailProd?.price ?? 0;
+    if (!detailImage) {
+      const fb = nextFallback();
+      if (fb.image) {
+        detailImage = fb.image;
+        detailAlt = fb.alt;
+        detailProductSlug = fb.slug;
+        detailProductName = fb.name;
+        detailProductPrice = fb.price;
+      } else {
+        detailImage = mainImage;
+        detailAlt = mainAlt;
+        detailProductSlug = mainProductSlug;
+        detailProductName = mainProductName;
+        detailProductPrice = mainProductPrice;
+      }
+    }
+
+    resolved.push({
+      id: cfg.id,
+      eyebrow: cfg.eyebrow,
+      headingLine1: cfg.headingLine1,
+      headingLine2: cfg.headingLine2,
+      ctaLabel: cfg.ctaLabel,
+      ctaHref: cfg.ctaHref,
+      mainImage,
+      mainAlt,
+      mainProductSlug,
+      mainProductName,
+      mainProductPrice,
+      detailImage,
+      detailAlt,
+      detailProductSlug,
+      detailProductName,
+      detailProductPrice,
+      kind: cfg.kind ?? "standard",
+    });
+  }
+
+  return resolved;
 }

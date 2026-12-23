@@ -1,5 +1,6 @@
 "use server";
 
+import { unstable_cache } from "next/cache";
 import { createAdminClient } from "@/utils/supabase/admin";
 import type { DiscountType } from "@/app/admin/discounts/actions";
 import { findBreachedLimit, getCouponUsage } from "@/lib/coupon-usage";
@@ -78,15 +79,23 @@ interface DbStoreSale {
   ends_at: string | null;
 }
 
+const getCachedStoreSaleRow = unstable_cache(
+  async (): Promise<DbStoreSale | null> => {
+    const admin = createAdminClient();
+    const { data, error } = await admin
+      .from("store_sales")
+      .select("id, name, discount_percent, is_active, starts_at, ends_at")
+      .eq("id", 1)
+      .maybeSingle();
+    if (error || !data) return null;
+    return data as unknown as DbStoreSale;
+  },
+  ["store-sale"],
+  { tags: ["store-sales"], revalidate: 60 }
+);
+
 async function getStoreSaleRow(): Promise<DbStoreSale | null> {
-  const admin = createAdminClient();
-  const { data, error } = await admin
-    .from("store_sales")
-    .select("id, name, discount_percent, is_active, starts_at, ends_at")
-    .eq("id", 1)
-    .maybeSingle();
-  if (error || !data) return null;
-  return data as unknown as DbStoreSale;
+  return getCachedStoreSaleRow();
 }
 
 /**

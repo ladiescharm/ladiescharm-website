@@ -4,7 +4,11 @@ import "./globals.css";
 import { CartProvider } from "@/components/cart/CartProvider";
 import { WishlistProvider } from "@/components/wishlist/WishlistProvider";
 import { getCategoryTree } from "@/lib/data/categories";
-import { getAnnouncementConfig, isAdminUser } from "@/app/admin/actions";
+import {
+  getAnnouncementConfig,
+  getPostExShippingConfig,
+  isAdminUser,
+} from "@/app/admin/actions";
 import { Toaster } from "@/components/ui/sonner";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
@@ -15,6 +19,7 @@ import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
 import { getLiveStoreSale } from "@/app/actions/coupons";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { Analytics } from "@vercel/analytics/next";
+import { SpeedInsights } from "@vercel/speed-insights/next"
 import { OrganizationJsonLd } from "@/components/seo/OrganizationJsonLd";
 import { SITE_URL } from "@/lib/utils";
 
@@ -74,21 +79,33 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  // Fetch categories for the Header on the server (recursively nested so the
-  // header can render submenus for any category that is itself a parent).
-  const categoriesWithSubs = await getCategoryTree();
-
   const cookieStore = await cookies();
   const supabase = createClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
+  const [
+    categoriesWithSubs,
+    {
+      data: { user },
+    },
+    announcementConfig,
+    storeSale,
+    shippingConfig,
+  ] = await Promise.all([
+    getCategoryTree(),
+    supabase.auth.getUser(),
+    getAnnouncementConfig(),
+    getLiveStoreSale(),
+    getPostExShippingConfig(),
+  ]);
   // CartProvider signs guests into an anonymous Supabase session so cart RLS
   // has an auth.uid() to work with — that session must never be treated as
   // "logged in" anywhere in the UI (Header's account menu, admin link,
   // profile access, etc.), so only a real, non-anonymous user counts here.
   const realUser = user && !user.is_anonymous ? user : null;
-  const announcementConfig = await getAnnouncementConfig();
   const isAdmin = await isAdminUser(realUser?.email);
-  const storeSale = await getLiveStoreSale();
+  const shippingThresholds = {
+    freeShippingThreshold: shippingConfig.freeShippingThreshold,
+    discountShippingThreshold: shippingConfig.discountShippingThreshold,
+  };
 
   return (
     <html
@@ -98,12 +115,8 @@ export default async function RootLayout({
       className={`${playfairDisplay.variable} ${dmSans.variable} ${windsong.variable} h-full antialiased scrollbar-gutter-both`}
     >
       <head>
-        {/* Preconnect to image proxy and storage origins so the browser
-            establishes TLS before the first image fires, saving ~200 ms of
-            cold-connection latency per origin. */}
-        {/* wsrv.nl — primary Cloudflare-backed image proxy (WebP/resize/compress) */}
-        <link rel="preconnect" href="https://wsrv.nl" crossOrigin="anonymous" />
-        <link rel="dns-prefetch" href="https://wsrv.nl" />
+        {/* Preconnect to storage origins so the browser establishes TLS before
+            the first image fires, saving ~200 ms of cold-connection latency. */}
         {/* Supabase storage — self-hosted product/category images */}
         <link rel="preconnect" href="https://kwiktggzomprfhkzcllx.supabase.co" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://kwiktggzomprfhkzcllx.supabase.co" />
@@ -116,7 +129,14 @@ export default async function RootLayout({
         <ThemeProvider>
           <CartProvider>
             <WishlistProvider>
-              <SiteLayoutWrapper categories={categoriesWithSubs} user={realUser} announcementConfig={announcementConfig} isAdminUser={isAdmin} storeSale={storeSale}>
+              <SiteLayoutWrapper
+                categories={categoriesWithSubs}
+                user={realUser}
+                announcementConfig={announcementConfig}
+                isAdminUser={isAdmin}
+                storeSale={storeSale}
+                shippingThresholds={shippingThresholds}
+              >
                 {children}
               </SiteLayoutWrapper>
             </WishlistProvider>
@@ -128,6 +148,7 @@ export default async function RootLayout({
           <SupabaseAuthListener />
         </ThemeProvider>
         <Analytics />
+        <SpeedInsights />
       </body>
     </html>
   );

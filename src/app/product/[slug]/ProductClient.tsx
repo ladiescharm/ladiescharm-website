@@ -85,6 +85,8 @@ interface ProductClientProps {
   wide?: boolean;
   /** Storewide sale percent (from getLiveStoreSale) — drives the discount chip. */
   salePercent?: number;
+  /** Optional pre-selected color name from ?color=... query param. */
+  initialColor?: string;
 }
 
 type OptionAvailability = "available" | "out-of-stock" | "no-combo";
@@ -94,20 +96,33 @@ type OptionAvailability = "available" | "out-of-stock" | "no-combo";
 // instead of wrapping onto an ever-taller block of rows.
 const MANY_OPTIONS_THRESHOLD = 8;
 
-export function ProductClient({ product, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased, showReviews = true, wide = false, salePercent }: ProductClientProps) {
+export function ProductClient({ product, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased, showReviews = true, wide = false, salePercent, initialColor }: ProductClientProps) {
   const router = useRouter();
   const { addItem } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
   const [quantity, setQuantity] = useState(1);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = useState(false);
   const isDescriptionLong = (product.product_description?.length ?? 0) > 240;
-  const [heroIndex, setHeroIndex] = useState(0);
 
-  // ─── Default selection: cheapest AVAILABLE variant, seeded once ───
-  // Computed during render (memoized) and used to lazy-initialize the
-  // selection state — no mount effect needed.
+  // ─── Default selection: initialColor match if provided, else cheapest AVAILABLE variant ───
   const defaultVariant = useMemo(() => {
     if (!product.variants || product.variants.length === 0) return null;
+    if (initialColor) {
+      const normalized = initialColor.trim().toLowerCase();
+      const colorMatches = product.variants.filter((v) =>
+        Object.entries(v.options).some(
+          ([k, val]) => k.toLowerCase() === "color" && val.trim().toLowerCase() === normalized
+        )
+      );
+      if (colorMatches.length > 0) {
+        const sellableColor = colorMatches.filter((v) => v.stock > 0);
+        const colorPool = sellableColor.length > 0 ? sellableColor : colorMatches;
+        return colorPool.reduce(
+          (best, v) => (v.price < best.price ? v : best),
+          colorPool[0]
+        );
+      }
+    }
     const sellable = product.variants.filter((v) => v.stock > 0);
     const pool = sellable.length > 0 ? sellable : product.variants;
     return pool.reduce((best, v) => {
@@ -115,7 +130,118 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       const bestPrice = best.price;
       return vPrice < bestPrice ? v : best;
     }, pool[0]);
-  }, [product.variants]);
+  }, [product.variants, initialColor]);
+
+  const baseImages = useMemo(
+    () => (product.images && product.images.length > 0 ? product.images : []),
+    [product.images]
+  );
+
+  // Which customization "types" (color/size/material) are flagged as having
+  // images — mirrors product_options.has_images on the admin side. A group
+  // like Size normally stays out of this list.
+  const imageOptionTypes = useMemo(
+    () => product.customizations.filter((c) => c.hasImages).map((c) => c.type as string),
+    [product.customizations]
+  );
+
+  // Option-value buttons read in a fixed order, regardless of DB insertion
+  // order: colors as a spectrum (see compareColorOptions), sizes/materials
+  // alphabetically ("10" before "2").
+  const orderedCustomizations = useMemo(
+    () =>
+      product.customizations.map((custom) => ({
+        ...custom,
+        options: custom.options
+          .slice()
+          .sort(
+            custom.type === "color"
+              ? compareColorOptions
+              : (a, b) => VALUE_SORTER(a.value, b.value)
+          ),
+      })),
+    [product.customizations]
+  );
+
+  const optionOrder = useMemo(() => {
+    const slots = new Map<string, number>();
+    for (const custom of orderedCustomizations) {
+      custom.options.forEach((o, i) => {
+        if (!slots.has(o.value)) slots.set(o.value, i);
+      });
+    }
+    return slots;
+  }, [orderedCustomizations]);
+
+  const variantBlocks = useMemo(() => {
+    if (!product.variants || product.variants.length === 0 || imageOptionTypes.length === 0) {
+      return [];
+    }
+    const byImages = new Map<string, ProductVariant[]>();
+    for (const variant of product.variants) {
+      if (!variant.images || variant.images.length === 0) continue;
+      const imageKey = JSON.stringify(variant.images);
+      const members = byImages.get(imageKey);
+      if (members) members.push(variant);
+      else byImages.set(imageKey, [variant]);
+    }
+
+    const blocks: VariantBlock[] = [];
+    const slotOf = (value: string) => optionOrder.get(value) ?? Number.MAX_SAFE_INTEGER;
+    const leadOf = (block: VariantBlock) => block.allValues.color?.[0] ?? Object.values(block.allValues)[0][0];
+
+    for (const members of byImages.values()) {
+      const allValues: Record<string, string[]> = {};
+      for (const variant of members) {
+        Object.entries(variant.options).forEach(([optKey, optValue]) => {
+          const typeKey = optKey.toLowerCase();
+          if (!imageOptionTypes.includes(typeKey)) return;
+          if (!allValues[typeKey]) allValues[typeKey] = [];
+          if (!allValues[typeKey].includes(optValue)) allValues[typeKey].push(optValue);
+        });
+      }
+      const types = Object.keys(allValues);
+      if (types.length === 0) continue;
+
+      for (const t of types) allValues[t].sort((a, b) => slotOf(a) - slotOf(b));
+      const label = types.map((t) => allValues[t].join(", ")).join(" / ");
+
+      blocks.push({
+        key: JSON.stringify(members[0].images),
+        allValues,
+        label,
+        images: members[0].images,
+        startIndex: 0,
+      });
+    }
+
+    blocks.sort((a, b) => slotOf(leadOf(a)) - slotOf(leadOf(b)));
+
+    let runningIndex = baseImages.length;
+    for (const block of blocks) {
+      block.startIndex = runningIndex;
+      runningIndex += block.images.length;
+    }
+    return blocks;
+  }, [product.variants, imageOptionTypes, baseImages.length, optionOrder]);
+
+  const allVariantImages = useMemo(
+    () => variantBlocks.flatMap((b) => b.images),
+    [variantBlocks]
+  );
+
+  const galleryImages = useMemo(
+    () => [...baseImages, ...allVariantImages],
+    [baseImages, allVariantImages]
+  );
+
+  const initialHeroIndex = useMemo(() => {
+    if (!initialColor || !defaultVariant?.images?.[0]) return 0;
+    const idx = galleryImages.indexOf(defaultVariant.images[0]);
+    return idx >= 0 ? idx : 0;
+  }, [initialColor, defaultVariant, galleryImages]);
+
+  const [heroIndex, setHeroIndex] = useState(initialHeroIndex);
 
   const [customizations, setCustomizations] = useState<SelectedCustomizations>(() => {
     if (!defaultVariant) return {};
@@ -237,119 +363,6 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     displayHeight !== null && displayHeight !== undefined;
   const hasSpecs = hasWeight || hasFullDimensions;
 
-  const baseImages = product.images && product.images.length > 0 ? product.images : [];
-
-  // Which customization "types" (color/size/material) are flagged as having
-  // images — mirrors product_options.has_images on the admin side. A group
-  // like Size normally stays out of this list.
-  const imageOptionTypes = useMemo(
-    () => product.customizations.filter((c) => c.hasImages).map((c) => c.type as string),
-    [product.customizations]
-  );
-
-  // Option-value buttons read in a fixed order, regardless of DB insertion
-  // order: colors as a spectrum (see compareColorOptions), sizes/materials
-  // alphabetically ("10" before "2").
-  const orderedCustomizations = useMemo(
-    () =>
-      product.customizations.map((custom) => ({
-        ...custom,
-        options: custom.options
-          .slice()
-          .sort(
-            custom.type === "color"
-              ? compareColorOptions
-              : (a, b) => VALUE_SORTER(a.value, b.value)
-          ),
-      })),
-    [product.customizations]
-  );
-
-  // Every value's slot in the ordered option buttons above, so gallery blocks
-  // and their labels can be walked in exactly that order.
-  const optionOrder = useMemo(() => {
-    const slots = new Map<string, number>();
-    for (const custom of orderedCustomizations) {
-      custom.options.forEach((o, i) => {
-        if (!slots.has(o.value)) slots.set(o.value, i);
-      });
-    }
-    return slots;
-  }, [orderedCustomizations]);
-
-  // Every UNIQUE image set becomes a "block" the carousel can walk through,
-  // in order. The DB stores identical variant-image links across many rows
-  // (same photo reused for "3" and "4"), so blocks are keyed by the image
-  // list itself, not the option combo — merged members share one block and
-  // their values get listed comma-separated in the label. Each block knows
-  // its own start index within the flattened gallery, so entering that index
-  // is what triggers the overlay + customization update.
-  const variantBlocks = useMemo(() => {
-    if (!product.variants || product.variants.length === 0 || imageOptionTypes.length === 0) {
-      return [];
-    }
-    const byImages = new Map<string, ProductVariant[]>();
-    for (const variant of product.variants) {
-      if (!variant.images || variant.images.length === 0) continue;
-      const imageKey = JSON.stringify(variant.images);
-      const members = byImages.get(imageKey);
-      if (members) members.push(variant);
-      else byImages.set(imageKey, [variant]);
-    }
-
-    const blocks: VariantBlock[] = [];
-    /** Where a value sits in the ordered option buttons; unknown values go last. */
-    const slotOf = (value: string) => optionOrder.get(value) ?? Number.MAX_SAFE_INTEGER;
-    /** A block is led by its color when it has one, else by its first value. */
-    const leadOf = (block: VariantBlock) => block.allValues.color?.[0] ?? Object.values(block.allValues)[0][0];
-
-    for (const members of byImages.values()) {
-      // typeKey (color/size/material) -> every distinct value across merged
-      // members, e.g. { color: ["Red", "Blue"] } when both share the photo.
-      const allValues: Record<string, string[]> = {};
-      for (const variant of members) {
-        Object.entries(variant.options).forEach(([optKey, optValue]) => {
-          const typeKey = optKey.toLowerCase();
-          if (!imageOptionTypes.includes(typeKey)) return;
-          if (!allValues[typeKey]) allValues[typeKey] = [];
-          if (!allValues[typeKey].includes(optValue)) allValues[typeKey].push(optValue);
-        });
-      }
-      const types = Object.keys(allValues);
-      if (types.length === 0) continue;
-
-      // Values in button order, so a merged label reads "Black, Red".
-      for (const t of types) allValues[t].sort((a, b) => slotOf(a) - slotOf(b));
-      const label = types.map((t) => allValues[t].join(", ")).join(" / ");
-
-      blocks.push({
-        key: JSON.stringify(members[0].images),
-        allValues,
-        label,
-        images: members[0].images,
-        startIndex: 0,
-      });
-    }
-
-    // Match the sorted option buttons: gallery blocks walk in the same order so
-    // the hero, thumbnails and selectors all line up.
-    blocks.sort((a, b) => slotOf(leadOf(a)) - slotOf(leadOf(b)));
-
-    let runningIndex = baseImages.length;
-    for (const block of blocks) {
-      block.startIndex = runningIndex;
-      runningIndex += block.images.length;
-    }
-    return blocks;
-  }, [product.variants, imageOptionTypes, baseImages.length, optionOrder]);
-
-  const allVariantImages = useMemo(
-    () => variantBlocks.flatMap((b) => b.images),
-    [variantBlocks]
-  );
-
-  const galleryImages = [...baseImages, ...allVariantImages];
-
   // Which block (if any) the current heroIndex falls inside — used both for
   // the on-image overlay and to know if we've crossed INTO a new block, since
   // only crossing the boundary (landing on startIndex) should fire selection.
@@ -422,7 +435,9 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   // hero arrow, lightbox open, or drag on the hero itself) takes the autoplay
   // plugin OUT of the carousel for good. Latched in state instead of calling
   // plugin.stop() so no remount/re-init/visibility path can ever restart it.
-  const [userInteracted, setUserInteracted] = useState(false);
+  const [userInteracted, setUserInteracted] = useState(() =>
+    Boolean(initialColor && initialHeroIndex > 0)
+  );
   const stopAutoScroll = () => setUserInteracted(true);
   const carouselPlugins = userInteracted ? [] : [autoplayPlugin];
 
@@ -640,7 +655,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                 <Carousel
                   key={galleryImages.length}
                   setApi={setMainApi}
-                  opts={{ loop: true }}
+                  opts={{ loop: true, startIndex: initialHeroIndex }}
                   plugins={carouselPlugins}
                   className="w-full h-full"
                 >

@@ -6,6 +6,11 @@ import Link from "next/link";
 import { ProductRow } from "@/components/ui/ProductRow";
 import { getItemPricing, getStoreSaleTotals } from "@/lib/item-pricing";
 import { getLiveStoreSale } from "@/app/actions/coupons";
+import { getPostExShippingConfig } from "@/app/admin/actions";
+import {
+  ShippingProgressBar,
+  type ShippingThresholds,
+} from "@/components/cart/ShippingProgressBar";
 import { useCart } from "@/components/cart/CartProvider";
 import { ShimmerButton } from "@/components/ui/ShimmerButton";
 import { Separator } from "@/components/ui/separator";
@@ -29,12 +34,19 @@ export default function CartPage() {
     discountPercent: number;
     endsAt: string;
   } | null>(null);
+  const [shippingThresholds, setShippingThresholds] =
+    useState<ShippingThresholds | null>(null);
 
   useEffect(() => {
     let cancelled = false;
-    getLiveStoreSale()
-      .then((ss) => {
-        if (!cancelled) setStoreSale(ss);
+    Promise.all([getLiveStoreSale(), getPostExShippingConfig()])
+      .then(([ss, sc]) => {
+        if (cancelled) return;
+        setStoreSale(ss);
+        setShippingThresholds({
+          freeShippingThreshold: sc.freeShippingThreshold,
+          discountShippingThreshold: sc.discountShippingThreshold,
+        });
       })
       .catch(() => {});
     return () => {
@@ -231,6 +243,14 @@ export default function CartPage() {
                   <span className="text-primary">{formatPrice(cartTotal)}</span>
                 </div>
               </div>
+              {shippingThresholds && (
+                <ShippingProgressBar
+                  className="mt-4"
+                  subtotal={cartTotal}
+                  freeThreshold={shippingThresholds.freeShippingThreshold}
+                  discountThreshold={shippingThresholds.discountShippingThreshold}
+                />
+              )}
               {selectedItems.length === 0 && (
                 <p className="text-xs text-destructive mt-3">
                   Select at least one item to proceed.

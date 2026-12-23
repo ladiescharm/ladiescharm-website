@@ -12,6 +12,7 @@ import type { Metadata } from "next";
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
+  searchParams: Promise<{ color?: string }>;
 }
 
 export async function generateMetadata({
@@ -56,8 +57,9 @@ export async function generateMetadata({
 
 export default async function ProductPage({
   params,
+  searchParams,
 }: ProductPageProps) {
-  const { slug } = await params;
+  const [{ slug }, { color }] = await Promise.all([params, searchParams]);
 
   const product = await getProductBySlug(slug);
 
@@ -67,17 +69,24 @@ export default async function ProductPage({
 
   const relatedProducts = await getRelatedProducts(product, 4);
 
-  const [reviews, myReview, hasPurchased, { data: { user } }, relatedReviewSummaries] = await Promise.all([
+  const [
+    reviews,
+    myReview,
+    hasPurchased,
+    { data: { user } },
+    relatedReviewSummaries,
+    storeSale,
+    allCategories,
+  ] = await Promise.all([
     getApprovedReviews(product.id),
     getMyReviewForProduct(product.id),
     hasDeliveredOrderForProduct(product.id),
     createClient(await cookies()).auth.getUser(),
     getReviewSummaries(relatedProducts.map((p) => p.id)),
+    getLiveStoreSale(),
+    getAllCategories(),
   ]);
   const reviewSummary = summarizeReviews(reviews);
-  const storeSale = await getLiveStoreSale();
-
-  const allCategories = await getAllCategories();
 
   const breadcrumbItems = [
     { name: "Home", href: "/" },
@@ -98,10 +107,11 @@ export default async function ProductPage({
         categories={allCategories}
         reviews={reviews}
         reviewSummary={reviewSummary}
-        isLoggedIn={!!user}
+        isLoggedIn={Boolean(user && !user.is_anonymous)}
         myReview={myReview}
         hasPurchased={hasPurchased}
         salePercent={storeSale?.discountPercent}
+        initialColor={color}
       />
     </>
   );
