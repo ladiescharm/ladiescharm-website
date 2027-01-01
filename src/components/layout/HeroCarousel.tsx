@@ -50,6 +50,7 @@ export function HeroCarousel({
   );
 
   const [active, setActive] = useState(0);
+  const [firstImageReady, setFirstImageReady] = useState(false);
   const [wrap, setWrap] = useState<WrapState>(null);
   const timers = useRef<ReturnType<typeof setTimeout>[]>([]);
   const touchStartXRef = useRef<number | null>(null);
@@ -109,9 +110,10 @@ export function HeroCarousel({
   const previousIndex =
     (safeActive - 1 + effectiveSlides.length) % effectiveSlides.length;
   const preloadIndex = (safeActive + 1) % effectiveSlides.length;
-  const renderedIndexes = Array.from(
-    new Set([previousIndex, safeActive, preloadIndex])
-  );
+  // Opacity alone doesn't prevent a browser from downloading hidden slides.
+  const renderedIndexes = firstImageReady || safeActive !== 0
+    ? Array.from(new Set([safeActive, preloadIndex, previousIndex]))
+    : [safeActive];
 
   const handleTouchStart = (e: React.TouchEvent) => {
     touchStartXRef.current = e.touches[0]?.clientX ?? null;
@@ -218,7 +220,10 @@ export function HeroCarousel({
                   src={effectiveSlides[i].mainImage}
                   alt={effectiveSlides[i].mainAlt}
                   fill
-                  priority={i === 0}
+                  preload={i === 0}
+                  fetchPriority={i === safeActive ? "high" : "low"}
+                  onLoad={i === 0 ? () => setFirstImageReady(true) : undefined}
+                  onError={i === 0 ? () => setFirstImageReady(true) : undefined}
                   sizes="(min-width: 1024px) 50vw, 66vw"
                   style={{ objectPosition: "center" }}
                   className={`object-cover transition-opacity duration-700 ease-in-out ${
@@ -262,6 +267,7 @@ export function HeroCarousel({
                   }
                   alt={effectiveSlides[i].detailAlt}
                   fill
+                  fetchPriority={i === safeActive ? "auto" : "low"}
                   sizes="(min-width: 1024px) 25vw, 33vw"
                   style={{ objectPosition: "center" }}
                   className={`object-cover transition-opacity duration-700 ease-in-out ${

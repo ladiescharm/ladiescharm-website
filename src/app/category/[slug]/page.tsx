@@ -4,12 +4,12 @@ import { ProductCard } from "@/components/ui/ProductCard";
 import {
   getCategoryBySlug,
   getSubcategories,
-  getTopCategories,
   getCategoryTree,
 } from "@/lib/data/categories";
-import { getProductsByCategory, getAllProducts, getSalesCounts } from "@/lib/data/products";
+import type { ListingItem } from "@/lib/listing";
+import { getListingProducts, getShopIndex } from "@/lib/data/products";
 import { getReviewSummaries } from "@/lib/data/reviews";
-import { getLiveStoreSale } from "@/app/actions/coupons";
+import { getStorefrontSale, storefrontCard } from "@/lib/data/storefront";
 import { getSaleUnitPrice } from "@/lib/item-pricing";
 import { filterNewArrivalsWithFallback, isNewArrival } from "@/lib/utils";
 import { CategorySortDropdown } from "@/components/category/CategorySortDropdown";
@@ -105,12 +105,11 @@ export async function generateMetadata({
 type SortKey = "relevance" | "price_asc" | "price_desc" | "rating_desc" | "reviews_desc" | "popularity_desc" | "stock_desc";
 
 function sortProducts(
-  products: Product[],
+  products: ListingItem[],
   sort: SortKey,
   summaries: Map<number, { average: number; count: number }>,
-  salesCounts: Map<number, number>,
-  priceOf: (p: Product) => number,
-): Product[] {
+  priceOf: (p: ListingItem) => number,
+): ListingItem[] {
   const clone = [...products];
   switch (sort) {
     case "price_asc":
@@ -122,7 +121,7 @@ function sortProducts(
     case "reviews_desc":
       return clone.sort((a, b) => (summaries.get(b.id)?.count ?? 0) - (summaries.get(a.id)?.count ?? 0));
     case "popularity_desc":
-      return clone.sort((a, b) => (salesCounts.get(b.id) ?? 0) - (salesCounts.get(a.id) ?? 0));
+      return clone.sort((a, b) => b.salesCount - a.salesCount);
     case "stock_desc":
       return clone.sort((a, b) => b.stockQuantity - a.stockQuantity);
     default:
@@ -175,7 +174,7 @@ function shuffle<T>(arr: T[]): T[] {
 // /shop ("all" slug) relevance order — a continuous rail with no headings:
 // 8 best sellers → 20 newest → 6 new arrivals → everything else shuffled.
 // Each product appears exactly once.
-function curatedOrder(products: Product[]): Product[] {
+function curatedOrder(products: ListingItem[]): ListingItem[] {
   const used = new Set<number>();
 
   const bestSellers = [...products]
@@ -231,22 +230,21 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     notFound();
   }
 
-  // 2. Fetch Products based on scope
-  let products: Product[] = [];
-  if (isAllProducts) {
-    products = await getAllProducts();
-  } else {
-    const isTopLevel = category.parent_id === null;
-    if (isTopLevel) {
-      const subcats = await getSubcategories(category.id);
-      products = await getProductsByCategory([category.id, ...subcats.map((s) => s.id)]);
-    } else {
-      products = await getProductsByCategory(category.id);
-    }
-  }
-
-  // Deduplicate products
-  products = Array.from(new Map(products.map((p) => [p.id, p])).values());
+  const subcategories = isAllProducts ? [] : await getSubcategories(category.id);
+  const categoryIds = isAllProducts
+    ? null
+    : category.parent_id === null
+      ? [category.id, ...subcategories.map((sub) => sub.id)]
+      : [category.id];
+  // Search needs descriptions and variant options, and individual categories
+  // are small. Only the full shop benefits from paging before fetching details.
+  const pageBeforeDetails = isAllProducts && !query;
+  const [listing, storeSale, categoriesWithSubs] = await Promise.all([
+    pageBeforeDetails ? getShopIndex() : getListingProducts({ categoryIds, searching: Boolean(query) }),
+    getStorefrontSale(),
+    getCategoryTree(),
+  ]);
+  let products: ListingItem[] = listing;
 
   // New Arrivals filter (?new=1) — restricts to recent arrivals, falling back
   // to the latest 8 products when none fall within the 14-day window.
@@ -257,8 +255,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
 
   // Price filter, price bounds and price sort all work on the price the
   // shopper actually sees — the sale price while a store-wide sale is live.
-  const storeSale = await getLiveStoreSale();
-  const shelfPrice = (p: Product) => getSaleUnitPrice(p.price, storeSale?.discountPercent ?? 0);
+  const shelfPrice = (p: ListingItem) => getSaleUnitPrice(p.price, storeSale?.discountPercent ?? 0);
 
   // Unfiltered product count for this category (drives whether the price
   // filter is shown — independent of any active stock/price/search filters).
@@ -290,30 +287,28 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     products = products.filter((p) => shelfPrice(p) <= parsedMaxPrice);
   }
 
-  const categoriesWithSubs = await getCategoryTree();
-  const parentCategoryNameById = buildParentCategoryNameMap(categoriesWithSubs);
-
   // /shop ("all" slug) default order: best sellers first, then everything
   // else in random order. Skip shuffling when searching so MiniSearch
   // relevance order stays intact.
-  if (isAllProducts && !query) {
+  if (pageBeforeDetails) {
     products = curatedOrder(products);
   }
 
   // 3. Apply search (MiniSearch)
+  const hasDetails = (item: ListingItem): item is Product => "variants" in item;
   const filteredProducts = query
-    ? searchProducts(products, query, parentCategoryNameById)
+    ? searchProducts(products.filter(hasDetails), query, buildParentCategoryNameMap(categoriesWithSubs))
     : products;
 
-  // Fetch review summaries + sales counts for sorting
-  const allIds = filteredProducts.map((p) => p.id);
-  const [reviewSummaries, salesCounts] = await Promise.all([
-    getReviewSummaries(allIds),
-    getSalesCounts(allIds),
-  ]);
-
-  // 4. Apply sort
-  const sortedProducts = sortProducts(filteredProducts, (sort as SortKey) ?? "relevance", reviewSummaries, salesCounts, shelfPrice);
+  // Sales are already included in the listing. Only review-based sorting
+  // needs ratings for products outside the current page.
+  const sortByReviews = sort === "rating_desc" || sort === "reviews_desc";
+  const sortSummaries = sortByReviews
+    ? await getReviewSummaries(filteredProducts.map((p) => p.id))
+    : undefined;
+  const sortedProducts = sortProducts(
+    filteredProducts, (sort as SortKey) ?? "relevance", sortSummaries ?? new Map(), shelfPrice
+  );
 
   // 5. Apply pagination (50 items per page)
   const totalProducts = sortedProducts.length;
@@ -323,23 +318,18 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
     totalPages
   );
   const startIndex = (currentPage - 1) * ITEMS_PER_PAGE;
-  const paginatedProducts = sortedProducts.slice(
+  const pageItems = sortedProducts.slice(
     startIndex,
     startIndex + ITEMS_PER_PAGE
   );
 
-  // 5. Handle Sidebar and Breadcrumbs navigation data
-  let parentCategory = null;
-  if (!isAllProducts && category.parent_id) {
-    const topCats = await getTopCategories();
-    parentCategory = topCats.find((c) => c.id === category.parent_id) || null;
-  }
-
-  // Badges under the search bar: /shop shows the top-level categories, any
-  // real category shows its own children.
-  const badgeCategories = isAllProducts
-    ? await getTopCategories()
-    : await getSubcategories(category.id);
+  const productIds = pageItems.map((p) => p.id);
+  const [paginatedProducts, reviewSummaries] = await Promise.all([
+    pageBeforeDetails ? getListingProducts({ productIds }) : pageItems.filter(hasDetails),
+    sortSummaries ?? getReviewSummaries(productIds),
+  ]);
+  const parentCategory = categoriesWithSubs.find((cat) => cat.id === category.parent_id);
+  const badgeCategories = isAllProducts ? categoriesWithSubs : subcategories;
 
   // Ancestors of the current category (root first, excluding itself) for the
   // chip row, so nested categories render as: parent > grandchild > active…
@@ -561,9 +551,9 @@ export default async function CategoryPage({ params, searchParams }: CategoryPag
             ) : (
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 lg:gap-6">
-                  {paginatedProducts.map((product) => (
+                  {paginatedProducts.map((product, index) => (
                     <div key={product.id} style={{ contentVisibility: "auto", containIntrinsicSize: "0 420px" }}>
-                      <ProductCard product={product} salePercent={storeSale?.discountPercent} reviewSummary={reviewSummaries.get(product.id)} />
+                      <ProductCard product={storefrontCard(product)} eager={index < 2} salePercent={storeSale?.discountPercent} reviewSummary={reviewSummaries.get(product.id)} />
                     </div>
                   ))}
                 </div>

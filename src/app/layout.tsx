@@ -10,13 +10,11 @@ import {
   isAdminUser,
 } from "@/app/admin/actions";
 import { Toaster } from "@/components/ui/sonner";
-import { createClient } from "@/utils/supabase/server";
-import { cookies } from "next/headers";
 import { Suspense } from "react";
 import { AuthErrorHandler } from "@/utils/AuthErrorHandler";
 import { SupabaseAuthListener } from "@/components/auth/SupabaseAuthListener";
 import { SiteLayoutWrapper } from "@/components/layout/SiteLayoutWrapper";
-import { getLiveStoreSale } from "@/app/actions/coupons";
+import { getStorefrontSale, getStorefrontUser, storefrontImage } from "@/lib/data/storefront";
 import { ThemeProvider } from "@/components/layout/ThemeProvider";
 import { Analytics } from "@vercel/analytics/next";
 import { SpeedInsights } from "@vercel/speed-insights/next"
@@ -76,28 +74,19 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
   const [
     categoriesWithSubs,
-    {
-      data: { user },
-    },
+    realUser,
     announcementConfig,
     storeSale,
     shippingConfig,
   ] = await Promise.all([
     getCategoryTree(),
-    supabase.auth.getUser(),
+    getStorefrontUser(),
     getAnnouncementConfig(),
-    getLiveStoreSale(),
+    getStorefrontSale(),
     getPostExShippingConfig(),
   ]);
-  // CartProvider signs guests into an anonymous Supabase session so cart RLS
-  // has an auth.uid() to work with — that session must never be treated as
-  // "logged in" anywhere in the UI (Header's account menu, admin link,
-  // profile access, etc.), so only a real, non-anonymous user counts here.
-  const realUser = user && !user.is_anonymous ? user : null;
   const isAdmin = await isAdminUser(realUser?.email);
   const shippingThresholds = {
     freeShippingThreshold: shippingConfig.freeShippingThreshold,
@@ -118,7 +107,7 @@ export default async function RootLayout({
         <link rel="preconnect" href="https://kwiktggzomprfhkzcllx.supabase.co" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://kwiktggzomprfhkzcllx.supabase.co" />
         {/* Daraz CDN — external product images scraped from Daraz listings */}
-        <link rel="preconnect" href="https://static-01.daraz.pk" crossOrigin="anonymous" />
+        <link rel="preconnect" href="https://static-01.daraz.pk" />
         <link rel="dns-prefetch" href="https://static-01.daraz.pk" />
       </head>
       <body className="min-h-full flex flex-col">
@@ -129,7 +118,13 @@ export default async function RootLayout({
               <SiteLayoutWrapper
                 categories={categoriesWithSubs}
                 user={realUser}
-                announcementConfig={announcementConfig}
+                announcementConfig={{
+                  ...announcementConfig,
+                  popup: {
+                    ...announcementConfig.popup,
+                    imageUrl: storefrontImage(announcementConfig.popup.imageUrl),
+                  },
+                }}
                 isAdminUser={isAdmin}
                 storeSale={storeSale}
                 shippingThresholds={shippingThresholds}

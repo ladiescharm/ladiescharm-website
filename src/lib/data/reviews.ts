@@ -1,6 +1,7 @@
 import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient } from "@/utils/supabase/server";
 import { cookies } from "next/headers";
+import { getRequestUser } from "@/lib/data/storefront";
 import type { Testimonial } from "@/lib/types";
 
 export interface ReviewImageRow {
@@ -126,12 +127,10 @@ export async function getApprovedReviews(productId: number): Promise<ProductRevi
  * product_reviews_product_user_unique constraint.
  */
 export async function getMyReviewForProduct(productId: number): Promise<{ id: number; status: string } | null> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getRequestUser();
   if (!user) return null;
 
-  const { data } = await supabase
+  const { data } = await createClient(await cookies())
     .from("product_reviews")
     .select("id, status")
     .eq("product_id", productId)
@@ -145,12 +144,10 @@ export async function getMyReviewForProduct(productId: number): Promise<{ id: nu
  * Checks if the current authenticated user has a delivered order containing this product.
  */
 export async function hasDeliveredOrderForProduct(productId: number): Promise<boolean> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-  const { data: { user } } = await supabase.auth.getUser();
+  const user = await getRequestUser();
   if (!user) return false;
 
-  const { data: oi } = await supabase
+  const { data: oi } = await createClient(await cookies())
     .from("order_items")
     .select("id, orders!inner(customer_id, status)")
     .eq("product_id", productId)

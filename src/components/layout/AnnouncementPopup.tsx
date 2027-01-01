@@ -73,14 +73,6 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
       .finally(() => setLookupLoading(false));
   }, [isReferral, referralConfig, codeParam]);
 
-  // Fetch the admin-configured referral link config when ?r=c or event fires
-  useEffect(() => {
-    if (!isReferral || codeParam) return;
-    getReferralLinkConfig()
-      .then((cfg) => { if (cfg) setReferralConfig(cfg); })
-      .catch(() => {});
-  }, [isReferral, codeParam]);
-
   const isCodePopup = Boolean(codeParam) || (isReferral && Boolean(referralConfig));
   const onHomePage = typeof window !== "undefined" && ["/", "/shop"].includes(window.location.pathname);
   const open =
@@ -97,11 +89,13 @@ export function AnnouncementPopup({ config, user }: { config: AnnouncementConfig
   }, []);
 
   useEffect(() => {
-    if (!config.enabled || !config.imageUrl) return;
+    if (!config.enabled || !config.imageUrl || !onHomePage || storedDismissal || dismissed || isCodePopup) return;
     const img = new window.Image();
     img.onload = () => setImageLoaded(true);
+    img.fetchPriority = "low";
     img.src = config.imageUrl;
-  }, [config.enabled, config.imageUrl]);
+    return () => { img.onload = null; };
+  }, [config.enabled, config.imageUrl, onHomePage, storedDismissal, dismissed, isCodePopup]);
 
   const handleDismiss = () => {
     setDismissed(true);

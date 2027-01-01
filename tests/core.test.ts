@@ -20,6 +20,8 @@ import {
   type OrderStatus,
   type PaymentStatus,
 } from "../src/lib/order-state-machine.ts";
+import { listingItem } from "../src/lib/listing.ts";
+import { productCardData } from "../src/lib/product-card.ts";
 import { searchProducts } from "../src/lib/search.ts";
 import {
   DEFAULT_COURIER_NOTES,
@@ -432,5 +434,60 @@ describe("filterNewArrivalsWithFallback", () => {
       filterNewArrivalsWithFallback(shortList, 8).map((p) => p.id),
       [3, 2, 1]
     );
+  });
+});
+
+describe("storefront listings", () => {
+  it("uses the same price, stock, and sales for ranking and rendering cards", () => {
+    const row = {
+      id: 1, created_at: "2026-12-01", stock: 7, price: 500,
+      sales_count: 2, daraz_sales_count: 4, physical_sales_count: 6,
+    };
+    assert.deepEqual(listingItem({ ...row, product_variants: [] }), {
+      id: 1, created_at: row.created_at, stockQuantity: 7, price: 500, inStock: true, salesCount: 12,
+    });
+    const item = listingItem({
+      ...row,
+      product_variants: [{ price: 0, stock: 0 }, { price: 700, stock: 3 }, { price: 650, stock: 2 }],
+    });
+    assert.equal(item.price, 650);
+    assert.equal(item.stockQuantity, 5);
+    assert.equal(item.inStock, true);
+    assert.equal(listingItem({ ...row, product_variants: [{ price: null, stock: 0 }] }).inStock, false);
+  });
+
+  it("preserves tag coordinates and distinct color counts while sending four previews", () => {
+    const names = ["Black", "Red", "Orange", "Blue", "Green"];
+    const hexes = ["#000000", "#ff0000", "#ff8800", "#0000ff", "#00ff00"];
+    const product = makeProduct({
+      id: 1, name: "Beads", product_description: "long description",
+      customizations: [{
+        type: "color", label: "Color", isRequired: true, hasImages: true,
+        options: names.map((value, i) => ({ value, label: value, hex: hexes[i] })),
+      }],
+      variants: [...names, "Black"].map((Color, id) => ({
+        id, product_id: 1, stock: 2, sku: String(id), price: 300, cost: 200,
+        weight: 12, weight_unit: "g", dimension_unit: "cm", height: null, length: null, width: null,
+        options: { Color }, images: ["shared.jpg", "other.jpg"],
+        imageTags: { "shared.jpg": { x: 0.1 * id, y: 0.2 } },
+      })),
+    });
+    const card = productCardData(product);
+    assert.equal(card.variantCount, 6);
+    assert.equal(card.colorCount, 5);
+    assert.equal(card.colors.length, 4);
+    assert.equal(card.image, "shared.jpg");
+    assert.deepEqual(card.colors[0].tag, { x: 0, y: 0.2 });
+    assert.equal(card.cartProduct, null);
+
+    const single = productCardData({ ...product, variants: [product.variants[1]] }).cartProduct;
+    assert.ok(single);
+    assert.equal(single.variants[0].weight, 12);
+    assert.equal(single.variants[0].stock, 2);
+    assert.equal(single.variants[0].options.Color, "Red");
+    assert.equal(getItemPricing(makeCartItem(single, 1)).effectivePrice, 300);
+    assert.equal(single.product_description, null);
+    assert.equal(single.variants[0].cost, null);
+    assert.deepEqual(single.variants[0].images, ["shared.jpg"]);
   });
 });

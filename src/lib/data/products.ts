@@ -1,9 +1,10 @@
 import { cache } from "react";
+import { listingItem, type ListingItem } from "@/lib/listing";
 import { createClient } from "@/utils/supabase/server";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { cookies } from "next/headers";
 import { Product, ProductVariant, CustomizationOption } from "@/lib/types";
-import { NEW_ARRIVAL_WINDOW_MS } from "../utils";
+import { filterNewArrivalsWithFallback } from "../utils";
 import { imageTagsFromRows } from "@/lib/variant-tags";
 import type { HeroSlideConfig, HeroSlideKind } from "@/lib/hero-slides";
 
@@ -99,7 +100,7 @@ export interface DbProduct {
 
 // ─── Select columns (exact, typed against the schema) ───────────────────────
 
-export const PRODUCT_SELECT = [
+const productFields = [
   "id",
   "created_at",
   "name",
@@ -129,38 +130,22 @@ export const PRODUCT_SELECT = [
   "product_images ( id, product_id, image_url, sort_order )",
   "product_variants ( id, product_id, price, cost, weight, length, width, height, weight_unit, dimension_unit, stock, sku, variant_options ( product_option_values ( option_id, value ) ), variant_images ( id, variant_id, image_url, sort_order, tag_x, tag_y ) )",
   "product_options ( id, product_id, name, has_images, product_option_values ( id, option_id, value, hex ) )",
-].join(", ");
+];
+export const PRODUCT_SELECT = productFields.join(", ");
+
+// Listings don't display rich text. Only search needs to index descriptions.
+const cardFields = productFields.filter((field) =>
+  field !== "highlights" && field !== "product_description"
+);
+const CARD_SELECT = cardFields.join(", ");
+const SEARCH_SELECT = [...cardFields, "product_description"].join(", ");
 
 // ─── Mapper: typed DB row → UI Product ──────────────────────────────────────
 
 export function mapProduct(row: DbProduct): Product {
-  let minPrice = Infinity;
-  let inStock = false;
-  let totalStock = 0;
-  let baseSku = "";
-
   const variants: ProductVariant[] = [];
-
-  if (row.product_variants.length === 0) {
-    // A 0 (or negative) DB price means "unpriced" — normalize to null. Cost is
-    // intentionally excluded: a free/cost-0 item is a real value.
-    const fallbackPrice = row.price != null && row.price > 0 ? row.price : null;
-    const fallbackStock = row.stock ?? 0;
-    const fallbackSku = row.sku ?? "";
-
-    minPrice = fallbackPrice ?? 0;
-    totalStock = fallbackStock;
-    if (fallbackStock > 0) inStock = true;
-    baseSku = fallbackSku;
-  }
-
+  let baseSku = row.product_variants.length ? "" : row.sku ?? "";
   for (const v of row.product_variants) {
-    const vPrice = v.price != null && v.price > 0 ? v.price : null;
-    if (vPrice !== null && vPrice < minPrice) {
-      minPrice = vPrice;
-    }
-    totalStock += v.stock;
-    if (v.stock > 0) inStock = true;
     if (!baseSku) baseSku = v.sku;
 
     const optionsMap: Record<string, string> = {};
@@ -195,8 +180,6 @@ export function mapProduct(row: DbProduct): Product {
     });
   }
 
-  if (minPrice === Infinity) minPrice = 0;
-
   const images: string[] = (row.product_images ?? [])
     .slice()
     .sort((a, b) => a.sort_order - b.sort_order)
@@ -223,13 +206,11 @@ export function mapProduct(row: DbProduct): Product {
   }
 
   return {
-    id: row.id,
-    created_at: row.created_at,
+    ...listingItem(row),
     name: row.name,
     slug: row.slug,
-    product_description: row.product_description,
-    highlights: row.highlights,
-    price: minPrice,
+    product_description: row.product_description ?? null,
+    highlights: row.highlights ?? null,
     cost: row.cost ?? null,
     // Weight/dimensions live on the product row when they're shared across
     // every variant. When dimensions_at_variant_level is true, look at each
@@ -248,12 +229,9 @@ export function mapProduct(row: DbProduct): Product {
     categoryName: row.categories?.name,
     images: Array.from(new Set(images)),
     hidden: row.hidden,
-    inStock,
-    stockQuantity: totalStock,
     sku: baseSku,
     tags: row.tags ?? [],
     physicalSalesCount: row.physical_sales_count ?? 0,
-    salesCount: (row.sales_count ?? 0) + (row.daraz_sales_count ?? 0) + (row.physical_sales_count ?? 0),
     customizations,
     variants,
   };
@@ -268,15 +246,42 @@ async function getClient() {
 
 // ─── Public API ─────────────────────────────────────────────────────────────
 
-export async function getAllProducts(): Promise<Product[]> {
+export async function getShopIndex(): Promise<ListingItem[]> {
   const supabase = await getClient();
   const { data, error } = await supabase
     .from("products")
-    .select(PRODUCT_SELECT)
+    .select("id, created_at, price, stock, sales_count, daraz_sales_count, physical_sales_count, product_variants ( price, stock )")
     .eq("hidden", false);
+  if (error) { console.error("getShopIndex:", error.message); return []; }
+  return data.map(listingItem);
+}
 
-  if (error) { console.error("getAllProducts:", error.message); return []; }
-  return (data as unknown as DbProduct[]).map(mapProduct);
+export async function getListingProducts(scope:
+  | { productIds: number[] }
+  | { categoryIds: number[] | null; searching: boolean }
+): Promise<Product[]> {
+  if ("productIds" in scope && !scope.productIds.length) return [];
+  const supabase = await getClient();
+  // Limit the embedded rows, not the products. Sorting and search still see
+  // every variant, but each card only needs the first photo of each kind.
+  let query = supabase
+    .from("products")
+    .select("searching" in scope && scope.searching ? SEARCH_SELECT : CARD_SELECT)
+    .eq("hidden", false)
+    .order("sort_order", { referencedTable: "product_images" })
+    .limit(1, { referencedTable: "product_images" })
+    .order("sort_order", { referencedTable: "product_variants.variant_images" })
+    .limit(1, { referencedTable: "product_variants.variant_images" });
+  if ("productIds" in scope) query = query.in("id", scope.productIds);
+  else if (scope.categoryIds) query = query.in("category_id", scope.categoryIds);
+  const { data, error } = await query;
+
+  if (error) { console.error("getListingProducts:", error.message); return []; }
+  const products = (data as unknown as DbProduct[]).map(mapProduct);
+  if (!("productIds" in scope)) return products;
+  // PostgREST doesn't preserve the order of IDs in an IN filter.
+  const byId = new Map(products.map((p) => [p.id, p]));
+  return scope.productIds.map((id) => byId.get(id)).filter((p): p is Product => Boolean(p));
 }
 
 export async function getAllProductSlugsForSitemap(): Promise<
@@ -334,7 +339,8 @@ export async function getFeaturedProducts(limit = 8): Promise<Product[]> {
 
   const { data, error } = await supabase
     .from("products")
-    .select(PRODUCT_SELECT)
+    .select(CARD_SELECT)
+    .eq("hidden", false)
     .in("id", ranked);
 
   if (error) { console.error("getFeaturedProducts:", error.message); return []; }
@@ -346,36 +352,18 @@ export async function getNewArrivals(
   limit = 20,
   fallbackLimit = 8
 ): Promise<Product[]> {
-  const newCutoff = new Date(Date.now() - NEW_ARRIVAL_WINDOW_MS).toISOString();
   const supabase = await getClient();
+  // The latest rows also contain the fallback set when no item is recent.
   const { data, error } = await supabase
     .from("products")
-    .select(PRODUCT_SELECT)
-    .eq("hidden", false)
-    .gte("created_at", newCutoff)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-
-  if (error) {
-    console.error("getNewArrivals:", error.message);
-    return [];
-  }
-  if (data && data.length > 0) {
-    return (data as unknown as DbProduct[]).map(mapProduct);
-  }
-
-  const { data: fallbackData, error: fallbackError } = await supabase
-    .from("products")
-    .select(PRODUCT_SELECT)
+    .select(CARD_SELECT)
     .eq("hidden", false)
     .order("created_at", { ascending: false })
-    .limit(fallbackLimit);
+    .limit(Math.max(limit, fallbackLimit));
 
-  if (fallbackError) {
-    console.error("getNewArrivals fallback:", fallbackError.message);
-    return [];
-  }
-  return ((fallbackData ?? []) as unknown as DbProduct[]).map(mapProduct);
+  if (error) { console.error("getNewArrivals:", error.message); return []; }
+  const rows = (data ?? []) as unknown as DbProduct[];
+  return filterNewArrivalsWithFallback(rows, fallbackLimit).slice(0, limit).map(mapProduct);
 }
 
 export const getProductBySlug = cache(
@@ -397,20 +385,6 @@ export const getProductBySlug = cache(
   }
 );
 
-export async function getProductsByCategory(categoryId: number | number[]): Promise<Product[]> {
-  const ids = Array.isArray(categoryId) ? categoryId : [categoryId];
-  if (!ids.length) return [];
-  const supabase = await getClient();
-  const { data, error } = await supabase
-    .from("products")
-    .select(PRODUCT_SELECT)
-    .eq("hidden", false)
-    .in("category_id", ids);
-
-  if (error) { console.error("getProductsByCategory:", error.message); return []; }
-  return (data as unknown as DbProduct[]).map(mapProduct);
-}
-
 export async function getRelatedProducts(product: Product, limit = 4): Promise<Product[]> {
   const supabase = await getClient();
   let query = supabase
@@ -427,25 +401,6 @@ export async function getRelatedProducts(product: Product, limit = 4): Promise<P
   const { data, error } = await query;
   if (error) { console.error("getRelatedProducts:", error.message); return []; }
   return (data as unknown as DbProduct[]).map(mapProduct);
-}
-
-/** Batch sales count for product IDs (delivered order_items). */
-export async function getSalesCounts(productIds: number[]): Promise<Map<number, number>> {
-  if (productIds.length === 0) return new Map();
-  const admin = createAdminClient();
-
-  const { data, error } = await admin
-    .from("products")
-    .select("id, sales_count, daraz_sales_count, physical_sales_count")
-    .in("id", productIds);
-
-  if (error || !data) return new Map();
-
-  const counts = new Map<number, number>();
-  for (const row of data) {
-    counts.set(row.id, (row.sales_count ?? 0) + (row.daraz_sales_count ?? 0) + (row.physical_sales_count ?? 0));
-  }
-  return counts;
 }
 
 export interface ResolvedHeroSlide {
@@ -470,7 +425,7 @@ export interface ResolvedHeroSlide {
 
 export async function resolveHeroSlides(
   configs: HeroSlideConfig[],
-  fallbackProducts: Product[] = []
+  fallbackProducts: Promise<Product[]>
 ): Promise<ResolvedHeroSlide[]> {
   const activeConfigs = configs.filter((c) => c.enabled);
   if (activeConfigs.length === 0) return [];
@@ -528,7 +483,13 @@ export async function resolveHeroSlides(
     }
   }
 
-  const fallbackWithImages = fallbackProducts.filter((p) => p.images.length > 0);
+  // Configured slides can render before the below-fold catalog resolves.
+  const needsFallback = activeConfigs.some(
+    (cfg) => !bySlug.has(cfg.mainProductSlug) || !bySlug.has(cfg.detailProductSlug)
+  );
+  const fallbackWithImages = needsFallback
+    ? (await fallbackProducts).filter((p) => p.images.length > 0)
+    : [];
   let fallbackCursor = 0;
   const nextFallback = (): {
     image: string;

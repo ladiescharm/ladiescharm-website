@@ -2,12 +2,10 @@ import { notFound } from "next/navigation";
 import { getProductBySlug, getRelatedProducts } from "@/lib/data/products";
 import { getAllCategories } from "@/lib/data/categories";
 import { getApprovedReviews, getMyReviewForProduct, summarizeReviews, hasDeliveredOrderForProduct, getReviewSummaries } from "@/lib/data/reviews";
-import { createClient } from "@/utils/supabase/server";
-import { cookies } from "next/headers";
 import { ProductClient } from "./ProductClient";
 import { ProductJsonLd } from "@/components/seo/ProductJsonLd";
 import { BreadcrumbJsonLd } from "@/components/seo/BreadcrumbJsonLd";
-import { getLiveStoreSale } from "@/app/actions/coupons";
+import { getStorefrontSale, getStorefrontUser, storefrontCard, storefrontImage } from "@/lib/data/storefront";
 import type { Metadata } from "next";
 
 interface ProductPageProps {
@@ -67,13 +65,14 @@ export default async function ProductPage({
     notFound();
   }
 
-  const relatedProducts = await getRelatedProducts(product, 4);
+  const related = getRelatedProducts(product, 4);
 
   const [
     reviews,
     myReview,
     hasPurchased,
-    { data: { user } },
+    user,
+    relatedProducts,
     relatedReviewSummaries,
     storeSale,
     allCategories,
@@ -81,9 +80,10 @@ export default async function ProductPage({
     getApprovedReviews(product.id),
     getMyReviewForProduct(product.id),
     hasDeliveredOrderForProduct(product.id),
-    createClient(await cookies()).auth.getUser(),
-    getReviewSummaries(relatedProducts.map((p) => p.id)),
-    getLiveStoreSale(),
+    getStorefrontUser(),
+    related,
+    related.then((items) => getReviewSummaries(items.map((p) => p.id))),
+    getStorefrontSale(),
     getAllCategories(),
   ]);
   const reviewSummary = summarizeReviews(reviews);
@@ -102,12 +102,13 @@ export default async function ProductPage({
       <BreadcrumbJsonLd items={breadcrumbItems} />
       <ProductClient
         product={product}
-        relatedProducts={relatedProducts}
+        coverPreview={product.images[0] ? storefrontImage(product.images[0]) : undefined}
+        relatedProducts={relatedProducts.map(storefrontCard)}
         relatedReviewSummaries={relatedReviewSummaries}
         categories={allCategories}
         reviews={reviews}
         reviewSummary={reviewSummary}
-        isLoggedIn={Boolean(user && !user.is_anonymous)}
+        isLoggedIn={Boolean(user)}
         myReview={myReview}
         hasPurchased={hasPurchased}
         salePercent={storeSale?.discountPercent}

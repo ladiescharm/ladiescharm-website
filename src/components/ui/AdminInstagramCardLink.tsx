@@ -3,7 +3,11 @@
 import { useContext, useState } from "react";
 import { FaInstagram } from "react-icons/fa";
 import { AdminContext } from "@/components/ui/AdminProductEditLink";
-import { InstagramPostDialog } from "@/app/admin/products/InstagramPostDialog";
+import dynamic from "next/dynamic";
+
+const InstagramPostDialog = dynamic(() =>
+  import("@/app/admin/products/InstagramPostDialog").then((mod) => mod.InstagramPostDialog)
+);
 
 export function AdminInstagramCardLink({
   productId,
@@ -36,12 +40,12 @@ export function AdminInstagramCardLink({
       >
         <FaInstagram className="w-4 h-4 text-foreground/50" />
       </button>
-      <InstagramPostDialog
+      {open && <InstagramPostDialog
         productId={productId}
         productName={productName}
         open={open}
         onOpenChange={setOpen}
-      />
+      />}
     </>
   );
 }

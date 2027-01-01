@@ -3,13 +3,14 @@ import { formatPrice, isNewArrival, formatCompactCount, MULTICOLOR_SWATCH } from
 import { compareColorOptions, isMulticolorHex } from "@/lib/colors";
 import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
 import { cn } from "cn";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { useCallback, useState, useEffect, useMemo, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ProductImage } from "@/components/ui/ProductImage";
 import Autoplay from "embla-carousel-autoplay";
 import { makeCartItemId, useCart } from "@/components/cart/CartProvider";
 import { useWishlist } from "@/components/wishlist/WishlistProvider";
+import type { ProductCardData } from "@/lib/product-card";
 import { ProductCard } from "@/components/ui/ProductCard";
 import { AdminProductEditLink } from "@/components/ui/AdminProductEditLink";
 import { AdminInstagramCardLink } from "@/components/ui/AdminInstagramCardLink";
@@ -72,7 +73,8 @@ interface VariantBlock {
 
 interface ProductClientProps {
   product: Product;
-  relatedProducts: Product[];
+  relatedProducts: ProductCardData[];
+  coverPreview?: string;
   relatedReviewSummaries?: Map<number, { average: number; count: number }>;
   categories: Category[];
   reviews: ProductReview[];
@@ -96,7 +98,7 @@ type OptionAvailability = "available" | "out-of-stock" | "no-combo";
 // instead of wrapping onto an ever-taller block of rows.
 const MANY_OPTIONS_THRESHOLD = 8;
 
-export function ProductClient({ product, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased, showReviews = true, wide = false, salePercent, initialColor }: ProductClientProps) {
+export function ProductClient({ product, coverPreview, relatedProducts, relatedReviewSummaries, categories, reviews, reviewSummary, isLoggedIn, myReview, hasPurchased, showReviews = true, wide = false, salePercent, initialColor }: ProductClientProps) {
   const router = useRouter();
   const { addItem } = useCart();
   const { isInWishlist, toggleWishlist } = useWishlist();
@@ -386,6 +388,8 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
     : false;
 
   const heroImage = galleryImages[heroIndex] ?? galleryImages[0];
+  // Reuse the listing cover for display, retaining originals for tags and zoom.
+  const displayedHero = heroIndex === 0 && coverPreview ? coverPreview : heroImage;
 
   // Differentiation markers: every variant tagged on the current photo shows
   // its own marker, so all the options sharing this picture are visible at
@@ -409,15 +413,16 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   // is currently showing so the container never crops non-square photos.
   const [heroAspect, setHeroAspect] = useState("4 / 3");
   useEffect(() => {
-    if (!heroImage) return;
+    if (!displayedHero) return;
     const img = document.createElement("img");
-    img.src = heroImage;
     img.onload = () => {
       if (img.naturalWidth && img.naturalHeight) {
         setHeroAspect(`${img.naturalWidth} / ${img.naturalHeight}`);
       }
     };
-  }, [heroImage]);
+    img.src = displayedHero;
+    return () => { img.onload = null; };
+  }, [displayedHero]);
 
   // ─── Embla-backed hero carousel ───
   // Replaces the old hand-rolled heroIndex/setInterval pair. `mainApi` is the
@@ -426,20 +431,17 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
   // component just listens for "select" to keep heroIndex/customizations in
   // sync, rather than driving the index itself.
   const [mainApi, setMainApi] = useState<CarouselApi>();
-  const autoplayPlugin = useMemo(
-    () => Autoplay({ delay: 5000, stopOnInteraction: true }),
+  // Removing a plugin reinitializes Embla at startIndex, undoing the first
+  // manual navigation. Keep it mounted and only start it until interaction.
+  const carouselPlugins = useMemo(
+    () => [Autoplay({ delay: 5000, stopOnInteraction: true, playOnInit: false })],
     []
   );
-
-  // One-way latch: the first manual interaction (thumbnail tap, variant pick,
-  // hero arrow, lightbox open, or drag on the hero itself) takes the autoplay
-  // plugin OUT of the carousel for good. Latched in state instead of calling
-  // plugin.stop() so no remount/re-init/visibility path can ever restart it.
-  const [userInteracted, setUserInteracted] = useState(() =>
-    Boolean(initialColor && initialHeroIndex > 0)
-  );
-  const stopAutoScroll = () => setUserInteracted(true);
-  const carouselPlugins = userInteracted ? [] : [autoplayPlugin];
+  const userInteracted = useRef(Boolean(initialColor && initialHeroIndex > 0));
+  const stopAutoScroll = useCallback(() => {
+    userInteracted.current = true;
+    mainApi?.plugins().autoplay?.stop();
+  }, [mainApi]);
 
   useEffect(() => {
     if (!mainApi) return;
@@ -474,13 +476,21 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
       }
     };
 
+    const startAutoplay = () => {
+      if (!userInteracted.current && mainApi.scrollSnapList().length > 1) {
+        mainApi.plugins().autoplay?.play();
+      }
+    };
+    startAutoplay();
+    mainApi.on("reInit", startAutoplay);
     mainApi.on("select", onSelect);
     mainApi.on("pointerDown", stopAutoScroll);
     return () => {
+      mainApi.off("reInit", startAutoplay);
       mainApi.off("select", onSelect);
       mainApi.off("pointerDown", stopAutoScroll);
     };
-  }, [mainApi, variantBlocks]);
+  }, [mainApi, variantBlocks, stopAutoScroll]);
 
   const handleSelectCustomization = (type: string, value: string) => {
     stopAutoScroll();
@@ -662,15 +672,20 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                   <CarouselContent className="ml-0 h-full">
                     {galleryImages.map((img, idx) => (
                       <CarouselItem key={idx} className="pl-0 h-full relative">
-                        <ProductImage
-                          src={img}
-                          alt={product.name}
-                          fill
-                          priority={idx === 0}
-                          sizes="(min-width: 1024px) 50vw, 100vw"
-                          draggable={false}
-                          className="object-cover"
-                        />
+                        {/* Keep all Embla slots, mounting only the active image
+                            and its two neighbors, including across the loop. */}
+                        {(Math.abs(idx - heroIndex) <= 1 || Math.abs(idx - heroIndex) === galleryImages.length - 1) && (
+                          <ProductImage
+                            src={idx === 0 && coverPreview ? coverPreview : img}
+                            alt={product.name}
+                            fill
+                            preload={idx === initialHeroIndex}
+                            fetchPriority={idx === heroIndex ? "high" : "low"}
+                            sizes="(min-width: 1024px) 50vw, 100vw"
+                            draggable={false}
+                            className="object-cover"
+                          />
+                        )}
                       </CarouselItem>
                     ))}
                   </CarouselContent>
@@ -817,7 +832,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                     aria-label={`Product image ${idx + 1}`}
                     aria-current={heroIndex === idx}
                   >
-                    <ProductImage src={img} alt="" fill sizes="64px" className="object-cover" />
+                    <ProductImage src={idx === 0 && coverPreview ? coverPreview : img} alt="" fill sizes="64px" fetchPriority="low" className="object-cover" />
                   </button>
                 ))}
 
@@ -876,7 +891,7 @@ export function ProductClient({ product, relatedProducts, relatedReviewSummaries
                                   aria-label={`${blockItem.label} image ${imgIdx + 1}`}
                                   aria-current={heroIndex === galleryIdx}
                                 >
-                                  <ProductImage src={img} alt="" fill sizes="64px" className="object-cover" />
+                                  <ProductImage src={img} alt="" fill sizes="64px" fetchPriority="low" className="object-cover" />
                                 </button>
                               );
                             })}

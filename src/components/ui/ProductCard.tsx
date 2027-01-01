@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { cn } from "cn";
 import Link from "next/link";
 import { formatPrice, isNewArrival, formatCompactCount, MULTICOLOR_SWATCH } from "@/lib/utils";
-import { compareColorOptions, isMulticolorHex } from "@/lib/colors";
+import { productCardData, type ProductCardData } from "@/lib/product-card";
 import { TagChip } from "@/components/ui/TagChip";
 import type { TagPoint } from "@/lib/variant-tags";
 import { getSaleUnitPrice, formatSalePercent } from "@/lib/item-pricing";
@@ -36,7 +36,8 @@ function placeInCrop(p: TagPoint, w: number, h: number): TagPoint {
 }
 
 interface ProductCardProps {
-  product: Product;
+  product: Product | ProductCardData;
+  eager?: boolean;
   reviewSummary?: { average: number; count: number };
   /** Override the card's link target (e.g. an admin draft preview). */
   href?: string;
@@ -48,7 +49,8 @@ interface ProductCardProps {
   salePercent?: number;
 }
 
-export function ProductCard({ product, reviewSummary, href, target, preview, salePercent }: ProductCardProps) {
+export function ProductCard({ product: source, eager, reviewSummary, href, target, preview, salePercent }: ProductCardProps) {
+  const product = useMemo(() => "variants" in source ? productCardData(source) : source, [source]);
   // Same charm-rounded sale price the cart, checkout and server charge.
   const candidateSalePrice =
     (salePercent ?? 0) > 0 ? getSaleUnitPrice(product.price, salePercent!) : null;
@@ -57,46 +59,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
   const hasSale = salePrice != null;
   const discountPercent = hasSale ? formatSalePercent(salePercent!) : "";
 
-  // Cards can't offer variant selection, so a multi-variant product routes
-  // to the product page (via the pill below) instead of adding to cart blind.
-  const needsVariant = product.variants.length > 1;
-
-  // Color swatches: variants whose "Color" option carries its own image.
-  const colorKey = product.variants.length
-    ? Object.keys(product.variants[0].options).find((k) => k.toLowerCase() === "color")
-    : undefined;
-  const colorVariants = useMemo(() => {
-    if (!colorKey) return [] as { id: number; name: string; image: string; hex?: string; multicolor: boolean }[];
-    // Exactly the swatch hexes the admin picked for this product's Color values.
-    const hexByValue = new Map(
-      (product.customizations.find((c) => c.label === colorKey)?.options ?? []).map((o) => [o.value, o.hex]),
-    );
-    const seen = new Set<string>();
-    return product.variants
-      .filter((v) => v.images?.length && v.options[colorKey])
-      .map((v) => {
-        const name = v.options[colorKey] as string;
-        return {
-          id: v.id,
-          name,
-          image: v.images[0],
-          hex: hexByValue.get(name),
-          multicolor: isMulticolorHex(hexByValue.get(name)),
-        };
-      })
-      .filter((v) => {
-        // Only colors with a picked hex or Multicolor get a swatch — no photo fallback.
-        if (!v.hex && !v.multicolor) return false;
-        if (seen.has(v.name)) return false;
-        seen.add(v.name);
-        return true;
-      })
-      // Spectrum order, so the dots run black → white → red → blue like the
-      // color buttons on the product page.
-      .sort((a, b) => compareColorOptions({ value: a.name, hex: a.hex }, { value: b.name, hex: b.hex }));
-  }, [colorKey, product.customizations, product.variants]);
-
-  const baseImage = product.images?.[0] ?? colorVariants[0]?.image;
+  const { colors: colorVariants, image: baseImage, cartProduct, variantCount, colorCount } = product;
   const [previewImage, setPreviewImage] = useState<string | undefined>();
   const [selectedImage, setSelectedImage] = useState<string | undefined>();
   const [selectedColorName, setSelectedColorName] = useState<string | undefined>();
@@ -105,42 +68,12 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
   const shownImage = previewImage ?? selectedImage ?? baseImage;
   const isColorCompatible = colorVariants.length > 0;
 
-  // Preload natural dimensions only for swatch images that actually have tag
-  // points, so tag positions can be remapped through the card's aspect-4/5
-  // object-cover crop when hovered without triggering duplicate downloads.
-  const taggedUrls = useMemo(() => {
-    const urls = new Set<string>();
-    for (const cv of colorVariants) {
-      const tags = product.variants.find((v) => v.id === cv.id)?.imageTags;
-      if (tags?.[cv.image]) {
-        urls.add(cv.image);
-      }
-    }
-    return Array.from(urls);
-  }, [colorVariants, product.variants]);
-
-  useEffect(() => {
-    if (taggedUrls.length === 0) return;
-    let alive = true;
-    for (const u of taggedUrls) {
-      const im = new Image();
-      im.onload = () => {
-        if (!alive) return;
-        setGeometry((g) => (g[u] ? g : { ...g, [u]: { w: im.naturalWidth, h: im.naturalHeight } }));
-      };
-      im.src = u;
-    }
-    return () => {
-      alive = false;
-    };
-  }, [taggedUrls]);
-
   // When a hovered swatch shares its photo with sibling variants, pin a tag
   // chip where the admin tagged this variant in the photo.
   const hoveredColor = colorVariants.find((cv) => cv.id === hoveredColorId);
   const hoverTag =
     hoveredColor && shownImage === hoveredColor.image
-      ? product.variants.find((v) => v.id === hoveredColor.id)?.imageTags?.[shownImage]
+      ? hoveredColor.tag
       : undefined;
   const tagGeometry = hoverTag ? geometry[shownImage] : undefined;
   const tagAt = hoverTag && tagGeometry ? placeInCrop(hoverTag, tagGeometry.w, tagGeometry.h) : hoverTag;
@@ -175,6 +108,15 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
           <ProductImage
             src={shownImage}
             alt={product.name}
+            loading={eager ? "eager" : "lazy"}
+            fetchPriority={eager ? "high" : "auto"}
+            onLoad={({ currentTarget }) => {
+              // Read the actual rendered photo instead of preloading every tagged variant.
+              const { naturalWidth: w, naturalHeight: h } = currentTarget;
+              if (w && h && colorVariants.some((c) => c.tag && c.image === shownImage)) {
+                setGeometry((prev) => prev[shownImage] ? prev : { ...prev, [shownImage]: { w, h } });
+              }
+            }}
             fill
             sizes="(min-width: 1280px) 22vw, (min-width: 1024px) 28vw, (min-width: 640px) 45vw, 50vw"
             className="object-cover transition-transform duration-400 md:group-hover:scale-105"
@@ -222,7 +164,7 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
           <div className="flex items-center gap-1 sm:gap-1.5">
             {colorVariants.length > 0 && (
               <div className="flex items-center gap-1 sm:gap-1.5">
-                {colorVariants.slice(0, 4).map((cv, index) => {
+                {colorVariants.map((cv, index) => {
                   return (
                     <button
                       key={cv.id}
@@ -251,8 +193,8 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
                 title="View product"
                 className="flex-1 h-7 sm:h-9 flex items-center justify-center min-w-7 sm:min-w-9 gap-1 text-[11px] sm:text-xs font-medium text-foreground bg-card sm:bg-card/90 sm:backdrop-blur shadow-sm ring-1 ring-foreground/5 rounded-full"
               >
-                {colorVariants.length - 3 > 0 && <span className="sm:hidden">+{colorVariants.length - 3}</span>}
-{colorVariants.length - 4 > 0 && <span className="hidden sm:inline">+{colorVariants.length - 4}</span>}
+                {colorCount - 3 > 0 && <span className="sm:hidden">+{colorCount - 3}</span>}
+                {colorCount - 4 > 0 && <span className="hidden sm:inline">+{colorCount - 4}</span>}
                 <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>
             ) : (
@@ -261,9 +203,9 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
                 <ArrowUpRight className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
               </span>
             )}
-            {!needsVariant && !preview && (
+            {cartProduct && !preview && (
               <AddToCartButton
-                product={product}
+                product={cartProduct}
                 className="w-7 h-7 sm:w-9 sm:h-9 shrink-0 bg-card shadow-sm ring-1 ring-foreground/5 hover:bg-primary hover:text-primary-foreground rounded-full"
               />
             )}
@@ -305,16 +247,16 @@ export function ProductCard({ product, reviewSummary, href, target, preview, sal
           )}
         </div>
 
-        {(product.salesCount > 0 || product.variants.length > 1) && (
+        {(product.salesCount > 0 || variantCount > 1) && (
           <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1 text-xs text-muted-foreground/70">
             {product.salesCount > 0 && <span>{formatCompactCount(product.salesCount)} sold</span>}
-            {product.salesCount > 0 && product.variants.length > 1 && (
+            {product.salesCount > 0 && variantCount > 1 && (
               <span aria-hidden>·</span>
             )}
-            {product.variants.length > 1 && (
+            {variantCount > 1 && (
               <span className="inline-flex items-center gap-1">
                 <Shapes className="w-3 h-3" />
-                {product.variants.length} variants
+                {variantCount} variants
               </span>
             )}
           </div>

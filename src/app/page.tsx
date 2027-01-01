@@ -19,9 +19,9 @@ import { DarazIcon } from "@/components/svg/DarazIcon";
 import { HomeNewsletterForm } from "@/components/layout/HomeNewsletterForm";
 import { HeroCarousel } from "@/components/layout/HeroCarousel";
 import { Marquee } from "@/components/shadcn-space/animations/marquee";
-import { createClient } from "@/utils/supabase/server";
-import { cookies } from "next/headers";
-import { getLiveStoreSale, getSignupDiscount } from "@/app/actions/coupons";
+import { Suspense } from "react";
+import { getStorefrontSale, getStorefrontUser, storefrontCard, storefrontImage } from "@/lib/data/storefront";
+import { getSignupDiscount } from "@/app/actions/coupons";
 import { getHeroSlidesConfig } from "@/app/admin/actions";
 
 const fallbackTestimonials: Testimonial[] = [
@@ -101,48 +101,43 @@ const fallbackTestimonials: Testimonial[] = [
 
 const MAX_HOME_CATEGORIES = 4;
 
-export default async function Home() {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-  const [
-    { data: { user } },
-    topCategories,
-    featuredProducts,
-    newArrivals,
-    storeSale,
-    signupDiscount,
-    heroSlideConfigs,
-    dbTestimonials,
-  ] = await Promise.all([
-    supabase.auth.getUser(),
-    getTopCategories(),
+async function getHomeProducts() {
+  const [featuredProducts, newArrivals] = await Promise.all([
     getFeaturedProducts(),
     getNewArrivals(),
-    getLiveStoreSale(),
+  ]);
+  return { featuredProducts, newArrivals };
+}
+
+export default async function Home() {
+  const products = getHomeProducts();
+  const testimonials = getFeaturedTestimonials(10);
+  const slides = getHeroSlidesConfig().then((configs) =>
+    resolveHeroSlides(configs, products.then(({ featuredProducts, newArrivals }) =>
+      [...featuredProducts, ...newArrivals]
+    ))
+  );
+  const [user, topCategories, storeSale, signupDiscount, heroSlides] = await Promise.all([
+    getStorefrontUser(),
+    getTopCategories(),
+    getStorefrontSale(),
     getSignupDiscount(),
-    getHeroSlidesConfig(),
-    getFeaturedTestimonials(10),
+    slides,
   ]);
-  const isSignedUp = Boolean(user && !user.is_anonymous);
-
-  const allProductIds = [...featuredProducts, ...newArrivals].map((p) => p.id);
-  const [heroSlides, reviewSummaries] = await Promise.all([
-    resolveHeroSlides(heroSlideConfigs, [...featuredProducts, ...newArrivals]),
-    getReviewSummaries(allProductIds),
-  ]);
-
-  const testimonials =
-    dbTestimonials.length >= 4 ? dbTestimonials : fallbackTestimonials;
   const displayedCategories = topCategories.slice(0, MAX_HOME_CATEGORIES);
 
   return (
     <>
       {/* ───── Hero Section ───── */}
       <HeroCarousel
-        isSignedUp={isSignedUp}
+        isSignedUp={Boolean(user)}
         storeSale={storeSale}
         signupDiscount={signupDiscount}
-        slides={heroSlides}
+        slides={heroSlides.map((slide) => ({
+          ...slide,
+          mainImage: storefrontImage(slide.mainImage),
+          detailImage: storefrontImage(slide.detailImage),
+        }))}
       />
 
       <BeadedDivider className="py-8 bg-background" />
@@ -171,6 +166,32 @@ export default async function Home() {
         </div>
       </section>
 
+      <Suspense fallback={<div className="min-h-screen" />}>
+        <HomeCollections products={products} testimonials={testimonials} salePercent={storeSale?.discountPercent} />
+      </Suspense>
+    </>
+  );
+}
+
+async function HomeCollections({
+  products,
+  testimonials: testimonialsPromise,
+  salePercent,
+}: {
+  products: ReturnType<typeof getHomeProducts>;
+  testimonials: Promise<Testimonial[]>;
+  salePercent?: number;
+}) {
+  const { featuredProducts, newArrivals } = await products;
+  const productIds = [...new Set([...featuredProducts, ...newArrivals].map((p) => p.id))];
+  const [reviewSummaries, dbTestimonials] = await Promise.all([
+    getReviewSummaries(productIds),
+    testimonialsPromise,
+  ]);
+  const testimonials = dbTestimonials.length >= 4 ? dbTestimonials : fallbackTestimonials;
+
+  return (
+    <>
       {/* ───── Featured Products ───── */}
       <section className="py-16 lg:py-24 bg-card" style={{ contentVisibility: "auto", containIntrinsicSize: "0 400px" }}>
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -194,7 +215,7 @@ export default async function Home() {
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
             {featuredProducts.map((product) => (
-              <ProductCard key={product.id} product={product} salePercent={storeSale?.discountPercent} reviewSummary={reviewSummaries.get(product.id)} />
+              <ProductCard key={product.id} product={storefrontCard(product)} salePercent={salePercent} reviewSummary={reviewSummaries.get(product.id)} />
             ))}
           </div>
 
@@ -261,7 +282,7 @@ export default async function Home() {
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-4 lg:gap-6">
             {newArrivals.map((product) => (
-              <ProductCard key={product.id} product={product} salePercent={storeSale?.discountPercent} reviewSummary={reviewSummaries.get(product.id)} />
+              <ProductCard key={product.id} product={storefrontCard(product)} salePercent={salePercent} reviewSummary={reviewSummaries.get(product.id)} />
             ))}
           </div>
 
@@ -295,10 +316,10 @@ export default async function Home() {
           <Marquee
             pauseOnHover
             repeat={2}
-            style={{ "--duration": "80s" } as React.CSSProperties}
+            style={{ "--duration": "40s" } as React.CSSProperties}
             className="overflow-hidden -mx-4 px-4 mask-[linear-gradient(to_right,transparent,black_8%,black_92%,transparent)]"
           >
-              {[...testimonials, ...testimonials].map((t, idx) => (
+              {testimonials.map((t, idx) => (
                 <div
                   key={`${t.id}-${idx}`}
                   className="relative p-6 rounded-2xl bg-secondary/40 border border-border/50 hover:border-primary/30 hover:shadow-lg hover:shadow-primary/5 transition-all duration-300 flex flex-col w-72 shrink-0"

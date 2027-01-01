@@ -14,15 +14,9 @@ import { createClient } from "@/utils/supabase/client";
  * exactly what let the login and logout paths drift out of sync before —
  * this is the one place that closes the gap for good.
  *
- * Anonymous sign-ins (CartProvider's guest cart session) used to be
- * excluded here too, because nothing in Header/admin gating changes for
- * them. But product-page review gating (`isLoggedIn` / "Log in to write a
- * review", hasDeliveredOrderForProduct) DOES depend on the anonymous
- * session becoming visible to Server Components — a guest who checks out
- * on this browser is allowed to review their delivered order as the same
- * anon user. So an anonymous SIGNED_IN refreshes as well, otherwise the
- * product page would keep showing "Log in to write a review" for the very
- * browser session the purchase happened in.
+ * Anonymous sessions matter on product pages for guest review eligibility.
+ * Public catalog pages have no guest-specific server data. Their cart and
+ * wishlist providers already react to the sign-in independently.
  */
 export function SupabaseAuthListener() {
   const router = useRouter();
@@ -32,7 +26,11 @@ export function SupabaseAuthListener() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((event) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_IN" && session?.user.is_anonymous) {
+        const path = window.location.pathname;
+        if (path === "/" || path === "/shop" || path.startsWith("/category/")) return;
+      }
       if (event === "SIGNED_IN" || event === "SIGNED_OUT") {
         router.refresh();
       }

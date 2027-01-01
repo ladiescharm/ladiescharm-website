@@ -1,7 +1,6 @@
-import { createClient } from "@/utils/supabase/server";
+import { cache } from "react";
 import { createAdminClient } from "@/utils/supabase/admin";
 import { unstable_cache } from "next/cache";
-import { cookies } from "next/headers";
 import { Category, CategoryWithSubs } from "@/lib/types";
 
 // The main-page "Shop by Category" cards render these four categories locally
@@ -9,10 +8,10 @@ import { Category, CategoryWithSubs } from "@/lib/types";
 // time. Only the categories with local files are remapped; the rest keep
 // their DB image (or null).
 const LOCAL_IMAGE = {
-  beads: "/categories/beads.png",
-  jewelry: "/categories/jewelry.png",
-  handmade: "/categories/handmade.png",
-  "jewelry-making-findings": "/categories/jewelry-making-findings.png",
+  beads: "/categories/beads.webp",
+  jewelry: "/categories/jewelry.webp",
+  handmade: "/categories/handmade.webp",
+  "jewelry-making-findings": "/categories/jewelry-making-findings.webp",
 } as Record<string, string>;
 
 function withLocalImage(cat: Category): Category {
@@ -40,9 +39,7 @@ const getCachedVisibleCategories = unstable_cache(
 
 /** Every visible category in one cached query. The tree, the top-level list
  *  and the flat list are all derived from this instead of one query per node. */
-async function fetchVisibleCategories(): Promise<Category[]> {
-  return getCachedVisibleCategories();
-}
+const fetchVisibleCategories = cache(getCachedVisibleCategories);
 
 export async function getTopCategories(): Promise<Category[]> {
   const cats = await fetchVisibleCategories();
@@ -58,21 +55,7 @@ export async function getAllCategories(): Promise<Category[]> {
 }
 
 export async function getSubcategories(parentId: number): Promise<Category[]> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-  
-  const { data, error } = await supabase
-    .from("categories")
-    .select("*")
-    .eq("parent_id", parentId)
-    .eq("hidden", false)
-    .order("sort_order", { ascending: true });
-
-  if (error) {
-    console.error("Error fetching subcategories:", error);
-    return [];
-  }
-  return data as Category[];
+  return (await fetchVisibleCategories()).filter((cat) => cat.parent_id === parentId);
 }
 
 /** Build the full category tree from a single query so the header/sidebar can
@@ -99,21 +82,7 @@ export async function getCategoryTree(): Promise<CategoryWithSubs[]> {
 }
 
 export async function getCategoryBySlug(slug: string): Promise<Category | undefined> {
-  const cookieStore = await cookies();
-  const supabase = createClient(cookieStore);
-  
-  const { data, error } = await supabase
-    .from("categories")
-    .select("*")
-    .eq("slug", slug)
-    .limit(1)
-    .maybeSingle();
-
-  if (error) {
-    console.error("Error fetching category by slug:", error);
-    return undefined;
-  }
-  return data ? (data as Category) : undefined;
+  return (await fetchVisibleCategories()).find((cat) => cat.slug === slug);
 }
 
 export async function getAllCategorySlugs(): Promise<string[]> {

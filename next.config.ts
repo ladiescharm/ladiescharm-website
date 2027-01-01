@@ -3,7 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   serverExternalPackages: ["jsdom"],
   allowedDevOrigins: ['*.*.*.*'],
+  // Storefront WebPs are already encoded. Serve other images from their origin.
   images: {
+    unoptimized: true,
     remotePatterns: [
       {
         protocol: "https",
@@ -31,6 +33,15 @@ const nextConfig: NextConfig = {
         pathname: "/**",
       },
     ],
+  },
+  async headers() {
+    return [
+      {
+        // Filenames contain a hash of the encoded file.
+        source: "/storefront/:file*",
+        headers: [{ key: "Cache-Control", value: "public, max-age=31536000, immutable" }],
+      },
+    ];
   },
   experimental: {
     serverActions: {
